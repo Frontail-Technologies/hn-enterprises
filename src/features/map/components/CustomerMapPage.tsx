@@ -29,7 +29,6 @@ const CustomerMapCanvas = dynamic(() => import("./CustomerMapCanvas").then((modu
   loading: () => <Skeleton className="h-full w-full rounded-none" />,
 });
 
-type ShowFilter = "all" | "done" | "pending";
 const LIST_LIMIT = 200;
 
 /**
@@ -42,7 +41,9 @@ export function CustomerMapPage() {
   const [projectId, setProjectId] = useState("");
   // One stage at a time; empty = every customer as an orange pin.
   const [stageKey, setStageKey] = useState("");
-  const [show, setShow] = useState<ShowFilter>("all");
+  // With a stage chosen: which groups are on the map (both on at first; tap to hide one).
+  const [showDone, setShowDone] = useState(true);
+  const [showPending, setShowPending] = useState(true);
   const [search, setSearch] = useState("");
   const [baseLayer, setBaseLayer] = useState<BaseLayer>("clean");
   const [selectedId, setSelectedId] = useState<string>();
@@ -65,10 +66,10 @@ export function CustomerMapPage() {
     const query = search.trim().toLowerCase();
     return points.filter((point) => {
       if (query && !point.name.toLowerCase().includes(query) && !point.bpNo.toLowerCase().includes(query)) return false;
-      if (!stageKey || show === "all") return true;
-      return point.done.includes(stageKey) === (show === "done");
+      if (!stageKey) return true;
+      return point.done.includes(stageKey) ? showDone : showPending;
     });
-  }, [points, stageKey, show, search]);
+  }, [points, stageKey, showDone, showPending, search]);
 
   const pinKind = (point: CustomerMapPoint): PinKind =>
     !stageKey ? "customer" : point.done.includes(stageKey) ? "done" : "pending";
@@ -77,7 +78,7 @@ export function CustomerMapPage() {
 
   // The view re-fits when the project, stages or loaded pins change, or on "Fit all"
   // (not on search, so typing doesn't keep moving the map).
-  const fitKey = `${manualFit}|${projectId}|${stageKey}|${show}|${points.length}`;
+  const fitKey = `${manualFit}|${projectId}|${stageKey}|${showDone}|${showPending}|${points.length}`;
   const refit = () => setManualFit((key) => key + 1);
 
   const mapArea = (
@@ -109,7 +110,8 @@ export function CustomerMapPage() {
               value={stageKey || "all"}
               onValueChange={(value) => {
                 setStageKey(!value || value === "all" ? "" : value);
-                setShow("all");
+                setShowDone(true);
+                setShowPending(true);
               }}
               options={[{ value: "all", label: "All customers (no stage)" }, ...MAP_STAGES.map((stage) => ({ value: stage.key, label: stage.label }))]}
               placeholder="Choose a stage"
@@ -117,29 +119,33 @@ export function CustomerMapPage() {
               className="h-8 w-full text-[13px]"
             />
             {stageKey ? (
-              <div className="grid grid-cols-3 gap-1">
-                {(["all", "done", "pending"] as const).map((option) => {
-                  const kind: PinKind = option === "all" ? "customer" : option;
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      onClick={() => setShow(option)}
-                      className={cn(
-                        "flex flex-col items-center rounded-lg border px-1 py-1.5 transition-colors",
-                        show === option ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
-                      )}
-                    >
-                      <span className="flex items-center gap-1 text-xs font-medium text-foreground">
-                        {option === "all" ? null : (
-                          <span className="size-2 rounded-full" style={{ backgroundColor: PIN_STYLE[kind].color }} />
-                        )}
-                        {option === "all" ? "Both" : PIN_STYLE[kind].label}
-                      </span>
-                      <span className="text-sm font-semibold tabular-nums text-foreground">{counts[option].toLocaleString("en-IN")}</span>
-                    </button>
-                  );
-                })}
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { kind: "done", on: showDone, toggle: () => setShowDone((value) => !value), count: counts.done },
+                    { kind: "pending", on: showPending, toggle: () => setShowPending((value) => !value), count: counts.pending },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.kind}
+                    type="button"
+                    onClick={item.toggle}
+                    aria-pressed={item.on}
+                    title={item.on ? `Hide ${PIN_STYLE[item.kind].label.toLowerCase()}` : `Show ${PIN_STYLE[item.kind].label.toLowerCase()}`}
+                    className={cn(
+                      "flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors",
+                      item.on ? "border-border bg-card" : "border-dashed border-border bg-muted/40 opacity-60",
+                    )}
+                  >
+                    {/* Fixed markup from our own constants. */}
+                    <span className="inline-flex h-6 w-[18px] shrink-0 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: pinMarkup(item.kind) }} />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold tabular-nums text-foreground">{item.count.toLocaleString("en-IN")}</span>
+                      <span className={cn("block text-xs text-muted-foreground", !item.on && "line-through")}>{PIN_STYLE[item.kind].label}</span>
+                    </span>
+                  </button>
+                ))}
+                <p className="col-span-2 text-[11px] text-muted-foreground">Tap a box to hide or show those pins.</p>
               </div>
             ) : (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
