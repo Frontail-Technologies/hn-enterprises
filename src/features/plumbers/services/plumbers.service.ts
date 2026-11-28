@@ -51,6 +51,13 @@ export const plumbersApi = {
     return rows.map(mapPlumber);
   },
 
+  /** People currently on a project (plan / DPR worker pickers). */
+  async listForProject(projectId: string): Promise<Plumber[]> {
+    const query = new URLSearchParams({ limit: "1000", projectId });
+    const rows = await apiRequest<BackendPlumber[]>(`/plumbers?${query.toString()}`);
+    return rows.map(mapPlumber);
+  },
+
   async create(values: PlumberFormValues): Promise<Plumber> {
     const raw = await apiRequest<BackendPlumber>("/plumbers", {
       method: "POST",

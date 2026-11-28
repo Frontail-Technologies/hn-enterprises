@@ -1,6 +1,7 @@
 "use client";
 
 import { WorkerNames } from "./PlanningPlanPage";
+import { TaskWorkersEditor } from "./TaskWorkersEditor";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -167,7 +168,15 @@ export function PlanningDprPage() {
                         {cellInput(task.id, "delayReason", `${task.label} delay reason`, true)}
                       </TableCell>
                       <TableCell className="whitespace-normal">
-                        <WorkerNames workers={taskOf(task.id).workers} />
+                        {editing ? (
+                          <TaskWorkersEditor
+                            projectId={projectId}
+                            workers={taskOf(task.id).workers ?? []}
+                            onChange={(workers) => setTask(task.id, { workers })}
+                          />
+                        ) : (
+                          <WorkerNames workers={taskOf(task.id).workers} />
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}

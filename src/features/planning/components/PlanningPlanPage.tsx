@@ -1,5 +1,7 @@
 "use client";
 
+import { TaskWorkersEditor } from "./TaskWorkersEditor";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -13,7 +15,7 @@ import { PageShell } from "@/components/shared/PageShell";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useDeleteProjectPlan, useProjectPlansQuery, useReviewProjectPlans, useUpdateProjectPlan } from "../hooks/useProjectPlanning";
 import { PROJECT_TASKS } from "../model/project-tasks";
-import { planningHref } from "../types/project-planning.types";
+import { planningHref, type ProjectTaskWorker } from "../types/project-planning.types";
 import { PlanStatus, SendBackDialog } from "./PlanReview";
 import { InfoItem, InfoStrip } from "./planning-detail";
 
@@ -34,7 +36,7 @@ export function PlanningPlanPage() {
   const review = useReviewProjectPlans();
   const updatePlan = useUpdateProjectPlan();
   const deletePlan = useDeleteProjectPlan();
-  const [draft, setDraft] = useState<{ qty: Record<string, string>; remarks: string } | null>(null);
+  const [draft, setDraft] = useState<{ qty: Record<string, string>; workers: Record<string, ProjectTaskWorker[]>; remarks: string } | null>(null);
   const [sendBackOpen, setSendBackOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const editing = draft !== null;
@@ -44,17 +46,20 @@ export function PlanningPlanPage() {
 
   function startEdit() {
     if (!plan) return;
-    setDraft({ qty: Object.fromEntries(plan.tasks.map((task) => [task.id, task.qty ?? ""])), remarks: plan.remarks ?? "" });
+    setDraft({
+      qty: Object.fromEntries(plan.tasks.map((task) => [task.id, task.qty ?? ""])),
+      workers: Object.fromEntries(plan.tasks.map((task) => [task.id, task.workers ?? []])),
+      remarks: plan.remarks ?? "",
+    });
   }
 
   function save() {
     if (!plan || !draft) return;
-    // Keep each task's plumbers / labour (picked in the app); admins edit quantities here.
     const tasks = PROJECT_TASKS.map((task) => ({
       id: task.id,
       qty: (draft.qty[task.id] ?? "").trim(),
-      workers: plan.tasks.find((item) => item.id === task.id)?.workers,
-    })).filter((task) => task.qty || task.workers?.length);
+      workers: draft.workers[task.id] ?? [],
+    })).filter((task) => task.qty || task.workers.length);
     updatePlan.mutate({ id: plan.id, input: { tasks, remarks: draft.remarks } }, { onSuccess: () => setDraft(null) });
   }
 
@@ -161,7 +166,17 @@ export function PlanningPlanPage() {
                         )}
                       </TableCell>
                       <TableCell className="whitespace-normal">
-                        <WorkerNames workers={plan?.tasks.find((item) => item.id === task.id)?.workers} />
+                        {editing ? (
+                          <TaskWorkersEditor
+                            projectId={projectId}
+                            workers={draft?.workers[task.id] ?? []}
+                            onChange={(workers) =>
+                              setDraft((current) => (current ? { ...current, workers: { ...current.workers, [task.id]: workers } } : current))
+                            }
+                          />
+                        ) : (
+                          <WorkerNames workers={plan?.tasks.find((item) => item.id === task.id)?.workers} />
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
