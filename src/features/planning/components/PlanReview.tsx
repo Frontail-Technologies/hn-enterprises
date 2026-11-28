@@ -3,19 +3,21 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import type { SitePlan } from "../types/planning.types";
+import type { ProjectPlan } from "../types/project-planning.types";
+
+const STATUS_TEXT = { submitted: "Submitted", approved: "Approved", sent_back: "Sent Back" } as const;
 
 /** The plan's review status, with the send-back reason or who approved it. */
-export function PlanStatus({ plan }: { plan: Pick<SitePlan, "status" | "reviewNote" | "reviewedByName"> }) {
+export function PlanStatus({ plan }: { plan: Pick<ProjectPlan, "status" | "reviewNote" | "reviewedByName"> }) {
   return (
     <div className="flex flex-col gap-1">
-      <StatusBadge status={plan.status === "Sent back" ? "Sent Back" : plan.status} />
-      {plan.status === "Sent back" && plan.reviewNote ? (
+      <StatusBadge status={STATUS_TEXT[plan.status] ?? "Submitted"} />
+      {plan.status === "sent_back" && plan.reviewNote ? (
         <span className="text-xs whitespace-normal text-destructive" title={plan.reviewNote}>
           Sent back: {plan.reviewNote}
         </span>
       ) : null}
-      {plan.status === "Approved" && plan.reviewedByName ? <span className="text-xs text-muted-foreground">by {plan.reviewedByName}</span> : null}
+      {plan.status === "approved" && plan.reviewedByName ? <span className="text-xs text-muted-foreground">by {plan.reviewedByName}</span> : null}
     </div>
   );
 }

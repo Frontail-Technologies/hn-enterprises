@@ -9,15 +9,13 @@ import { PageLoading } from "@/components/shared/PageLoading";
 import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
 import { useUrlTab } from "@/hooks/useUrlTab";
 import { formatCompactCount } from "@/lib/format";
-import { DprTable } from "@/features/planning/components/DprTable";
-import { PlanningTable } from "@/features/planning/components/PlanningTable";
-import { useDprByPlanDates, useDprRecordsQuery, useSitePlansQuery } from "@/features/planning/hooks/usePlanning";
+import { ProjectDprsTable } from "@/features/planning/components/ProjectDprsTable";
+import { ProjectPlansTable } from "@/features/planning/components/ProjectPlansTable";
+import { useProjectDprsQuery, useProjectPlansQuery } from "@/features/planning/hooks/useProjectPlanning";
+import { planningKey } from "@/features/planning/types/project-planning.types";
 import type { ProjectSummary } from "../../types/project.types";
 
 type View = "awaiting" | "sent-back" | "approved" | "dprs";
-
-const NO_PLANS = new Map();
-const NO_NAMES = new Map<string, string>();
 
 const EMPTY_TITLE: Record<View, string> = {
   awaiting: "No plans waiting for approval",
@@ -27,44 +25,45 @@ const EMPTY_TITLE: Record<View, string> = {
 };
 
 /**
- * The project's plans and daily progress reports: approve or send back
- * submitted plans, see what was sent back or approved, and the latest DPRs.
+ * The project's daily plans and DPRs (one per supervisor per day): approve or
+ * send back submitted plans, see what was sent back or approved, and the
+ * latest DPRs (last 30 days).
  */
-export function ProjectPlanningTab({ projectId, summary }: { projectId: string; summary?: ProjectSummary }) {
+export function ProjectPlanningTab({ projectId }: { projectId: string; summary?: ProjectSummary }) {
   const [view, setView] = useUrlTab<View>(["awaiting", "sent-back", "approved", "dprs"], "awaiting", "planning");
   const since = useMemo(() => format(subDays(new Date(), 30), "yyyy-MM-dd"), []);
-  const isDprView = view === "dprs";
 
-  const planParams =
-    view === "awaiting"
-      ? { projectId, status: "submitted" }
-      : view === "sent-back"
-        ? { projectId, status: "sent_back" }
-        : { projectId, status: "approved", from: since };
-  const plansQuery = useSitePlansQuery(planParams, { enabled: !isDprView });
-  const dprsQuery = useDprRecordsQuery({ projectId, from: since }, { enabled: isDprView });
-  const active = isDprView ? dprsQuery : plansQuery;
+  const recentPlansQuery = useProjectPlansQuery({ projectId, from: since });
+  // Waiting plans of any date (an old one may still be unreviewed).
+  const awaitingQuery = useProjectPlansQuery({ projectId, status: "submitted" });
+  const dprsQuery = useProjectDprsQuery({ projectId, from: since });
 
-  const plans = useMemo(() => [...(plansQuery.data ?? [])].sort((a, b) => b.date.localeCompare(a.date)), [plansQuery.data]);
-  const dprs = useMemo(() => [...(dprsQuery.data ?? [])].sort((a, b) => b.date.localeCompare(a.date)), [dprsQuery.data]);
-  const dprByKey = useDprByPlanDates(plans, { projectId }, !isDprView);
+  const recentPlans = useMemo(() => recentPlansQuery.data ?? [], [recentPlansQuery.data]);
+  const awaiting = useMemo(() => awaitingQuery.data ?? [], [awaitingQuery.data]);
+  const dprs = useMemo(() => dprsQuery.data ?? [], [dprsQuery.data]);
+  const sentBack = recentPlans.filter((row) => row.status === "sent_back");
+  const approved = recentPlans.filter((row) => row.status === "approved");
+  const dprByKey = useMemo(() => new Map(dprs.map((row) => [planningKey(row), row])), [dprs]);
+  const planByKey = useMemo(() => new Map(recentPlans.map((row) => [planningKey(row), row])), [recentPlans]);
 
-  const counts = summary?.dpr.plans;
   const tabs: { id: View; label: string }[] = [
-    { id: "awaiting", label: `Awaiting approval${counts?.awaitingApproval ? ` (${counts.awaitingApproval})` : ""}` },
-    { id: "sent-back", label: `Sent back${counts?.sentBack ? ` (${counts.sentBack})` : ""}` },
+    { id: "awaiting", label: `Awaiting approval${awaiting.length ? ` (${awaiting.length})` : ""}` },
+    { id: "sent-back", label: `Sent back${sentBack.length ? ` (${sentBack.length})` : ""}` },
     { id: "approved", label: "Approved plans (30 days)" },
     { id: "dprs", label: "DPRs (30 days)" },
   ];
-  const hasRows = isDprView ? dprs.length > 0 : plans.length > 0;
+
+  const active = view === "dprs" ? dprsQuery : view === "awaiting" ? awaitingQuery : recentPlansQuery;
+  const planRows = view === "awaiting" ? awaiting : view === "sent-back" ? sentBack : approved;
+  const hasRows = view === "dprs" ? dprs.length > 0 : planRows.length > 0;
 
   return (
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <DashboardStatCard dense tone="warning" label="Plans awaiting approval" value={formatCompactCount(counts?.awaitingApproval ?? 0)} icon={HourglassIcon} />
-        <DashboardStatCard dense tone="success" label="Approved plans" value={formatCompactCount(counts?.approved ?? 0)} icon={CheckCircleIcon} />
-        <DashboardStatCard dense tone="danger" label="Sent back" value={formatCompactCount(counts?.sentBack ?? 0)} icon={ArrowUUpLeftIcon} />
-        <DashboardStatCard dense tone="info" label="DPRs submitted this month" value={formatCompactCount(summary?.dpr.submittedThisMonth ?? 0)} icon={ClipboardTextIcon} />
+        <DashboardStatCard dense tone="warning" label="Plans awaiting approval" value={formatCompactCount(awaiting.length)} icon={HourglassIcon} />
+        <DashboardStatCard dense tone="success" label="Approved (30 days)" value={formatCompactCount(approved.length)} icon={CheckCircleIcon} />
+        <DashboardStatCard dense tone="danger" label="Sent back (30 days)" value={formatCompactCount(sentBack.length)} icon={ArrowUUpLeftIcon} />
+        <DashboardStatCard dense tone="info" label="DPRs (30 days)" value={formatCompactCount(dprs.length)} icon={ClipboardTextIcon} />
       </div>
 
       <UnderlineTabs items={tabs} active={view} onChange={(id) => setView(id as View)} />
@@ -75,15 +74,15 @@ export function ProjectPlanningTab({ projectId, summary }: { projectId: string; 
         ) : active.isError ? (
           <EmptyState
             illustration="error"
-            title={isDprView ? "Couldn't load DPRs" : "Couldn't load plans"}
+            title={view === "dprs" ? "Couldn't load DPRs" : "Couldn't load plans"}
             action={{ label: "Retry", onClick: () => void active.refetch() }}
           />
         ) : !hasRows ? (
           <EmptyState illustration={view === "awaiting" ? "allClear" : "records"} title={EMPTY_TITLE[view]} />
-        ) : isDprView ? (
-          <DprTable rows={dprs} planByKey={NO_PLANS} projectNameById={NO_NAMES} date={dprs[0].date} showDate />
+        ) : view === "dprs" ? (
+          <ProjectDprsTable rows={dprs} planByKey={planByKey} showDate />
         ) : (
-          <PlanningTable rows={plans} dprByKey={dprByKey} projectNameById={NO_NAMES} showDate />
+          <ProjectPlansTable rows={planRows} dprByKey={dprByKey} showDate />
         )}
       </section>
     </div>

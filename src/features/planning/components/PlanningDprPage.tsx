@@ -1,286 +1,249 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { format } from "date-fns";
-import { FilePdfIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import { PencilSimpleIcon, PlusIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { PageLoading } from "@/components/shared/PageLoading";
 import { PageShell } from "@/components/shared/PageShell";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { resolveFileUrl } from "@/lib/upload";
-import { DprGeneratedPreview } from "./DprGeneratedPreview";
-import { useDeleteDpr, useDprRecordsQuery, useUpdateDpr } from "../hooks/usePlanning";
-import type { DprRecord, DprTask } from "../types/planning.types";
-import { PageLoading } from "@/components/shared/PageLoading";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { useDeleteProjectDpr, useProjectDprsQuery, useUpdateProjectDpr } from "../hooks/useProjectPlanning";
+import { PROJECT_TASKS } from "../model/project-tasks";
+import { planningHref, type ProjectDprManpower, type ProjectDprTask } from "../types/project-planning.types";
+import { InfoItem, InfoStrip } from "./planning-detail";
 
-type EditableStatus = "draft" | "submitted";
-type DprDraft = { tasks: DprTask[]; remarks: string; status: EditableStatus };
-type EditableField = "plannedQty" | "completedQty" | "worker" | "delayReason";
+type Draft = { tasks: Record<string, ProjectDprTask>; manpower: ProjectDprManpower[]; remarks: string };
 
-const STATUS_LABEL: Record<EditableStatus, string> = { draft: "Draft", submitted: "Submitted" };
-
-/** The record's status as the server spells it ("approved" only on old DPRs). */
-function backendStatus(status: DprRecord["status"]) {
-  return status === "Draft" ? "draft" : status === "Submitted" ? "submitted" : "approved";
-}
-
+/** One supervisor's DPR for a project and day: done vs planned, manpower, photos; admin edit / delete. */
 export function PlanningDprPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const customerId = searchParams.get("customerId") ?? "";
+  const projectId = searchParams.get("projectId") ?? "";
   const supervisorId = searchParams.get("supervisorId") ?? "";
-  const date = searchParams.get("date") ?? format(new Date(), "yyyy-MM-dd");
+  const date = searchParams.get("date") ?? "";
 
-  const { data: dprRecords = [], isLoading } = useDprRecordsQuery({ customerId, supervisorId, date });
-  const record = dprRecords[0];
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const updateDpr = useUpdateDpr();
-  const deleteDpr = useDeleteDpr();
-  const [draft, setDraft] = useState<DprDraft | null>(null);
+  const { data: dprs = [], isLoading } = useProjectDprsQuery(
+    { projectId, supervisorId: supervisorId || undefined, date },
+    { enabled: Boolean(projectId && date) },
+  );
+  const dpr = dprs[0];
+
+  const updateDpr = useUpdateProjectDpr();
+  const deleteDpr = useDeleteProjectDpr();
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const editing = draft !== null;
 
-  const savedTasks = useMemo(() => record?.tasks ?? [], [record]);
-  const tasks = draft?.tasks ?? savedTasks;
-  const remarks = draft?.remarks ?? record?.remarks ?? "";
-  const siteLabel = record?.siteLabel || "Unknown site";
-  const supervisorName = record?.supervisorName || "Unknown supervisor";
-  const customerName = record?.customerName || "Unknown customer";
-
-  const totalCompleted = useMemo(
-    () => tasks.reduce((sum, item) => sum + (Number(item.completedQty) || 0), 0),
-    [tasks],
+  const taskOf = (id: string): ProjectDprTask => (draft ? draft.tasks[id] : dpr?.tasks.find((task) => task.id === id)) ?? { id };
+  const totals = PROJECT_TASKS.reduce(
+    (sum, task) => ({ planned: sum.planned + (Number(taskOf(task.id).plannedQty) || 0), done: sum.done + (Number(taskOf(task.id).doneQty) || 0) }),
+    { planned: 0, done: 0 },
   );
+  const manpower = draft ? draft.manpower : (dpr?.manpower ?? []);
 
   function startEdit() {
-    if (!record) return;
-    setDraft({ tasks: savedTasks, remarks: record.remarks, status: record.status === "Draft" ? "draft" : "submitted" });
+    if (!dpr) return;
+    setDraft({
+      tasks: Object.fromEntries(PROJECT_TASKS.map((task) => [task.id, dpr.tasks.find((item) => item.id === task.id) ?? { id: task.id }])),
+      manpower: dpr.manpower.map((person) => ({ ...person })),
+      remarks: dpr.remarks ?? "",
+    });
   }
 
-  function setTask(id: DprTask["id"], key: EditableField, value: string) {
-    setDraft((current) =>
-      current
-        ? {
-            ...current,
-            tasks: current.tasks.map((task) =>
-              task.id === id ? { ...task, [key]: value, ...(key === "worker" ? { plumberId: undefined } : {}) } : task,
-            ),
-          }
-        : current,
-    );
+  function setTask(id: string, patch: Partial<ProjectDprTask>) {
+    setDraft((current) => (current ? { ...current, tasks: { ...current.tasks, [id]: { ...current.tasks[id], ...patch } } } : current));
   }
 
   function save() {
-    if (!record || !draft) return;
-    // The server replaces the task list, so send only the filled-in tasks.
-    const payload = draft.tasks
-      .map((task) => ({
-        id: task.id,
-        plannedQty: task.plannedQty.trim(),
-        completedQty: task.completedQty.trim(),
-        worker: task.worker.trim(),
-        plumberId: task.plumberId,
-        delayReason: task.delayReason.trim(),
-      }))
-      .filter((task) => task.plannedQty || task.completedQty || task.worker || task.delayReason);
-    // Send the status only when it changed (an old "approved" DPR keeps it otherwise).
-    const statusChanged = backendStatus(record.status) !== draft.status;
+    if (!dpr || !draft) return;
+    const tasks = PROJECT_TASKS.map((task) => draft.tasks[task.id]).filter((task) => task && (task.plannedQty || task.doneQty || task.delayReason));
     updateDpr.mutate(
-      { id: record.id, input: { tasks: payload, remarks: draft.remarks.trim(), ...(statusChanged ? { status: draft.status } : {}) } },
+      { id: dpr.id, input: { tasks, manpower: draft.manpower.filter((person) => person.name.trim()), remarks: draft.remarks } },
       { onSuccess: () => setDraft(null) },
     );
   }
 
-  const cell = (task: DprTask, key: EditableField, label: string, className?: string) =>
+  const cellInput = (id: string, field: "plannedQty" | "doneQty" | "delayReason", label: string, wide = false) =>
     editing ? (
       <Input
-        value={task[key]}
-        onChange={(event) => setTask(task.id, key, event.target.value)}
-        aria-label={`${task.label} ${label}`}
-        inputMode={key === "plannedQty" || key === "completedQty" ? "decimal" : undefined}
-        className={cn("h-8", className)}
+        value={taskOf(id)[field] ?? ""}
+        onChange={(event) => setTask(id, { [field]: event.target.value })}
+        inputMode={field === "delayReason" ? undefined : "decimal"}
+        aria-label={label}
+        className={wide ? "h-8" : "mx-auto h-8 w-24 text-center"}
       />
     ) : (
-      task[key] || "-"
+      taskOf(id)[field] || "-"
     );
 
   return (
     <PageShell
       title="DPR"
       actions={
-        editing ? (
-          <div className="grid grid-cols-2 gap-2 sm:contents">
-            <Button type="button" variant="outline" disabled={updateDpr.isPending} onClick={() => setDraft(null)}>
-              Cancel
-            </Button>
-            <Button type="button" disabled={updateDpr.isPending} onClick={save}>
-              {updateDpr.isPending ? "Saving..." : "Save"}
-            </Button>
-          </div>
-        ) : (
-          <div className={cn("grid gap-2 sm:contents", record ? "grid-cols-2" : "grid-cols-1")}>
-            <Link
-              href={`/planning/plan?supervisorId=${supervisorId}&customerId=${customerId}&date=${date}`}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              Open Planning
-            </Link>
-            {record ? (
-              <>
-                <Button type="button" variant="outline" onClick={startEdit}>
-                  <PencilSimpleIcon size={15} />
-                  Edit
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive"
-                  onClick={() => setDeleteOpen(true)}
-                >
-                  <TrashIcon size={15} />
-                  Delete
-                </Button>
-                <Button type="button" onClick={() => setPreviewOpen(true)}>
-                  <FilePdfIcon size={15} />
-                  Generate DPR
-                </Button>
-              </>
-            ) : null}
-          </div>
-        )
+        <div className="flex flex-wrap items-center gap-2">
+          {dpr && editing ? (
+            <>
+              <Button type="button" variant="outline" disabled={updateDpr.isPending} onClick={() => setDraft(null)}>
+                Cancel
+              </Button>
+              <Button type="button" disabled={updateDpr.isPending} onClick={save}>
+                {updateDpr.isPending ? "Saving..." : "Save"}
+              </Button>
+            </>
+          ) : dpr ? (
+            <>
+              <Button type="button" variant="outline" onClick={startEdit}>
+                <PencilSimpleIcon size={15} />
+                Edit
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <TrashIcon size={15} />
+                Delete
+              </Button>
+              <Link href={planningHref("plan", dpr)} className={buttonVariants({ variant: "outline" })}>
+                Open plan
+              </Link>
+            </>
+          ) : null}
+        </div>
       }
     >
       <div className="space-y-3">
+        <InfoStrip>
+          <InfoItem label="Project" value={dpr?.projectName || "—"} />
+          <InfoItem label="Supervisor" value={dpr?.supervisorName || "—"} />
+          <InfoItem label="Date" value={date || "—"} />
+          <InfoItem label="Done / planned" value={`${totals.done} / ${totals.planned}`} accent />
+          <InfoItem label="Manpower" value={String(manpower.length)} />
+          {dpr ? (
+            <div>
+              <p className="mb-0.5 text-xs font-medium text-muted-foreground">Status</p>
+              <StatusBadge status={dpr.status === "draft" ? "Draft" : "Submitted"} />
+            </div>
+          ) : null}
+        </InfoStrip>
+
         {isLoading ? (
           <PageLoading className="min-h-24 rounded-card border border-border bg-card shadow-card" />
-        ) : (
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-2 rounded-card border border-border bg-card shadow-card px-3 py-2">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Supervisor</p>
-              <p className="text-sm font-semibold text-foreground">{supervisorName}</p>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Customer</p>
-              <p className="text-sm font-semibold text-foreground">{customerName}</p>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">DPR Date</p>
-              <p className="text-sm font-semibold text-foreground">{date}</p>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">{siteLabel}</p>
-              <p className="text-sm font-semibold text-primary">{totalCompleted} completed</p>
-            </div>
-            {record ? (
-              <div>
-                <p className="mb-0.5 text-xs font-medium text-muted-foreground">Status</p>
-                {draft ? (
-                  <Select
-                    value={draft.status}
-                    onValueChange={(value) => {
-                      if (value === "draft" || value === "submitted") setDraft({ ...draft, status: value });
-                    }}
-                  >
-                    <SelectTrigger className="h-8 w-36">
-                      <SelectValue>{STATUS_LABEL[draft.status]}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(Object.keys(STATUS_LABEL) as EditableStatus[]).map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {STATUS_LABEL[value]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <StatusBadge status={record.status} />
-                )}
-              </div>
-            ) : null}
-          </div>
-        )}
-
-        {isLoading ? null : !record ? (
-          <p className="rounded-card border border-border bg-card shadow-card px-3 py-4 text-sm text-muted-foreground">
-            No DPR filed for this site and date yet.
+        ) : !dpr ? (
+          <p className="rounded-card border border-border bg-card px-3 py-4 text-sm text-muted-foreground shadow-card">
+            No DPR filed for this project, supervisor and day.
           </p>
         ) : (
           <>
-            <section className="rounded-card border border-border bg-card shadow-card">
-              <div className="border-b border-border/70 px-3 py-2">
-                <h2 className="text-sm font-semibold text-foreground">DPR Work Items</h2>
-                <p className="text-xs text-muted-foreground">
-                  {editing ? "Edit the work done, then save." : "Compact entry view for selected supervisor and site."}
-                </p>
-              </div>
-              <Table className="min-w-[980px]">
+            <section className="overflow-x-auto rounded-card border border-border bg-card shadow-card">
+              <Table className="min-w-180">
                 <TableHeader>
                   <TableRow className="bg-table-header/80 text-xs font-semibold text-muted-foreground">
                     <TableHead>Task</TableHead>
-                    <TableHead className="w-28">Planned</TableHead>
-                    <TableHead className="w-32">Completed</TableHead>
-                    <TableHead className="w-56">Plumber / Labour</TableHead>
-                    <TableHead className="w-72">Delay Reason</TableHead>
+                    <TableHead className="w-32 text-center">Planned</TableHead>
+                    <TableHead className="w-32 text-center">Done</TableHead>
+                    <TableHead className="w-72">Delay reason</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {tasks.map((task) => (
+                  {PROJECT_TASKS.map((task) => (
                     <TableRow key={task.id} className="bg-card">
-                      <TableCell className="whitespace-normal font-medium text-foreground">
+                      <TableCell className="font-medium text-foreground">
                         {task.label}
+                        {task.unit ? <span className="ml-1 text-xs text-muted-foreground">({task.unit})</span> : null}
                       </TableCell>
-                      <TableCell className="text-center">{cell(task, "plannedQty", "planned qty", "text-center")}</TableCell>
-                      <TableCell className="text-center">{cell(task, "completedQty", "completed qty", "text-center")}</TableCell>
-                      <TableCell className="whitespace-normal">{cell(task, "worker", "plumber / labour")}</TableCell>
-                      <TableCell className="whitespace-normal">{cell(task, "delayReason", "delay reason")}</TableCell>
+                      <TableCell className="text-center tabular-nums">{cellInput(task.id, "plannedQty", `${task.label} planned`)}</TableCell>
+                      <TableCell className="text-center tabular-nums">{cellInput(task.id, "doneQty", `${task.label} done`)}</TableCell>
+                      <TableCell className="whitespace-normal text-muted-foreground">
+                        {cellInput(task.id, "delayReason", `${task.label} delay reason`, true)}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </section>
 
-            <div className="rounded-card border border-border bg-card shadow-card px-3 py-2">
-              <p className="text-xs font-medium text-muted-foreground">Supervisor Remarks</p>
-              {draft ? (
-                <Textarea
-                  value={draft.remarks}
-                  onChange={(event) => setDraft({ ...draft, remarks: event.target.value })}
-                  aria-label="Remarks"
-                  className="mt-1 min-h-20"
-                />
-              ) : (
-                <p className="mt-1 text-sm text-foreground">{remarks || "-"}</p>
-              )}
+            <div className="grid gap-3 lg:grid-cols-2">
+              <section className="rounded-card border border-border bg-card px-3 py-2.5 shadow-card">
+                <p className="mb-2 text-xs font-medium text-muted-foreground">Manpower ({manpower.length})</p>
+                {editing && draft ? (
+                  <div className="flex flex-col gap-1.5">
+                    {draft.manpower.map((person, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <Input
+                          value={person.name}
+                          onChange={(event) =>
+                            setDraft((current) =>
+                              current
+                                ? { ...current, manpower: current.manpower.map((item, i) => (i === index ? { ...item, name: event.target.value, plumberId: undefined } : item)) }
+                                : current,
+                            )
+                          }
+                          aria-label="Name"
+                          className="h-8"
+                        />
+                        <Button
+                          type="button"
+                          size="icon-xs"
+                          variant="ghost"
+                          aria-label="Remove"
+                          onClick={() => setDraft((current) => (current ? { ...current, manpower: current.manpower.filter((_, i) => i !== index) } : current))}
+                        >
+                          <XIcon size={13} />
+                        </Button>
+                      </div>
+                    ))}
+                    <Button
+                      type="button"
+                      size="compact"
+                      variant="outline"
+                      className="self-start"
+                      onClick={() => setDraft((current) => (current ? { ...current, manpower: [...current.manpower, { name: "" }] } : current))}
+                    >
+                      <PlusIcon size={13} />
+                      Add person
+                    </Button>
+                  </div>
+                ) : manpower.length ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {manpower.map((person, index) => (
+                      <li key={index} className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+                        {person.name}
+                        {person.category === "labour" ? <span className="text-muted-foreground"> (Labour)</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">—</p>
+                )}
+              </section>
+
+              <section className="rounded-card border border-border bg-card px-3 py-2.5 shadow-card">
+                <p className="mb-1 text-xs font-medium text-muted-foreground">Remarks</p>
+                {editing ? (
+                  <Textarea
+                    value={draft?.remarks ?? ""}
+                    onChange={(event) => setDraft((current) => (current ? { ...current, remarks: event.target.value } : current))}
+                    className="min-h-20"
+                  />
+                ) : (
+                  <p className="text-sm whitespace-pre-wrap text-foreground">{dpr.remarks || "—"}</p>
+                )}
+              </section>
             </div>
 
-            {record.evidence.length ? (
-              <div className="rounded-card border border-border bg-card shadow-card px-3 py-2">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Photos ({record.evidence.length})
-                </p>
+            {dpr.evidence.length ? (
+              <section className="rounded-card border border-border bg-card px-3 py-2 shadow-card">
+                <p className="text-xs font-medium text-muted-foreground">Photos ({dpr.evidence.length})</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {record.evidence.map((file) => (
+                  {dpr.evidence.map((file) => (
                     <a
                       key={file.id}
                       href={resolveFileUrl(file.fileUrl)}
@@ -293,41 +256,24 @@ export function PlanningDprPage() {
                     </a>
                   ))}
                 </div>
-              </div>
+              </section>
             ) : null}
           </>
         )}
       </div>
-
-      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="w-[min(1180px,calc(100vw-2rem))] !max-w-[min(1180px,calc(100vw-2rem))]">
-          <DialogHeader>
-            <DialogTitle>Generated DPR Preview</DialogTitle>
-            <DialogDescription>
-              Preview generated from current DPR page data.
-            </DialogDescription>
-          </DialogHeader>
-          <DprGeneratedPreview
-            date={date}
-            siteAddress={siteLabel}
-            tasks={tasks}
-            remarks={remarks}
-          />
-        </DialogContent>
-      </Dialog>
 
       <DeleteConfirmDialog
         itemName="this DPR"
         isOpen={deleteOpen}
         onOpenChange={setDeleteOpen}
         isConfirming={deleteDpr.isPending}
-        description="It moves to the recycle bin and can be restored for 30 days."
+        description="The DPR is removed for good (the deletion is kept in the audit log)."
         onConfirm={() => {
-          if (!record) return;
-          deleteDpr.mutate(record.id, {
+          if (!dpr) return;
+          deleteDpr.mutate(dpr.id, {
             onSuccess: () => {
               setDeleteOpen(false);
-              router.push("/planning");
+              router.push("/planning?tab=dprs");
             },
           });
         }}

@@ -1,13 +1,5 @@
 import { apiRequest } from "@/lib/api-client";
-import type {
-  DprRecord,
-  DprTask,
-  EvidenceFile,
-  PlanTask,
-  PlanningTaskTemplate,
-  SitePlan,
-  SitePlanStatus,
-} from "../types/planning.types";
+import type { DprRecord, DprTask, EvidenceFile, PlanningTaskTemplate } from "../types/planning.types";
 
 export const planningTaskTemplates: PlanningTaskTemplate[] = [
   { id: "survey", label: "SURVEY" },
@@ -23,7 +15,6 @@ export const planningTaskTemplates: PlanningTaskTemplate[] = [
   { id: "commissioning", label: "COMMISSING" },
 ];
 
-type BackendPlanTask = { id: string; qty?: string; worker?: string; plumberId?: string };
 type BackendDprTask = {
   id: string;
   plannedQty?: string;
@@ -36,24 +27,6 @@ type BackendEvidenceFile = { id: string; fileName: string; fileUrl: string; mime
 type BackendJoinedRef = { id: string | null; name: string } | null;
 
 type BackendCustomerRef = { id: string; name: string; trBpNumber: string } | null;
-
-type BackendSitePlan = {
-  id: string;
-  customerId: string;
-  projectId: string;
-  siteId: string;
-  date: string;
-  supervisorId?: string;
-  tasks: BackendPlanTask[];
-  status?: "submitted" | "approved" | "sent_back";
-  reviewNote?: string | null;
-  reviewedAt?: string | null;
-  reviewedByName?: string | null;
-  supervisor: BackendJoinedRef;
-  site: { id: string; name: string; address: string | null } | null;
-  project: BackendJoinedRef;
-  customer: BackendCustomerRef;
-};
 
 type BackendDprRecord = {
   id: string;
@@ -79,19 +52,6 @@ const STATUS_TO_FRONTEND: Record<string, DprRecord["status"]> = {
   approved: "Approved",
 };
 
-const PLAN_STATUS_TO_FRONTEND: Record<string, SitePlanStatus> = {
-  submitted: "Submitted",
-  approved: "Approved",
-  sent_back: "Sent back",
-};
-
-function mapTasksToPlanTasks(tasks: BackendPlanTask[]): PlanTask[] {
-  return planningTaskTemplates.map((template) => {
-    const match = tasks.find((task) => task.id === template.id);
-    return { ...template, qty: match?.qty ?? "", worker: match?.worker ?? "", plumberId: match?.plumberId };
-  });
-}
-
 function mapTasksToDprTasks(tasks: BackendDprTask[]): DprTask[] {
   return planningTaskTemplates.map((template) => {
     const match = tasks.find((task) => task.id === template.id);
@@ -114,28 +74,6 @@ function mapEvidence(files: BackendEvidenceFile[] | null): EvidenceFile[] {
     mimeType: file.mimeType,
     capturedAt: file.capturedAt,
   }));
-}
-
-function mapSitePlan(raw: BackendSitePlan): SitePlan {
-  return {
-    id: raw.id,
-    date: raw.date,
-    customerId: raw.customerId,
-    customerName: raw.customer?.name ?? "",
-    customerTrBpNo: raw.customer?.trBpNumber ?? "",
-    projectId: raw.projectId,
-    projectName: raw.project?.name ?? "",
-    siteId: raw.siteId,
-    siteLabel: raw.site?.name ?? "",
-    // The API sends the supervisor as `supervisor.id` (supervisorId is folded into it).
-    supervisorId: raw.supervisor?.id ?? raw.supervisorId ?? "",
-    supervisorName: raw.supervisor?.name ?? "",
-    tasks: mapTasksToPlanTasks(raw.tasks),
-    status: PLAN_STATUS_TO_FRONTEND[raw.status ?? ""] ?? "Submitted",
-    reviewNote: raw.reviewNote ?? "",
-    reviewedAt: raw.reviewedAt ?? "",
-    reviewedByName: raw.reviewedByName ?? "",
-  };
 }
 
 function mapDprRecord(raw: BackendDprRecord): DprRecord {
@@ -183,54 +121,10 @@ function buildQuery(params: ListParams) {
   return query.toString();
 }
 
-export type SitePlanUpdate = { tasks: { id: string; qty?: string; worker?: string; plumberId?: string }[] };
-
-export type DprRecordUpdate = {
-  tasks?: { id: string; plannedQty?: string; completedQty?: string; worker?: string; plumberId?: string; delayReason?: string }[];
-  remarks?: string;
-  status?: "draft" | "submitted";
-};
-
+/** Old per-customer DPR records (read-only; planning is project-wise now, see project-planning.service). */
 export const planningApi = {
-  async listSitePlans(params: ListParams = {}): Promise<SitePlan[]> {
-    const rows = await apiRequest<BackendSitePlan[]>(`/planning/site-plans?${buildQuery(params)}`);
-    return rows.map(mapSitePlan);
-  },
-
   async listDprRecords(params: ListParams = {}): Promise<DprRecord[]> {
     const rows = await apiRequest<BackendDprRecord[]>(`/planning/dpr-records?${buildQuery(params)}`);
     return rows.map(mapDprRecord);
-  },
-
-  /** Approve submitted plans, or send them back to the supervisor with a reason. */
-  reviewSitePlans(ids: string[], action: "approve" | "reject", note?: string) {
-    return apiRequest<{ updated: number; skipped: number }>("/planning/site-plans/review", {
-      method: "POST",
-      body: JSON.stringify({ ids, action, note }),
-    });
-  },
-
-  updateSitePlan(id: string, input: SitePlanUpdate) {
-    return apiRequest<unknown>(`/planning/site-plans/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      body: JSON.stringify(input),
-    });
-  },
-
-  /** Moves the plan to the recycle bin. */
-  deleteSitePlan(id: string) {
-    return apiRequest<unknown>(`/planning/site-plans/${encodeURIComponent(id)}`, { method: "DELETE" });
-  },
-
-  updateDprRecord(id: string, input: DprRecordUpdate) {
-    return apiRequest<unknown>(`/planning/dpr-records/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      body: JSON.stringify(input),
-    });
-  },
-
-  /** Moves the DPR to the recycle bin. */
-  deleteDprRecord(id: string) {
-    return apiRequest<unknown>(`/planning/dpr-records/${encodeURIComponent(id)}`, { method: "DELETE" });
   },
 };

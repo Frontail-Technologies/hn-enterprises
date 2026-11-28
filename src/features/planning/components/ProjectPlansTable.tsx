@@ -5,47 +5,34 @@ import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { useDeletePlan, useReviewPlans } from "../hooks/usePlanning";
-import { DPR_DONE_STATUSES, planningKey } from "../model/planning-entry.rules";
-import type { DprRecord, SitePlan } from "../types/planning.types";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useDeleteProjectPlan, useReviewProjectPlans } from "../hooks/useProjectPlanning";
+import { planSummary } from "../model/project-tasks";
+import { planningHref, planningKey, type ProjectDpr, type ProjectPlan } from "../types/project-planning.types";
 import { PlanStatus, SendBackDialog } from "./PlanReview";
-import { customerLabel, taskSummary } from "./planning-table.utils";
 
 /**
- * Site plans with admin review: approve submitted plans (one by one or
- * selected together), send them back with a reason, or delete one.
+ * Project plans with admin review: approve submitted plans (one by one or
+ * selected together), send them back with a reason, open or delete one.
  */
-export function PlanningTable({
+export function ProjectPlansTable({
   rows,
   dprByKey,
-  projectNameById,
-  date,
   showDate = false,
 }: {
-  rows: SitePlan[];
-  /** DPRs keyed by planningKey (with the date when showDate is on). */
-  dprByKey: Map<string, DprRecord>;
-  projectNameById: Map<string, string>;
-  /** The day shown (ignored when showDate is on - each row uses its own date). */
-  date?: string;
-  /** Show a Date column (lists that span several days). */
+  rows: ProjectPlan[];
+  /** DPRs of the same project / supervisor / day (planningKey). */
+  dprByKey: Map<string, ProjectDpr>;
+  /** Date column (lists spanning several days). */
   showDate?: boolean;
 }) {
-  const review = useReviewPlans();
-  const deletePlan = useDeletePlan();
+  const review = useReviewProjectPlans();
+  const deletePlan = useDeleteProjectPlan();
   const [selected, setSelected] = useState<string[]>([]);
   const [sendBack, setSendBack] = useState<string[] | null>(null);
-  const [toDelete, setToDelete] = useState<SitePlan | null>(null);
+  const [toDelete, setToDelete] = useState<ProjectPlan | null>(null);
 
-  const submittedIds = rows.filter((row) => row.status === "Submitted").map((row) => row.id);
+  const submittedIds = rows.filter((row) => row.status === "submitted").map((row) => row.id);
   const chosen = selected.filter((id) => submittedIds.includes(id));
   const allChosen = submittedIds.length > 0 && chosen.length === submittedIds.length;
   const toggle = (id: string) => setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
@@ -63,7 +50,7 @@ export function PlanningTable({
   return (
     <div className="flex flex-col gap-2">
       {chosen.length ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+        <div className="m-2 flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
           <span className="text-sm font-medium">{chosen.length} selected</span>
           <Button type="button" size="compact" disabled={review.isPending} onClick={() => void approve(chosen)}>
             <CheckIcon size={13} />
@@ -79,7 +66,7 @@ export function PlanningTable({
         </div>
       ) : null}
 
-      <Table className="min-w-[1180px]">
+      <Table className="min-w-[1080px]">
         <TableHeader>
           <TableRow className="bg-table-header/85 text-xs font-semibold text-muted-foreground">
             <TableHead className="w-10">
@@ -91,41 +78,41 @@ export function PlanningTable({
               />
             </TableHead>
             {showDate ? <TableHead className="w-28">Date</TableHead> : null}
-            <TableHead>Supervisor</TableHead>
             <TableHead>Project</TableHead>
-            <TableHead>Site</TableHead>
-            <TableHead>Customer / BP</TableHead>
-            <TableHead>Planned Work</TableHead>
-            <TableHead className="w-44">Status</TableHead>
+            <TableHead>Supervisor</TableHead>
+            <TableHead>Planned work</TableHead>
+            <TableHead className="w-48">Status</TableHead>
             <TableHead className="w-28">DPR</TableHead>
             <TableHead className="w-64">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((row) => {
-            const summary = taskSummary(row.tasks);
-            const rowDate = showDate || !date ? row.date : date;
-            const matchedDpr = dprByKey.get(planningKey(row, showDate));
-            const done = matchedDpr && DPR_DONE_STATUSES.has(matchedDpr.status);
-            const isSubmitted = row.status === "Submitted";
+            const summary = planSummary(row.tasks);
+            const dpr = dprByKey.get(planningKey(row));
+            const isSubmitted = row.status === "submitted";
             return (
               <TableRow key={row.id} className="bg-card hover:bg-muted/25">
                 <TableCell>
                   {isSubmitted ? <Checkbox checked={chosen.includes(row.id)} onCheckedChange={() => toggle(row.id)} aria-label="Select plan" /> : null}
                 </TableCell>
                 {showDate ? <TableCell className="tabular-nums text-muted-foreground">{row.date}</TableCell> : null}
-                <TableCell className="whitespace-normal font-medium text-foreground">{row.supervisorName}</TableCell>
-                <TableCell className="whitespace-normal text-muted-foreground">{projectNameById.get(row.projectId) || row.projectName || "—"}</TableCell>
-                <TableCell className="whitespace-normal text-muted-foreground">{row.siteLabel || "—"}</TableCell>
-                <TableCell className="whitespace-normal text-foreground">{customerLabel(row.customerName, row.customerTrBpNo)}</TableCell>
-                <TableCell className="max-w-[260px] truncate text-muted-foreground" title={summary}>
+                <TableCell className="whitespace-normal font-medium text-foreground">{row.projectName || "—"}</TableCell>
+                <TableCell className="whitespace-normal text-muted-foreground">{row.supervisorName || "—"}</TableCell>
+                <TableCell className="max-w-[320px] truncate text-muted-foreground" title={summary}>
                   {summary || "—"}
                 </TableCell>
                 <TableCell>
                   <PlanStatus plan={row} />
                 </TableCell>
                 <TableCell>
-                  <StatusBadge status={done ? "Completed" : matchedDpr ? "In Progress" : "Pending"} />
+                  {dpr ? (
+                    <Link href={planningHref("dpr", row)} className="hover:underline">
+                      <StatusBadge status={dpr.status === "draft" ? "Draft" : "Submitted"} />
+                    </Link>
+                  ) : (
+                    <StatusBadge status="Pending" />
+                  )}
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-1">
@@ -141,10 +128,7 @@ export function PlanningTable({
                         </Button>
                       </>
                     ) : null}
-                    <Link
-                      href={`/planning/plan?supervisorId=${row.supervisorId}&customerId=${row.customerId}&date=${rowDate}`}
-                      className="inline-flex items-center gap-1 px-1 text-xs font-semibold text-primary hover:underline"
-                    >
+                    <Link href={planningHref("plan", row)} className="inline-flex items-center gap-1 px-1 text-xs font-semibold text-primary hover:underline">
                       Open <ArrowSquareOutIcon size={12} />
                     </Link>
                     <Button
@@ -183,11 +167,11 @@ export function PlanningTable({
       ) : null}
 
       <DeleteConfirmDialog
-        itemName={toDelete ? `plan of ${toDelete.customerName || "this customer"} (${toDelete.date})` : "plan"}
+        itemName={toDelete ? `plan of ${toDelete.projectName || "this project"} (${toDelete.date})` : "plan"}
         isOpen={toDelete !== null}
         onOpenChange={(open) => !open && setToDelete(null)}
         isConfirming={deletePlan.isPending}
-        description="It moves to the recycle bin and can be restored for 30 days."
+        description="The plan is removed for good (the deletion is kept in the audit log)."
         onConfirm={() => {
           if (!toDelete) return;
           deletePlan.mutate(toDelete.id, {
