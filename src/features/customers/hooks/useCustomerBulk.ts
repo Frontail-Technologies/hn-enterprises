@@ -33,7 +33,7 @@ export function useBulkRemarkCustomers() {
 export function useBulkDeleteCustomers() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ ids, choices }: { ids: string[]; choices?: { deletePlans?: boolean; deletePayments?: boolean; deleteMaterial?: boolean } }) =>
+    mutationFn: ({ ids, choices }: { ids: string[]; choices?: { deletePayments?: boolean; deleteMaterial?: boolean } }) =>
       customersBulkApi.remove(ids, choices),
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: customersKey });

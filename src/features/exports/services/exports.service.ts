@@ -134,11 +134,6 @@ export const exportsApi = {
     return downloadXlsx(`/exports/inventory/plumber-balance${query ? `?${query}` : ""}`, "Plumber-Balance.xlsx");
   },
 
-  dprPlanningSummary(params: { date: string; projectId?: string; supervisorId?: string }) {
-    const query = buildQuery({ date: params.date, projectId: params.projectId, supervisorId: params.supervisorId });
-    return downloadXlsx(`/exports/dpr-planning?${query}`, "DPR-Planning.xlsx");
-  },
-
   users(params: { role?: string; status?: string; search?: string } = {}) {
     const query = buildQuery({ role: params.role, status: params.status, search: params.search });
     return downloadXlsx(`/exports/users${query ? `?${query}` : ""}`, "Users-Roles.xlsx");

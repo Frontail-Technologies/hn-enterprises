@@ -244,9 +244,8 @@ export const customersApi = {
   },
 
   /** `choices`: related records to delete as well (ticked in the delete dialog). */
-  async delete(id: string, choices?: { deletePlans?: boolean; deletePayments?: boolean; deleteMaterial?: boolean }): Promise<void> {
+  async delete(id: string, choices?: { deletePayments?: boolean; deleteMaterial?: boolean }): Promise<void> {
     const query = new URLSearchParams();
-    if (choices?.deletePlans) query.set("deletePlans", "true");
     if (choices?.deletePayments) query.set("deletePayments", "true");
     if (choices?.deleteMaterial) query.set("deleteMaterial", "true");
     const suffix = query.toString() ? `?${query.toString()}` : "";

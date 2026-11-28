@@ -75,7 +75,7 @@ export function useSetSectionCompletion(id: string, sectionLabel: string) {
 export function useDeleteCustomer() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, choices }: { id: string; choices?: { deletePlans?: boolean; deletePayments?: boolean; deleteMaterial?: boolean } }) =>
+    mutationFn: ({ id, choices }: { id: string; choices?: { deletePayments?: boolean; deleteMaterial?: boolean } }) =>
       customersApi.delete(id, choices),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: customersKey });

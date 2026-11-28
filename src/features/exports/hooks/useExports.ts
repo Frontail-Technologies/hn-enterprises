@@ -79,13 +79,6 @@ export function useDownloadInventoryPlumberBalance() {
   });
 }
 
-export function useDownloadDprPlanningSummary() {
-  return useMutation({
-    mutationFn: exportsApi.dprPlanningSummary,
-    onError: (error: Error) => toast.error(error.message || "Failed to generate DPR/Planning summary"),
-  });
-}
-
 export function useDownloadUserRegister() {
   return useMutation({
     mutationFn: exportsApi.users,
