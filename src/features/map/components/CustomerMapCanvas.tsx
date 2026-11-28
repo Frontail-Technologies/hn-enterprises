@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import L from "leaflet";
 import { MapContainer, Marker, Popup, ScaleControl, TileLayer, useMap } from "react-leaflet";
-import { STAGE_STYLE, type CustomerMapPoint } from "../customer-map.types";
-import { stagePin } from "./map-pins";
+import { MAP_STAGES, type CustomerMapPoint, type PinKind } from "../customer-map.types";
+import { customerPin } from "./map-pins";
 
 export type BaseLayer = "clean" | "street" | "satellite";
 
@@ -99,8 +99,11 @@ export function CustomerMapCanvas({
   selected,
   onSelect,
   resizeKey,
+  stageKey,
 }: {
   points: CustomerMapPoint[];
+  /** Chosen stage: pins turn green (done) / grey (pending). Empty = all orange. */
+  stageKey: string;
   baseLayer: BaseLayer;
   /** Changes whenever the view should re-fit (filters, new data, "Fit all"). */
   fitKey: string;
@@ -122,12 +125,12 @@ export function CustomerMapCanvas({
       <InvalidateOnResize watch={resizeKey} />
       <NameLabelsWhenZoomed />
       {points.map((point) => {
-        const style = STAGE_STYLE[point.stage];
+        const kind: PinKind = !stageKey ? "customer" : point.done.includes(stageKey) ? "done" : "pending";
         return (
           <Marker
             key={point.id}
             position={[point.lat, point.lng]}
-            icon={stagePin(point.stage, point.name || point.bpNo)}
+            icon={customerPin(kind, point.name || point.bpNo)}
             title={point.name || point.bpNo}
             ref={(marker) => {
               if (marker) markers.current.set(point.id, marker);
@@ -135,28 +138,8 @@ export function CustomerMapCanvas({
             }}
             eventHandlers={{ click: () => onSelect(point.id) }}
           >
-            <Popup>
-              <div className="min-w-44 space-y-0.5 text-[13px]">
-                <p className="font-semibold">{point.name || "Unnamed customer"}</p>
-                <p className="text-muted-foreground">BP: {point.bpNo || "-"}</p>
-                {point.projectName ? <p className="text-muted-foreground">{point.projectName}</p> : null}
-                <p style={{ color: style.color }} className="font-medium">
-                  {style.label}
-                </p>
-                <div className="flex gap-3 pt-1">
-                  <Link href={`/customers/${point.id}`} className="font-medium text-primary hover:underline">
-                    Open customer
-                  </Link>
-                  <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${point.lat},${point.lng}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-medium text-primary hover:underline"
-                  >
-                    Directions
-                  </a>
-                </div>
-              </div>
+            <Popup maxWidth={280}>
+              <CustomerPopup point={point} highlight={stageKey} />
             </Popup>
           </Marker>
         );
@@ -177,6 +160,60 @@ function NameLabelsWhenZoomed() {
     };
   }, [map]);
   return null;
+}
+
+/** Name, project and every stage with done / pending, the chosen stage highlighted. */
+function CustomerPopup({ point, highlight }: { point: CustomerMapPoint; highlight: string }) {
+  const doneCount = MAP_STAGES.filter((stage) => point.done.includes(stage.key)).length;
+  return (
+    <div className="w-60 text-[13px]">
+      <p className="font-semibold text-foreground">{point.name || "Unnamed customer"}</p>
+      <p className="text-xs text-muted-foreground">
+        BP: {point.bpNo || "-"}
+        {point.projectName ? ` · ${point.projectName}` : ""}
+      </p>
+      <div className="mt-2 flex items-center justify-between text-xs">
+        <span className="font-medium text-foreground">Work done</span>
+        <span className="tabular-nums text-muted-foreground">
+          {doneCount} / {MAP_STAGES.length}
+        </span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-green-600" style={{ width: `${(doneCount / MAP_STAGES.length) * 100}%` }} />
+      </div>
+      <ul className="mt-2 grid max-h-48 grid-cols-2 gap-x-3 gap-y-0.5 overflow-y-auto">
+        {MAP_STAGES.map((stage) => {
+          const done = point.done.includes(stage.key);
+          return (
+            <li
+              key={stage.key}
+              className={`flex items-center gap-1.5 text-xs ${stage.key === highlight ? "font-semibold" : ""} ${done ? "text-foreground" : "text-muted-foreground"}`}
+            >
+              <span
+                className={`flex size-3.5 shrink-0 items-center justify-center rounded-full text-[9px] leading-none text-white ${done ? "bg-green-600" : "bg-slate-300"}`}
+              >
+                {done ? "✓" : ""}
+              </span>
+              <span className="truncate">{stage.label}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-2 flex gap-3 border-t border-border pt-2">
+        <Link href={`/customers/${point.id}`} className="font-medium text-primary hover:underline">
+          Open customer
+        </Link>
+        <a
+          href={`https://www.google.com/maps/dir/?api=1&destination=${point.lat},${point.lng}`}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-primary hover:underline"
+        >
+          Directions
+        </a>
+      </div>
+    </div>
+  );
 }
 
 /** + / − in the top right (Leaflet's own control, placed out of the panel's way). */

@@ -13,16 +13,15 @@ import {
 import { PageShell } from "@/components/shared/PageShell";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { projectOption } from "@/features/projects/utils/project-option";
 import { apiRequest } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import { STAGE_STYLE, type CustomerMapPoint, type MapStage } from "../customer-map.types";
+import { MAP_STAGES, PIN_STYLE, type CustomerMapPoint, type PinKind } from "../customer-map.types";
 import { BASE_LAYERS, type BaseLayer } from "./CustomerMapCanvas";
-import { stagePinMarkup } from "./map-pins";
+import { pinMarkup } from "./map-pins";
 
 // Leaflet touches `window`: load the map in the browser only.
 const CustomerMapCanvas = dynamic(() => import("./CustomerMapCanvas").then((module) => module.CustomerMapCanvas), {
@@ -30,18 +29,20 @@ const CustomerMapCanvas = dynamic(() => import("./CustomerMapCanvas").then((modu
   loading: () => <Skeleton className="h-full w-full rounded-none" />,
 });
 
-const STAGES: MapStage[] = ["none", "survey", "gi", "commissioning", "conversion"];
+type ShowFilter = "all" | "done" | "pending";
 const LIST_LIMIT = 200;
 
 /**
  * Customers on a map: only those with a saved location (survey GPS). Filter by
- * project, stage and search; zoom, clean / detailed / satellite maps, full screen, and a list
+ * project and search; pick one stage to colour pins done / pending; zoom, clean / detailed / satellite maps, full screen, and a list
  * that jumps to the customer on the map.
  */
 export function CustomerMapPage() {
   const { data: projects = [] } = useProjectsQuery();
   const [projectId, setProjectId] = useState("");
-  const [stages, setStages] = useState<MapStage[]>(STAGES);
+  // One stage at a time; empty = every customer as an orange pin.
+  const [stageKey, setStageKey] = useState("");
+  const [show, setShow] = useState<ShowFilter>("all");
   const [search, setSearch] = useState("");
   const [baseLayer, setBaseLayer] = useState<BaseLayer>("clean");
   const [selectedId, setSelectedId] = useState<string>();
@@ -56,31 +57,28 @@ export function CustomerMapPage() {
   });
 
   const counts = useMemo(() => {
-    const result: Partial<Record<MapStage, number>> = {};
-    points.forEach((point) => {
-      result[point.stage] = (result[point.stage] ?? 0) + 1;
-    });
-    return result;
-  }, [points]);
+    const done = stageKey ? points.filter((point) => point.done.includes(stageKey)).length : 0;
+    return { all: points.length, done, pending: points.length - done };
+  }, [points, stageKey]);
 
   const visible = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return points.filter(
-      (point) =>
-        stages.includes(point.stage) &&
-        (!query || point.name.toLowerCase().includes(query) || point.bpNo.toLowerCase().includes(query)),
-    );
-  }, [points, stages, search]);
+    return points.filter((point) => {
+      if (query && !point.name.toLowerCase().includes(query) && !point.bpNo.toLowerCase().includes(query)) return false;
+      if (!stageKey || show === "all") return true;
+      return point.done.includes(stageKey) === (show === "done");
+    });
+  }, [points, stageKey, show, search]);
+
+  const pinKind = (point: CustomerMapPoint): PinKind =>
+    !stageKey ? "customer" : point.done.includes(stageKey) ? "done" : "pending";
 
   const selected = visible.find((point) => point.id === selectedId);
 
   // The view re-fits when the project, stages or loaded pins change, or on "Fit all"
   // (not on search, so typing doesn't keep moving the map).
-  const fitKey = `${manualFit}|${projectId}|${stages.join(",")}|${points.length}`;
+  const fitKey = `${manualFit}|${projectId}|${stageKey}|${show}|${points.length}`;
   const refit = () => setManualFit((key) => key + 1);
-  const toggleStage = (stage: MapStage) => {
-    setStages((current) => (current.includes(stage) ? current.filter((item) => item !== stage) : [...current, stage]));
-  };
 
   const mapArea = (
     <div
@@ -107,29 +105,49 @@ export function CustomerMapPage() {
               searchPlaceholder="Search projects..."
               className="h-8 w-full text-[13px]"
             />
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Stage</span>
-                <button
-                  type="button"
-                  className="text-xs font-medium text-primary hover:underline"
-                  onClick={() => {
-                    setStages(stages.length === STAGES.length ? [] : STAGES);
-                  }}
-                >
-                  {stages.length === STAGES.length ? "Clear" : "All"}
-                </button>
+            <SearchableSelect
+              value={stageKey || "all"}
+              onValueChange={(value) => {
+                setStageKey(!value || value === "all" ? "" : value);
+                setShow("all");
+              }}
+              options={[{ value: "all", label: "All customers (no stage)" }, ...MAP_STAGES.map((stage) => ({ value: stage.key, label: stage.label }))]}
+              placeholder="Choose a stage"
+              searchPlaceholder="Search stages..."
+              className="h-8 w-full text-[13px]"
+            />
+            {stageKey ? (
+              <div className="grid grid-cols-3 gap-1">
+                {(["all", "done", "pending"] as const).map((option) => {
+                  const kind: PinKind = option === "all" ? "customer" : option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => setShow(option)}
+                      className={cn(
+                        "flex flex-col items-center rounded-lg border px-1 py-1.5 transition-colors",
+                        show === option ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
+                      )}
+                    >
+                      <span className="flex items-center gap-1 text-xs font-medium text-foreground">
+                        {option === "all" ? null : (
+                          <span className="size-2 rounded-full" style={{ backgroundColor: PIN_STYLE[kind].color }} />
+                        )}
+                        {option === "all" ? "Both" : PIN_STYLE[kind].label}
+                      </span>
+                      <span className="text-sm font-semibold tabular-nums text-foreground">{counts[option].toLocaleString("en-IN")}</span>
+                    </button>
+                  );
+                })}
               </div>
-              {STAGES.map((stage) => (
-                <label key={stage} className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-[13px] hover:bg-muted/60">
-                  <Checkbox checked={stages.includes(stage)} onCheckedChange={() => toggleStage(stage)} />
-                  {/* Same 3D pin as on the map. Fixed markup from our own constants. */}
-                  <span className="inline-flex h-6 w-[18px] shrink-0 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: stagePinMarkup(stage) }} />
-                  <span className="flex-1">{STAGE_STYLE[stage].label}</span>
-                  <span className="text-xs tabular-nums text-muted-foreground">{counts[stage] ?? 0}</span>
-                </label>
-              ))}
-            </div>
+            ) : (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                {/* Fixed markup from our own constants. */}
+                <span className="inline-flex h-5 w-[15px] shrink-0 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: pinMarkup("customer") }} />
+                Every customer. Choose a stage to see done / pending.
+              </p>
+            )}
           </div>
 
           <div className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground">
@@ -148,7 +166,7 @@ export function CustomerMapPage() {
                     point.id === selectedId && "bg-primary/8",
                   )}
                 >
-                  <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: STAGE_STYLE[point.stage].color }} />
+                  <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: PIN_STYLE[pinKind(point)].color }} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium text-foreground">{point.name || "Unnamed customer"}</span>
                     <span className="block truncate text-xs text-muted-foreground">{point.bpNo || "-"}</span>
@@ -176,6 +194,7 @@ export function CustomerMapPage() {
             selected={selected}
             onSelect={setSelectedId}
             resizeKey={`${fullScreen}-${panelOpen}`}
+            stageKey={stageKey}
           />
         )}
 
