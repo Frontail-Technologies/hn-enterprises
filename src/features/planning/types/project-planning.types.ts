@@ -1,7 +1,9 @@
 /** Project-wise planning: one plan and one DPR per supervisor, project and day. */
 export type ProjectPlanStatus = "submitted" | "approved" | "sent_back";
 
-export type ProjectPlanTask = { id: string; qty?: string };
+/** Plumber / labour on a task (same shape as DPR manpower). */
+export type ProjectTaskWorker = { plumberId?: string; name: string; category?: "plumber" | "labour" };
+export type ProjectPlanTask = { id: string; qty?: string; workers?: ProjectTaskWorker[] };
 
 export type ProjectPlan = {
   id: string;
@@ -19,7 +21,7 @@ export type ProjectPlan = {
   updatedAt: string;
 };
 
-export type ProjectDprTask = { id: string; plannedQty?: string; doneQty?: string; delayReason?: string };
+export type ProjectDprTask = { id: string; plannedQty?: string; doneQty?: string; delayReason?: string; workers?: ProjectTaskWorker[] };
 export type ProjectDprManpower = { plumberId?: string; name: string; category?: "plumber" | "labour" };
 export type ProjectEvidenceFile = { id: string; fileName: string; fileUrl: string; mimeType?: string; capturedAt?: string };
 

@@ -49,7 +49,12 @@ export function PlanningPlanPage() {
 
   function save() {
     if (!plan || !draft) return;
-    const tasks = PROJECT_TASKS.map((task) => ({ id: task.id, qty: (draft.qty[task.id] ?? "").trim() })).filter((task) => task.qty);
+    // Keep each task's plumbers / labour (picked in the app); admins edit quantities here.
+    const tasks = PROJECT_TASKS.map((task) => ({
+      id: task.id,
+      qty: (draft.qty[task.id] ?? "").trim(),
+      workers: plan.tasks.find((item) => item.id === task.id)?.workers,
+    })).filter((task) => task.qty || task.workers?.length);
     updatePlan.mutate({ id: plan.id, input: { tasks, remarks: draft.remarks } }, { onSuccess: () => setDraft(null) });
   }
 
@@ -130,6 +135,7 @@ export function PlanningPlanPage() {
                   <TableRow className="bg-table-header/80 text-xs font-semibold text-muted-foreground">
                     <TableHead>Task</TableHead>
                     <TableHead className="w-40 text-center">Planned qty</TableHead>
+                    <TableHead>Plumber / Labour</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -153,6 +159,9 @@ export function PlanningPlanPage() {
                         ) : (
                           qtyOf(task.id) || "-"
                         )}
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        <WorkerNames workers={plan?.tasks.find((item) => item.id === task.id)?.workers} />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -208,5 +217,20 @@ export function PlanningPlanPage() {
         }}
       />
     </PageShell>
+  );
+}
+
+/** Names of the people on a task, labour marked. */
+export function WorkerNames({ workers }: { workers?: { name: string; category?: string }[] }) {
+  if (!workers?.length) return <span className="text-muted-foreground">-</span>;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {workers.map((worker, index) => (
+        <span key={`${worker.name}-${index}`} className="rounded-md bg-muted px-1.5 py-0.5 text-xs text-foreground">
+          {worker.name}
+          {worker.category === "labour" ? <span className="text-muted-foreground"> (Labour)</span> : null}
+        </span>
+      ))}
+    </span>
   );
 }

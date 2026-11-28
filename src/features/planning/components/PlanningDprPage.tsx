@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkerNames } from "./PlanningPlanPage";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -62,7 +63,7 @@ export function PlanningDprPage() {
 
   function save() {
     if (!dpr || !draft) return;
-    const tasks = PROJECT_TASKS.map((task) => draft.tasks[task.id]).filter((task) => task && (task.plannedQty || task.doneQty || task.delayReason));
+    const tasks = PROJECT_TASKS.map((task) => draft.tasks[task.id]).filter((task) => task && (task.plannedQty || task.doneQty || task.delayReason || task.workers?.length));
     updateDpr.mutate(
       { id: dpr.id, input: { tasks, manpower: draft.manpower.filter((person) => person.name.trim()), remarks: draft.remarks } },
       { onSuccess: () => setDraft(null) },
@@ -150,6 +151,7 @@ export function PlanningDprPage() {
                     <TableHead className="w-32 text-center">Planned</TableHead>
                     <TableHead className="w-32 text-center">Done</TableHead>
                     <TableHead className="w-72">Delay reason</TableHead>
+                    <TableHead>Plumber / Labour</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -163,6 +165,9 @@ export function PlanningDprPage() {
                       <TableCell className="text-center tabular-nums">{cellInput(task.id, "doneQty", `${task.label} done`)}</TableCell>
                       <TableCell className="whitespace-normal text-muted-foreground">
                         {cellInput(task.id, "delayReason", `${task.label} delay reason`, true)}
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        <WorkerNames workers={taskOf(task.id).workers} />
                       </TableCell>
                     </TableRow>
                   ))}
