@@ -222,7 +222,7 @@ export function MaterialDrawer({
 
   const addressField = (
     <FormField label="Address">
-      <Input {...register("address")} placeholder="Site / delivery address" />
+      <Input {...register("address")} placeholder="Delivery address" />
     </FormField>
   );
 

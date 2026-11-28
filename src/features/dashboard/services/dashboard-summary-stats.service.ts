@@ -1,6 +1,5 @@
 export type AdminSummaryStatKey =
   | "total-projects"
-  | "active-sites"
   | "overdue-bills"
   | "stock-alerts"
   | "pending-approvals"
@@ -20,11 +19,6 @@ export const adminSummaryStatDefinitions: AdminSummaryStatDefinition[] = [
     key: "total-projects",
     title: "Total Projects",
     helperText: "Projects in selected scope",
-  },
-  {
-    key: "active-sites",
-    title: "Active Sites",
-    helperText: "Field locations in progress",
   },
   {
     key: "overdue-bills",

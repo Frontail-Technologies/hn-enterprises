@@ -34,7 +34,6 @@ export type DashboardStatRow = {
   mobileNo: string;
   address: string;
   projectName: string;
-  siteArea: string;
   status: string;
   [key: string]: string;
 };
@@ -202,7 +201,6 @@ function buildRow(customer: Customer, key: DashboardStatKey): DashboardStatRow {
     mobileNo: connection.mobileNo,
     address: connection.fullAddress || "-",
     projectName: customer.projectName,
-    siteArea: customer.siteArea,
     status: customer.status,
     city: customer.city,
     connectionType: connection.connectionType,

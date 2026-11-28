@@ -105,7 +105,7 @@ export function PlumbersPage() {
   return (
     <PageShell
       title="Plumbers & Labour"
-      description="Plumbers and labour (individuals or teams) working on sites. Only plumbers are set on customers."
+      description="Plumbers and labour (individuals or teams) working on projects. Only plumbers are set on customers."
       actions={
         <Button type="button" size="compact" onClick={() => setDrawerState({ open: true })}>
           <PlusIcon size={13} />

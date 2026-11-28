@@ -129,7 +129,8 @@ export function resolveReportTemplateDataFromCustomer(
     contractor: project?.contractor ?? "",
     projectName: project?.name || customer.projectName,
     chargeArea: customer.city,
-    location: customer.siteArea,
+    // Sites are gone: the location on the forms is the customer's city.
+    location: customer.city,
     reportNo: selectReportNo(templateId, connection.reportNoGi, connection.reportNoGc, connection.reportNoConversion),
     date: formatPaperDate(customer.createdDate),
     customerName: connection.customerName,

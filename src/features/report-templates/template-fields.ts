@@ -128,7 +128,7 @@ export const TEMPLATE_FIELDS: Record<ReportTemplateId, { key: TemplateFieldKey; 
     },
     {
       "key": "customerAddress",
-      "defaultLabel": "Site / Address"
+      "defaultLabel": "Address"
     }
   ],
   "pre-commissioning-report": [

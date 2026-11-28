@@ -181,7 +181,7 @@ export function RecycleBinPage() {
     <PageShell
       title="Recycle Bin"
       actions={emptyButton}
-      description="Deleted customers, projects, materials, plumbers, staff, bills, expenses and sites stay here for 30 days with everything deleted along with them. Restore puts it all back as it was."
+      description="Deleted customers, projects, materials, plumbers, staff, bills and expenses stay here for 30 days with everything deleted along with them. Restore puts it all back as it was."
       fillHeight
     >
       <ListTable

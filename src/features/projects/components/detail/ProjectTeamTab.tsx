@@ -18,7 +18,7 @@ import type { ProjectTeamStaffMember } from "../../types/project.types";
 import { formatDate, formatDateTime, toTitleCase } from "./project-detail.utils";
 
 type Kind = ProjectMember["kind"];
-type MemberRow = ProjectMember & { sites: string; customers: number; lastActivityAt: string | null };
+type MemberRow = ProjectMember & { customers: number; lastActivityAt: string | null };
 
 const KIND_LABEL: Record<Kind, { one: string; many: string }> = {
   supervisor: { one: "Supervisor / Manager", many: "Supervisors & Managers" },
@@ -46,7 +46,7 @@ function memberColumns(kind: Kind): ListColumn<MemberRow>[] {
       : []),
     { id: "mobile", header: "Mobile", value: (row) => row.mobile ?? "-", width: 140 },
     ...(kind === "supervisor"
-      ? [{ id: "sites", header: "Sites / areas", value: (row: MemberRow) => row.sites || "-", sortable: true, width: 220 }]
+      ? []
       : [{ id: "customers", header: "Customers", value: (row: MemberRow) => row.customers, align: "end" as const, sortable: true, width: 110 }]),
     { id: "lastActivityAt", header: "Last activity", value: (row) => (row.lastActivityAt ? formatDateTime(row.lastActivityAt) : "-"), sortable: true, width: 170 },
     { id: "addedAt", header: "Added on", value: (row) => formatDate(row.addedAt), sortable: true, width: 130 },
@@ -82,16 +82,16 @@ export function ProjectTeamTab({ projectId }: { projectId: string }) {
   const history = useClientRows(former, historyList, { columns: historyColumns });
   const staff = useClientRows(team?.staff ?? [], staffList, { columns: staffColumns });
 
-  // Extra facts (sites, customers, last activity) from the team summary.
+  // Extra facts (customers, last activity) from the team summary.
   const facts = useMemo(() => {
-    const map = new Map<string, { sites: string; customers: number; lastActivityAt: string | null }>();
+    const map = new Map<string, { customers: number; lastActivityAt: string | null }>();
     for (const person of [...(team?.supervisors ?? []), ...(team?.plumbers ?? [])]) {
-      map.set(person.id, { sites: person.sites.map((site) => site.name).join(", "), customers: person.customerCount, lastActivityAt: person.lastActivityAt });
+      map.set(person.id, { customers: person.customerCount, lastActivityAt: person.lastActivityAt });
     }
     return map;
   }, [team]);
   const rowsOf = (kind: Kind): MemberRow[] =>
-    current.filter((member) => member.kind === kind).map((member) => ({ ...member, ...(facts.get(member.personId) ?? { sites: "", customers: 0, lastActivityAt: null }) }));
+    current.filter((member) => member.kind === kind).map((member) => ({ ...member, ...(facts.get(member.personId) ?? { customers: 0, lastActivityAt: null }) }));
 
   const unlinked = (team?.plumbers ?? []).filter((person) => person.linked === false).map((person) => person.name);
   const unlinkedSupervisors = (team?.supervisors ?? []).filter((person) => person.linked === false).map((person) => person.name);

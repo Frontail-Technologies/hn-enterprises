@@ -8,7 +8,6 @@ type BulkFieldOptions = ReturnType<typeof useBulkFieldOptions>;
 export const BULK_FIELD_LABELS: Record<CustomerBulkFieldKey, string> = {
   plumberId: "Plumber",
   projectId: "Project",
-  siteId: "Site / Area",
   scheme: "Scheme",
   connectionType: "Connection Type",
   houseType: "House Type",
@@ -40,8 +39,6 @@ export function bulkFieldToChange(
   switch (field) {
     case "plumberId":
       return { plumberId: rawValue === BULK_CLEAR_VALUE ? null : rawValue };
-    case "siteId":
-      return { siteId: rawValue === BULK_CLEAR_VALUE ? null : rawValue };
     case "projectId":
       return { projectId: rawValue };
     case "scheme":
@@ -67,7 +64,6 @@ export function bulkFieldDisplayValue(
   field: CustomerBulkFieldKey,
   rawValue: string,
   fieldOptions: BulkFieldOptions,
-  siteName?: string,
 ): string {
   if (!isBulkFieldValueSet(rawValue)) return "";
   if (rawValue === BULK_CLEAR_VALUE) return "Cleared";
@@ -78,8 +74,6 @@ export function bulkFieldDisplayValue(
       return fieldOptions.plumbers.find((plumber) => plumber.id === rawValue)?.name ?? rawValue;
     case "projectId":
       return fieldOptions.projects.find((project) => project.id === rawValue)?.name ?? rawValue;
-    case "siteId":
-      return siteName ?? rawValue;
     default:
       return rawValue;
   }

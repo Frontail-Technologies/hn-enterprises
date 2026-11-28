@@ -1,4 +1,4 @@
-import type { Project, ProjectSite } from "@/features/projects/types/project.types";
+import type { Project } from "@/features/projects/types/project.types";
 import type { DashboardMetricPeriod } from "@/features/dashboard/data/dashboard.data";
 
 export type DashboardScope = {
@@ -34,11 +34,4 @@ export function withinRange(value: string | undefined, range: { from: Date; to: 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return false;
   return date >= range.from && date <= range.to;
-}
-
-export function getActiveSites(projectSites: ProjectSite[], { city }: Pick<DashboardScope, "city">) {
-  return projectSites.filter((site) => {
-    const cityMatch = city === "all" || site.city === city;
-    return cityMatch && site.status !== "Not Started";
-  });
 }

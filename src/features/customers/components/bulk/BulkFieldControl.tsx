@@ -3,7 +3,6 @@
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
-import { useProjectSitesQuery } from "@/features/projects/hooks/useProjects";
 import {
   connectionTypeOptions,
   customerStatusOptions,
@@ -36,12 +35,10 @@ interface BulkFieldControlProps {
   value: string;
   onChange: (value: string) => void;
   fieldOptions: BulkFieldOptions;
-  relatedProjectId?: string;
 }
 
-export function BulkFieldControl({ field, value, onChange, fieldOptions, relatedProjectId }: BulkFieldControlProps) {
+export function BulkFieldControl({ field, value, onChange, fieldOptions }: BulkFieldControlProps) {
   const { projects, plumbers, schemes, houseTypes } = fieldOptions;
-  const { data: sites = [] } = useProjectSitesQuery(field === "siteId" ? relatedProjectId ?? "" : "");
 
   switch (field) {
     case "plumberId":
@@ -64,20 +61,6 @@ export function BulkFieldControl({ field, value, onChange, fieldOptions, related
           onValueChange={onChange}
           placeholder="Select project"
           options={projects.map(projectOption)}
-        />
-      );
-
-    case "siteId":
-      return (
-        <SearchableSelect
-          value={value || undefined}
-          onValueChange={onChange}
-          placeholder={relatedProjectId ? "Select site" : "Select a project first"}
-          options={[
-            { value: BULK_CLEAR_VALUE, label: "— Clear site —" },
-            ...sites.map((site) => ({ value: site.id, label: site.name })),
-          ]}
-          disabled={!relatedProjectId}
         />
       );
 

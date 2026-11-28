@@ -14,14 +14,12 @@ import { SummaryStatShell } from "../SummaryStatShell";
 type FieldUpdateRow = WorkProgressUpdate & {
   customerName: string;
   projectName: string;
-  siteName: string;
   supervisorName: string;
 };
 
 const columns: ListColumn<FieldUpdateRow>[] = [
   { id: "customerName", header: "Customer", width: 190, isTitle: true, hideable: false, sortable: true, columnFilter: true, value: (row) => row.customerName },
   { id: "projectName", header: "Project", width: 190, sortable: true, columnFilter: true, value: (row) => row.projectName },
-  { id: "siteName", header: "Site", width: 170, sortable: true, columnFilter: true, value: (row) => row.siteName },
   { id: "stage", header: "Stage", width: 140, sortable: true, columnFilter: true, value: (row) => row.stage },
   { id: "status", header: "Status", width: 130, sortable: true, columnFilter: true, value: (row) => row.status, cell: (row) => <StatusBadge status={row.status} /> },
   { id: "supervisorName", header: "Supervisor", width: 160, sortable: true, columnFilter: true, value: (row) => row.supervisorName },
@@ -41,7 +39,6 @@ export function FieldUpdatesSummaryDetail({ period }: { period: DashboardMetricP
         ...update,
         customerName: update.customer?.name ?? "-",
         projectName: update.project?.name ?? "-",
-        siteName: update.site?.name ?? "-",
         supervisorName: update.supervisor?.name ?? "-",
       }));
   }, [workProgress, period]);

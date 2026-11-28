@@ -12,8 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FormField } from "@/components/shared/FormField";
-import { useProjectSitesQuery } from "@/features/projects/hooks/useProjects";
 import { useBulkFieldOptions } from "../../hooks/useBulkFieldOptions";
 import {
   BULK_FIELD_LABELS,
@@ -26,7 +24,6 @@ import { BulkFieldControl } from "./BulkFieldControl";
 const EDITABLE_FIELDS: CustomerBulkFieldKey[] = [
   "plumberId",
   "projectId",
-  "siteId",
   "scheme",
   "connectionType",
   "houseType",
@@ -73,14 +70,11 @@ export function BulkEditDialog({ open, onOpenChange, selectedCount, isSubmitting
     }
   }
 
-  const { data: sites = [] } = useProjectSitesQuery(checked.projectId ? values.projectId : "");
-
   function toggle(field: CustomerBulkFieldKey) {
     setChecked((current) => ({ ...current, [field]: !current[field] }));
     setValues((current) => ({
       ...current,
       [field]: "",
-      ...(field === "projectId" ? { siteId: "" } : {}),
     }));
   }
 
@@ -88,23 +82,21 @@ export function BulkEditDialog({ open, onOpenChange, selectedCount, isSubmitting
     setValues((current) => ({
       ...current,
       [field]: value,
-      ...(field === "projectId" ? { siteId: "" } : {}),
     }));
   }
 
   const changeEntries: { field: CustomerBulkFieldKey; label: string; display: string }[] = [];
   const changes: CustomerBulkChanges = {};
   for (const field of EDITABLE_FIELDS) {
-    const isEnabled = field === "siteId" ? checked.projectId : checked[field];
+    const isEnabled = checked[field];
     if (!isEnabled) continue;
     const fragment = bulkFieldToChange(field, values[field]);
     if (!fragment) continue;
     Object.assign(changes, fragment);
-    const siteName = field === "siteId" ? sites.find((site) => site.id === values.siteId)?.name : undefined;
     changeEntries.push({
       field,
       label: BULK_FIELD_LABELS[field],
-      display: bulkFieldDisplayValue(field, values[field], fieldOptions, siteName),
+      display: bulkFieldDisplayValue(field, values[field], fieldOptions),
     });
   }
 
@@ -135,26 +127,13 @@ export function BulkEditDialog({ open, onOpenChange, selectedCount, isSubmitting
                 fieldOptions={fieldOptions}
               />
             </BulkFieldRow>
-            <BulkFieldRow label="Project / Site" checked={checked.projectId} onToggle={() => toggle("projectId")}>
-              <div className="space-y-3">
-                <FormField label="Project">
-                  <BulkFieldControl
-                    field="projectId"
-                    value={values.projectId}
-                    onChange={(value) => setValue("projectId", value)}
-                    fieldOptions={fieldOptions}
-                  />
-                </FormField>
-                <FormField label="Site / Area">
-                  <BulkFieldControl
-                    field="siteId"
-                    value={values.siteId}
-                    onChange={(value) => setValue("siteId", value)}
-                    fieldOptions={fieldOptions}
-                    relatedProjectId={values.projectId}
-                  />
-                </FormField>
-              </div>
+            <BulkFieldRow label="Project" checked={checked.projectId} onToggle={() => toggle("projectId")}>
+              <BulkFieldControl
+                field="projectId"
+                value={values.projectId}
+                onChange={(value) => setValue("projectId", value)}
+                fieldOptions={fieldOptions}
+              />
             </BulkFieldRow>
           </BulkEditSection>
 

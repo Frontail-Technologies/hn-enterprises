@@ -98,7 +98,6 @@ export const baseCustomerMasterSheetColumns: CustomerMasterSheetColumn[] = [
     getFilterGroups: CUSTOM_FILTER_GROUPS.fullAddress,
   },
   { key: "projectName", label: "Project", group: "Project", width: 190 },
-  { key: "siteArea", label: "Site / Area", group: "Project", width: 170 },
   { key: "scheme", label: "Scheme", group: "Customer", width: 130 },
   {
     key: "paymentStatus",

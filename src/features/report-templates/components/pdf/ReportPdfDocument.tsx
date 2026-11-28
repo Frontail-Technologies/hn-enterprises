@@ -615,7 +615,7 @@ function GcReport({ data }: { data: ReportTemplateData }) {
             { label: fieldLabel(data, "phoneNo", "Phone"), value: data.phoneNo },
           ]}
         />
-        <PdfKeyValueRow items={[{ label: fieldLabel(data, "customerAddress", "Site / Address"), value: data.customerAddress, wide: true }]} />
+        <PdfKeyValueRow items={[{ label: fieldLabel(data, "customerAddress", "Address"), value: data.customerAddress, wide: true }]} />
         <PdfSectionTitle>GC Checklist</PdfSectionTitle>
         <PdfTable
           headers={["S.No.", "Checklist Item", "Type", "Status", "Remarks"]}

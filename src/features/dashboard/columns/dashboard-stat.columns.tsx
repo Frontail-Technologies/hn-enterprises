@@ -76,7 +76,6 @@ function getStatColumns(statKey: DashboardStatKey): StatColumn[] {
         </Link>
       ),
     },
-    { key: "siteArea", label: "Site", width: 160, getValue: (row) => row.siteArea },
     { key: "address", label: "Address", width: 220, getValue: (row) => row.address },
     { key: "mobileNo", label: "Phone", width: 130, getValue: (row) => row.mobileNo },
   ];

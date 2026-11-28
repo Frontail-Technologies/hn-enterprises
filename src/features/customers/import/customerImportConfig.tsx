@@ -48,7 +48,6 @@ function toDraft(row: NormalizedImportRow): ImportRowDraft<CustomerImportRowData
 
 const PREVIEW_COLUMNS: ImportPreviewColumn<CustomerImportRowData>[] = [
   { key: "projectName", label: "Project", width: 170, getValue: (row) => row.data.projectName },
-  { key: "siteName", label: "Site / Area", width: 160, getValue: (row) => row.data.siteName },
   { key: "customerName", label: "Customer Name", width: 180, getValue: (row) => row.data.customerName },
   { key: "trBpNumber", label: "TR/BP No.", width: 140, getValue: (row) => row.data.trBpNumber },
   { key: "mobileNumber", label: "Mobile No.", width: 130, getValue: (row) => row.data.mobileNumber },
@@ -93,8 +92,6 @@ function CustomerImportRowEditor({ data, onChange, errors }: RowEditorProps<Cust
         <TextField label="Project" field="projectName" data={data} onChange={onChange} />
         <TextField label="Project Code" field="projectCode" data={data} onChange={onChange} />
         <TextField label="City" field="city" data={data} onChange={onChange} />
-        <TextField label="Site / Area" field="siteName" data={data} onChange={onChange} />
-        <TextField label="Site Code" field="siteCode" data={data} onChange={onChange} />
         <TextField label="Customer Name" field="customerName" data={data} onChange={onChange} />
         <TextField label="TR/BP Number" field="trBpNumber" data={data} onChange={onChange} required />
         <TextField label="Mobile Number" field="mobileNumber" data={data} onChange={onChange} />
@@ -126,7 +123,7 @@ export function useCustomerImportConfig(
       module: "customers",
       title: project ? `Import customers into ${project.name}` : "Import Customers",
       description: project
-        ? "Every customer in the sheet is added to this project (sites are matched by the sheet's site / area name). Rejected rows can be fixed right here."
+        ? "Every customer in the sheet is added to this project. Rejected rows can be fixed right here."
         : "Upload a customer master sheet. Customers go to the project in each row's Project Code (or Project Name) column. Rejected rows can be fixed and revalidated right here - no need to re-upload the file.",
       entityLabelPlural: "Customers",
       onDownloadTemplate: () => {

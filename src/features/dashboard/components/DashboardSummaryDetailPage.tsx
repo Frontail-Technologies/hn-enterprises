@@ -1,6 +1,5 @@
 import type { DashboardMetricPeriod } from "@/features/dashboard/data/dashboard.data";
 import type { AdminSummaryStatKey } from "@/features/dashboard/services/dashboard-summary-stats.service";
-import { ActiveSitesSummaryDetail } from "./summary/ActiveSitesSummaryDetail";
 import { BillingPendingSummaryDetail } from "./summary/BillingPendingSummaryDetail";
 import { DprPendingSummaryDetail } from "./summary/DprPendingSummaryDetail";
 import { FieldUpdatesSummaryDetail } from "./summary/FieldUpdatesSummaryDetail";
@@ -23,9 +22,6 @@ export function DashboardSummaryDetailPage({
 }) {
   if (statKey === "total-projects") {
     return <TotalProjectsSummaryDetail projectId={projectId} city={city} />;
-  }
-  if (statKey === "active-sites") {
-    return <ActiveSitesSummaryDetail city={city} />;
   }
   if (statKey === "overdue-bills") {
     return <OverdueBillsSummaryDetail projectId={projectId} />;

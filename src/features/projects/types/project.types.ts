@@ -26,23 +26,6 @@ export type Project = {
   assignedManager: string;
 };
 
-export type ProjectSite = {
-  id: string;
-  name: string;
-  code: string;
-  city: string;
-  fullAddress: string;
-  latitude: number;
-  longitude: number;
-  supervisorId: string;
-  supervisor: string;
-  plannedConnections: number;
-  startDate: string;
-  endDate: string;
-  status: StatusValue;
-  remarks: string;
-};
-
 export type ProjectDocument = {
   id: string;
   type: string;

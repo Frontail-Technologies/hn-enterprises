@@ -39,7 +39,6 @@ export function ProjectWorkTab({ project, summary }: { project: Project; summary
   const total = summary.customers.total;
   const work = summary.work;
   const stages = summary.customers.stages ?? {};
-  const sites = work?.bySite ?? [];
 
   const cards = (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -68,7 +67,7 @@ export function ProjectWorkTab({ project, summary }: { project: Project; summary
           <EmptyState
             illustration="customers"
             title="No customers in this project yet"
-            description="Field work, metres laid and site progress appear here once customers are added."
+            description="Field work and metres laid appear here once customers are added."
             action={{ label: "Import customers", onClick: () => router.push(`/customers/import?projectId=${encodeURIComponent(project.id)}`) }}
           />
         </div>
@@ -145,40 +144,6 @@ export function ProjectWorkTab({ project, summary }: { project: Project; summary
         </div>
       ) : null}
 
-      {sites.length ? (
-        <SectionCard title="Progress by site">
-          <div className="-mx-5 -mb-5 overflow-x-auto border-t border-border">
-            <table className="w-full min-w-[720px] text-[13px]">
-              <thead className="bg-surface-muted text-left text-xs font-semibold text-muted-foreground">
-                <tr>
-                  <th className="px-5 py-2">Site / area</th>
-                  <th className="px-3 py-2 text-right">Customers</th>
-                  <th className="px-3 py-2 text-right">Survey</th>
-                  <th className="px-3 py-2 text-right">GI</th>
-                  <th className="px-3 py-2 text-right">GC</th>
-                  <th className="px-3 py-2 text-right">Conversion</th>
-                  <th className="px-3 py-2 text-right">LMC</th>
-                  <th className="px-5 py-2 text-right">GI pipe</th>
-                </tr>
-              </thead>
-              <tbody className="tabular-nums">
-                {sites.map((site) => (
-                  <tr key={site.id} className="border-t border-border">
-                    <td className="px-5 py-2 font-medium">{site.name || "Unnamed site"}</td>
-                    <td className="px-3 py-2 text-right">{formatCompactCount(site.customers)}</td>
-                    <td className="px-3 py-2 text-right">{site.surveyDone}</td>
-                    <td className="px-3 py-2 text-right">{site.giDone}</td>
-                    <td className="px-3 py-2 text-right">{site.gcDone}</td>
-                    <td className="px-3 py-2 text-right">{site.conversionDone}</td>
-                    <td className="px-3 py-2 text-right">{metres(site.lmcMetres)}</td>
-                    <td className="px-5 py-2 text-right">{metres(site.giMetres)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </SectionCard>
-      ) : null}
     </div>
   );
 }

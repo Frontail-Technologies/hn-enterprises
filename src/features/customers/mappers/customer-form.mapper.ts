@@ -7,8 +7,9 @@ import type { CustomerDocument, CustomerFormValues, LmcPipeSizeRecord } from "..
 
 export function mapFormValuesToBody(values: CustomerFormValues) {
   return {
+    // No site: sites are not picked any more (the server keeps an existing one,
+    // and drops it when the customer moves to another project).
     projectId: values.projectId,
-    siteId: values.siteId || undefined,
     trBpNumber: values.customerConnection.trBpNo,
     mobileNumber: values.customerConnection.mobileNo || undefined,
     customerName: values.customerConnection.customerName,

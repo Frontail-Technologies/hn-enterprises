@@ -15,7 +15,6 @@ import type { ActivityType } from "@/features/dashboard/services/activity.servic
 
 export const METRIC_ICON_BY_ID: Record<string, ElementType> = {
   "total-projects": FolderOpenIcon,
-  "active-sites": GaugeIcon,
   "overdue-bills": InvoiceIcon,
   "stock-alerts": WarningIcon,
   "pending-approvals": ClipboardTextIcon,
@@ -42,7 +41,6 @@ export type MetricTone = "primary" | "info" | "success" | "warning" | "danger";
 
 export const METRIC_TONE_BY_ID: Record<string, MetricTone> = {
   "total-projects": "info",
-  "active-sites": "info",
   "overdue-bills": "danger",
   "stock-alerts": "warning",
   "pending-approvals": "warning",
@@ -67,7 +65,6 @@ export const DEFAULT_METRIC_TONE: MetricTone = "info";
 
 export const PRIMARY_METRIC_IDS = new Set([
   "total-projects",
-  "active-sites",
   "overdue-bills",
   "stock-alerts",
   "pending-approvals",

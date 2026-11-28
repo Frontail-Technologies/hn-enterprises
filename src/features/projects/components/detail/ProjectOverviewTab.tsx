@@ -11,7 +11,6 @@ import {
   UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
-import { ListTable, useClientRows, useListState, type ListColumn } from "@/components/shared/list";
 import { DetailRows, ProgressList } from "@/components/shared/record";
 import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
 import { ScrollableTabsList } from "@/components/shared/ScrollableTabsList";
@@ -25,16 +24,14 @@ import { PaymentsExpensesPage } from "@/features/commercial/components/PaymentsE
 import { BillDialog } from "@/features/commercial/components/billing/BillDialog";
 import { useProjectSummaryQuery } from "@/features/projects/hooks/useProjects";
 import { formatCompactCount } from "@/lib/format";
-import type { Project, ProjectSummary } from "../../types/project.types";
+import type { Project } from "../../types/project.types";
 import { ProjectDocumentsTab } from "./ProjectDocumentsTab";
 import { ProjectMaterialTab } from "./ProjectMaterialTab";
 import { ProjectPlanningTab } from "./ProjectPlanningTab";
 import { ProjectActivityTab } from "./ProjectActivityTab";
 import { ProjectTeamTab } from "./ProjectTeamTab";
 import { ProjectWorkTab } from "./ProjectWorkTab";
-import { formatDate, toTitleCase } from "./project-detail.utils";
-
-type ProjectSite = ProjectSummary["sites"]["list"][number];
+import { formatDate } from "./project-detail.utils";
 
 const TABS = [
   { value: "overview", label: "Overview" },
@@ -46,25 +43,10 @@ const TABS = [
   { value: "expenses", label: "Expenses" },
   { value: "team", label: "Team" },
   { value: "activity", label: "Activity" },
-  { value: "sites", label: "Sites" },
   { value: "documents", label: "Documents" },
 ] as const;
 type TabValue = (typeof TABS)[number]["value"];
 
-const siteColumns: ListColumn<ProjectSite>[] = [
-  { id: "name", header: "Site / area", value: (site) => site.name, isTitle: true, hideable: false, sortable: true, width: 220, grow: true },
-  {
-    id: "status",
-    header: "Status",
-    value: (site) => toTitleCase(site.status),
-    sortable: true,
-    width: 140,
-    cell: (site) => <StatusBadge status={toTitleCase(site.status) as StatusValue} />,
-  },
-  { id: "supervisorName", header: "Supervisor", value: (site) => site.supervisorName || "-", sortable: true, width: 170 },
-  { id: "plannedConnections", header: "Planned connections", value: (site) => site.plannedConnections ?? "-", align: "end", sortable: true, width: 170 },
-  { id: "customerCount", header: "Customers", value: (site) => site.customerCount, align: "end", sortable: true, width: 120 },
-];
 
 const metres = (value: number) => `${value.toLocaleString("en-IN", { maximumFractionDigits: 1 })} m`;
 
@@ -97,7 +79,7 @@ function NeedsBackendUpdate() {
 /**
  * Project workspace, one tab per area so nothing is repeated:
  * Overview (headline numbers and progress), Customers (the full list),
- * Work (LMC / GI laid, DPR, stock), Billing (amounts), Sites, Documents.
+ * Work (LMC / GI laid, DPR, stock), Billing (amounts), Documents.
  * The open tab is kept in the address (`?tab=`) so refresh and shared links keep it.
  */
 export function ProjectTabs({ project }: { project: Project }) {
@@ -110,8 +92,6 @@ export function ProjectTabs({ project }: { project: Project }) {
   const tab: TabValue = TABS.some((entry) => entry.value === requestedTab) ? (requestedTab as TabValue) : "overview";
 
   const { data: summary, isLoading } = useProjectSummaryQuery(project.id);
-  const siteList = useListState({ pageSize: 25, storageKey: "project-sites" });
-  const sites = useClientRows(summary?.sites.list ?? [], siteList, { columns: siteColumns });
 
   const scoped = (path: string) => `${path}?projectId=${encodeURIComponent(project.id)}`;
   // Same drill-down pages as the dashboard stats (customers with their status
@@ -139,7 +119,6 @@ export function ProjectTabs({ project }: { project: Project }) {
             {entry.value === "planning" && summary?.dpr.plans?.awaitingApproval ? (
               <span className="ms-1 rounded-full bg-warning-soft px-1.5 text-[11px] font-semibold text-warning-foreground tabular-nums">{summary.dpr.plans.awaitingApproval}</span>
             ) : null}
-            {entry.value === "sites" && summary ? <span className="ms-1 text-muted-foreground tabular-nums">{formatCompactCount(summary.sites.total)}</span> : null}
           </TabsTrigger>
         ))}
       </ScrollableTabsList>
@@ -288,17 +267,6 @@ export function ProjectTabs({ project }: { project: Project }) {
         {tab === "activity" ? <ProjectActivityTab projectId={project.id} /> : null}
       </TabsContent>
 
-      <TabsContent value="sites">
-        <ListTable
-          itemLabel="site"
-          rows={sites.pageRows}
-          total={sites.total}
-          columns={siteColumns}
-          state={siteList}
-          searchPlaceholder="Search sites or supervisors..."
-          empty={{ illustration: "projects", title: "No sites added to this project yet." }}
-        />
-      </TabsContent>
 
       <TabsContent value="documents">
         <ProjectDocumentsTab projectId={project.id} />

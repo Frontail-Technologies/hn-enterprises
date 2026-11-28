@@ -80,7 +80,7 @@ export function PendingApprovalsSummaryDetail({ projectId, city }: { projectId: 
         id: `survey-${customer.id}`,
         type: "Survey",
         reference: trBp ? `${name} (${trBp})` : name,
-        detail: customer.siteArea,
+        detail: customer.projectName,
         amount: "-",
         amountValue: null,
         status: customer.survey?.approvalStatus ?? "-",

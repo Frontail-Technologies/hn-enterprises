@@ -21,7 +21,6 @@ export type CustomerBulkResult = { count: number };
 export type CustomerBulkFieldKey =
   | "plumberId"
   | "projectId"
-  | "siteId"
   | "scheme"
   | "connectionType"
   | "houseType"
@@ -35,4 +34,4 @@ export type CustomerBulkFieldKey =
   | "gcBillDone"
   | "conversionBillDone";
 
-export type CustomerBulkQuickField = CustomerBulkFieldKey | "projectSite";
+export type CustomerBulkQuickField = CustomerBulkFieldKey;

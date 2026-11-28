@@ -292,7 +292,7 @@ export function PaymentDialog({
           </FormField>
 
           <FormField label="Address" className="sm:col-span-2">
-            <Input {...register("address")} placeholder="Site / work address (optional)" />
+            <Input {...register("address")} placeholder="Work address (optional)" />
           </FormField>
 
           <FormField label="Amount">

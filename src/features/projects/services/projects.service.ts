@@ -3,11 +3,9 @@ import type {
   Project,
   ProjectDocument,
   ProjectFormValues,
-  ProjectSite,
   ProjectSummary,
   ProjectTeam,
 } from "../types/project.types";
-import type { StatusValue } from "@/components/shared/StatusBadge";
 import type { DeleteImpactResult } from "@/components/shared/delete-impact.types";
 
 export const projectStatusOptions = [
@@ -20,7 +18,6 @@ export const projectStatusOptions = [
 ] as const;
 
 type BackendProjectStatus = "draft" | "active" | "in_progress" | "on_hold" | "completed" | "archived";
-type BackendSiteStatus = "active" | "in_progress" | "not_started" | "on_hold" | "completed" | "archived";
 
 const STATUS_TO_FRONTEND: Record<BackendProjectStatus, Project["status"]> = {
   draft: "Draft",
@@ -40,14 +37,6 @@ const STATUS_TO_BACKEND: Record<Project["status"], BackendProjectStatus> = {
   Archived: "archived",
 };
 
-const SITE_STATUS_TO_BACKEND: Record<string, BackendSiteStatus> = {
-  Active: "active",
-  "In Progress": "in_progress",
-  "Not Started": "not_started",
-  "On Hold": "on_hold",
-  Completed: "completed",
-  Archived: "archived",
-};
 
 function toDateOnly(value: string | null | undefined) {
   return value ? value.slice(0, 10) : "";
@@ -87,22 +76,6 @@ type BackendProject = {
   projectManager: string | null;
 };
 
-type BackendProjectSite = {
-  id: string;
-  name: string;
-  code: string | null;
-  city: string | null;
-  address: string | null;
-  latitude: string | null;
-  longitude: string | null;
-  plannedConnections: number | null;
-  supervisorId: string | null;
-  supervisorName: string | null;
-  startDate: string | null;
-  endDate: string | null;
-  remarks: string | null;
-  status: BackendSiteStatus;
-};
 
 type BackendProjectDocument = {
   id: string;
@@ -155,45 +128,6 @@ function mapProjectFormToBody(values: ProjectFormValues) {
     status: STATUS_TO_BACKEND[values.status],
     contractValue: parseCurrency(values.contractValue),
     projectManager: values.assignedManager || undefined,
-  };
-}
-
-function mapProjectSite(raw: BackendProjectSite): ProjectSite {
-  const statusLabel = (Object.entries(SITE_STATUS_TO_BACKEND).find(([, v]) => v === raw.status)?.[0] ??
-    "Active") as StatusValue;
-
-  return {
-    id: raw.id,
-    name: raw.name,
-    code: raw.code ?? "",
-    city: raw.city ?? "",
-    fullAddress: raw.address ?? "",
-    latitude: raw.latitude ? Number(raw.latitude) : 0,
-    longitude: raw.longitude ? Number(raw.longitude) : 0,
-    supervisorId: raw.supervisorId ?? "",
-    supervisor: raw.supervisorName ?? "",
-    plannedConnections: raw.plannedConnections ?? 0,
-    startDate: toDateOnly(raw.startDate),
-    endDate: toDateOnly(raw.endDate),
-    status: statusLabel,
-    remarks: raw.remarks ?? "",
-  };
-}
-
-function mapProjectSiteToBody(site: ProjectSite) {
-  return {
-    name: site.name,
-    code: site.code || undefined,
-    city: site.city || undefined,
-    address: site.fullAddress || undefined,
-    latitude: site.latitude || undefined,
-    longitude: site.longitude || undefined,
-    plannedConnections: site.plannedConnections || undefined,
-    supervisorId: site.supervisorId || undefined,
-    startDate: site.startDate || undefined,
-    endDate: site.endDate || undefined,
-    remarks: site.remarks || undefined,
-    status: SITE_STATUS_TO_BACKEND[site.status] ?? "active",
   };
 }
 
@@ -272,27 +206,6 @@ export const projectsApi = {
       method: "POST",
       body: JSON.stringify({ ids }),
     });
-  },
-
-  async listSites(projectId: string): Promise<ProjectSite[]> {
-    const rows = await apiRequest<BackendProjectSite[]>(`/projects/${projectId}/sites`);
-    return rows.map(mapProjectSite);
-  },
-
-  async createSite(projectId: string, site: ProjectSite): Promise<ProjectSite> {
-    const raw = await apiRequest<BackendProjectSite>(`/projects/${projectId}/sites`, {
-      method: "POST",
-      body: JSON.stringify(mapProjectSiteToBody(site)),
-    });
-    return mapProjectSite(raw);
-  },
-
-  async updateSite(projectId: string, site: ProjectSite): Promise<ProjectSite> {
-    const raw = await apiRequest<BackendProjectSite>(`/projects/${projectId}/sites/${site.id}`, {
-      method: "PATCH",
-      body: JSON.stringify(mapProjectSiteToBody(site)),
-    });
-    return mapProjectSite(raw);
   },
 
   async listDocuments(projectId: string): Promise<ProjectDocument[]> {

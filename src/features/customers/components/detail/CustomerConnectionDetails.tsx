@@ -19,7 +19,6 @@ export function CustomerConnectionDetails({
       <KeyValueGrid
         items={[
           { label: "Project", value: customer.projectName },
-          { label: "Site / Area", value: customer.siteArea },
           { label: "Created", value: formatDate(customer.createdDate) },
           ...itemsFromFields(customerConnectionFields, customer.customerConnection),
         ]}

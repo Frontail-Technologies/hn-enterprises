@@ -10,7 +10,7 @@ import type { Customer } from "../../types/customer.types";
 
 export function CustomerDetailHeader({ customer }: { customer: Customer }) {
   const connection = customer.customerConnection;
-  const place = [customer.siteArea, customer.city].filter(Boolean).join(", ");
+  const place = customer.city;
 
   return (
     <RecordHeader

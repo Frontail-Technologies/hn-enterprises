@@ -19,11 +19,11 @@ export const BULK_ASSIGN_ACTIONS: BulkQuickAction[] = [
     note: "Existing plumber values will be replaced.",
   },
   {
-    field: "projectSite",
-    menuLabel: "Project / Site",
+    field: "projectId",
+    menuLabel: "Project",
     title: "Move Customers",
     actionLabel: (count) => `Move ${count} Customer${count === 1 ? "" : "s"}`,
-    note: "Existing project/site assignments will be replaced.",
+    note: "Existing project assignments will be replaced.",
   },
 ];
 
@@ -114,7 +114,7 @@ export function buildBulkQuickSuccessMessage(
         }.`;
   }
 
-  if (action.field === "projectSite") {
+  if (action.field === "projectId") {
     return `${count} customer${plural} moved.`;
   }
 

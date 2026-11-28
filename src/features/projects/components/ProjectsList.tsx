@@ -113,7 +113,7 @@ export function ProjectsList() {
         empty={{
           illustration: "projects",
           title: "No projects yet",
-          description: "Create a project to start tracking sites, customers and billing.",
+          description: "Create a project to start tracking customers, work and billing.",
           action: { label: "New project", onClick: () => window.location.assign("/projects/new") },
         }}
         actions={
@@ -132,7 +132,7 @@ export function ProjectsList() {
         isSubmitting={bulkDelete.isPending}
         onConfirm={handleBulkDelete}
         recoverable
-        note="Everything linked to them (customers, sites, documents, bills, DPRs) goes with them."
+        note="Everything linked to them (customers, documents, bills, plans, DPRs) goes with them."
       />
     </PageShell>
   );
