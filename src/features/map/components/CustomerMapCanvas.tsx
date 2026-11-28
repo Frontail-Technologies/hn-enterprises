@@ -7,18 +7,36 @@ import { MapContainer, Marker, Popup, ScaleControl, TileLayer, useMap } from "re
 import { STAGE_STYLE, type CustomerMapPoint } from "../customer-map.types";
 import { stagePin } from "./map-pins";
 
-export type BaseLayer = "street" | "satellite";
+export type BaseLayer = "clean" | "street" | "satellite";
+
+export const BASE_LAYERS: { id: BaseLayer; label: string }[] = [
+  { id: "clean", label: "Clean" },
+  { id: "street", label: "Detailed" },
+  { id: "satellite", label: "Satellite" },
+];
 
 const INDIA_CENTER: [number, number] = [22.5, 80];
 
-const TILES: Record<BaseLayer, { url: string; attribution: string; maxZoom: number }> = {
+type Tiles = { url: string; attribution: string; maxZoom: number; labels?: string };
+
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
+
+const TILES: Record<BaseLayer, Tiles> = {
+  // Light grey roads and areas with only main place names: the pins stand out.
+  clean: {
+    url: `${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
+    labels: `${ESRI}/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,
+    attribution: "Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors",
+    maxZoom: 16,
+  },
+  // Every road, shop and building name (busy, but best to find a house).
   street: {
     url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     maxZoom: 19,
   },
   satellite: {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
     attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics",
     maxZoom: 19,
   },
@@ -94,8 +112,9 @@ export function CustomerMapCanvas({
   const tiles = TILES[baseLayer];
 
   return (
-    <MapContainer center={INDIA_CENTER} zoom={5} scrollWheelZoom zoomControl={false} className="h-full w-full">
-      <TileLayer key={baseLayer} url={tiles.url} attribution={tiles.attribution} maxZoom={tiles.maxZoom} />
+    <MapContainer center={INDIA_CENTER} zoom={5} maxZoom={19} scrollWheelZoom zoomControl={false} className="h-full w-full">
+      <TileLayer key={baseLayer} url={tiles.url} attribution={tiles.attribution} maxZoom={tiles.maxZoom} maxNativeZoom={tiles.maxZoom} />
+      {tiles.labels ? <TileLayer key={`${baseLayer}-labels`} url={tiles.labels} maxNativeZoom={tiles.maxZoom} zIndex={2} /> : null}
       <ScaleControl position="bottomleft" imperial={false} />
       <ZoomButtons />
       <FitToPoints points={points} fitKey={fitKey} />

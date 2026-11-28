@@ -7,9 +7,7 @@ import {
   ArrowsInIcon,
   ArrowsOutIcon,
   CornersOutIcon,
-  GlobeHemisphereEastIcon,
   MagnifyingGlassIcon,
-  MapTrifoldIcon,
   SidebarSimpleIcon,
 } from "@phosphor-icons/react";
 import { PageShell } from "@/components/shared/PageShell";
@@ -23,7 +21,7 @@ import { projectOption } from "@/features/projects/utils/project-option";
 import { apiRequest } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { STAGE_STYLE, type CustomerMapPoint, type MapStage } from "../customer-map.types";
-import type { BaseLayer } from "./CustomerMapCanvas";
+import { BASE_LAYERS, type BaseLayer } from "./CustomerMapCanvas";
 import { stagePinMarkup } from "./map-pins";
 
 // Leaflet touches `window`: load the map in the browser only.
@@ -37,7 +35,7 @@ const LIST_LIMIT = 200;
 
 /**
  * Customers on a map: only those with a saved location (survey GPS). Filter by
- * project, stage and search; zoom, satellite view, full screen, and a list
+ * project, stage and search; zoom, clean / detailed / satellite maps, full screen, and a list
  * that jumps to the customer on the map.
  */
 export function CustomerMapPage() {
@@ -45,7 +43,7 @@ export function CustomerMapPage() {
   const [projectId, setProjectId] = useState("");
   const [stages, setStages] = useState<MapStage[]>(STAGES);
   const [search, setSearch] = useState("");
-  const [baseLayer, setBaseLayer] = useState<BaseLayer>("street");
+  const [baseLayer, setBaseLayer] = useState<BaseLayer>("clean");
   const [selectedId, setSelectedId] = useState<string>();
   const [manualFit, setManualFit] = useState(0);
   const [fullScreen, setFullScreen] = useState(false);
@@ -189,15 +187,26 @@ export function CustomerMapPage() {
           <MapTool label="Fit all pins" onClick={refit}>
             <CornersOutIcon size={16} />
           </MapTool>
-          <MapTool
-            label={baseLayer === "street" ? "Satellite view" : "Street view"}
-            onClick={() => setBaseLayer((layer) => (layer === "street" ? "satellite" : "street"))}
-          >
-            {baseLayer === "street" ? <GlobeHemisphereEastIcon size={16} /> : <MapTrifoldIcon size={16} />}
-          </MapTool>
           <MapTool label={fullScreen ? "Exit full screen" : "Full screen"} onClick={() => setFullScreen((value) => !value)}>
             {fullScreen ? <ArrowsInIcon size={16} /> : <ArrowsOutIcon size={16} />}
           </MapTool>
+        </div>
+
+        {/* Map style, bottom right. */}
+        <div className="absolute right-3 bottom-6 z-[500] flex rounded-lg border border-border bg-card p-0.5 shadow-card">
+          {BASE_LAYERS.map((layer) => (
+            <button
+              key={layer.id}
+              type="button"
+              onClick={() => setBaseLayer(layer.id)}
+              className={cn(
+                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                baseLayer === layer.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {layer.label}
+            </button>
+          ))}
         </div>
 
         {!isLoading && (isError || points.length === 0) ? (
