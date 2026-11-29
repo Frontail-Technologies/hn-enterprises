@@ -318,6 +318,12 @@ html[data-desktop] .app-fullview-bar {
   flex-shrink: 0;
   height: calc(env(titlebar-area-height, 56px) - 0.5rem);
 }
+/* Right-hand sheets start below the title bar so their buttons (Download,
+   close) aren't hidden under the native min/max/close buttons. */
+html[data-desktop] [data-slot="sheet-content"][data-side="right"] {
+  top: env(titlebar-area-height, 56px);
+  height: auto;
+}
 html[data-desktop] .app-titlebar-pad {
   padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 0.75rem);
 }
