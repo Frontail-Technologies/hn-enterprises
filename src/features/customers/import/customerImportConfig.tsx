@@ -5,8 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/shared/FormField";
 import { useDynamicFieldsQuery } from "@/features/dynamic-fields/hooks/useDynamicFields";
-import { exportColumnTemplate } from "@/lib/export-excel";
 import { customersKey } from "../queries/customer.query-keys";
+import { downloadCustomerImportTemplate } from "./customerImportTemplate";
 import type {
   ImportFieldError,
   ImportPreviewColumn,
@@ -126,13 +126,7 @@ export function useCustomerImportConfig(
         ? "Every customer in the sheet is added to this project. Rejected rows can be fixed right here."
         : "Upload a customer master sheet. Customers go to the project in each row's Project Code (or Project Name) column. Rejected rows can be fixed and revalidated right here - no need to re-upload the file.",
       entityLabelPlural: "Customers",
-      onDownloadTemplate: () => {
-        // "Project Code" first: it decides which project each row goes to.
-        void exportColumnTemplate("customer-import-template.xlsx", [
-          "Project Code",
-          ...masterColumns.map((column) => column.label),
-        ]);
-      },
+      onDownloadTemplate: () => void downloadCustomerImportTemplate(masterColumns, { projectFixed: Boolean(project) }),
       columns: PREVIEW_COLUMNS,
       renderEditor: (props) => <CustomerImportRowEditor {...props} />,
 

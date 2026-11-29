@@ -97,6 +97,16 @@ export const masterValuesApi = {
     return rows.map(mapMasterValue);
   },
 
+  /** Active values of a category (e.g. for an import template's dropdown). Empty on failure. */
+  async activeValues(category: MasterValueCategory): Promise<string[]> {
+    try {
+      const rows = await masterValuesApi.list(category);
+      return rows.filter((row) => row.status === "Active").map((row) => row.value);
+    } catch {
+      return [];
+    }
+  },
+
   async create(category: MasterValueCategory, values: MasterValueFormValues): Promise<MasterValue> {
     const raw = await apiRequest<BackendMasterValue>("/masters/values", {
       method: "POST",

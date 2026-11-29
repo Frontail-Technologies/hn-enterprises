@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { exportColumnTemplate } from "@/lib/export-excel";
+import { exportColumnTemplate, type TemplateColumn } from "@/lib/export-excel";
 import type {
   ImportPreviewColumn,
   ImportRowDraft,
@@ -19,9 +19,18 @@ import {
 } from "../services/dynamic-fields-import.service";
 import type { CustomFieldAccess, CustomFieldImportRow, CustomFieldValueType } from "../types";
 
-const TEMPLATE_HEADERS = ["Label", "Group", "Value Type", "Options", "Required", "Access", "Position"];
 const VALUE_TYPES: CustomFieldValueType[] = ["Text", "Number", "Date", "Amount", "Yes / No", "Dropdown"];
 const ACCESS_LEVELS: CustomFieldAccess[] = ["Admin Only", "Supervisor Can View", "Supervisor Can View & Edit"];
+
+const TEMPLATE_COLUMNS: TemplateColumn[] = [
+  { label: "Label", required: true },
+  { label: "Group" },
+  { label: "Value Type", options: VALUE_TYPES, note: "Blank = Text." },
+  { label: "Options", note: "For Dropdown: values separated by commas." },
+  { label: "Required", type: "yesno" },
+  { label: "Access", options: ACCESS_LEVELS },
+  { label: "Position", type: "number" },
+];
 
 function toDraft(row: CustomFieldImportRow): ImportRowDraft<CustomFieldEditableData> {
   const { rowNumber, issues, warnings, ...data } = row;
@@ -134,7 +143,7 @@ export function useCustomFieldDefsImportConfig(): ImportWorkspaceConfig<CustomFi
       title: "Import Custom Fields",
       description: "Upload an Excel file to bulk import field definitions. Rejected rows can be fixed right here.",
       entityLabelPlural: "Fields",
-      onDownloadTemplate: () => void exportColumnTemplate("dynamic-fields-import-template.xlsx", TEMPLATE_HEADERS),
+      onDownloadTemplate: () => void exportColumnTemplate("dynamic-fields-import-template.xlsx", TEMPLATE_COLUMNS),
       columns: PREVIEW_COLUMNS,
       renderEditor: (props) => <CustomFieldImportRowEditor {...props} />,
 

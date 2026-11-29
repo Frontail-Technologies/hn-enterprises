@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { FormField } from "@/components/shared/FormField";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { exportColumnTemplate } from "@/lib/export-excel";
+import { exportColumnTemplate, type TemplateColumn } from "@/lib/export-excel";
 import type {
   ImportPreviewColumn,
   ImportRowDraft,
@@ -17,9 +17,16 @@ import {
   type UserImportRowData,
 } from "../services/users-import.service";
 
-const TEMPLATE_HEADERS = ["Name", "Username", "Email", "Mobile", "Role", "Password"];
-
 const ROLE_OPTIONS = ["Super Admin", "Admin", "Supervisor", "Accountant", "Office Staff"];
+
+const TEMPLATE_COLUMNS: TemplateColumn[] = [
+  { label: "Name", required: true },
+  { label: "Username", required: true },
+  { label: "Email", required: true },
+  { label: "Mobile" },
+  { label: "Role", required: true, options: ROLE_OPTIONS },
+  { label: "Password", required: true },
+];
 
 function toDraft(row: UserImportPreviewRow): ImportRowDraft<UserImportRowData> {
   const { rowNumber, error, ...data } = row;
@@ -90,7 +97,7 @@ export function useUsersImportConfig(): ImportWorkspaceConfig<UserImportRowData>
       title: "Import Users",
       description: "Upload an Excel file to bulk import login accounts. Rejected rows can be fixed right here.",
       entityLabelPlural: "Users",
-      onDownloadTemplate: () => void exportColumnTemplate("users_import_template.xlsx", TEMPLATE_HEADERS),
+      onDownloadTemplate: () => void exportColumnTemplate("users_import_template.xlsx", TEMPLATE_COLUMNS),
       columns: PREVIEW_COLUMNS,
       renderEditor: (props) => <UserImportRowEditor {...props} />,
 

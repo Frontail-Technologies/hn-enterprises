@@ -10,7 +10,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
 import { usePlumbersQuery } from "@/features/plumbers/hooks/usePlumbers";
 import { plumberLabel } from "@/features/plumbers/utils/plumber-label";
-import { exportColumnTemplate } from "@/lib/export-excel";
+import { exportColumnTemplate, type TemplateColumn } from "@/lib/export-excel";
+import { masterValuesApi } from "@/features/management/services/masters.service";
+import { plumbersApi } from "@/features/plumbers/services/plumbers.service";
 import type {
   ImportPreviewColumn,
   ImportRowDraft,
@@ -24,7 +26,24 @@ import {
   type PaymentImportRowData,
 } from "../services/payments-import.service";
 
-const TEMPLATE_HEADERS = ["Category", "Paid To", "Plumber Name", "Amount", "Payment Date", "Mode", "Purpose", "Remarks", "Address"];
+async function downloadPaymentsTemplate() {
+  const [modes, plumbers] = await Promise.all([
+    masterValuesApi.activeValues("Payment Types"),
+    plumbersApi.list().catch(() => []),
+  ]);
+  const columns: TemplateColumn[] = [
+    { label: "Category", required: true, options: paymentTabs },
+    { label: "Paid To" },
+    { label: "Plumber Name", options: plumbers.map((plumber) => plumber.name), strict: false, note: "For Plumber Payments." },
+    { label: "Amount", required: true, type: "number" },
+    { label: "Payment Date", required: true, type: "date" },
+    { label: "Mode", required: true, options: modes },
+    { label: "Purpose" },
+    { label: "Remarks" },
+    { label: "Address" },
+  ];
+  await exportColumnTemplate("payments_template.xlsx", columns);
+}
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
 
 function toDraft(row: PaymentImportRow): ImportRowDraft<PaymentImportRowData> {
@@ -135,7 +154,7 @@ export function usePaymentsImportConfig(): ImportWorkspaceConfig<PaymentImportRo
       title: "Import Payments",
       description: "Upload an Excel file to bulk import payment/expense records. Rejected rows can be fixed right here.",
       entityLabelPlural: "Payments",
-      onDownloadTemplate: () => void exportColumnTemplate("payments_template.xlsx", TEMPLATE_HEADERS),
+      onDownloadTemplate: () => void downloadPaymentsTemplate(),
       columns: PREVIEW_COLUMNS,
       renderEditor: (props) => <PaymentImportRowEditor {...props} />,
 

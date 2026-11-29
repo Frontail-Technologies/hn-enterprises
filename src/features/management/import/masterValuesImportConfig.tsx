@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { FormField } from "@/components/shared/FormField";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { exportColumnTemplate } from "@/lib/export-excel";
+import { exportColumnTemplate, type TemplateColumn } from "@/lib/export-excel";
 import type {
   ImportPreviewColumn,
   ImportRowDraft,
@@ -18,7 +18,7 @@ import {
 } from "../services/masters-import.service";
 import type { MasterValueCategory } from "../types/masters.types";
 
-const TEMPLATE_HEADERS = ["Value", "Description"];
+const TEMPLATE_COLUMNS: TemplateColumn[] = [{ label: "Value", required: true }, { label: "Description" }];
 
 function toDraft(row: MasterImportPreviewRow): ImportRowDraft<MasterImportRowData> {
   const { rowNumber, error, ...data } = row;
@@ -66,7 +66,7 @@ export function useMasterValuesImportConfig(category: MasterValueCategory): Impo
       title: `Import ${category}`,
       description: `Upload an Excel file to bulk import values for ${category}. Rejected rows can be fixed right here.`,
       entityLabelPlural: "Values",
-      onDownloadTemplate: () => void exportColumnTemplate(`${category.replace(/\s+/g, "_")}_template.xlsx`, TEMPLATE_HEADERS),
+      onDownloadTemplate: () => void exportColumnTemplate(`${category.replace(/\s+/g, "_")}_template.xlsx`, TEMPLATE_COLUMNS),
       columns: PREVIEW_COLUMNS,
       renderEditor: (props) => <MasterValueImportRowEditor {...props} />,
 

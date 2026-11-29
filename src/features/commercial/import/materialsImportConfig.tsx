@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/shared/FormField";
-import { exportColumnTemplate } from "@/lib/export-excel";
+import { exportColumnTemplate, type TemplateColumn } from "@/lib/export-excel";
+import { masterValuesApi } from "@/features/management/services/masters.service";
 import type {
   ImportPreviewColumn,
   ImportRowDraft,
@@ -16,7 +17,16 @@ import {
   type MaterialImportRowData,
 } from "../services/materials-import.service";
 
-const TEMPLATE_HEADERS = ["Name", "Category", "Unit", "Reorder Level"];
+async function downloadMaterialsTemplate() {
+  const categories = await masterValuesApi.activeValues("Material Categories");
+  const columns: TemplateColumn[] = [
+    { label: "Name", required: true },
+    { label: "Category", options: categories },
+    { label: "Unit", required: true },
+    { label: "Reorder Level", type: "number" },
+  ];
+  await exportColumnTemplate("materials_template.xlsx", columns);
+}
 
 function toDraft(row: MaterialImportRow): ImportRowDraft<MaterialImportRowData> {
   const { rowNumber, error, ...data } = row;
@@ -76,7 +86,7 @@ export function useMaterialsImportConfig(): ImportWorkspaceConfig<MaterialImport
       title: "Import Materials",
       description: "Upload an Excel file to bulk import catalog items. Rejected rows can be fixed right here.",
       entityLabelPlural: "Materials",
-      onDownloadTemplate: () => void exportColumnTemplate("materials_template.xlsx", TEMPLATE_HEADERS),
+      onDownloadTemplate: () => void downloadMaterialsTemplate(),
       columns: PREVIEW_COLUMNS,
       renderEditor: (props) => <MaterialImportRowEditor {...props} />,
 

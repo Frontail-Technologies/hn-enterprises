@@ -5,7 +5,7 @@ import { FormField } from "@/components/shared/FormField";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { exportColumnTemplate } from "@/lib/export-excel";
+import { exportColumnTemplate, type TemplateColumn } from "@/lib/export-excel";
 import type {
   ImportPreviewColumn,
   ImportRowDraft,
@@ -19,7 +19,13 @@ import {
 } from "../services/plumbers-import.service";
 
 // Category: "Plumber" (default when blank) or "Labour".
-const TEMPLATE_HEADERS = ["Name", "Category", "Type", "Contact Number", "Remarks"];
+const TEMPLATE_COLUMNS: TemplateColumn[] = [
+  { label: "Name", required: true },
+  { label: "Category", options: ["Plumber", "Labour"], note: "Blank = Plumber." },
+  { label: "Type", options: ["Individual", "Team"], note: "Blank = Individual." },
+  { label: "Contact Number" },
+  { label: "Remarks" },
+];
 
 function toDraft(row: PlumberImportRow): ImportRowDraft<PlumberImportRowData> {
   const { rowNumber, error, ...rest } = row;
@@ -95,7 +101,7 @@ export function usePlumbersImportConfig(): ImportWorkspaceConfig<PlumberImportRo
       title: "Import Plumbers & Labour",
       description: "Upload an Excel file to bulk import plumbers and labour (Category column: Plumber or Labour). Rejected rows can be fixed right here.",
       entityLabelPlural: "Records",
-      onDownloadTemplate: () => void exportColumnTemplate("plumbers_template.xlsx", TEMPLATE_HEADERS),
+      onDownloadTemplate: () => void exportColumnTemplate("plumbers_template.xlsx", TEMPLATE_COLUMNS),
       columns: PREVIEW_COLUMNS,
       renderEditor: (props) => <PlumberImportRowEditor {...props} />,
 

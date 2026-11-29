@@ -103,12 +103,103 @@ export async function exportRowsToExcel<T>(filename: string, columns: ExportColu
   await downloadWorkbook(filename, workbook);
 }
 
-export async function exportColumnTemplate(filename: string, columnLabels: string[]) {
+/** One column of an import template. A plain string is a free-text column. */
+export type TemplateColumn = {
+  label: string;
+  required?: boolean;
+  /** Cells get a dropdown of these values; anything else is refused by Excel. */
+  options?: readonly string[];
+  /** false: a value outside the list only warns (e.g. a new project code). Default true. */
+  strict?: boolean;
+  type?: "text" | "date" | "number" | "yesno";
+  /** Extra hint shown in the header's note. */
+  note?: string;
+};
+
+/** Rows of the template that get the dropdowns / checks. */
+const TEMPLATE_ROWS = 1000;
+const REQUIRED_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFB45309" } };
+const YES_NO = ["Yes", "No"] as const;
+
+function columnLetter(index: number) {
+  let letter = "";
+  for (let n = index; n > 0; n = Math.floor((n - 1) / 26)) letter = String.fromCharCode(65 + ((n - 1) % 26)) + letter;
+  return letter;
+}
+
+/**
+ * An empty import sheet: header row only, plus per column a dropdown
+ * (values on a hidden "Lists" sheet), number / date checks, required headers
+ * in amber, and a note on each header saying what it takes.
+ */
+export async function exportColumnTemplate(filename: string, columns: Array<string | TemplateColumn>) {
   const ExcelJSMod = await loadExcelJS();
   const workbook = new ExcelJSMod.Workbook();
   const sheet = workbook.addWorksheet("Sheet1");
-  sheet.columns = columnLabels.map((label) => ({ header: label, width: columnWidth(label) }));
+  const specs = columns.map((column) => (typeof column === "string" ? { label: column } : column));
+  sheet.columns = specs.map((spec) => ({ header: spec.label, width: columnWidth(spec.label) }));
   styleHeaderRow(sheet.getRow(1));
+  sheet.views = [{ state: "frozen", ySplit: 1 }];
+
+  let lists: ExcelJS.Worksheet | undefined;
+  let listColumn = 0;
+
+  specs.forEach((spec, index) => {
+    const col = index + 1;
+    const header = sheet.getRow(1).getCell(col);
+    const options = spec.type === "yesno" ? YES_NO : spec.options?.filter((option) => option.trim());
+    const notes: string[] = [];
+    if (spec.required) {
+      header.fill = REQUIRED_FILL;
+      notes.push("Required.");
+    }
+
+    let validation: ExcelJS.DataValidation | undefined;
+    if (options?.length) {
+      lists ??= workbook.addWorksheet("Lists", { state: "veryHidden" });
+      listColumn += 1;
+      const letter = columnLetter(listColumn);
+      options.forEach((option, row) => {
+        lists!.getCell(row + 1, listColumn).value = option;
+      });
+      validation = {
+        type: "list",
+        allowBlank: true,
+        formulae: [`Lists!$${letter}$1:$${letter}$${options.length}`],
+        showErrorMessage: true,
+        errorStyle: spec.strict === false ? "warning" : "stop",
+        errorTitle: spec.label,
+        error: spec.strict === false ? "This value is not in the list. Keep it anyway?" : "Pick a value from the list.",
+      };
+      const shown = options.slice(0, 12).join(", ");
+      notes.push(`Pick from the list: ${shown}${options.length > 12 ? ", ..." : ""}`);
+      sheet.getColumn(col).width = Math.max(columnWidth(spec.label), Math.min(Math.max(...options.map((o) => o.length)) + 4, 40));
+    } else if (spec.type === "number") {
+      validation = {
+        type: "decimal",
+        operator: "greaterThanOrEqual",
+        allowBlank: true,
+        formulae: [-1e12],
+        showErrorMessage: true,
+        errorStyle: "warning",
+        errorTitle: spec.label,
+        error: "This should be a number. Keep it anyway?",
+      };
+      notes.push("Number.");
+    } else if (spec.type === "date") {
+      sheet.getColumn(col).numFmt = "dd-mm-yyyy";
+      notes.push("Date, day first: DD-MM-YYYY (e.g. 05-11-2026).");
+    }
+
+    if (spec.note) notes.push(spec.note);
+    if (notes.length) header.note = notes.join("\n");
+    if (validation) {
+      for (let row = 2; row <= TEMPLATE_ROWS + 1; row += 1) {
+        sheet.getRow(row).getCell(col).dataValidation = validation;
+      }
+    }
+  });
+
   await downloadWorkbook(filename, workbook);
 }
 
