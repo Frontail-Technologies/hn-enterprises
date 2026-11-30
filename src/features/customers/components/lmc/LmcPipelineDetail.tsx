@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ImageSquareIcon } from "@phosphor-icons/react";
+import { FilePdfIcon, ImageSquareIcon } from "@phosphor-icons/react";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
-import { resolveFileUrl } from "@/lib/upload";
+import { isPdfName, resolveFileUrl } from "@/lib/upload";
 import { lmcPipelineFields } from "../../config/lmc-fields";
 import { deriveLmcOverallStatus, pickCivilFields } from "../../model/lmc-pipeline.rules";
 import { evidenceFilesToPersistedImages, persistedImagesToEvidenceFiles } from "../../mappers/evidence.mapper";
@@ -96,7 +96,9 @@ function EvidencePreview({ files }: { files: LmcEvidenceFile[] }) {
           className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/25 px-1.5 py-1 text-xs text-foreground"
           title={file.fileName}
         >
-          {file.fileUrl ? (
+          {isPdfName(file.fileName) || isPdfName(file.fileUrl) ? (
+            <FilePdfIcon size={14} weight="fill" className="text-destructive" />
+          ) : file.fileUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={resolveFileUrl(file.fileUrl)} alt={file.fileName} className="h-4 w-4 rounded-xs object-cover" />
           ) : (

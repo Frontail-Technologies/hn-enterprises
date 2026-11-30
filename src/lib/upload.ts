@@ -19,6 +19,11 @@ export async function uploadFile(file: File, module: string, recordId?: string, 
   });
 }
 
+/** A PDF by its file name or URL ("bill-1.pdf", ".../x-optimized.pdf?v=2"). */
+export function isPdfName(value: string | null | undefined) {
+  return /\.pdf(?:$|[?#])/i.test(value ?? "");
+}
+
 export function resolveFileUrl(url: string | null | undefined) {
   if (!url) return undefined;
   if (/^https?:\/\//i.test(url)) return url;

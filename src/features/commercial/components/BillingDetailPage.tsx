@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BuildingsIcon, CalendarBlankIcon, ClockIcon, DownloadSimpleIcon, NotePencilIcon } from "@phosphor-icons/react";
+import { BuildingsIcon, CalendarBlankIcon, ClockIcon, DownloadSimpleIcon, FilePdfIcon, NotePencilIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { ListTable, useClientRows, useListState, type ListColumn } from "@/components/shared/list";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
@@ -20,7 +20,7 @@ import { formatDate, money } from "../utils/format";
 import { BillDialog } from "./billing/BillDialog";
 import { PaymentDialog } from "./billing/PaymentDialog";
 import { PageLoading } from "@/components/shared/PageLoading";
-import { resolveFileUrl } from "@/lib/upload";
+import { isPdfName, resolveFileUrl } from "@/lib/upload";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { ReleaseAmountDialog } from "./billing/ReleaseAmountDialog";
 
@@ -141,7 +141,7 @@ export function BillingDetailPage({ id }: { id: string }) {
             </div>
           </SectionCard>
           {bill.attachments.length ? (
-            <SectionCard title="Bill photos">
+            <SectionCard title="Bill attachments">
               <ul className="grid grid-cols-3 gap-2">
                 {bill.attachments.map((item) => (
                   <li key={item.id}>
@@ -152,8 +152,15 @@ export function BillingDetailPage({ id }: { id: string }) {
                       title={item.label || item.fileName}
                       className="block aspect-square overflow-hidden rounded-md border border-border bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={resolveFileUrl(item.fileUrl)} alt={item.label || "Bill photo"} className="size-full object-cover" />
+                      {isPdfName(item.fileName) || isPdfName(item.fileUrl) ? (
+                        <span className="flex size-full flex-col items-center justify-center gap-1 p-1 text-center">
+                          <FilePdfIcon size={28} weight="fill" className="text-destructive" />
+                          <span className="line-clamp-2 text-[11px] text-muted-foreground">{item.label || "PDF"}</span>
+                        </span>
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={resolveFileUrl(item.fileUrl)} alt={item.label || "Bill photo"} className="size-full object-cover" />
+                      )}
                     </a>
                   </li>
                 ))}

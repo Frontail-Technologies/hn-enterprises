@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowClockwiseIcon, ImageSquareIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, FilePdfIcon, ImageSquareIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { FileDropzone } from "@/components/shared/FileDropzone";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { filesFromDrop } from "@/lib/file-drop";
-import { resolveFileUrl, uploadFile } from "@/lib/upload";
+import { isPdfName, resolveFileUrl, uploadFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
 export type ImagePreviewItem = {
@@ -67,6 +67,13 @@ export function appendSingleImage(formData: FormData, fieldKey: string, item: Im
   if (item?.file) {
     formData.append(fieldKey, item.file, item.fileName);
   }
+}
+
+/** Accepted by every proof / evidence field: photos and PDFs. */
+const ACCEPT = "image/*,application/pdf";
+
+function isPdfItem(item: Pick<ImagePreviewItem, "fileName" | "fileUrl" | "file">) {
+  return item.file?.type === "application/pdf" || isPdfName(item.fileName) || isPdfName(item.fileUrl);
 }
 
 /**
@@ -135,7 +142,7 @@ export function ImageUploadPreview({
   }
 
   function addFiles(files: File[]) {
-    const nextFiles = files.filter((file) => file.type.startsWith("image/"));
+    const nextFiles = files.filter((file) => file.type.startsWith("image/") || file.type === "application/pdf");
     if (!nextFiles.length) return;
 
     const stamp = Date.now();
@@ -145,7 +152,9 @@ export function ImageUploadPreview({
       const ext = extMatch ? extMatch[0] : "";
       const preview: ImagePreviewItem = {
         id: `img-${stamp}-${index}`,
-        label: isMachineName(file.name.replace(/\.[^.]+$/, "")) ? `Photo ${existing + index + 1}` : file.name.replace(/\.[^.]+$/, ""),
+        label: isMachineName(file.name.replace(/\.[^.]+$/, ""))
+          ? `${file.type === "application/pdf" ? "Document" : "Photo"} ${existing + index + 1}`
+          : file.name.replace(/\.[^.]+$/, ""),
         // Semantic, non-identifying name sent to the server - mirrors the mobile
         // app's upload naming (evidence-<timestamp>-<index>.ext) instead of the
         // raw OS filename. The user-facing `label` keeps the friendly default.
@@ -167,21 +176,21 @@ export function ImageUploadPreview({
       {/* The big drop area only while empty; after that a small "+" tile sits after the photos. */}
       {items.length ? null : (
         <FileDropzone
-          accept="image/*"
+          accept={ACCEPT}
           multiple
-          label="Choose images"
-          hint="PNG, JPG or WEBP · you can add several at once"
+          label="Choose photos or PDFs"
+          hint="Photo (PNG, JPG, WEBP) or PDF · compressed on upload · you can add several at once"
           onFiles={addFiles}
         />
       )}
       <input
         ref={addInputRef}
         type="file"
-        accept="image/*"
+        accept={ACCEPT}
         multiple
         className="sr-only"
         tabIndex={-1}
-        aria-label="Add more images"
+        aria-label="Add more photos or PDFs"
         onChange={(event) => {
           addFiles(Array.from(event.target.files ?? []));
           event.target.value = "";
@@ -192,6 +201,7 @@ export function ImageUploadPreview({
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2">
           {items.map((item) => {
             const thumbSrc = item.previewUrl || resolveFileUrl(item.fileUrl);
+            const isPdf = isPdfItem(item);
             return (
               <li
                 key={item.id}
@@ -207,7 +217,9 @@ export function ImageUploadPreview({
                   aria-label={`Preview ${item.label || item.fileName}`}
                   className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50 enabled:cursor-zoom-in"
                 >
-                  {thumbSrc ? (
+                  {isPdf ? (
+                    <FilePdfIcon size={24} weight="fill" className="text-destructive" />
+                  ) : thumbSrc ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={thumbSrc} alt="" className="size-full object-cover" />
                   ) : (
@@ -268,8 +280,8 @@ export function ImageUploadPreview({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Remove image"
-                    title="Remove image"
+                    aria-label="Remove file"
+                    title="Remove file"
                     className="text-muted-foreground hover:bg-danger-soft hover:text-destructive"
                     onClick={() => update(items.filter((image) => image.id !== item.id))}
                   >
@@ -294,8 +306,8 @@ export function ImageUploadPreview({
                 const files = filesFromDrop(event.dataTransfer);
                 if (files.length) addFiles(files);
               }}
-              aria-label="Add more images"
-              title="Add more images"
+              aria-label="Add more photos or PDFs"
+              title="Add more photos or PDFs"
               className={cn(
                 "flex h-full min-h-16 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed text-[13px] font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
                 isDraggingAdd
@@ -313,7 +325,13 @@ export function ImageUploadPreview({
       <Dialog open={Boolean(previewItem)} onOpenChange={(open) => !open && setPreviewItem(null)}>
         <DialogContent className="sm:max-w-2xl">
           <DialogTitle className="truncate">{previewItem?.label || previewItem?.fileName}</DialogTitle>
-          {previewItem ? (
+          {previewItem && isPdfItem(previewItem) ? (
+            <iframe
+              src={previewItem.previewUrl || resolveFileUrl(previewItem.fileUrl)}
+              title={previewItem.label || previewItem.fileName}
+              className="h-[70vh] w-full rounded-md border border-border"
+            />
+          ) : previewItem ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={previewItem.previewUrl || resolveFileUrl(previewItem.fileUrl)}
