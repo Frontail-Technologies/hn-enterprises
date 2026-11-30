@@ -16,6 +16,22 @@ export const BASE_LAYERS: { id: BaseLayer; label: string }[] = [
 ];
 
 const INDIA_CENTER: [number, number] = [22.5, 80];
+/** India with a little margin; the map can't be panned or zoomed out past it. */
+const INDIA_BOUNDS = L.latLngBounds([5.5, 67.5], [37.8, 98]);
+
+/** No zooming out further than all of India (panning is held by maxBounds on the map). */
+function LockToIndia() {
+  const map = useMap();
+  useEffect(() => {
+    const fit = () => map.setMinZoom(Math.max(map.getBoundsZoom(INDIA_BOUNDS, true), 3));
+    fit();
+    map.on("resize", fit);
+    return () => {
+      map.off("resize", fit);
+    };
+  }, [map]);
+  return null;
+}
 
 type Tiles = { url: string; attribution: string; maxZoom: number; labels?: string };
 
@@ -53,7 +69,7 @@ function FitToPoints({ points, fitKey }: { points: CustomerMapPoint[]; fitKey: s
   useEffect(() => {
     const current = pointsRef.current;
     if (!current.length) {
-      map.setView(INDIA_CENTER, 5);
+      map.fitBounds(INDIA_BOUNDS);
       return;
     }
     map.fitBounds(L.latLngBounds(current.map((point) => [point.lat, point.lng] as [number, number])), {
@@ -115,10 +131,17 @@ export function CustomerMapCanvas({
   const tiles = TILES[baseLayer];
 
   return (
-    <MapContainer center={INDIA_CENTER} zoom={5} maxZoom={19} scrollWheelZoom zoomControl={false} className="h-full w-full">
+    <MapContainer
+      center={INDIA_CENTER}
+      zoom={5}
+      maxZoom={19}
+      maxBounds={INDIA_BOUNDS}
+      maxBoundsViscosity={1}
+      scrollWheelZoom zoomControl={false} className="h-full w-full">
       <TileLayer key={baseLayer} url={tiles.url} attribution={tiles.attribution} maxZoom={tiles.maxZoom} maxNativeZoom={tiles.maxZoom} />
       {tiles.labels ? <TileLayer key={`${baseLayer}-labels`} url={tiles.labels} maxNativeZoom={tiles.maxZoom} zIndex={2} /> : null}
       <ScaleControl position="bottomleft" imperial={false} />
+      <LockToIndia />
       <ZoomButtons />
       <FitToPoints points={points} fitKey={fitKey} />
       <FlyToSelected point={selected} markers={markers} />
