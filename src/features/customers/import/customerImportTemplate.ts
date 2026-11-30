@@ -70,5 +70,15 @@ export async function downloadCustomerImportTemplate(columns: CustomerMasterShee
       : "A code not in the list creates a new project (fill the Project column too).",
   };
 
-  await exportColumnTemplate("customer-import-template.xlsx", [projectCode, ...columns.map(spec)]);
+  // Not on the master sheet grid, but read by the import.
+  const extra: TemplateColumn[] = [
+    { label: "Latitude", type: "number", note: "e.g. 26.9124. Customers with a location show on the map." },
+    { label: "Longitude", type: "number", note: "e.g. 75.7873" },
+    { label: "Site Accessibility" },
+    { label: "Meter Placement" },
+    { label: "Pipeline Route" },
+    { label: "Civil Work Required" },
+  ];
+
+  await exportColumnTemplate("customer-import-template.xlsx", [projectCode, ...columns.map(spec), ...extra]);
 }
