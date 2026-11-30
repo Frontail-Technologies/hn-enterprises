@@ -4,6 +4,7 @@ import { formatDistanceToNow } from "date-fns";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { cn } from "@/lib/utils";
+import { AiUsageCard } from "@/features/ai-usage/components/AiUsageCard";
 import { AttendanceSummary } from "@/features/dashboard/components/AttendanceSummary";
 import { DashboardAlerts } from "@/features/dashboard/components/DashboardAlerts";
 import { DashboardHeader } from "@/features/dashboard/components/DashboardHeader";
@@ -76,7 +77,10 @@ export function DashboardContent() {
         )}
 
         <div className="grid items-start gap-5 xl:grid-cols-[0.75fr_1.25fr]">
-          <AttendanceSummary rows={screen.overview.attendance} />
+          <div className="grid gap-5">
+            <AttendanceSummary rows={screen.overview.attendance} />
+            <AiUsageCard />
+          </div>
           <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-[0.8fr_1.2fr]">
             <DashboardAlerts alerts={screen.overview.alerts} />
             <RecentActivityCard items={activityItems} />
