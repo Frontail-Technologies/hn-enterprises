@@ -21,6 +21,7 @@ export function useCustomerFieldOptions() {
   const { data: houseTypes = [] } = useMasterValuesQuery("House Types");
   const { data: schemes = [] } = useMasterValuesQuery("Schemes");
   const { data: meterTypes = [] } = useMasterValuesQuery("Meter Types");
+  const { data: regulatorPressures = [] } = useMasterValuesQuery("Regulator Pressures");
   const { data: documentCategoryValues = [] } = useMasterValuesQuery("Document Categories");
   const { data: paymentModes = [] } = useMasterValuesQuery("Payment Types");
 
@@ -67,7 +68,12 @@ export function useCustomerFieldOptions() {
       { key: "installationDate", label: "Installation Date", input: "date" },
       { key: "commissioningDate", label: "Commissioning Date", input: "date" },
       { key: "conversionDate", label: "Conversion Date", input: "date" },
-      { key: "regulatorPressure", label: "Regulator Pressure" },
+      {
+        key: "regulatorPressure",
+        label: "Regulator Pressure",
+        input: "select",
+        options: regulatorPressures.filter((p) => p.status === "Active").map((p) => p.value),
+      },
       { key: "regulatorNo", label: "Regulator No." },
       {
         key: "meterType",
@@ -89,7 +95,7 @@ export function useCustomerFieldOptions() {
       },
       { key: "approvalComments", label: "Approval Comments", input: "textarea" },
     ],
-    [meterTypes],
+    [meterTypes, regulatorPressures],
   );
 
   const documentCategories = useMemo(

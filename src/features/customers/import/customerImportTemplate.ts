@@ -15,6 +15,7 @@ const SELECT_COLUMNS: Record<string, readonly string[] | MasterValueCategory> = 
   connectionType: "Connection Types",
   houseType: "House Types",
   meterType: "Meter Types",
+  regulatorPressure: "Regulator Pressures",
 };
 
 const YES_NO_COLUMNS = new Set(["jobCardDone", "jmrDone", "jmrSubmittedInPbg", "giBillDone", "gcBillDone", "conversionBillDone"]);
