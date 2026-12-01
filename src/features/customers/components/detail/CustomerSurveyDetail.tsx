@@ -67,10 +67,10 @@ export function CustomerSurveyDetail({ survey, completion }: { survey?: Customer
           <KeyValueGrid
             columns={3}
             items={[
-              { label: "Site Accessibility", value: <StatusBadge status={survey.siteAccessibility} /> },
-              { label: "Meter Placement", value: <StatusBadge status={survey.meterPlacement} /> },
-              { label: "Pipeline Route", value: <StatusBadge status={survey.pipelineRoute} /> },
-              { label: "Civil Work Required", value: survey.civilWorkRequired },
+              { label: "Site Accessibility", value: survey.siteAccessibility || "-" },
+              { label: "Meter Placement", value: survey.meterPlacement || "-" },
+              { label: "Pipeline Route", value: survey.pipelineRoute || "-" },
+              { label: "Civil Work Required", value: survey.civilWorkRequired || "-" },
               { label: "Reason", value: survey.reason || "-" },
               { label: "Expected Resolution", value: formatDate(survey.expectedResolutionDate) },
             ]}

@@ -7,7 +7,10 @@ export type MasterValueCategory =
   | "Material Categories"
   | "Meter Types"
   | "Project Types"
-  | "Regulator Pressures";
+  | "Regulator Pressures"
+  | "Meter Placements"
+  | "Pipeline Routes"
+  | "Survey Reasons";
 
 export type MasterValueStatus = "Active" | "Inactive";
 
@@ -54,6 +57,9 @@ export const masterValueCategories: MasterValueCategory[] = [
   "Meter Types",
   "Project Types",
   "Regulator Pressures",
+  "Meter Placements",
+  "Pipeline Routes",
+  "Survey Reasons",
 ];
 
 export const masterTabs: Array<{ id: MasterTabId; label: string }> = [

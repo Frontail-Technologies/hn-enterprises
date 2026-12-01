@@ -53,3 +53,6 @@ export const surveyConditionStatusOptions = [
 ] as const;
 
 export const yesNoOptions = ["Yes", "No"] as const;
+
+/** Survey: how easy it is to reach the site. */
+export const siteAccessibilityOptions = ["Easy", "Moderate", "Difficult", "Not Accessible"] as const;

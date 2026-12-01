@@ -60,9 +60,9 @@ export type CustomerSurvey = {
   workableStatus: CustomerSurveyWorkableStatus;
   approvalStatus: CustomerSurveyApprovalStatus;
   initialMeasurements: string;
-  siteAccessibility: StatusValue;
-  meterPlacement: StatusValue;
-  pipelineRoute: StatusValue;
+  siteAccessibility: string;
+  meterPlacement: string;
+  pipelineRoute: string;
   civilWorkRequired: string;
   obstaclesRemarks: string;
   notes: string;

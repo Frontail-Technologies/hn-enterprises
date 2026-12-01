@@ -9,10 +9,14 @@ import { ImageUploadPreview } from "@/components/shared/ImageUploadPreview";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { TextField } from "../shared-fields/SectionFields";
+import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
 import {
+  siteAccessibilityOptions,
   surveyApprovalStatusOptions,
-  surveyConditionStatusOptions,
   surveyWorkableStatusOptions,
+  yesNoOptions,
 } from "../../config/customer-options";
 import { emptyCustomerSurvey } from "../../model/customer.defaults";
 import { imagesToSurveyPhotos, surveyPhotosToImages } from "../../mappers/evidence.mapper";
@@ -64,6 +68,11 @@ function CustomerSurveyEditor({
   const update = <K extends keyof CustomerSurvey>(key: K, value: CustomerSurvey[K]) => {
     onChange({ ...survey, [key]: value });
   };
+  const activeValues = (rows: { value: string; status: string }[] = []) =>
+    rows.filter((row) => row.status === "Active").map((row) => row.value);
+  const { data: placementRows } = useMasterValuesQuery("Meter Placements");
+  const { data: routeRows } = useMasterValuesQuery("Pipeline Routes");
+  const { data: reasonRows } = useMasterValuesQuery("Survey Reasons");
   const isRequired = (key: string) => requiredFields?.includes(key) ?? false;
 
   return (
@@ -126,33 +135,41 @@ function CustomerSurveyEditor({
           <FormField label="Site Accessibility">
             <CustomerSelect
               value={survey.siteAccessibility}
-              options={surveyConditionStatusOptions}
+              options={withCurrent(siteAccessibilityOptions, survey.siteAccessibility)}
               placeholder="Select site accessibility"
-              onChange={(value) => update("siteAccessibility", value as CustomerSurvey["siteAccessibility"])}
+              onChange={(value) => update("siteAccessibility", value)}
             />
           </FormField>
           <FormField label="Meter Placement">
-            <CustomerSelect
+            <SelectWithOther
               value={survey.meterPlacement}
-              options={surveyConditionStatusOptions}
+              options={activeValues(placementRows)}
               placeholder="Select meter placement"
-              onChange={(value) => update("meterPlacement", value as CustomerSurvey["meterPlacement"])}
+              onChange={(value) => update("meterPlacement", value)}
             />
           </FormField>
           <FormField label="Pipeline Route">
-            <CustomerSelect
+            <SelectWithOther
               value={survey.pipelineRoute}
-              options={surveyConditionStatusOptions}
+              options={activeValues(routeRows)}
               placeholder="Select pipeline route"
-              onChange={(value) => update("pipelineRoute", value as CustomerSurvey["pipelineRoute"])}
+              onChange={(value) => update("pipelineRoute", value)}
             />
           </FormField>
           <FormField label="Civil Work Required">
             <CustomerSelect
-              value={survey.civilWorkRequired || "No"}
-              options={["Yes", "No"]}
-              placeholder="Select civil work"
+              value={survey.civilWorkRequired}
+              options={withCurrent(yesNoOptions, survey.civilWorkRequired)}
+              placeholder="Yes / No"
               onChange={(value) => update("civilWorkRequired", value)}
+            />
+          </FormField>
+          <FormField label="Reason">
+            <SelectWithOther
+              value={survey.reason}
+              options={activeValues(reasonRows)}
+              placeholder="Why not workable?"
+              onChange={(value) => update("reason", value)}
             />
           </FormField>
           <FormField label="Expected Resolution Date">
@@ -165,9 +182,6 @@ function CustomerSurveyEditor({
           </FormField>
           <FormField label="Obstacles / Remarks">
             <Textarea value={survey.obstaclesRemarks} onChange={(event) => update("obstaclesRemarks", event.target.value)} rows={3} />
-          </FormField>
-          <FormField label="Reason">
-            <Textarea value={survey.reason} onChange={(event) => update("reason", event.target.value)} rows={3} />
           </FormField>
           <FormField label="Recommended Action">
             <Textarea value={survey.recommendedAction} onChange={(event) => update("recommendedAction", event.target.value)} rows={3} />
@@ -189,6 +203,67 @@ function CustomerSurveyEditor({
           recordId={customerId}
         />
       </SectionCard>
+    </div>
+  );
+}
+
+/** Keep a saved value that isn't one of the options (older free text) selectable. */
+function withCurrent(options: readonly string[], current: string) {
+  return current && !options.includes(current) ? [...options, current] : options;
+}
+
+const OTHER = "__other__";
+
+/**
+ * A list from Masters plus "Other": choosing Other (or a saved value that
+ * isn't on the list) shows a text box for the custom value.
+ */
+function SelectWithOther({
+  value,
+  options,
+  placeholder,
+  onChange,
+}: {
+  value: string;
+  options: string[];
+  placeholder: string;
+  onChange: (value: string) => void;
+}) {
+  const [otherChosen, setOtherChosen] = useState(false);
+  const isCustom = Boolean(value) && !options.includes(value);
+  const showText = otherChosen || isCustom;
+
+  return (
+    <div className="space-y-2">
+      <Select
+        value={showText ? OTHER : value || undefined}
+        onValueChange={(next) => {
+          if (next === OTHER) {
+            setOtherChosen(true);
+            if (!isCustom) onChange("");
+            return;
+          }
+          setOtherChosen(false);
+          onChange(next ?? "");
+        }}
+      >
+        <SelectTrigger className="w-full min-w-0">
+          <SelectValue placeholder={placeholder}>
+            {(selected: string | null) => (selected === OTHER ? "Other" : selected || placeholder)}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+          <SelectItem value={OTHER}>Other</SelectItem>
+        </SelectContent>
+      </Select>
+      {showText ? (
+        <Input value={value} placeholder="Type it here" onChange={(event) => onChange(event.target.value)} />
+      ) : null}
     </div>
   );
 }

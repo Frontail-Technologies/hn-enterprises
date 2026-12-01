@@ -19,7 +19,10 @@ type BackendCategory =
   | "material_categories"
   | "meter_types"
   | "project_types"
-  | "regulator_pressures";
+  | "regulator_pressures"
+  | "meter_placements"
+  | "pipeline_routes"
+  | "survey_reasons";
 
 type BackendStatus = "active" | "inactive";
 type BackendHolidayType = "national" | "restricted" | "company";
@@ -34,6 +37,9 @@ const CATEGORY_TO_FRONTEND: Record<BackendCategory, MasterValueCategory> = {
   meter_types: "Meter Types",
   project_types: "Project Types",
   regulator_pressures: "Regulator Pressures",
+  meter_placements: "Meter Placements",
+  pipeline_routes: "Pipeline Routes",
+  survey_reasons: "Survey Reasons",
 };
 
 export const CATEGORY_TO_BACKEND: Record<MasterValueCategory, BackendCategory> = {
@@ -46,6 +52,9 @@ export const CATEGORY_TO_BACKEND: Record<MasterValueCategory, BackendCategory> =
   "Meter Types": "meter_types",
   "Project Types": "project_types",
   "Regulator Pressures": "regulator_pressures",
+  "Meter Placements": "meter_placements",
+  "Pipeline Routes": "pipeline_routes",
+  "Survey Reasons": "survey_reasons",
 };
 
 const STATUS_TO_FRONTEND: Record<BackendStatus, MasterValueStatus> = {
