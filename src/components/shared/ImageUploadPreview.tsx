@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowClockwiseIcon, FilePdfIcon, ImageSquareIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, ImageSquareIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { FileDropzone } from "@/components/shared/FileDropzone";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { filesFromDrop } from "@/lib/file-drop";
 import { isPdfName, resolveFileUrl, uploadFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
+import { FileTypeIcon } from "@/components/shared/FileTypeIcon";
 
 export type ImagePreviewItem = {
   id: string;
@@ -218,7 +219,7 @@ export function ImageUploadPreview({
                   className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50 enabled:cursor-zoom-in"
                 >
                   {isPdf ? (
-                    <FilePdfIcon size={24} weight="fill" className="text-destructive" />
+                    <FileTypeIcon name={item.fileName || item.fileUrl} mimeType={item.file?.type} size={34} />
                   ) : thumbSrc ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={thumbSrc} alt="" className="size-full object-cover" />

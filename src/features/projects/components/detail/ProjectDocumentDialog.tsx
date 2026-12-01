@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { FileTextIcon } from "@phosphor-icons/react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,6 +25,7 @@ import { FormField } from "@/components/shared/FormField";
 import { uploadFile } from "@/lib/upload";
 import type { ProjectDocument } from "../../types/project.types";
 import { documentCategories } from "./project-document.constants";
+import { FileTypeIcon } from "@/components/shared/FileTypeIcon";
 
 export function ProjectDocumentDialog({
   open,
@@ -123,9 +123,7 @@ export function ProjectDocumentDialog({
           <FormField label="File">
             {draft.fileUrl && !isUploading ? (
               <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-2.5">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary">
-                  <FileTextIcon size={18} />
-                </span>
+                <FileTypeIcon name={draft.fileName} size={40} className="shrink-0" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-[13px] font-medium text-foreground">{draft.fileName}</span>
                   <span className="text-xs text-muted-foreground">Ready to save</span>

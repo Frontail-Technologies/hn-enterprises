@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FilePdfIcon, ImageSquareIcon } from "@phosphor-icons/react";
+import { ImageSquareIcon } from "@phosphor-icons/react";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
@@ -19,6 +19,7 @@ import type {
   LmcPipeSizeRecord,
   LmcPipelineWork,
 } from "../../types/customer.types";
+import { FileTypeIcon } from "@/components/shared/FileTypeIcon";
 
 export function LmcPipelineDetail({
   customerId,
@@ -97,7 +98,7 @@ function EvidencePreview({ files }: { files: LmcEvidenceFile[] }) {
           title={file.fileName}
         >
           {isPdfName(file.fileName) || isPdfName(file.fileUrl) ? (
-            <FilePdfIcon size={14} weight="fill" className="text-destructive" />
+            <FileTypeIcon name={file.fileName || file.fileUrl} size={16} />
           ) : file.fileUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={resolveFileUrl(file.fileUrl)} alt={file.fileName} className="h-4 w-4 rounded-xs object-cover" />

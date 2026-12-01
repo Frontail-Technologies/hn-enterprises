@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BuildingsIcon, CalendarBlankIcon, ClockIcon, DownloadSimpleIcon, FilePdfIcon, NotePencilIcon } from "@phosphor-icons/react";
+import { BuildingsIcon, CalendarBlankIcon, ClockIcon, DownloadSimpleIcon, NotePencilIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { ListTable, useClientRows, useListState, type ListColumn } from "@/components/shared/list";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
@@ -23,6 +23,7 @@ import { PageLoading } from "@/components/shared/PageLoading";
 import { isPdfName, resolveFileUrl } from "@/lib/upload";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { ReleaseAmountDialog } from "./billing/ReleaseAmountDialog";
+import { FileTypeIcon } from "@/components/shared/FileTypeIcon";
 
 export function BillingDetailPage({ id }: { id: string }) {
   const router = useRouter();
@@ -154,7 +155,7 @@ export function BillingDetailPage({ id }: { id: string }) {
                     >
                       {isPdfName(item.fileName) || isPdfName(item.fileUrl) ? (
                         <span className="flex size-full flex-col items-center justify-center gap-1 p-1 text-center">
-                          <FilePdfIcon size={28} weight="fill" className="text-destructive" />
+                          <FileTypeIcon name={item.fileName || item.fileUrl} size={36} />
                           <span className="line-clamp-2 text-[11px] text-muted-foreground">{item.label || "PDF"}</span>
                         </span>
                       ) : (

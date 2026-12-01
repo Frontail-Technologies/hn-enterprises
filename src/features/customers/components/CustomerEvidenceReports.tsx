@@ -6,7 +6,6 @@ import {
   DownloadSimpleIcon,
   EyeIcon,
   FilePdfIcon,
-  ImageSquareIcon,
   TrashIcon,
   UploadSimpleIcon,
 } from "@phosphor-icons/react";
@@ -211,6 +210,7 @@ export function CustomerEvidencePanel({
 }
 
 import { useCustomerFieldOptions } from "../hooks/useCustomerFieldOptions";
+import { FileTypeIcon } from "@/components/shared/FileTypeIcon";
 
 function CustomerEvidenceUpload({
   open,
@@ -559,10 +559,8 @@ function MediaSection({
                         alt={item.fileName}
                         className="h-full w-full object-cover"
                       />
-                    ) : isImageFile(item.fileName) ? (
-                      <ImageSquareIcon size={30} />
                     ) : (
-                      <FilePdfIcon size={30} />
+                      <FileTypeIcon name={item.fileName} size={40} />
                     )}
                   </button>
                   {item.documentId && onDelete ? (
