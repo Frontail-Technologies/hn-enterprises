@@ -20,6 +20,7 @@ export function getCustomerMasterSheetRows(sourceCustomers: Customer[]): Custome
     return {
       id: customer.id,
       customerId: customer.id,
+      stage: customer.stage ?? null,
       values: {
         customerName: connection.customerName,
         trBpNo: connection.trBpNo,

@@ -67,6 +67,8 @@ export type ListTableProps<T extends { id: string }> = {
   /** Scroll-area height of the grid (default max-h-[68vh]). */
   maxHeightClassName?: string;
   getRowClassName?: (row: T) => string | undefined;
+  /** Row colour (hex): light tint + left stripe (see EnterpriseDataGrid). */
+  getRowTint?: (row: T) => string | undefined;
   /** Replaces the built-in empty state (e.g. when "filtered" depends on state ListState doesn't know). */
   emptyState?: ReactNode;
   /** Controlled Excel column filters (e.g. sent to the server). Pass both or neither. */
@@ -230,6 +232,7 @@ export function ListTable<T extends { id: string }>({
   fillHeight,
   maxHeightClassName,
   getRowClassName,
+  getRowTint,
   emptyState: emptyStateOverride,
   columnFilters,
   onColumnFiltersChange,
@@ -355,6 +358,7 @@ export function ListTable<T extends { id: string }>({
           emptyState={emptyState}
           onRowClick={onRowClick}
           getRowClassName={getRowClassName}
+          getRowTint={getRowTint}
           getRowLabel={getRowLabel}
           enableFullView={enableFullView}
           fullView={fullView}

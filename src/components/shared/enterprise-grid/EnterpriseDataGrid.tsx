@@ -89,6 +89,11 @@ interface EnterpriseDataGridProps<T extends { id: string }> {
   enableFullView?: boolean;
   onRowClick?: (row: T) => void;
   getRowClassName?: (row: T) => string | undefined;
+  /**
+   * Row colour (hex, e.g. a work stage): a light tint over the whole row,
+   * pinned cells included, and a 3 px stripe on its left edge.
+   */
+  getRowTint?: (row: T) => string | undefined;
   rowSelection?: RowSelectionState;
   onRowSelectionChange?: (next: RowSelectionState) => void;
   getRowLabel?: (row: T) => string;
@@ -145,6 +150,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
   enableFullView = false,
   onRowClick,
   getRowClassName,
+  getRowTint,
   rowSelection,
   onRowSelectionChange,
   getRowLabel,
@@ -654,7 +660,15 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                           getRowClassName?.(row.original),
                         )}
                       >
-                        {arrangeSlots(row.getAllCells(), (entry) => entry.column.id).map(({ key, item: cell, spacerWidth }) => {
+                        {arrangeSlots(row.getAllCells(), (entry) => entry.column.id).map(({ key, item: cell, spacerWidth }, slotIndex) => {
+                          const tint = isSelected ? undefined : getRowTint?.(row.original);
+                          // Layered over each cell's own (opaque) background, so pinned cells tint too.
+                          const tintStyle = tint
+                            ? {
+                                backgroundImage: `linear-gradient(${tint}14, ${tint}14)`,
+                                ...(slotIndex === 0 ? { boxShadow: `inset 3px 0 0 ${tint}` } : {}),
+                              }
+                            : undefined;
                           if (!cell) {
                             return (
                               <div
@@ -694,7 +708,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                           return (
                             <div
                               key={cell.id}
-                              style={{ ...pinnedStyle(cell.column, pinned), flexGrow: growOf(cell.column) }}
+                              style={{ ...pinnedStyle(cell.column, pinned), flexGrow: growOf(cell.column), ...tintStyle }}
                               className={cn(
                                 tableDensity.rowHeight,
                                 tableDensity.bodyText,

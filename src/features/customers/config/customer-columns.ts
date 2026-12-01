@@ -4,6 +4,8 @@ export type CustomerMasterSheetRow = {
   id: string;
   customerId: string;
   values: Record<string, string>;
+  /** Furthest work stage (row colour). */
+  stage?: string | null;
 };
 
 export type CustomerMasterSheetColumn = {

@@ -21,6 +21,7 @@ import {
 import { ListTable, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
 import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
 import { paymentStatusOptions } from "../config/customer-options";
+import { CUSTOMER_STAGES, customerStage } from "../config/customer-stages";
 import { PageShell } from "@/components/shared/PageShell";
 import { exportRowsToExcel, type ExportColumn } from "@/lib/export-excel";
 import { cn } from "@/lib/utils";
@@ -436,6 +437,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         canDelete={canBulkDelete}
       />
       <BulkPdfDialog open={pdfDialogOpen} onOpenChange={setPdfDialogOpen} customerIds={Array.from(selection.selectedIds)} />
+      <StageLegend />
       <ListTable
         itemLabel="customer"
         rows={filteredMasterSheetRows}
@@ -475,6 +477,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
             selection.selectedIds.has(row.id) && "bg-primary/5 hover:bg-primary/10",
           )
         }
+        getRowTint={(row) => customerStage(row.stage)?.color}
         rowSelection={selection.rowSelection}
         onRowSelectionChange={selection.setRowSelection}
         getRowLabel={(row) => `Select ${row.values.customerName || "customer"}`}
@@ -554,5 +557,19 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
     >
       {table}
     </PageShell>
+  );
+}
+
+/** What the row colours mean (furthest work stage). */
+function StageLegend() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-xs text-muted-foreground" aria-label="Row colours">
+      {CUSTOMER_STAGES.map((stage) => (
+        <span key={stage.key} className="inline-flex items-center gap-1.5">
+          <span className="size-2.5 rounded-[3px]" style={{ backgroundColor: stage.color }} />
+          {stage.label}
+        </span>
+      ))}
+    </div>
   );
 }

@@ -318,6 +318,8 @@ export type Customer = {
   /** Who added the customer (an admin, an import, or a supervisor from the app). */
   createdByName?: string | null;
   createdByRole?: string | null;
+  /** Furthest work stage, from the server (list rows only). */
+  stage?: string | null;
   customerConnection: CustomerConnectionDetails;
   giMeasurements: GiMeasurements;
   valvesRegulators: ValvesRegulators;

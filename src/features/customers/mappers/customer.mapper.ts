@@ -114,6 +114,7 @@ export type BackendCustomer = {
   updatedAt: string;
   createdByName?: string | null;
   createdByRole?: string | null;
+  stage?: string | null;
   lmcPipeRecords?: BackendLmcPipeRecord[];
   documents?: BackendCustomerDocument[];
   project?: { id: string; name: string } | null;
@@ -252,6 +253,7 @@ export function mapCustomer(raw: BackendCustomer): Customer {
     updatedDate: toDateOnly(raw.updatedAt),
     createdByName: raw.createdByName ?? null,
     createdByRole: raw.createdByRole ?? null,
+    stage: raw.stage ?? null,
     customerConnection: {
       ...emptyCustomerConnection,
       trBpNo: raw.trBpNumber,
