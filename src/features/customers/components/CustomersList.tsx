@@ -18,7 +18,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ListTable, useListState, type ListColumn } from "@/components/shared/list";
+import { ListTable, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
+import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
+import { paymentStatusOptions } from "../config/customer-options";
 import { PageShell } from "@/components/shared/PageShell";
 import { exportRowsToExcel, type ExportColumn } from "@/lib/export-excel";
 import { cn } from "@/lib/utils";
@@ -90,17 +92,53 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
   const [tempOnly, setTempOnly] = useState(false);
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
 
+  // Toolbar filters (Filters button / quick dropdowns): project goes to the
+  // project scope, the rest join the server-side column filters.
+  const { projects: projectRows, plumbers: plumberRows } = useBulkFieldOptions();
+  const { data: connectionTypeRows = [] } = useMasterValuesQuery("Connection Types");
+  const { data: houseTypeRows = [] } = useMasterValuesQuery("House Types");
+  const { data: schemeRows = [] } = useMasterValuesQuery("Schemes");
+  const toolbarFilters = useMemo<ListFilter[]>(() => {
+    const fromMaster = (rows: { value: string; status: string }[]) =>
+      rows.filter((row) => row.status === "Active").map((row) => ({ value: row.value, label: row.value }));
+    return [
+      ...(projectId
+        ? []
+        : [
+            {
+              id: "projectId",
+              label: "Project",
+              quick: true,
+              options: projectRows.map((project) => ({
+                value: project.id,
+                label: project.name,
+                secondary: [project.code, project.city].filter(Boolean).join(" · ") || undefined,
+              })),
+            },
+          ]),
+      { id: "paymentStatus", label: "Payment Status", options: paymentStatusOptions.map((value) => ({ value, label: value })) },
+      { id: "connectionType", label: "Connection Type", options: fromMaster(connectionTypeRows) },
+      { id: "houseType", label: "House Type", options: fromMaster(houseTypeRows) },
+      { id: "scheme", label: "Scheme", options: fromMaster(schemeRows) },
+      { id: "plumberName", label: "Plumber", options: plumberRows.map((plumber) => ({ value: plumber.name, label: plumber.name })) },
+    ];
+  }, [projectId, projectRows, plumberRows, connectionTypeRows, houseTypeRows, schemeRows]);
+  const projectFilter = projectId ?? (list.filters.projectId || undefined);
+
   const columnFiltersRecord = useMemo(() => {
     const record: Record<string, string[]> = {};
     for (const filter of columnFilters) {
       const values = filter.value as string[] | undefined;
       if (Array.isArray(values) && values.length) record[filter.id] = values;
     }
+    for (const [key, value] of Object.entries(list.filters)) {
+      if (key !== "projectId" && value) record[key] = [value];
+    }
     return record;
-  }, [columnFilters]);
+  }, [columnFilters, list.filters]);
 
   const { data: customersResult, isLoading, isError, refetch } = useCustomersListQuery({
-    projectId,
+    projectId: projectFilter,
     statKey,
     search: debouncedSearch || undefined,
     page,
@@ -132,7 +170,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
   // Deliberately excludes `page` - selection persists by customer ID across
   // page changes. It still clears when the search or column filters change,
   // matching the pre-pagination behavior.
-  const bulkSelectionSignature = `${debouncedSearch}::${gridContext.filterSignature}`;
+  const bulkSelectionSignature = `${debouncedSearch}::${gridContext.filterSignature}::${JSON.stringify(list.filters)}`;
   const selection = useBulkCustomerSelection(bulkSelectionSignature);
   const [isExportingSelected, setIsExportingSelected] = useState(false);
 
@@ -405,13 +443,14 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         columns={masterSheetColumns}
         state={list}
         searchPlaceholder="Search by name, BR/TR or mobile..."
+        filters={toolbarFilters}
         actions={toolbarActions}
         isLoading={isLoading || columnsLoading}
         isError={isError}
         onRetry={() => void refetch()}
         empty={{ illustration: "customers", title: "No customers yet" }}
         emptyState={
-          masterSheetSearch.trim() || columnFilters.length > 0 ? (
+          masterSheetSearch.trim() || columnFilters.length > 0 || list.activeFilterCount > 0 ? (
             <EmptyState
               illustration="search"
               title="No customers match your search or filters"
