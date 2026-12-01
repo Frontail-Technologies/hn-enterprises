@@ -20,6 +20,7 @@ export type CustomersListParams = {
   siteId?: string;
   status?: CustomerStatus;
   statKey?: string;
+  stage?: string;
   city?: string;
   page?: number;
   limit?: number;

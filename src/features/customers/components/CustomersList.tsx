@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ColumnFiltersState } from "@tanstack/react-table";
@@ -66,6 +67,9 @@ const SORTABLE_MASTER_KEY_TO_BACKEND_FIELD: Record<string, CustomersListParams["
   mobileNo: "mobileNumber",
 };
 
+/** Toolbar filters sent as their own query params instead of column filters. */
+const SCOPE_FILTER_KEYS = new Set(["projectId", "stage", "statKey"]);
+
 /** Readable names for the stage filters linked from Project detail (`?statKey=`). */
 const STAGE_FILTER_LABELS: Record<string, string> = {
   "survey-done": "survey done",
@@ -99,6 +103,13 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
   const { data: connectionTypeRows = [] } = useMasterValuesQuery("Connection Types");
   const { data: houseTypeRows = [] } = useMasterValuesQuery("House Types");
   const { data: schemeRows = [] } = useMasterValuesQuery("Schemes");
+  const { data: paymentModeRows = [] } = useMasterValuesQuery("Payment Types");
+  // Cities that actually have customers (in this project when embedded).
+  const { data: cityRows = [] } = useQuery({
+    queryKey: ["customers", "filter-options", "city", projectId ?? null],
+    queryFn: () => customersApi.filterOptions({ column: "city", projectId }),
+    staleTime: 5 * 60_000,
+  });
   const toolbarFilters = useMemo<ListFilter[]>(() => {
     const fromMaster = (rows: { value: string; status: string }[]) =>
       rows.filter((row) => row.status === "Active").map((row) => ({ value: row.value, label: row.value }));
@@ -117,14 +128,37 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
               })),
             },
           ]),
+      {
+        id: "stage",
+        label: "Stage",
+        quick: true,
+        options: CUSTOMER_STAGES.map((stage) => ({ value: stage.key, label: stage.label })),
+      },
+      ...(statKey
+        ? []
+        : [
+            {
+              id: "statKey",
+              label: "Work Done",
+              options: Object.entries(STAGE_FILTER_LABELS).map(([value, label]) => ({
+                value,
+                label: label.charAt(0).toUpperCase() + label.slice(1),
+              })),
+            },
+          ]),
+      { id: "city", label: "City", options: cityRows.filter(Boolean).map((value) => ({ value, label: value })) },
       { id: "paymentStatus", label: "Payment Status", options: paymentStatusOptions.map((value) => ({ value, label: value })) },
+      { id: "paymentMode", label: "Payment Mode", options: fromMaster(paymentModeRows) },
       { id: "connectionType", label: "Connection Type", options: fromMaster(connectionTypeRows) },
       { id: "houseType", label: "House Type", options: fromMaster(houseTypeRows) },
       { id: "scheme", label: "Scheme", options: fromMaster(schemeRows) },
       { id: "plumberName", label: "Plumber", options: plumberRows.map((plumber) => ({ value: plumber.name, label: plumber.name })) },
     ];
-  }, [projectId, projectRows, plumberRows, connectionTypeRows, houseTypeRows, schemeRows]);
+  }, [projectId, statKey, projectRows, plumberRows, connectionTypeRows, houseTypeRows, schemeRows, paymentModeRows, cityRows]);
   const projectFilter = projectId ?? (list.filters.projectId || undefined);
+  // Stage / Work Done are their own server params, not column filters.
+  const stageFilter = list.filters.stage || undefined;
+  const statKeyFilter = statKey ?? (list.filters.statKey || undefined);
 
   const columnFiltersRecord = useMemo(() => {
     const record: Record<string, string[]> = {};
@@ -133,14 +167,15 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
       if (Array.isArray(values) && values.length) record[filter.id] = values;
     }
     for (const [key, value] of Object.entries(list.filters)) {
-      if (key !== "projectId" && value) record[key] = [value];
+      if (!SCOPE_FILTER_KEYS.has(key) && value) record[key] = [value];
     }
     return record;
   }, [columnFilters, list.filters]);
 
   const { data: customersResult, isLoading, isError, refetch } = useCustomersListQuery({
     projectId: projectFilter,
-    statKey,
+    statKey: statKeyFilter,
+    stage: stageFilter,
     search: debouncedSearch || undefined,
     page,
     limit: list.pageSize,
@@ -259,8 +294,9 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
               customersApi.filterOptions({
                 column: column.key,
                 search: debouncedSearch || undefined,
-                projectId,
-                statKey,
+                projectId: projectFilter,
+                statKey: statKeyFilter,
+                stage: stageFilter,
                 columnFilters: Object.fromEntries(
                   Object.entries(columnFiltersRecord).filter(([key]) => key !== column.key),
                 ),
@@ -268,7 +304,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
           : undefined,
       }));
     return projectId ? columns.filter((column) => column.id !== "projectName") : columns;
-  }, [resolvedColumns, projectId, statKey, debouncedSearch, columnFiltersRecord]);
+  }, [resolvedColumns, projectId, projectFilter, statKeyFilter, stageFilter, debouncedSearch, columnFiltersRecord]);
 
   const exportColumns: ExportColumn<CustomerMasterSheetRow>[] = useMemo(
     () => masterSheetColumns.map((column) => ({ label: column.header, getValue: (row) => column.value?.(row) ?? "" })),
@@ -305,8 +341,9 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
     setIsSelectingAllMatching(true);
     try {
       const result = await customersApi.listMatchingIds({
-        projectId,
-        statKey,
+        projectId: projectFilter,
+        statKey: statKeyFilter,
+        stage: stageFilter,
         search: debouncedSearch || undefined,
         columnFilters: columnFiltersRecord,
         tempIds: tempOnly || undefined,

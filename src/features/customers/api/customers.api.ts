@@ -45,6 +45,7 @@ export const customersApi = {
       siteId?: string;
       status?: CustomerStatus;
       statKey?: string;
+      stage?: string;
       city?: string;
     } = {},
   ): Promise<Customer[]> {
@@ -54,6 +55,7 @@ export const customersApi = {
     if (params.siteId) query.set("siteId", params.siteId);
     if (params.status) query.set("status", STATUS_TO_BACKEND[params.status]);
     if (params.statKey) query.set("statKey", params.statKey);
+    if (params.stage) query.set("stage", params.stage);
     if (params.city) query.set("city", params.city);
     const rows = await apiRequest<BackendCustomer[]>(`/customers?${query.toString()}`);
     return rows.map((row) => mapCustomer(row));
@@ -71,6 +73,8 @@ export const customersApi = {
       siteId?: string;
       status?: CustomerStatus;
       statKey?: string;
+      /** Furthest work stage (not_started / survey / gi / gc / commissioned / converted / billed). */
+      stage?: string;
       city?: string;
       page?: number;
       limit?: number;
@@ -88,6 +92,7 @@ export const customersApi = {
     if (params.siteId) query.set("siteId", params.siteId);
     if (params.status) query.set("status", STATUS_TO_BACKEND[params.status]);
     if (params.statKey) query.set("statKey", params.statKey);
+    if (params.stage) query.set("stage", params.stage);
     if (params.city) query.set("city", params.city);
     if (params.page) query.set("page", String(params.page));
     if (params.limit) query.set("limit", String(params.limit));
@@ -115,6 +120,7 @@ export const customersApi = {
     siteId?: string;
     status?: CustomerStatus;
     statKey?: string;
+    stage?: string;
     city?: string;
     columnFilters?: Record<string, string[]>;
   }): Promise<string[]> {
@@ -124,6 +130,7 @@ export const customersApi = {
     if (params.siteId) query.set("siteId", params.siteId);
     if (params.status) query.set("status", STATUS_TO_BACKEND[params.status]);
     if (params.statKey) query.set("statKey", params.statKey);
+    if (params.stage) query.set("stage", params.stage);
     if (params.city) query.set("city", params.city);
     if (params.columnFilters && Object.keys(params.columnFilters).length) {
       query.set("columnFilters", JSON.stringify(params.columnFilters));
@@ -143,6 +150,7 @@ export const customersApi = {
     siteId?: string;
     status?: CustomerStatus;
     statKey?: string;
+    stage?: string;
     city?: string;
     columnFilters?: Record<string, string[]>;
     tempIds?: boolean;
@@ -153,6 +161,7 @@ export const customersApi = {
     if (params.siteId) query.set("siteId", params.siteId);
     if (params.status) query.set("status", STATUS_TO_BACKEND[params.status]);
     if (params.statKey) query.set("statKey", params.statKey);
+    if (params.stage) query.set("stage", params.stage);
     if (params.city) query.set("city", params.city);
     if (params.columnFilters && Object.keys(params.columnFilters).length) {
       query.set("columnFilters", JSON.stringify(params.columnFilters));
