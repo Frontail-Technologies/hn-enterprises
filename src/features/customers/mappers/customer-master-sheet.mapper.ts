@@ -157,6 +157,7 @@ export function getCustomerMasterSheetRows(sourceCustomers: Customer[]): Custome
         gcBillDone: formatBoolean(billing.gcBillDone),
         conversionBillDone: formatBoolean(billing.conversionBillDone),
         billingRemark: billing.remark,
+        createdBy: customer.createdByName ?? "",
         createdAt: customer.createdDate,
         updatedAt: customer.updatedDate,
         giCompletedOn: customer.completionAudit?.giCompletedOn ?? "",

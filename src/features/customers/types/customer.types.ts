@@ -315,6 +315,9 @@ export type Customer = {
   city: string;
   createdDate: string;
   updatedDate: string;
+  /** Who added the customer (an admin, an import, or a supervisor from the app). */
+  createdByName?: string | null;
+  createdByRole?: string | null;
   customerConnection: CustomerConnectionDetails;
   giMeasurements: GiMeasurements;
   valvesRegulators: ValvesRegulators;

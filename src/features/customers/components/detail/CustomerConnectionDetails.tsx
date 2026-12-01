@@ -20,6 +20,12 @@ export function CustomerConnectionDetails({
         items={[
           { label: "Project", value: customer.projectName },
           { label: "Created", value: formatDate(customer.createdDate) },
+          {
+            label: "Added By",
+            value: customer.createdByName
+              ? `${customer.createdByName}${customer.createdByRole === "supervisor" ? " (from the app)" : ""}`
+              : "-",
+          },
           ...itemsFromFields(customerConnectionFields, customer.customerConnection),
         ]}
         columns={3}
