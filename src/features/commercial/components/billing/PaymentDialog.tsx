@@ -39,6 +39,7 @@ function emptyValues(): BillPaymentFormValues {
     amount: "",
     paymentDate: format(new Date(), "yyyy-MM-dd"),
     mode: "Cash",
+    referenceNumber: "",
     status: "Cleared",
     remarks: "",
   };
@@ -127,7 +128,7 @@ export function PaymentDialog({
                 render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} />}
               />
             </FormField>
-            <FormField label="Mode" className="min-w-0">
+            <FormField label="Payment Method" className="min-w-0">
               <Controller
                 control={control}
                 name="mode"
@@ -136,12 +137,20 @@ export function PaymentDialog({
                     value={field.value}
                     onValueChange={(mode) => field.onChange(mode as PaymentMode)}
                     options={paymentModes.map((mode) => ({ value: mode.value, label: mode.value }))}
-                    placeholder="Select payment mode"
+                    placeholder="Select payment method"
                   />
                 )}
               />
             </FormField>
           </div>
+
+          <FormField label="Payment Reference / UTR / Cheque No.">
+            <Input
+              {...register("referenceNumber")}
+              placeholder="Optional reference provided by the client"
+              maxLength={200}
+            />
+          </FormField>
 
           <FormField label="Status">
             <Controller

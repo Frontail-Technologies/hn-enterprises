@@ -60,6 +60,7 @@ export type BillPayment = {
   amount: number;
   paymentDate: string;
   mode: PaymentMode;
+  referenceNumber: string;
   status: BillPaymentStatus;
   remarks: string;
 };
@@ -68,6 +69,7 @@ export type BillPaymentFormValues = {
   amount: string;
   paymentDate: string;
   mode: PaymentMode;
+  referenceNumber: string;
   status: BillPaymentStatus;
   remarks: string;
 };

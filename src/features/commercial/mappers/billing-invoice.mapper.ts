@@ -13,11 +13,12 @@ export function buildInvoiceGrid(bill: Bill, projectName: string | undefined, pa
     [bold("Total Amount"), money(bill.totalAmount), bold("Tax"), money(bill.tax)],
     [bold("Paid Amount"), money(bill.paidAmount), bold("Pending Amount"), money(bill.pendingAmount)],
     [],
-    [bold("Date"), bold("Amount"), bold("Mode"), bold("Status"), bold("Remarks")],
+    [bold("Date"), bold("Amount"), bold("Payment Method"), bold("Payment Reference"), bold("Status"), bold("Remarks")],
     ...payments.map((payment) => [
       formatDate(payment.paymentDate),
       money(payment.amount),
       payment.mode,
+      payment.referenceNumber || "-",
       payment.status,
       payment.remarks || "-",
     ]),

@@ -75,6 +75,7 @@ type BackendBillPayment = {
   amount: string;
   paymentDate: string;
   mode: string;
+  referenceNumber: string | null;
   status: BackendBillPaymentStatus;
   remarks: string | null;
 };
@@ -137,6 +138,7 @@ function mapPayment(raw: BackendBillPayment): BillPayment {
     amount: Number(raw.amount),
     paymentDate: toDateOnly(raw.paymentDate),
     mode: raw.mode,
+    referenceNumber: raw.referenceNumber ?? "",
     status: PAYMENT_STATUS_TO_FRONTEND[raw.status] ?? "Cleared",
     remarks: raw.remarks ?? "",
   };
@@ -255,6 +257,7 @@ export const billsApi = {
         amount: Number(values.amount) || 0,
         paymentDate: values.paymentDate,
         mode: values.mode,
+        referenceNumber: values.referenceNumber.trim() || undefined,
         status: PAYMENT_STATUS_TO_BACKEND[values.status],
         remarks: values.remarks || undefined,
       }),

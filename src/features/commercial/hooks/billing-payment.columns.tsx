@@ -35,7 +35,15 @@ export function getBillingPaymentColumns(params: {
       value: (row) => row.amount,
       cell: (row) => <span className="font-semibold">{money(row.amount)}</span>,
     },
-    { id: "mode", header: "Mode", width: 130, sortable: true, value: (row) => row.mode },
+    { id: "mode", header: "Payment Method", width: 150, sortable: true, value: (row) => row.mode },
+    {
+      id: "referenceNumber",
+      header: "Payment Reference",
+      width: 190,
+      sortable: true,
+      value: (row) => row.referenceNumber,
+      cell: (row) => row.referenceNumber || "-",
+    },
     {
       id: "status",
       header: "Status",

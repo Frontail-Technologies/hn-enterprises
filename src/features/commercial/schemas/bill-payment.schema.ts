@@ -6,6 +6,7 @@ export const billPaymentFormSchema = z
     amount: z.string(),
     paymentDate: z.string(),
     mode: z.custom<PaymentMode>(),
+    referenceNumber: z.string().max(200, "Reference must be 200 characters or fewer"),
     status: z.custom<BillPaymentStatus>(),
     remarks: z.string(),
   })
