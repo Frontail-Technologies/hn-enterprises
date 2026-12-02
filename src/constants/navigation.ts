@@ -13,6 +13,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   dpr: "DPR",
   inventory: "Inventory & Material",
   billing: "Billing",
+  "hn-billing": "HN Billing",
   payments: "Payments & Expenses",
   staff: "Staff",
   plumbers: "Plumbers & Labour",
@@ -59,6 +60,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "inventory", label: "Inventory & Material", icon: "Package", href: "/inventory" },
       { id: "billing", label: "Billing", icon: "Receipt", href: "/billing", allowedRoles: ["super_admin", "admin", "accounts"] },
+      { id: "hn-billing", label: "HN Billing", icon: "Receipt", href: "/hn-billing", allowedRoles: ["super_admin", "admin", "accounts"] },
       { id: "payments", label: "Payments & Expenses", icon: "CurrencyInr", href: "/payments", allowedRoles: ["super_admin", "admin", "accounts"] },
     ],
   },

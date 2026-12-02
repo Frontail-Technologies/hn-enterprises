@@ -1,11 +1,13 @@
 import type { ImagePreviewItem } from "@/components/shared/ImageUploadPreview";
 
 export type BillStatus = "Draft" | "Submitted" | "Completed" | "Overdue";
+export type BillType = "standard" | "hn";
 export type BillPaymentStatus = "Pending" | "Cleared" | "Bounced";
 export type PaymentMode = string;
 
 export type Bill = {
   id: string;
+  billType: BillType;
   projectId: string;
   /** Server-joined from projects - no need to load the full projects list to resolve this. */
   projectName: string;

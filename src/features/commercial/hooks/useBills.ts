@@ -1,10 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { billsApi, type BillListParams } from "../services/bills.service";
-import type { BillFormValues, BillPaymentFormValues, BillPaymentStatus } from "../types/bill.types";
+import type { BillFormValues, BillPaymentFormValues, BillPaymentStatus, BillType } from "../types/bill.types";
 
 const billsKey = ["bills"] as const;
-const billKey = (id: string) => ["bills", id] as const;
+const billKey = (id: string, billingType: BillType = "standard") => ["bills", billingType, id] as const;
 const paymentsKey = (billId: string) => ["bills", billId, "payments"] as const;
 
 export function useBillsQuery(params: BillListParams = {}) {
@@ -31,18 +31,18 @@ export function useBillsSummaryQuery(params: BillListParams = {}) {
   });
 }
 
-export function useBillQuery(id: string) {
+export function useBillQuery(id: string, billingType: BillType = "standard") {
   return useQuery({
-    queryKey: billKey(id),
-    queryFn: () => billsApi.get(id),
+    queryKey: billKey(id, billingType),
+    queryFn: () => billsApi.get(id, billingType),
     enabled: Boolean(id),
   });
 }
 
-export function useCreateBill() {
+export function useCreateBill(billingType: BillType = "standard") {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (values: BillFormValues) => billsApi.create(values),
+    mutationFn: (values: BillFormValues) => billsApi.create(values, billingType),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: billsKey });
       toast.success("Bill created successfully");
@@ -57,7 +57,8 @@ export function useUpdateBill(id: string) {
     mutationFn: (values: Partial<BillFormValues>) => billsApi.update(id, values),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: billsKey });
-      queryClient.invalidateQueries({ queryKey: billKey(id) });
+      queryClient.invalidateQueries({ queryKey: ["bills", "standard", id] });
+      queryClient.invalidateQueries({ queryKey: ["bills", "hn", id] });
       toast.success("Bill updated successfully");
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to update bill"),
@@ -90,7 +91,8 @@ export function useCreateBillPayment(billId: string) {
     mutationFn: (values: BillPaymentFormValues) => billsApi.createPayment(billId, values),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: paymentsKey(billId) });
-      queryClient.invalidateQueries({ queryKey: billKey(billId) });
+      queryClient.invalidateQueries({ queryKey: ["bills", "standard", billId] });
+      queryClient.invalidateQueries({ queryKey: ["bills", "hn", billId] });
       queryClient.invalidateQueries({ queryKey: billsKey });
       toast.success("Payment recorded successfully");
     },

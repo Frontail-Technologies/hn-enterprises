@@ -38,7 +38,8 @@ import { useUrlTab } from "@/hooks/useUrlTab";
 
 const BILL_STATUSES: BillStatus[] = ["Draft", "Submitted", "Completed", "Overdue"];
 
-const billColumns: ListColumn<Bill>[] = [
+function getBillColumns(basePath: string, royaltyMode: boolean): ListColumn<Bill>[] {
+  return [
   {
     id: "billNumber",
     header: "Bill number",
@@ -47,7 +48,7 @@ const billColumns: ListColumn<Bill>[] = [
     hideable: false,
     width: 170,
     cell: (row) => (
-      <Link href={getBillHref(row)} className="hover:text-primary hover:underline">
+      <Link href={getBillHref(row, basePath)} className="hover:text-primary hover:underline">
         {row.billNumber}
       </Link>
     ),
@@ -56,7 +57,7 @@ const billColumns: ListColumn<Bill>[] = [
   { id: "billDate", header: "Bill date", value: (row) => row.billDate, width: 130, cell: (row) => formatDate(row.billDate) },
   { id: "totalAmount", header: "Bill amount", value: (row) => row.totalAmount, align: "end", width: 130, cell: (row) => money(row.totalAmount) },
   { id: "tax", header: "Tax", value: (row) => row.tax, align: "end", width: 110, cell: (row) => money(row.tax) },
-  { id: "tds", header: "TDS", value: (row) => row.tdsIncome + row.tdsGst, align: "end", width: 110, cell: (row) => money(row.tdsIncome + row.tdsGst) },
+  { id: "tds", header: royaltyMode ? "TDS / Royalty" : "TDS", value: (row) => row.tdsIncome + row.tdsGst, align: "end", width: 120, cell: (row) => money(row.tdsIncome + row.tdsGst) },
   { id: "prs", header: "PRS", value: (row) => row.prs, align: "end", width: 100, cell: (row) => money(row.prs) },
   { id: "bgHeld", header: "Bank guarantee", value: (row) => row.bgHeld, align: "end", width: 130, cell: (row) => money(row.bgHeld) },
   { id: "holdHeld", header: "Hold", value: (row) => row.holdHeld, align: "end", width: 110, cell: (row) => money(row.holdHeld) },
@@ -71,16 +72,18 @@ const billColumns: ListColumn<Bill>[] = [
     cell: (row) => <span className={row.pendingAmount > 0 ? "font-medium text-destructive" : undefined}>{money(row.pendingAmount)}</span>,
   },
   { id: "status", header: "Status", value: (row) => row.status, width: 120, cell: (row) => <StatusBadge status={row.status} /> },
-];
+  ];
+}
 
-const exportColumns: ExportColumn<Bill>[] = [
+function getExportColumns(royaltyMode: boolean): ExportColumn<Bill>[] {
+  return [
   { label: "Bill Number", getValue: (row) => row.billNumber },
   { label: "Project", getValue: (row) => row.projectName || "-" },
   { label: "Bill Date", getValue: (row) => formatDate(row.billDate) },
   { label: "Bill Amount", getValue: (row) => row.totalAmount },
   { label: "Tax", getValue: (row) => row.tax },
   { label: "TDS (Income tax)", getValue: (row) => row.tdsIncome },
-  { label: "TDS (GST)", getValue: (row) => row.tdsGst },
+  { label: royaltyMode ? "Royalty" : "TDS (GST)", getValue: (row) => row.tdsGst },
   { label: "PRS", getValue: (row) => row.prs },
   { label: "Bank Guarantee", getValue: (row) => row.bankGuarantee },
   { label: "BG Released", getValue: (row) => row.bgReleased },
@@ -90,7 +93,8 @@ const exportColumns: ExportColumn<Bill>[] = [
   { label: "Received", getValue: (row) => row.paidAmount },
   { label: "Pending", getValue: (row) => row.pendingAmount },
   { label: "Status", getValue: (row) => row.status },
-];
+  ];
+}
 
 function monthOptions() {
   const now = new Date();
@@ -100,20 +104,29 @@ function monthOptions() {
   });
 }
 
-export function BillingPage() {
+export function BillingPage({
+  title = "Billing",
+  basePath = "/billing",
+  royaltyMode = false,
+}: {
+  title?: string;
+  basePath?: string;
+  royaltyMode?: boolean;
+}) {
   const [activeView, setActiveView] = useUrlTab<BillingView>(["wages", "bills"], "wages");
   const wageMonthOptions = useMemo(() => monthOptions(), []);
   const [wageMonth, setWageMonth] = useState(wageMonthOptions[0].value);
   const downloadWageRegister = useDownloadWageRegister();
 
   const urlProjectId = useSearchParams().get("projectId");
-  const list = useListState({ pageSize: 50, storageKey: "bills", initialFilters: urlProjectId ? { project: urlProjectId } : {} });
+  const list = useListState({ pageSize: 50, storageKey: royaltyMode ? "hn-bills" : "bills", initialFilters: urlProjectId ? { project: urlProjectId } : {} });
   const [isExporting, setIsExporting] = useState(false);
 
   const listParams = {
     search: list.debouncedSearch || undefined,
     status: (list.filters.status as BillStatus | undefined) || undefined,
     projectId: list.filters.project || undefined,
+    billingType: royaltyMode ? "hn" as const : "standard" as const,
   };
 
   const { data: pageResult, isLoading, isError, refetch } = useBillsPageQuery({ ...listParams, page: list.page, limit: list.pageSize });
@@ -121,6 +134,8 @@ export function BillingPage() {
   const total = pageResult?.pagination?.total ?? bills.length;
 
   const { data: totals } = useBillsSummaryQuery(listParams);
+  const billColumns = useMemo(() => getBillColumns(basePath, royaltyMode), [basePath, royaltyMode]);
+  const exportColumns = useMemo(() => getExportColumns(royaltyMode), [royaltyMode]);
 
   // Projects list is a bounded filter selector here (not a label map - the
   // bill row's project name is server-joined).
@@ -152,12 +167,17 @@ export function BillingPage() {
 
   return (
     <PageShell
-      title="Billing"
+      title={title}
       description="Monthly wages and project bills."
       tabs={<UnderlineTabs items={billingTabs} active={activeView} onChange={(id) => setActiveView(id as BillingView)} />}
       actions={
         activeView === "bills" ? (
-          <BillDialog triggerLabel="Create Bill" defaultProjectId={list.filters.project || undefined} />
+          <BillDialog
+            triggerLabel="Create Bill"
+            defaultProjectId={list.filters.project || undefined}
+            tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
+            billingType={royaltyMode ? "hn" : "standard"}
+          />
         ) : (
           <>
             <Select value={wageMonth} onValueChange={(value) => value && setWageMonth(value)}>
@@ -196,7 +216,7 @@ export function BillingPage() {
             <DashboardStatCard label="Received" value={money(totals?.received ?? 0)} icon={CoinsIcon} tone="success" dense />
             <DashboardStatCard label="Pending" value={money(totals?.pending ?? 0)} icon={HourglassIcon} tone="warning" dense />
             <DashboardStatCard label="Overdue" value={money(totals?.overdue ?? 0)} icon={WarningCircleIcon} tone="danger" dense />
-            <DashboardStatCard label="TDS deducted" value={money(totals?.tds ?? 0)} icon={ReceiptIcon} tone="primary" dense />
+            <DashboardStatCard label={royaltyMode ? "TDS / Royalty deducted" : "TDS deducted"} value={money(totals?.tds ?? 0)} icon={ReceiptIcon} tone="primary" dense />
             <DashboardStatCard label="PRS" value={money(totals?.prs ?? 0)} icon={ReceiptIcon} tone="primary" dense />
             <DashboardStatCard label="Bank guarantee held" value={money(totals?.bgHeld ?? 0)} icon={HourglassIcon} tone="warning" dense />
             <DashboardStatCard label="Hold amount held" value={money(totals?.holdHeld ?? 0)} icon={HourglassIcon} tone="warning" dense />
@@ -220,7 +240,13 @@ export function BillingPage() {
               </Button>
             }
             rowActionsWidth={176}
-            renderRowActions={(row) => <BillingActions bill={row} />}
+            renderRowActions={(row) => (
+              <BillingActions
+                bill={row}
+                basePath={basePath}
+                tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
+              />
+            )}
           />
         </div>
       ) : (

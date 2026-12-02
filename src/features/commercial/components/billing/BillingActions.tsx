@@ -16,9 +16,13 @@ import { useDeleteBill } from "../../hooks/useBills";
 export function BillingActions({
   bill,
   labels = false,
+  basePath = "/billing",
+  tdsGstLabel = "TDS (GST)",
 }: {
   bill: Bill;
   labels?: boolean;
+  basePath?: string;
+  tdsGstLabel?: string;
 }) {
   const deleteMutation = useDeleteBill();
   const [isDownloading, setIsDownloading] = useState(false);
@@ -40,7 +44,7 @@ export function BillingActions({
   return (
     <div className="flex items-center gap-1">
       <ActionLink
-        href={getBillHref(bill)}
+        href={getBillHref(bill, basePath)}
         label="View"
         icon={<EyeIcon size={15} />}
         labels={labels}
@@ -50,6 +54,7 @@ export function BillingActions({
         triggerLabel="Edit Bill"
         icon={<NotePencilIcon size={15} />}
         iconOnly={!labels}
+        tdsGstLabel={tdsGstLabel}
       />
       <ActionButton
         label="Download Invoice"

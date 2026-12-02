@@ -30,7 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { useCreateBill, useUpdateBill, useDeleteBill } from "../../hooks/useBills";
 import { billFormSchema } from "../../schemas/bill.schema";
-import type { Bill, BillFormValues, BillStatus } from "../../types/bill.types";
+import type { Bill, BillFormValues, BillStatus, BillType } from "../../types/bill.types";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { flushImageUploads } from "@/components/shared/ImageUploadPreview";
 import { ImageProofField } from "../shared/ImageProofField";
@@ -82,6 +82,8 @@ export function BillDialog({
   iconOnly = false,
   defaultProjectId,
   defaultProjectName,
+  tdsGstLabel = "TDS (GST)",
+  billingType = "standard",
 }: {
   bill?: Bill;
   triggerLabel: string;
@@ -89,11 +91,13 @@ export function BillDialog({
   iconOnly?: boolean;
   defaultProjectId?: string;
   defaultProjectName?: string;
+  tdsGstLabel?: string;
+  billingType?: BillType;
 }) {
   const [open, setOpen] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const { data: projects = [] } = useProjectsQuery();
-  const createBill = useCreateBill();
+  const createBill = useCreateBill(billingType);
   const updateBill = useUpdateBill(bill?.id ?? "");
   const deleteBill = useDeleteBill();
   const [uploading, setUploading] = useState(false);
@@ -218,7 +222,7 @@ export function BillDialog({
               />
             </FormField>
 
-          <DeductionFields form={form} />
+          <DeductionFields form={form} tdsGstLabel={tdsGstLabel} />
 
           <FormField label="Status" className="sm:col-span-2">
             <Controller
@@ -297,7 +301,13 @@ export function BillDialog({
 }
 
 /** TDS (income tax / GST), PRS, bank guarantee and hold - with "% of bill" helpers and the net to receive. */
-function DeductionFields({ form }: { form: ReturnType<typeof useForm<BillFormValues>> }) {
+function DeductionFields({
+  form,
+  tdsGstLabel,
+}: {
+  form: ReturnType<typeof useForm<BillFormValues>>;
+  tdsGstLabel: string;
+}) {
   const { register, setValue, control } = form;
   const [total, tax, tdsIncome, tdsGst, prs, bankGuarantee, holdAmount] = useWatch({
     control,
@@ -333,7 +343,7 @@ function DeductionFields({ form }: { form: ReturnType<typeof useForm<BillFormVal
           {quick("tdsIncome", [1, 2])}
         </div>
       </FormField>
-      <FormField label="TDS (GST)">
+      <FormField label={tdsGstLabel}>
         <div className="flex items-center gap-2">
           <Input type="number" {...register("tdsGst")} placeholder="0" />
           {quick("tdsGst", [2])}

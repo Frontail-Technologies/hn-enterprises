@@ -25,9 +25,18 @@ import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { ReleaseAmountDialog } from "./billing/ReleaseAmountDialog";
 import { FileTypeIcon } from "@/components/shared/FileTypeIcon";
 
-export function BillingDetailPage({ id }: { id: string }) {
+export function BillingDetailPage({
+  id,
+  basePath = "/billing",
+  royaltyMode = false,
+}: {
+  id: string;
+  basePath?: string;
+  royaltyMode?: boolean;
+}) {
   const router = useRouter();
-  const { data: bill, isLoading, isError } = useBillQuery(id);
+  const billingType = royaltyMode ? "hn" : "standard";
+  const { data: bill, isLoading, isError } = useBillQuery(id, billingType);
   const {
     data: payments = [],
     isLoading: paymentsLoading,
@@ -49,7 +58,7 @@ export function BillingDetailPage({ id }: { id: string }) {
         illustration="error"
         title="Couldn't load this bill"
         description="It may have been removed, or the connection failed."
-        action={{ label: "Back to billing", onClick: () => router.push("/billing") }}
+        action={{ label: `Back to ${royaltyMode ? "HN Billing" : "billing"}`, onClick: () => router.push(basePath) }}
       />
     );
   }
@@ -85,14 +94,20 @@ export function BillingDetailPage({ id }: { id: string }) {
         }}
         actions={
           <>
-            <BillDialog bill={bill} triggerLabel="Edit Bill" icon={<NotePencilIcon size={15} />} />
+            <BillDialog
+              bill={bill}
+              triggerLabel="Edit Bill"
+              icon={<NotePencilIcon size={15} />}
+              tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
+              billingType={billingType}
+            />
             <DeleteConfirmDialog
               itemName={`Bill ${bill.billNumber}`}
               description="It moves to the Recycle Bin with its payments and can be restored within 30 days."
               variant="full"
               onConfirm={() =>
                 deleteMutation.mutate(bill.id, {
-                  onSuccess: () => router.push("/billing"),
+                  onSuccess: () => router.push(basePath),
                 })
               }
             />
@@ -111,7 +126,7 @@ export function BillingDetailPage({ id }: { id: string }) {
                   { label: "Bill amount", value: money(bill.totalAmount) },
                   { label: "Tax", value: money(bill.tax) },
                   { label: "TDS (Income tax)", value: money(bill.tdsIncome) },
-                  { label: "TDS (GST)", value: money(bill.tdsGst) },
+                  { label: royaltyMode ? "Royalty" : "TDS (GST)", value: money(bill.tdsGst) },
                   { label: "PRS", value: money(bill.prs) },
                   {
                     label: "Bank guarantee",

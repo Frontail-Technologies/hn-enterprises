@@ -6,6 +6,7 @@ import type {
   BillPaymentFormValues,
   BillPaymentStatus,
   BillStatus,
+  BillType,
 } from "../types/bill.types";
 
 type BackendBillStatus = "draft" | "submitted" | "completed" | "overdue";
@@ -43,6 +44,7 @@ function toDateOnly(value: string | null | undefined) {
 
 type BackendBill = {
   id: string;
+  billType: BillType;
   projectId: string;
   projectName?: string | null;
   billNumber: string;
@@ -80,6 +82,7 @@ type BackendBillPayment = {
 function mapBill(raw: BackendBill): Bill {
   return {
     id: raw.id,
+    billType: raw.billType,
     projectId: raw.projectId,
     projectName: raw.projectName ?? "",
     billNumber: raw.billNumber,
@@ -139,7 +142,7 @@ function mapPayment(raw: BackendBillPayment): BillPayment {
   };
 }
 
-export type BillListParams = { search?: string; projectId?: string; status?: BillStatus };
+export type BillListParams = { search?: string; projectId?: string; status?: BillStatus; billingType?: BillType };
 
 export type BillSummary = {
   billed: number;
@@ -158,6 +161,7 @@ export const billsApi = {
     if (params.search) query.set("search", params.search);
     if (params.projectId) query.set("projectId", params.projectId);
     if (params.status) query.set("status", STATUS_TO_BACKEND[params.status]);
+    query.set("billingType", params.billingType ?? "standard");
     const rows = await apiRequest<BackendBill[]>(`/bills?${query.toString()}`);
     return rows.map(mapBill);
   },
@@ -170,6 +174,7 @@ export const billsApi = {
     if (params.search) query.set("search", params.search);
     if (params.projectId) query.set("projectId", params.projectId);
     if (params.status) query.set("status", STATUS_TO_BACKEND[params.status]);
+    query.set("billingType", params.billingType ?? "standard");
     if (params.page) query.set("page", String(params.page));
     if (params.limit) query.set("limit", String(params.limit));
     const { data, pagination } = await apiRequestPaginated<BackendBill[]>(`/bills?${query.toString()}`);
@@ -182,18 +187,19 @@ export const billsApi = {
     if (params.search) query.set("search", params.search);
     if (params.projectId) query.set("projectId", params.projectId);
     if (params.status) query.set("status", STATUS_TO_BACKEND[params.status]);
+    query.set("billingType", params.billingType ?? "standard");
     return apiRequest<BillSummary>(`/bills/summary?${query.toString()}`);
   },
 
-  async get(id: string): Promise<Bill> {
-    const raw = await apiRequest<BackendBill>(`/bills/${id}`);
+  async get(id: string, billingType: BillType = "standard"): Promise<Bill> {
+    const raw = await apiRequest<BackendBill>(`/bills/${id}?billingType=${billingType}`);
     return mapBill(raw);
   },
 
-  async create(values: BillFormValues): Promise<Bill> {
+  async create(values: BillFormValues, billingType: BillType = "standard"): Promise<Bill> {
     const raw = await apiRequest<BackendBill>("/bills", {
       method: "POST",
-      body: JSON.stringify(mapBillFormToBody(values)),
+      body: JSON.stringify({ ...mapBillFormToBody(values), billingType }),
     });
     return mapBill(raw);
   },
