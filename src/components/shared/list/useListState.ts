@@ -8,18 +8,29 @@ export type ListStateOptions = {
   pageSize?: number;
   initialSort?: SortState;
   initialFilters?: Record<string, string>;
-  /** Persists column visibility per list in this browser. */
+  /** Persists column visibility and widths per list in this browser. */
   storageKey?: string;
 };
 
-const readColumns = (key?: string): Record<string, boolean> => {
-  if (!key) return {};
+type SavedKind = "columns" | "widths";
+
+function readSaved<V>(kind: SavedKind, key?: string): Record<string, V> {
+  if (!key || typeof window === "undefined") return {};
   try {
-    return JSON.parse(window.localStorage.getItem(`list-columns:${key}`) ?? "{}") as Record<string, boolean>;
+    return (JSON.parse(window.localStorage.getItem(`list-${kind}:${key}`) ?? "{}") ?? {}) as Record<string, V>;
   } catch {
     return {};
   }
-};
+}
+
+function writeSaved<V>(kind: SavedKind, key: string | undefined, value: Record<string, V>) {
+  if (!key) return;
+  try {
+    window.localStorage.setItem(`list-${kind}:${key}`, JSON.stringify(value));
+  } catch {
+    // Storage can be blocked; the change still works for this session.
+  }
+}
 
 /**
  * All interactive state for a ListTable: search, filters, sort, paging,
@@ -35,9 +46,8 @@ export function useListState({ pageSize: initialPageSize = 50, initialSort = nul
   const [pageSize, setPageSizeValue] = useState(initialPageSize);
   // Dashboard pages only render in the browser (behind the auth gate), so saved
   // columns are read before the first paint instead of popping in afterwards.
-  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(() =>
-    typeof window === "undefined" ? {} : readColumns(storageKey),
-  );
+  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(() => readSaved("columns", storageKey));
+  const [columnWidths, setColumnWidthsValue] = useState<Record<string, number>>(() => readSaved("widths", storageKey));
   const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set());
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
 
@@ -75,12 +85,16 @@ export function useListState({ pageSize: initialPageSize = 50, initialSort = nul
   const saveColumns = useCallback(
     (next: Record<string, boolean>) => {
       setColumnVisibility(next);
-      if (!storageKey) return;
-      try {
-        window.localStorage.setItem(`list-columns:${storageKey}`, JSON.stringify(next));
-      } catch {
-        // Storage can be blocked; visibility still works for this session.
-      }
+      writeSaved("columns", storageKey, next);
+    },
+    [storageKey],
+  );
+
+  /** Widths the user dragged, by column id. */
+  const setColumnWidths = useCallback(
+    (next: Record<string, number>) => {
+      setColumnWidthsValue(next);
+      writeSaved("widths", storageKey, next);
     },
     [storageKey],
   );
@@ -134,14 +148,19 @@ export function useListState({ pageSize: initialPageSize = 50, initialSort = nul
       setPageSize,
       isColumnVisible,
       setColumnVisible: (id: string, visible: boolean) => saveColumns({ ...columnVisibility, [id]: visible }),
-      resetColumns: () => saveColumns({}),
+      columnWidths,
+      setColumnWidths,
+      resetColumns: () => {
+        saveColumns({});
+        setColumnWidths({});
+      },
       selection,
       toggleRow,
       setRowsSelected,
       clearSelection,
       replaceSelection,
     }),
-    [search, setSearch, debouncedSearch, filters, setFilter, clearFilters, activeFilterCount, hasQuery, sort, setSort, page, pageSize, setPageSize, isColumnVisible, saveColumns, columnVisibility, selection, toggleRow, setRowsSelected, clearSelection, replaceSelection],
+    [search, setSearch, debouncedSearch, filters, setFilter, clearFilters, activeFilterCount, hasQuery, sort, setSort, page, pageSize, setPageSize, isColumnVisible, saveColumns, columnVisibility, columnWidths, setColumnWidths, selection, toggleRow, setRowsSelected, clearSelection, replaceSelection],
   );
 }
 

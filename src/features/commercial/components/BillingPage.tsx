@@ -36,7 +36,8 @@ function getBillColumns(basePath: string, royaltyMode: boolean): ListColumn<Bill
     value: (row) => row.billNumber,
     isTitle: true,
     hideable: false,
-    width: 170,
+    // Fits a full number such as "RA-07 OF RO-02 (PBGPL/PKG/10/26-27)" with the lock mark.
+    width: 330,
     cell: (row) => (
       <span className="flex min-w-0 items-center gap-1.5">
         <LockedMark record={row} />

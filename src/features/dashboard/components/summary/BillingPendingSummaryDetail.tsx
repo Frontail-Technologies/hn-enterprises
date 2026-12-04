@@ -14,7 +14,7 @@ import { SummaryStatShell } from "../SummaryStatShell";
 type BillRow = Bill;
 
 const columns: ListColumn<BillRow>[] = [
-  { id: "billNumber", header: "Bill Number", width: 160, isTitle: true, hideable: false, sortable: true, columnFilter: true, value: (row) => row.billNumber },
+  { id: "billNumber", header: "Bill Number", width: 310, isTitle: true, hideable: false, sortable: true, columnFilter: true, value: (row) => row.billNumber },
   { id: "projectName", header: "Project", width: 220, sortable: true, columnFilter: true, value: (row) => row.projectName || "-" },
   { id: "billDate", header: "Bill Date", width: 130, sortable: true, columnFilter: true, value: (row) => row.billDate, cell: (row) => formatDate(row.billDate) },
   { id: "totalAmount", header: "Bill Amount", width: 140, align: "end", sortable: true, columnFilter: true, value: (row) => row.totalAmount, cell: (row) => money(row.totalAmount) },

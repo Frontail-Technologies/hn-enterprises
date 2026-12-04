@@ -256,8 +256,9 @@ export function ListTable<T extends { id: string }>({
   const hideableCount = columns.filter((column) => column.hideable !== false).length;
   const showToolbar = searchable || filters.length > 0 || hideableCount > 1 || Boolean(actions) || Boolean(enableFullView);
 
+  const { isColumnVisible } = state;
   const gridColumns = useMemo<EnterpriseColumn<T>[]>(() => {
-    const visible = columns.filter((column) => state.isColumnVisible(column.id, column.defaultHidden));
+    const visible = columns.filter((column) => isColumnVisible(column.id, column.defaultHidden));
     const mapped = visible.map<EnterpriseColumn<T>>((column) => {
       const content = (row: T) => (column.cell ? column.cell(row) : (column.value?.(row) ?? "—"));
       return {
@@ -305,7 +306,7 @@ export function ListTable<T extends { id: string }>({
       },
       ...mapped,
     ];
-  }, [columns, state, showSerial, rows, offset, visibleIds]);
+  }, [columns, isColumnVisible, showSerial, rows, offset, visibleIds]);
 
   const sorting = useMemo<SortingState>(() => (state.sort ? [state.sort] : []), [state.sort]);
   const sortableKeys = useMemo(() => columns.filter((column) => column.sortable).map((column) => column.id), [columns]);
@@ -371,6 +372,8 @@ export function ListTable<T extends { id: string }>({
           sortableColumnKeys={sortableKeys}
           columnFilters={columnFilters}
           onColumnFiltersChange={onColumnFiltersChange}
+          savedColumnWidths={state.columnWidths}
+          onSaveColumnWidths={state.setColumnWidths}
           onVisibleRowsChange={showSerial || onVisibleRowsChange ? handleVisibleRows : undefined}
           rowSelection={externalRowSelection ?? (selectable ? rowSelection : undefined)}
           onRowSelectionChange={

@@ -14,6 +14,7 @@ import {
   type Column,
   type ColumnDef,
   type ColumnFiltersState,
+  type ColumnSizingState,
   type RowSelectionState,
   type SortingState,
 } from "@tanstack/react-table";
@@ -123,6 +124,9 @@ interface EnterpriseDataGridProps<T extends { id: string }> {
    */
   columnFilters?: ColumnFiltersState;
   onColumnFiltersChange?: (next: ColumnFiltersState) => void;
+  /** Column widths dragged earlier (by column key), and where to keep new ones. Pass both or neither. */
+  savedColumnWidths?: ColumnSizingState;
+  onSaveColumnWidths?: (next: ColumnSizingState) => void;
   /** false = no own border/radius, for use inside a framed card (ListTable). */
   framed?: boolean;
   /** Replaces the default empty state when `data` is empty. */
@@ -161,6 +165,8 @@ export function EnterpriseDataGrid<T extends { id: string }>({
   sortableColumnKeys,
   columnFilters: externalColumnFilters,
   onColumnFiltersChange: onExternalColumnFiltersChange,
+  savedColumnWidths,
+  onSaveColumnWidths,
   framed = true,
   emptyState,
   renderRowActions,
@@ -200,6 +206,21 @@ export function EnterpriseDataGrid<T extends { id: string }>({
   const isExternalSort = externalSorting !== undefined && onExternalSortingChange !== undefined;
   const sorting = isExternalSort ? externalSorting : internalSorting;
   const enableSelection = rowSelection !== undefined;
+
+  // The live widths stay in the grid (they change on every mouse move of a
+  // drag) and are handed over to be saved once the drag pauses.
+  const [columnSizing, setColumnSizing] = useState<ColumnSizingState>(savedColumnWidths ?? {});
+  const [syncedWidths, setSyncedWidths] = useState(savedColumnWidths);
+  if (savedColumnWidths !== syncedWidths) {
+    // Changed from outside, e.g. "Reset to default".
+    setSyncedWidths(savedColumnWidths);
+    setColumnSizing(savedColumnWidths ?? {});
+  }
+  useEffect(() => {
+    if (!onSaveColumnWidths || columnSizing === (savedColumnWidths ?? columnSizing)) return;
+    const timer = setTimeout(() => onSaveColumnWidths(columnSizing), 200);
+    return () => clearTimeout(timer);
+  }, [columnSizing, savedColumnWidths, onSaveColumnWidths]);
 
   const pinnedStart = useMemo(() => {
     // Columns marked `pin` are pinned; grids that mark none keep the original
@@ -291,6 +312,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
       columnFilters,
       sorting,
       rowSelection: rowSelection ?? {},
+      columnSizing,
       columnPinning: isMobile ? { start: [], end: [] } : { start: pinnedStart, end: [] },
     },
     onColumnFiltersChange: (updater) => {
@@ -310,6 +332,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
         typeof updater === "function" ? updater(current) : updater,
       );
     },
+    onColumnSizingChange: setColumnSizing,
     columnResizeMode: "onChange",
     enableRowSelection: enableSelection,
   });

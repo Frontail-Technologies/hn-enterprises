@@ -86,7 +86,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
   const router = useRouter();
   // Search, page, page size and sort live in the shared list state; column
   // filters stay controlled here because they are sent to the server.
-  const list = useListState({ pageSize: PAGE_SIZE });
+  const list = useListState({ pageSize: PAGE_SIZE, storageKey: "customers" });
   const masterSheetSearch = list.search;
   const debouncedSearch = list.debouncedSearch;
   const page = list.page;

@@ -13,7 +13,7 @@ import { SummaryStatShell } from "../SummaryStatShell";
 type OverdueBillRow = Bill & { daysOverdue: number };
 
 const columns: ListColumn<OverdueBillRow>[] = [
-  { id: "billNumber", header: "Bill Number", width: 160, isTitle: true, hideable: false, sortable: true, columnFilter: true, value: (row) => row.billNumber },
+  { id: "billNumber", header: "Bill Number", width: 310, isTitle: true, hideable: false, sortable: true, columnFilter: true, value: (row) => row.billNumber },
   { id: "projectName", header: "Project", width: 220, sortable: true, columnFilter: true, value: (row) => row.projectName || "-" },
   { id: "dueDate", header: "Due Date", width: 130, sortable: true, columnFilter: true, value: (row) => row.dueDate, cell: (row) => formatDate(row.dueDate) },
   { id: "daysOverdue", header: "Days Overdue", width: 120, align: "end", sortable: true, columnFilter: true, value: (row) => row.daysOverdue },
