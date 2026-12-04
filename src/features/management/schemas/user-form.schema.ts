@@ -12,6 +12,7 @@ export function buildUserFormSchema(mode: "create" | "edit") {
       status: z.custom<UserStatus>(),
       password: z.string(),
       newPassword: z.string(),
+      projectIds: z.array(z.string()),
     })
     .superRefine((values, ctx) => {
       if (!values.name.trim()) {
@@ -22,6 +23,9 @@ export function buildUserFormSchema(mode: "create" | "edit") {
       }
       if (!values.email.trim()) {
         ctx.addIssue({ code: "custom", path: ["email"], message: "Email is required" });
+      }
+      if (values.role === "Admin" && !values.projectIds.length) {
+        ctx.addIssue({ code: "custom", path: ["projectIds"], message: "Choose at least one project" });
       }
       if (mode === "create" && values.password.length < 8) {
         ctx.addIssue({ code: "custom", path: ["password"], message: "Password must be at least 8 characters" });

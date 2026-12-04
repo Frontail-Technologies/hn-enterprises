@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { canOpenPath } from '@/constants/navigation'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { DashboardLayout } from './DashboardLayout'
 import { AppShellSkeleton } from './AppShellSkeleton'
@@ -16,6 +17,8 @@ const isAdmin = (role: string | undefined) => role === 'super_admin' || role ===
 export function DashboardGate({ sidebarOpen, children }: { sidebarOpen: boolean; children: React.ReactNode }) {
   const { isAuthenticated, isLoading, user } = useAuth()
   const router = useRouter()
+  const pathname = usePathname()
+  const blocked = Boolean(user && isAdmin(user.role) && !canOpenPath(user.role, pathname))
 
   useEffect(() => {
     if (isLoading) return
@@ -27,10 +30,14 @@ export function DashboardGate({ sidebarOpen, children }: { sidebarOpen: boolean;
 
     if (user && !isAdmin(user.role)) {
       router.replace('/login')
+      return
     }
-  }, [isAuthenticated, isLoading, router, user])
 
-  if (isLoading || !isAuthenticated || (user && !isAdmin(user.role))) {
+    // Not one of this admin's pages (e.g. an old link).
+    if (blocked) router.replace('/dashboard')
+  }, [blocked, isAuthenticated, isLoading, router, user])
+
+  if (isLoading || !isAuthenticated || (user && !isAdmin(user.role)) || blocked) {
     return <AppShellSkeleton sidebarOpen={sidebarOpen} />
   }
 

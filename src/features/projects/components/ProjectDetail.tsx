@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { RecordHeader } from "@/components/shared/record";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { ProjectTabs } from "./detail/ProjectOverviewTab";
 
@@ -38,6 +39,7 @@ function legacySectionTarget(section: string | null, projectId: string, statKey:
 export function ProjectDetail({ projectId }: { projectId: string }) {
   const { data: project, isLoading, isError } = useProjectQuery(projectId);
   const router = useRouter();
+  const isSuperAdmin = useIsSuperAdmin();
   const searchParams = useSearchParams();
 
   useBreadcrumbLabel(projectId, project?.name);
@@ -80,10 +82,12 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
               <NotePencilIcon size={15} />
               Edit project
             </Link>
-            <Link href={`/customers/import?projectId=${encodeURIComponent(project.id)}`} className={buttonVariants({ variant: "outline" })}>
-              <UploadSimpleIcon size={15} />
-              Import customers
-            </Link>
+            {isSuperAdmin ? (
+              <Link href={`/customers/import?projectId=${encodeURIComponent(project.id)}`} className={buttonVariants({ variant: "outline" })}>
+                <UploadSimpleIcon size={15} />
+                Import customers
+              </Link>
+            ) : null}
           </div>
         </div>
       </div>

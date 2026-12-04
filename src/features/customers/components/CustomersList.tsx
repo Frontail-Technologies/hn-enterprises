@@ -190,6 +190,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
   const { data: resolvedColumns = [], isLoading: columnsLoading } = useCustomerColumnsQuery();
   const realCustomerIds = useMemo(() => new Set(customers.map((customer) => customer.id)), [customers]);
   const { user } = useAuth();
+  const isSuperAdmin = user?.role === "super_admin";
   const canBulkEdit = user?.role === "admin" || user?.role === "super_admin";
   const canBulkRemark = canBulkEdit || user?.role === "supervisor";
   const canBulkDelete = canBulkEdit;
@@ -419,10 +420,12 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
       </Button>
       {canBulkEdit ? <ReplaceTempIdsDialog triggerClassName="hidden xl:inline-flex" /> : null}
       <CustomizeColumnsDialog triggerClassName={buttonVariants({ variant: "outline", size: "compact" })} iconClassName="size-3.5" />
-      <Link href="/customers/import" className={cn(buttonVariants({ variant: "outline", size: "compact" }), "hidden xl:inline-flex")}>
-        <UploadSimpleIcon size={14} />
-        Import Excel
-      </Link>
+      {isSuperAdmin ? (
+        <Link href="/customers/import" className={cn(buttonVariants({ variant: "outline", size: "compact" }), "hidden xl:inline-flex")}>
+          <UploadSimpleIcon size={14} />
+          Import Excel
+        </Link>
+      ) : null}
       <Button
         type="button"
         variant="outline"
@@ -440,10 +443,12 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
           <CaretDownIcon size={12} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem render={<Link href="/customers/import" />}>
-            <UploadSimpleIcon size={14} />
-            Import Excel
-          </DropdownMenuItem>
+          {isSuperAdmin ? (
+            <DropdownMenuItem render={<Link href="/customers/import" />}>
+              <UploadSimpleIcon size={14} />
+              Import Excel
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem onClick={handleExportRegister} disabled={downloadRegister.isPending}>
             <DownloadSimpleIcon size={14} />
             {downloadRegister.isPending ? "Exporting..." : "Export Register"}

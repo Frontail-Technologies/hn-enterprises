@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
 import { useRosterQuery } from "@/features/management/hooks/useAttendance";
 import { usePlumbersQuery } from "@/features/plumbers/hooks/usePlumbers";
 import { useProjectTeamQuery } from "@/features/projects/hooks/useProjects";
@@ -172,6 +173,7 @@ function MemberSection({
   const table = useClientRows(rows, list, { columns });
   const remove = useRemoveProjectMember(projectId);
   const [adding, setAdding] = useState(false);
+  const isSuperAdmin = useIsSuperAdmin();
   const label = KIND_LABEL[kind];
 
   return (
@@ -180,10 +182,12 @@ function MemberSection({
         <h2 className="text-section-title">
           {label.many} <span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
         </h2>
-        <Button type="button" size="compact" variant="outline" onClick={() => setAdding(true)}>
-          <PlusIcon size={13} />
-          Add {label.one.toLowerCase()}
-        </Button>
+        {isSuperAdmin ? (
+          <Button type="button" size="compact" variant="outline" onClick={() => setAdding(true)}>
+            <PlusIcon size={13} />
+            Add {label.one.toLowerCase()}
+          </Button>
+        ) : null}
       </div>
       <ListTable
         itemLabel={label.one.toLowerCase()}
@@ -197,7 +201,7 @@ function MemberSection({
         searchPlaceholder={`Search ${label.many.toLowerCase()}...`}
         empty={{ illustration: "customers", title: `No ${label.many.toLowerCase()} on this project yet.` }}
         rowActionsWidth={110}
-        renderRowActions={(row) => (
+        renderRowActions={!isSuperAdmin ? undefined : (row) => (
           <DeleteConfirmDialog
             itemName={`${row.name} from this project`}
             isConfirming={remove.isPending}

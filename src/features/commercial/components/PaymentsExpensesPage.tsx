@@ -14,6 +14,7 @@ import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { exportRowsToExcel } from "@/lib/export-excel";
 import { formatCompactCount } from "@/lib/format";
+import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
 import { usePlumbersQuery } from "@/features/plumbers/hooks/usePlumbers";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { paymentTabs } from "../data/payments.data";
@@ -36,6 +37,7 @@ const categories = paymentTabs as PaymentCategory[];
  * fixed to that project (no project filter, no page title).
  */
 export function PaymentsExpensesPage({ projectId: fixedProjectId }: { projectId?: string } = {}) {
+  const isSuperAdmin = useIsSuperAdmin();
   const [active, setActive] = useUrlTab<PaymentCategory>(categories, categories[0], "category");
   const urlProjectId = useSearchParams().get("projectId");
   const list = useListState({
@@ -53,7 +55,7 @@ export function PaymentsExpensesPage({ projectId: fixedProjectId }: { projectId?
             id: "projectId",
             label: "Project",
             quick: true,
-            options: [{ value: "none", label: "General / office (no project)" }, ...projects.map(projectOption)],
+            options: [...(isSuperAdmin ? [{ value: "none", label: "General / office (no project)" }] : []), ...projects.map(projectOption)],
           } as ListFilter,
         ]),
     { type: "dateRange", id: "from", toId: "to", label: "Date" },
@@ -157,10 +159,12 @@ export function PaymentsExpensesPage({ projectId: fixedProjectId }: { projectId?
         actions={
           <>
             {fixedProjectId ? <PaymentDialog defaultCategory={active} defaultProjectId={fixedProjectId} /> : null}
-            <Link href="/payments/import" className={buttonVariants({ variant: "outline", size: "compact" })}>
-              <UploadSimpleIcon size={14} />
-              Import
-            </Link>
+            {isSuperAdmin ? (
+              <Link href="/payments/import" className={buttonVariants({ variant: "outline", size: "compact" })}>
+                <UploadSimpleIcon size={14} />
+                Import
+              </Link>
+            ) : null}
             <Button variant="outline" size="compact" disabled={isExporting || total === 0} onClick={handleExport}>
               <DownloadSimpleIcon size={14} />
               {isExporting ? "Exporting..." : "Export"}

@@ -1,6 +1,7 @@
 'use client'
 
 import React, { createContext, useCallback, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { AuthSession, AuthUser, LoginCredentials } from '@/types/auth'
 import { authService } from '../services/auth.service'
 
@@ -19,6 +20,7 @@ export const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const queryClient = useQueryClient()
 
   useEffect(() => {
     let mounted = true
@@ -36,13 +38,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (credentials: LoginCredentials) => {
     const user = await authService.login(credentials)
+    // Another user's lists must not stay on screen: admins see different projects.
+    queryClient.clear()
     setSession({ user, token: '', expiresAt: '' })
-  }, [])
+  }, [queryClient])
 
   const logout = useCallback(async () => {
     await authService.logout()
     setSession(null)
-  }, [])
+    queryClient.clear()
+  }, [queryClient])
 
   const refreshUser = useCallback(async () => {
     const user = await authService.getCurrentUser()

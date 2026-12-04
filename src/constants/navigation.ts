@@ -51,14 +51,14 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "planning", label: "DPR / Planning", icon: "ClipboardText", href: "/planning" },
       { id: "map", label: "Map", icon: "MapTrifold", href: "/map" },
       // /reports itself is only a placeholder for now, so link straight to the working templates.
-      { id: "reports", label: "Reports", icon: "FileText", href: "/reports/templates" },
+      { id: "reports", label: "Reports", icon: "FileText", href: "/reports/templates", allowedRoles: ["super_admin"] },
     ],
   },
   {
     id: "commercial",
     label: "Commercial",
     items: [
-      { id: "inventory", label: "Inventory & Material", icon: "Package", href: "/inventory" },
+      { id: "inventory", label: "Inventory & Material", icon: "Package", href: "/inventory", allowedRoles: ["super_admin"] },
       { id: "billing", label: "Billing", icon: "Receipt", href: "/billing", allowedRoles: ["super_admin", "admin", "accounts"] },
       { id: "payments", label: "Payments & Expenses", icon: "CurrencyInr", href: "/payments", allowedRoles: ["super_admin", "admin", "accounts"] },
     ],
@@ -67,22 +67,34 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "management",
     label: "Management",
     items: [
-      { id: "staff", label: "Staff", icon: "UsersThree", href: "/staff" },
-      { id: "plumbers", label: "Plumbers & Labour", icon: "Wrench", href: "/plumbers" },
+      { id: "staff", label: "Staff", icon: "UsersThree", href: "/staff", allowedRoles: ["super_admin"] },
+      { id: "plumbers", label: "Plumbers & Labour", icon: "Wrench", href: "/plumbers", allowedRoles: ["super_admin"] },
       { id: "attendance", label: "Attendance", icon: "CalendarBlank", href: "/attendance" },
       { id: "activity", label: "Recent Activity", icon: "ClockCounterClockwise", href: "/activity" },
-      { id: "users", label: "Users & Roles", icon: "UserGear", href: "/users", allowedRoles: ["super_admin", "admin"] },
-      { id: "announcements", label: "Announcements", icon: "Megaphone", href: "/announcements", allowedRoles: ["super_admin", "admin"] },
-      { id: "masters", label: "Masters", icon: "Database", href: "/masters", allowedRoles: ["super_admin", "admin"] },
-      { id: "recycle-bin", label: "Recycle Bin", icon: "Trash", href: "/recycle-bin", allowedRoles: ["super_admin", "admin"] },
+      { id: "users", label: "Users & Roles", icon: "UserGear", href: "/users", allowedRoles: ["super_admin"] },
+      { id: "announcements", label: "Announcements", icon: "Megaphone", href: "/announcements", allowedRoles: ["super_admin"] },
+      { id: "masters", label: "Masters", icon: "Database", href: "/masters", allowedRoles: ["super_admin"] },
+      { id: "recycle-bin", label: "Recycle Bin", icon: "Trash", href: "/recycle-bin", allowedRoles: ["super_admin"] },
       {
         id: "dynamic-fields",
         label: "Dynamic Fields",
         icon: "SlidersHorizontal",
         href: "/dynamic-fields",
-        allowedRoles: ["super_admin", "admin"],
+        allowedRoles: ["super_admin"],
       },
-      { id: "settings", label: "Settings", icon: "Gear", href: "/settings", allowedRoles: ["super_admin", "admin"] },
+      { id: "settings", label: "Settings", icon: "Gear", href: "/settings", allowedRoles: ["super_admin"] },
     ],
   },
 ];
+
+/** Pages outside the menu that are also only for super admins. */
+const SUPER_ADMIN_PATHS = ["/projects/new", "/customers/import", "/payments/import", "/dashboard/ai-usage", "/dashboard/summary/stock-alerts", "/audit-logs"];
+
+/** Can this role open the page? (The server refuses the data in any case; this keeps the page itself away.) */
+export function canOpenPath(role: string, pathname: string) {
+  if (role === "super_admin") return true;
+  const within = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+  if (SUPER_ADMIN_PATHS.some(within)) return false;
+  const item = [...NAV_ITEMS, ...NAV_GROUPS.flatMap((group) => group.items)].find((entry) => within(entry.href === "/reports/templates" ? "/reports" : entry.href));
+  return !item?.allowedRoles || item.allowedRoles.some((allowed) => allowed === role);
+}

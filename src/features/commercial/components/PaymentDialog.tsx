@@ -104,6 +104,8 @@ export function PaymentDialog({
   const { data: projects = [] } = useProjectsQuery();
   const { data: supervisors = [] } = useRosterQuery("supervisor");
   const { user } = useAuth();
+  // Office expenses (no project) are the super admin's; an admin picks one of their projects.
+  const canUseOffice = user?.role === "super_admin";
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
   const createPayment = useCreatePayment();
   const updatePayment = useUpdatePayment(payment?.id ?? "");
@@ -133,6 +135,10 @@ export function PaymentDialog({
 
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError("");
+    if (!canUseOffice && !values.projectId) {
+      setSubmitError("Choose a project");
+      return;
+    }
     try {
       if (payment) {
         await updatePayment.mutateAsync(values);
@@ -207,20 +213,20 @@ export function PaymentDialog({
             />
           </FormField>
 
-          <FormField label="Project">
+          <FormField label="Project" required={!canUseOffice}>
             <Controller
               control={control}
               name="projectId"
               render={({ field }) => (
                 <SearchableSelect
-                  value={field.value || "none"}
+                  value={field.value || (canUseOffice ? "none" : undefined)}
                   onValueChange={(projectId) => {
                     const next = !projectId || projectId === "none" ? "" : projectId;
                     if (next !== field.value) form.setValue("customerId", "");
                     field.onChange(next);
                   }}
                   placeholder="Select project"
-                  options={[{ value: "none", label: "General / office (no project)" }, ...projects.map(projectOption)]}
+                  options={[...(canUseOffice ? [{ value: "none", label: "General / office (no project)" }] : []), ...projects.map(projectOption)]}
                   className="w-full"
                 />
               )}

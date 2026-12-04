@@ -20,7 +20,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
 import { FullViewPortal } from "@/components/shared/table/FullViewPortal";
 import { FullViewToggleButton } from "@/components/shared/table/FullViewToggleButton";
-import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
 import { useDownloadAttendanceRegister } from "@/features/exports/hooks/useExports";
 import { useUrlTab } from "@/hooks/useUrlTab";
 import { cn } from "@/lib/utils";
@@ -41,10 +41,10 @@ const ATTENDANCE_TABS: { id: AttendanceView; label: string }[] = [
 ];
 const ATTENDANCE_VIEWS = ATTENDANCE_TABS.map((tab) => tab.id);
 
-/** Attendance, and the wage register for the roles that handle wages (the same ones as Billing, where it was before). */
+/** Attendance, and the wage register for super admins. */
 export function AttendancePage() {
-  const { user } = useAuth();
-  const canSeeWages = user?.role === "super_admin" || user?.role === "admin" || user?.role === "accounts";
+  // Wages are per worker across all projects, so they are not for project admins.
+  const canSeeWages = useIsSuperAdmin();
   const [view, setView] = useUrlTab<AttendanceView>(ATTENDANCE_VIEWS, "attendance");
   if (!canSeeWages) return <AttendanceRegisterView />;
   const tabs = <UnderlineTabs items={ATTENDANCE_TABS} active={view} onChange={(id) => setView(id as AttendanceView)} />;
@@ -76,6 +76,7 @@ function AttendanceRegisterView({ tabs }: { tabs?: ReactNode }) {
   } = useAttendanceQuery(monthRange);
   const refetchRecords = () =>
     queryClient.invalidateQueries({ queryKey: attendanceKey(monthRange.from, monthRange.to) });
+  const isSuperAdmin = useIsSuperAdmin();
   const downloadAttendanceRegister = useDownloadAttendanceRegister();
   const handleExportRegister = () =>
     downloadAttendanceRegister.mutate({
@@ -158,16 +159,18 @@ function AttendanceRegisterView({ tabs }: { tabs?: ReactNode }) {
           <CaretRightIcon size={14} />
         </Button>
       </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="compact"
-        disabled={downloadAttendanceRegister.isPending}
-        onClick={handleExportRegister}
-      >
-        <DownloadSimpleIcon size={12} />
-        {downloadAttendanceRegister.isPending ? "Exporting..." : "Export Register"}
-      </Button>
+      {isSuperAdmin ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="compact"
+          disabled={downloadAttendanceRegister.isPending}
+          onClick={handleExportRegister}
+        >
+          <DownloadSimpleIcon size={12} />
+          {downloadAttendanceRegister.isPending ? "Exporting..." : "Export Register"}
+        </Button>
+      ) : null}
     </div>
   );
 

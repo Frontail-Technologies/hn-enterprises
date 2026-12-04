@@ -16,6 +16,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useSidebar } from '@/components/ui/sidebar'
+import { canOpenPath } from '@/constants/navigation'
+import { useAuth } from '@/features/auth/hooks/useAuth'
 import { Breadcrumb } from './Breadcrumb'
 import { DisplayScaleMenu } from './DisplayScaleMenu'
 import { GlobalSearch } from './GlobalSearch'
@@ -29,6 +31,7 @@ const QUICK_ADD = [
 /** Desktop top bar. Mobile uses MobileNavbar / MobileNestedHeader instead. */
 export function Header() {
   const { toggleSidebar } = useSidebar()
+  const { user } = useAuth()
 
   return (
     <header className="app-titlebar app-titlebar-pad sticky top-0 z-30 hidden h-14 shrink-0 items-center gap-3 border-b border-border bg-card/90 px-4 backdrop-blur md:flex lg:px-6">
@@ -59,7 +62,7 @@ export function Header() {
           <CaretDown size={12} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
-          {QUICK_ADD.map(({ href, label, icon: Icon }) => (
+          {QUICK_ADD.filter((item) => user && canOpenPath(user.role, item.href)).map(({ href, label, icon: Icon }) => (
             <DropdownMenuItem key={href} render={<Link href={href} />}>
               <Icon size={15} />
               {label}

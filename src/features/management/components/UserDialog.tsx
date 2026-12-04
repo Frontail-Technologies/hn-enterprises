@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { NotePencilIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { ActionTooltip } from "@/components/shared/ActionTooltip";
 import { Button } from "@/components/ui/button";
@@ -28,13 +28,14 @@ import {
 import { useCreateUser, useResetUserPassword, useUpdateUser, useDeleteUser } from "../hooks/useUsers";
 import { buildUserFormSchema, type UserFormValues } from "../schemas/user-form.schema";
 import type { User, UserRole, UserStatus } from "../services/users.service";
+import { AdminProjectsField } from "./AdminProjectsField";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 
-const roles: UserRole[] = ["Super Admin", "Supervisor"];
+const roles: UserRole[] = ["Super Admin", "Admin", "Supervisor"];
 const statuses: UserStatus[] = ["Active", "Inactive", "Suspended"];
 
 function emptyValues(): UserFormValues {
-  return { name: "", username: "", email: "", mobile: "", role: "Supervisor", status: "Active", password: "", newPassword: "" };
+  return { name: "", username: "", email: "", mobile: "", role: "Supervisor", status: "Active", password: "", newPassword: "", projectIds: [] };
 }
 
 function valuesFromUser(user: User): UserFormValues {
@@ -47,6 +48,7 @@ function valuesFromUser(user: User): UserFormValues {
     status: user.status,
     password: "",
     newPassword: "",
+    projectIds: user.projectIds,
   };
 }
 
@@ -64,6 +66,7 @@ export function UserDialog({
     resolver: zodResolver(schema),
     defaultValues: user ? valuesFromUser(user) : emptyValues(),
   });
+  const role = useWatch({ control, name: "role" });
   const createUser = useCreateUser();
   const updateUser = useUpdateUser(user?.id ?? "");
   const resetPassword = useResetUserPassword(user?.id ?? "");
@@ -87,6 +90,7 @@ export function UserDialog({
         mobile: values.mobile,
         role: values.role,
         status: values.status,
+        projectIds: values.projectIds,
       });
       if (values.newPassword) await resetPassword.mutateAsync(values.newPassword);
     } else {
@@ -97,6 +101,7 @@ export function UserDialog({
         mobile: values.mobile,
         role: values.role,
         status: values.status,
+        projectIds: values.projectIds,
         password: values.password,
       });
     }
@@ -191,6 +196,17 @@ export function UserDialog({
                   )}
                 />
               </FormField>
+
+            {role === "Admin" ? (
+              <div className="space-y-1.5 sm:col-span-2">
+                <Controller
+                  control={control}
+                  name="projectIds"
+                  render={({ field }) => <AdminProjectsField value={field.value} onChange={field.onChange} />}
+                />
+                {formState.errors.projectIds ? <p className="text-xs text-destructive">{formState.errors.projectIds.message}</p> : null}
+              </div>
+            ) : null}
 
             {user ? (
               <div className="rounded-lg border border-border/70 bg-surface-muted/35 p-3 sm:col-span-2">

@@ -8,6 +8,7 @@ import { ListTable, useClientRows, useListState, type ListColumn, type ListFilte
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { useDownloadUserRegister } from "@/features/exports/hooks/useExports";
+import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { useUsersQuery } from "../hooks/useUsers";
 import { formatDateTime, uniqOptions } from "../utils/format";
 import { ROLE_TO_BACKEND, STATUS_TO_BACKEND, type User, type UserRole, type UserStatus } from "../services/users.service";
@@ -16,7 +17,7 @@ import { DeleteImpactAction } from "@/components/shared/DeleteImpactAction";
 import { useBulkDeleteUsers, useDeleteUser, useUserDeleteImpactQuery } from "../hooks/useUsers";
 import { PageShell } from "@/components/shared/PageShell";
 
-const columns: ListColumn<User>[] = [
+const buildColumns = (projectNames: Map<string, string>): ListColumn<User>[] => [
   {
     id: "name",
     header: "Name",
@@ -33,6 +34,13 @@ const columns: ListColumn<User>[] = [
     ),
   },
   { id: "role", header: "Role", value: (row) => row.designation ?? row.role, sortable: true, width: 160 },
+  {
+    id: "projects",
+    header: "Projects",
+    value: (row) =>
+      row.role === "Super Admin" ? "All projects" : row.role === "Admin" ? row.projectIds.map((id) => projectNames.get(id) ?? "").filter(Boolean).join(", ") || "None" : "-",
+    width: 260,
+  },
   { id: "status", header: "Status", value: (row) => row.status, sortable: true, width: 130, cell: (row) => <StatusBadge status={row.status} /> },
   {
     id: "lastLogin",
@@ -52,11 +60,13 @@ export function UsersRolesPage() {
   const list = useListState({ pageSize: 50, storageKey: "users" });
   const { data: users = [], isLoading, isError, refetch } = useUsersQuery();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const { data: projects = [] } = useProjectsQuery();
+  const columns = useMemo(() => buildColumns(new Map(projects.map((project) => [project.id, project.name]))), [projects]);
   const bulkDelete = useBulkDeleteUsers();
   const downloadRegister = useDownloadUserRegister();
 
   // Only admin-panel and supervisor accounts are listed here (unchanged).
-  const panelUsers = useMemo(() => users.filter((row) => row.role === "Super Admin" || row.role === "Supervisor"), [users]);
+  const panelUsers = useMemo(() => users.filter((row) => row.role === "Super Admin" || row.role === "Admin" || row.role === "Supervisor"), [users]);
   const filters: ListFilter[] = [
     { id: "role", label: "Role", quick: true, options: uniqOptions(users.map((row) => row.role)) },
     { id: "status", label: "Status", quick: true, options: uniqOptions(users.map((row) => row.status)) },

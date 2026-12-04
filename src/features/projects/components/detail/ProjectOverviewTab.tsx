@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { money } from "@/features/commercial/utils/format";
 import { CustomersList } from "@/features/customers/components/CustomersList";
 import { PaymentsExpensesPage } from "@/features/commercial/components/PaymentsExpensesPage";
+import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
 import { BillDialog } from "@/features/commercial/components/billing/BillDialog";
 import { useProjectSummaryQuery } from "@/features/projects/hooks/useProjects";
 import { formatCompactCount } from "@/lib/format";
@@ -89,7 +90,10 @@ export function ProjectTabs({ project }: { project: Project }) {
   const requested = searchParams.get("tab");
   // Old links used ?tab=dpr for what is now the Planning tab.
   const requestedTab = requested === "dpr" ? "planning" : requested;
-  const tab: TabValue = TABS.some((entry) => entry.value === requestedTab) ? (requestedTab as TabValue) : "overview";
+  // The activity tab is the project's audit log, which only super admins may read.
+  const isSuperAdmin = useIsSuperAdmin();
+  const tabs = isSuperAdmin ? TABS : TABS.filter((entry) => entry.value !== "activity");
+  const tab: TabValue = tabs.some((entry) => entry.value === requestedTab) ? (requestedTab as TabValue) : "overview";
 
   const { data: summary, isLoading } = useProjectSummaryQuery(project.id);
 
@@ -112,7 +116,7 @@ export function ProjectTabs({ project }: { project: Project }) {
   return (
     <Tabs value={tab} onValueChange={(value) => value && selectTab(value as TabValue)} className="min-w-0 gap-5">
       <ScrollableTabsList>
-        {TABS.map((entry) => (
+        {tabs.map((entry) => (
           <TabsTrigger key={entry.value} value={entry.value} className="shrink-0">
             {entry.label}
             {entry.value === "customers" && summary ? <span className="ms-1 text-muted-foreground tabular-nums">{formatCompactCount(total)}</span> : null}

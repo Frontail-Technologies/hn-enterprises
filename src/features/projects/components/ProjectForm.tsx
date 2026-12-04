@@ -34,6 +34,7 @@ import {
 import { projectFormSchema } from "../schemas/project-form.schema";
 import type { ProjectFormValues } from "../types/project.types";
 import { PageLoading } from "@/components/shared/PageLoading";
+import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
 import { DeleteImpactDialog } from "@/components/shared/DeleteImpactDialog";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
@@ -98,6 +99,7 @@ function ProjectFormFields({
   const createProject = useCreateProject();
   const updateProject = useUpdateProject(projectId ?? "");
   const archiveProject = useUpdateProject(projectId ?? "");
+  const isSuperAdmin = useIsSuperAdmin();
   const deleteProject = useDeleteProject();
   const mutation = isEdit ? updateProject : createProject;
 
@@ -229,7 +231,7 @@ function ProjectFormFields({
 
         <StickyFormFooter
           start={
-            isEdit && projectId ? (
+            isSuperAdmin && isEdit && projectId ? (
             <DeleteImpactDialog
               open={deleteDialogOpen}
               onOpenChange={setDeleteDialogOpen}

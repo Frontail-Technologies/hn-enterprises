@@ -22,6 +22,8 @@ export type User = {
   /** Staff job title for supervisor-role logins (Site Manager, Project Manager...). */
   designation?: string;
   status: UserStatus;
+  /** Admins: the projects they may see. */
+  projectIds: string[];
   lastLogin: string;
 };
 
@@ -33,6 +35,7 @@ export type CreateUserFormValues = {
   role: UserRole;
   status: UserStatus;
   password: string;
+  projectIds: string[];
 };
 
 export type UpdateUserFormValues = Omit<CreateUserFormValues, "password">;
@@ -75,6 +78,7 @@ type BackendUser = {
   role: BackendRole;
   designation?: string | null;
   status: BackendStatus;
+  projectIds?: string[] | null;
   lastLoginAt: string | null;
 };
 
@@ -94,6 +98,7 @@ function mapUser(raw: BackendUser): User {
     role: ROLE_TO_FRONTEND[raw.role] ?? "Viewer",
     designation: raw.role === "supervisor" && raw.designation ? DESIGNATION_LABEL[raw.designation] : undefined,
     status: STATUS_TO_FRONTEND[raw.status] ?? "Active",
+    projectIds: raw.projectIds ?? [],
     lastLogin: raw.lastLoginAt ?? "",
   };
 }
@@ -126,6 +131,7 @@ export const usersApi = {
         role: ROLE_TO_BACKEND[values.role],
         status: STATUS_TO_BACKEND[values.status],
         password: values.password,
+        projectIds: values.role === "Admin" ? values.projectIds : undefined,
       }),
     });
     return mapUser(raw);
@@ -139,6 +145,7 @@ export const usersApi = {
         mobile: values.mobile || undefined,
         role: ROLE_TO_BACKEND[values.role],
         status: STATUS_TO_BACKEND[values.status],
+        projectIds: values.role === "Admin" ? values.projectIds : undefined,
       }),
     });
     return mapUser(raw);

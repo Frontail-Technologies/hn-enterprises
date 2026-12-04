@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { BulkDeleteDialog } from "@/components/shared/bulk/BulkDeleteDialog";
 import { ListTable, useClientRows, useListState, type ListColumn } from "@/components/shared/list";
 import { PageShell } from "@/components/shared/PageShell";
+import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
 import { useBulkDeleteProjects, useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { exportRowsToExcel, type ExportColumn } from "@/lib/export-excel";
 import type { Project } from "../types/project.types";
@@ -64,6 +65,7 @@ export function ProjectsList() {
   const list = useListState({ pageSize: 50, storageKey: "projects" });
   const { data: projects = [], isLoading, isError, refetch } = useProjectsQuery();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const isSuperAdmin = useIsSuperAdmin();
   const bulkDelete = useBulkDeleteProjects();
 
   const rows = useMemo(() => projects.map(projectToMasterSheetRow), [projects]);
@@ -81,12 +83,14 @@ export function ProjectsList() {
       title="Projects"
       description="All CGD projects with their client, contractor and schedule."
       actions={
-        // Use a full page load so creation does not depend on client navigation.
-        // eslint-disable-next-line @next/next/no-html-link-for-pages
-        <a href="/projects/new" className={buttonVariants({ variant: "default", size: "compact" })}>
-          <PlusIcon size={13} />
-          New Project
-        </a>
+        isSuperAdmin ? (
+          // Use a full page load so creation does not depend on client navigation.
+          // eslint-disable-next-line @next/next/no-html-link-for-pages
+          <a href="/projects/new" className={buttonVariants({ variant: "default", size: "compact" })}>
+            <PlusIcon size={13} />
+            New Project
+          </a>
+        ) : undefined
       }
     >
       <ListTable
@@ -102,7 +106,7 @@ export function ProjectsList() {
         enableFullView
         maxHeightClassName="max-h-[calc(100vh-320px)]"
         onRowClick={(row) => router.push(`/projects/${row.id}`)}
-        selectable
+        selectable={isSuperAdmin}
         getRowLabel={(row) => row.values.name}
         bulkActions={() => (
           <Button type="button" size="compact" variant="ghost" onClick={() => setDeleteOpen(true)}>
@@ -110,12 +114,16 @@ export function ProjectsList() {
             Delete
           </Button>
         )}
-        empty={{
-          illustration: "projects",
-          title: "No projects yet",
-          description: "Create a project to start tracking customers, work and billing.",
-          action: { label: "New project", onClick: () => window.location.assign("/projects/new") },
-        }}
+        empty={
+          isSuperAdmin
+            ? {
+                illustration: "projects",
+                title: "No projects yet",
+                description: "Create a project to start tracking customers, work and billing.",
+                action: { label: "New project", onClick: () => window.location.assign("/projects/new") },
+              }
+            : { illustration: "projects", title: "No projects assigned", description: "Ask a super admin to assign a project to you." }
+        }
         actions={
           <Button variant="outline" size="compact" disabled={filteredRows.length === 0} onClick={() => void exportRowsToExcel("projects.xlsx", exportColumns, filteredRows)}>
             <DownloadSimpleIcon size={14} />

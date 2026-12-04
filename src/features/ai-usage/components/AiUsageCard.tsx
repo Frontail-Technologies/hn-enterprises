@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { ArrowRightIcon, SparkleIcon } from "@phosphor-icons/react";
-import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
 import { formatInr, formatUsd, useAiUsage } from "../ai-usage.service";
 
-/** Dashboard card: AI meter scans in the last 30 days and the credit left. Admins only. */
+/** Dashboard card: AI meter scans in the last 30 days and the credit left. Super admins only. */
 export function AiUsageCard() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin" || user?.role === "super_admin";
+  const isAdmin = useIsSuperAdmin();
   const { data, isLoading, isError } = useAiUsage(30, { enabled: isAdmin });
   if (!isAdmin || isError) return null;
 

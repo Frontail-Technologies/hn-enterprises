@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
 import { ClipboardTextIcon, PackageIcon, PathIcon, PipeIcon } from "@phosphor-icons/react";
 import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -34,6 +35,7 @@ const pipeLabel = (size: string) => size.replace("_", " ").replace("other", "Oth
  */
 export function ProjectWorkTab({ project, summary }: { project: Project; summary: ProjectSummary }) {
   const router = useRouter();
+  const isSuperAdmin = useIsSuperAdmin();
   const stage = (statKey: string) => `/dashboard/stats/${statKey}?projectId=${encodeURIComponent(project.id)}`;
   const scoped = (path: string) => `${path}?projectId=${encodeURIComponent(project.id)}`;
   const total = summary.customers.total;
@@ -53,9 +55,11 @@ export function ProjectWorkTab({ project, summary }: { project: Project; summary
           icon={ClipboardTextIcon}
         />
       </Link>
-      <Link href={scoped("/inventory")} className="block rounded-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        <DashboardStatCard dense tone="danger" label="Stock alerts" value={formatCompactCount(summary.materials.lowStockAlerts)} icon={PackageIcon} />
-      </Link>
+      {isSuperAdmin ? (
+        <Link href={scoped("/inventory")} className="block rounded-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <DashboardStatCard dense tone="danger" label="Stock alerts" value={formatCompactCount(summary.materials.lowStockAlerts)} icon={PackageIcon} />
+        </Link>
+      ) : null}
     </div>
   );
 
@@ -68,7 +72,11 @@ export function ProjectWorkTab({ project, summary }: { project: Project; summary
             illustration="customers"
             title="No customers in this project yet"
             description="Field work and metres laid appear here once customers are added."
-            action={{ label: "Import customers", onClick: () => router.push(`/customers/import?projectId=${encodeURIComponent(project.id)}`) }}
+            action={
+              isSuperAdmin
+                ? { label: "Import customers", onClick: () => router.push(`/customers/import?projectId=${encodeURIComponent(project.id)}`) }
+                : undefined
+            }
           />
         </div>
       </div>
