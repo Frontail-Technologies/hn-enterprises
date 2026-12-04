@@ -48,7 +48,7 @@ export function ReleaseAmountDialog({ billId, kind, held }: { billId: string; ki
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label="Amount" required>
-            <Input type="number" value={amount} onChange={(event) => setAmount(event.target.value)} />
+            <Input type="number" step="0.01" min="0.01" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
           </FormField>
           <FormField label="Date" required>
             <DatePicker value={paymentDate} onChange={setPaymentDate} />

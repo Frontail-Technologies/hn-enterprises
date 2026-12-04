@@ -42,6 +42,11 @@ function toDateOnly(value: string | null | undefined) {
   return value ? value.slice(0, 10) : "";
 }
 
+function toCurrencyNumber(value: string | number | null | undefined) {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) ? Math.round((number + Number.EPSILON) * 100) / 100 : 0;
+}
+
 type BackendBill = {
   id: string;
   billType: BillType;
@@ -115,13 +120,13 @@ function mapBillFormToBody(values: BillFormValues) {
     billNumber: values.billNumber,
     billDate: values.billDate || undefined,
     dueDate: values.dueDate || undefined,
-    totalAmount: Number(values.totalAmount) || 0,
-    tax: Number(values.tax) || 0,
-    tdsIncome: Number(values.tdsIncome) || 0,
-    tdsGst: Number(values.tdsGst) || 0,
-    prs: Number(values.prs) || 0,
-    bankGuarantee: Number(values.bankGuarantee) || 0,
-    holdAmount: Number(values.holdAmount) || 0,
+    totalAmount: toCurrencyNumber(values.totalAmount),
+    tax: toCurrencyNumber(values.tax),
+    tdsIncome: toCurrencyNumber(values.tdsIncome),
+    tdsGst: toCurrencyNumber(values.tdsGst),
+    prs: toCurrencyNumber(values.prs),
+    bankGuarantee: toCurrencyNumber(values.bankGuarantee),
+    holdAmount: toCurrencyNumber(values.holdAmount),
     status: STATUS_TO_BACKEND[values.status],
     remarks: values.remarks || undefined,
     // Only uploaded photos are sent (the dialog uploads them before saving).
@@ -221,13 +226,13 @@ export const billsApi = {
             billNumber: values.billNumber,
             billDate: values.billDate || undefined,
             dueDate: values.dueDate || undefined,
-            totalAmount: values.totalAmount != null ? Number(values.totalAmount) : undefined,
-            tax: values.tax != null ? Number(values.tax) : undefined,
-            tdsIncome: values.tdsIncome != null ? Number(values.tdsIncome) || 0 : undefined,
-            tdsGst: values.tdsGst != null ? Number(values.tdsGst) || 0 : undefined,
-            prs: values.prs != null ? Number(values.prs) || 0 : undefined,
-            bankGuarantee: values.bankGuarantee != null ? Number(values.bankGuarantee) || 0 : undefined,
-            holdAmount: values.holdAmount != null ? Number(values.holdAmount) || 0 : undefined,
+            totalAmount: values.totalAmount != null ? toCurrencyNumber(values.totalAmount) : undefined,
+            tax: values.tax != null ? toCurrencyNumber(values.tax) : undefined,
+            tdsIncome: values.tdsIncome != null ? toCurrencyNumber(values.tdsIncome) : undefined,
+            tdsGst: values.tdsGst != null ? toCurrencyNumber(values.tdsGst) : undefined,
+            prs: values.prs != null ? toCurrencyNumber(values.prs) : undefined,
+            bankGuarantee: values.bankGuarantee != null ? toCurrencyNumber(values.bankGuarantee) : undefined,
+            holdAmount: values.holdAmount != null ? toCurrencyNumber(values.holdAmount) : undefined,
             status: values.status ? STATUS_TO_BACKEND[values.status] : undefined,
             remarks: values.remarks,
             // Sent whenever the form has the list, so removing every photo clears them too.
@@ -254,7 +259,7 @@ export const billsApi = {
     const raw = await apiRequest<BackendBillPayment>(`/bills/${billId}/payments`, {
       method: "POST",
       body: JSON.stringify({
-        amount: Number(values.amount) || 0,
+        amount: toCurrencyNumber(values.amount),
         paymentDate: values.paymentDate,
         mode: values.mode,
         referenceNumber: values.referenceNumber.trim() || undefined,

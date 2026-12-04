@@ -108,12 +108,17 @@ export function BillingPage({
   title = "Billing",
   basePath = "/billing",
   royaltyMode = false,
+  showWages = true,
 }: {
   title?: string;
   basePath?: string;
   royaltyMode?: boolean;
+  showWages?: boolean;
 }) {
-  const [activeView, setActiveView] = useUrlTab<BillingView>(["wages", "bills"], "wages");
+  const [activeView, setActiveView] = useUrlTab<BillingView>(
+    showWages ? ["wages", "bills"] : ["bills"],
+    showWages ? "wages" : "bills",
+  );
   const wageMonthOptions = useMemo(() => monthOptions(), []);
   const [wageMonth, setWageMonth] = useState(wageMonthOptions[0].value);
   const downloadWageRegister = useDownloadWageRegister();
@@ -168,8 +173,8 @@ export function BillingPage({
   return (
     <PageShell
       title={title}
-      description="Monthly wages and project bills."
-      tabs={<UnderlineTabs items={billingTabs} active={activeView} onChange={(id) => setActiveView(id as BillingView)} />}
+      description={showWages ? "Monthly wages and project bills." : "Project bills with royalty deductions."}
+      tabs={showWages ? <UnderlineTabs items={billingTabs} active={activeView} onChange={(id) => setActiveView(id as BillingView)} /> : undefined}
       actions={
         activeView === "bills" ? (
           <BillDialog

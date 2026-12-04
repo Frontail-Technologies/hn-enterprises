@@ -208,11 +208,11 @@ export function BillDialog({
               />
             </FormField>
             <FormField label="Total Amount" required>
-              <Input type="number" {...register("totalAmount")} />
+              <Input type="number" step="0.01" min="0" inputMode="decimal" {...register("totalAmount")} />
             </FormField>
 
           <FormField label="Tax">
-              <Input type="number" {...register("tax")} />
+              <Input type="number" step="0.01" min="0" inputMode="decimal" {...register("tax")} />
             </FormField>
             <FormField label="Due Date">
               <Controller
@@ -315,8 +315,10 @@ function DeductionFields({
   });
   const num = (value: string | undefined) => Number(value) || 0;
   const net = num(total) + num(tax) - num(tdsIncome) - num(tdsGst) - num(prs) - num(bankGuarantee) - num(holdAmount);
-  const percent = (field: "tdsIncome" | "tdsGst", rate: number) =>
-    setValue(field, num(total) ? String(Math.round(num(total) * rate) / 100) : "", { shouldDirty: true });
+  const percent = (field: "tdsIncome" | "tdsGst", rate: number) => {
+    const amount = num(total) * rate / 100;
+    setValue(field, num(total) ? String(Math.round((amount + Number.EPSILON) * 100) / 100) : "", { shouldDirty: true });
+  };
 
   const quick = (field: "tdsIncome" | "tdsGst", rates: number[]) => (
     <span className="flex gap-1">
@@ -339,24 +341,24 @@ function DeductionFields({
       <p className="text-xs font-medium text-muted-foreground sm:col-span-2">Deductions by the client</p>
       <FormField label="TDS (Income tax)">
         <div className="flex items-center gap-2">
-          <Input type="number" {...register("tdsIncome")} placeholder="0" />
+          <Input type="number" step="0.01" min="0" inputMode="decimal" {...register("tdsIncome")} placeholder="0.00" />
           {quick("tdsIncome", [1, 2])}
         </div>
       </FormField>
       <FormField label={tdsGstLabel}>
         <div className="flex items-center gap-2">
-          <Input type="number" {...register("tdsGst")} placeholder="0" />
+          <Input type="number" step="0.01" min="0" inputMode="decimal" {...register("tdsGst")} placeholder="0.00" />
           {quick("tdsGst", [2])}
         </div>
       </FormField>
       <FormField label="PRS">
-        <Input type="number" {...register("prs")} placeholder="0" />
+        <Input type="number" step="0.01" min="0" inputMode="decimal" {...register("prs")} placeholder="0.00" />
       </FormField>
       <FormField label="Bank Guarantee">
-        <Input type="number" {...register("bankGuarantee")} placeholder="0" />
+        <Input type="number" step="0.01" min="0" inputMode="decimal" {...register("bankGuarantee")} placeholder="0.00" />
       </FormField>
       <FormField label="Hold Amount">
-        <Input type="number" {...register("holdAmount")} placeholder="0" />
+        <Input type="number" step="0.01" min="0" inputMode="decimal" {...register("holdAmount")} placeholder="0.00" />
       </FormField>
       <div className="flex flex-col justify-end">
         <span className="text-xs text-muted-foreground">Net to receive</span>

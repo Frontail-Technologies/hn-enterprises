@@ -117,7 +117,7 @@ export function PaymentDialog({
 
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
           <FormField label="Amount">
-            <Input type="number" {...register("amount")} />
+            <Input type="number" step="0.01" min="0.01" inputMode="decimal" {...register("amount")} />
           </FormField>
 
           <div className="grid gap-3 sm:grid-cols-2">
