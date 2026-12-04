@@ -8,6 +8,7 @@ import { CoinsIcon, DownloadSimpleIcon, HourglassIcon, ReceiptIcon, WarningCircl
 import { CompactStatGrid } from "@/components/shared/CompactStatGrid";
 import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
 import { ListTable, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
+import { LockedMark } from "@/components/shared/RecordLock";
 import { PageShell } from "@/components/shared/PageShell";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
@@ -28,7 +29,7 @@ import type { Bill, BillStatus } from "../types/bill.types";
 import { useBillsPageQuery, useBillsSummaryQuery } from "../hooks/useBills";
 import { billsApi } from "../services/bills.service";
 import { formatDate, money } from "../utils/format";
-import { getBillHref } from "../utils/billing.utils";
+import { getBillHref, pendingClass, receivedClass } from "../utils/billing.utils";
 import { BillDialog } from "./billing/BillDialog";
 import { BillingActions } from "./billing/BillingActions";
 import { WageDialog } from "./billing/WageDialog";
@@ -48,9 +49,12 @@ function getBillColumns(basePath: string, royaltyMode: boolean): ListColumn<Bill
     hideable: false,
     width: 170,
     cell: (row) => (
-      <Link href={getBillHref(row, basePath)} className="hover:text-primary hover:underline">
-        {row.billNumber}
-      </Link>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <LockedMark record={row} />
+        <Link href={getBillHref(row, basePath)} className="truncate hover:text-primary hover:underline">
+          {row.billNumber}
+        </Link>
+      </span>
     ),
   },
   { id: "project", header: "Project", value: (row) => row.projectName, width: 240, grow: true, cell: (row) => <span className="font-medium text-foreground">{row.projectName || "—"}</span> },
@@ -62,16 +66,16 @@ function getBillColumns(basePath: string, royaltyMode: boolean): ListColumn<Bill
   { id: "bgHeld", header: "Bank guarantee", value: (row) => row.bgHeld, align: "end", width: 130, cell: (row) => money(row.bgHeld) },
   { id: "holdHeld", header: "Hold", value: (row) => row.holdHeld, align: "end", width: 110, cell: (row) => money(row.holdHeld) },
   { id: "netPayable", header: "Net", value: (row) => row.netPayable, align: "end", width: 130, cell: (row) => money(row.netPayable) },
-  { id: "paidAmount", header: "Received", value: (row) => row.paidAmount, align: "end", width: 130, cell: (row) => money(row.paidAmount) },
+  { id: "paidAmount", header: "Received", value: (row) => row.paidAmount, align: "end", width: 130, cell: (row) => <span className={receivedClass(row)}>{money(row.paidAmount)}</span> },
   {
     id: "pendingAmount",
     header: "Pending",
     value: (row) => row.pendingAmount,
     align: "end",
     width: 130,
-    cell: (row) => <span className={row.pendingAmount > 0 ? "font-medium text-destructive" : undefined}>{money(row.pendingAmount)}</span>,
+    cell: (row) => <span className={pendingClass(row)}>{money(row.pendingAmount)}</span>,
   },
-  { id: "status", header: "Status", value: (row) => row.status, width: 120, cell: (row) => <StatusBadge status={row.status} /> },
+  { id: "status", header: "Status", value: (row) => row.displayStatus, width: 120, cell: (row) => <StatusBadge status={row.displayStatus} /> },
   ];
 }
 
@@ -92,7 +96,7 @@ function getExportColumns(royaltyMode: boolean): ExportColumn<Bill>[] {
   { label: "Net", getValue: (row) => row.netPayable },
   { label: "Received", getValue: (row) => row.paidAmount },
   { label: "Pending", getValue: (row) => row.pendingAmount },
-  { label: "Status", getValue: (row) => row.status },
+  { label: "Status", getValue: (row) => row.displayStatus },
   ];
 }
 
@@ -217,7 +221,7 @@ export function BillingPage({
       {activeView === "bills" ? (
         <div className="space-y-4">
           <CompactStatGrid columns={4}>
-            <DashboardStatCard label="Total Billed" value={money(totals?.billed ?? 0)} icon={ReceiptIcon} tone="info" dense />
+            <DashboardStatCard label="Total Billed (with tax)" value={money(totals?.billed ?? 0)} icon={ReceiptIcon} tone="info" dense />
             <DashboardStatCard label="Received" value={money(totals?.received ?? 0)} icon={CoinsIcon} tone="success" dense />
             <DashboardStatCard label="Pending" value={money(totals?.pending ?? 0)} icon={HourglassIcon} tone="warning" dense />
             <DashboardStatCard label="Overdue" value={money(totals?.overdue ?? 0)} icon={WarningCircleIcon} tone="danger" dense />
@@ -244,7 +248,7 @@ export function BillingPage({
                 {isExporting ? "Exporting..." : "Export"}
               </Button>
             }
-            rowActionsWidth={176}
+            rowActionsWidth={208}
             renderRowActions={(row) => (
               <BillingActions
                 bill={row}

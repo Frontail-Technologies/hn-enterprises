@@ -25,6 +25,9 @@ export type StatusValue =
   | 'Open'
   | 'Resolved'
   | 'Closed'
+  | 'Overdue'
+  | 'Cleared'
+  | 'Bounced'
 
 
 type StatusGroup = 'success' | 'warning' | 'primary' | 'info' | 'purple' | 'destructive' | 'neutral'
@@ -52,6 +55,9 @@ const STATUS_GROUP: Record<StatusValue, StatusGroup> = {
   Open:                'warning',
   Resolved:            'success',
   Closed:              'neutral',
+  Overdue:             'destructive',
+  Cleared:             'success',
+  Bounced:             'destructive',
 }
 
 

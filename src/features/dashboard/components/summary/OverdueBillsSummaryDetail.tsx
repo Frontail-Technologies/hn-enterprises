@@ -18,22 +18,22 @@ const columns: ListColumn<OverdueBillRow>[] = [
   { id: "dueDate", header: "Due Date", width: 130, sortable: true, columnFilter: true, value: (row) => row.dueDate, cell: (row) => formatDate(row.dueDate) },
   { id: "daysOverdue", header: "Days Overdue", width: 120, align: "end", sortable: true, columnFilter: true, value: (row) => row.daysOverdue },
   { id: "pendingAmount", header: "Pending Amount", width: 150, align: "end", sortable: true, columnFilter: true, value: (row) => row.pendingAmount, cell: (row) => money(row.pendingAmount) },
-  { id: "status", header: "Status", width: 130, sortable: true, columnFilter: true, value: (row) => row.status, cell: (row) => <StatusBadge status={row.status} /> },
+  { id: "status", header: "Status", width: 130, sortable: true, columnFilter: true, value: (row) => row.displayStatus, cell: (row) => <StatusBadge status={row.displayStatus} /> },
 ];
 
 export function OverdueBillsSummaryDetail({ projectId }: { projectId: string }) {
   const { data: bills = [], isLoading: billsLoading, isError, refetch } = useBillsQuery({
     projectId: projectId === "all" ? undefined : projectId,
+    status: "Overdue",
   });
 
   const rows = useMemo(() => {
     const now = new Date();
-    return bills
-      .filter((bill) => bill.status === "Overdue")
-      .map((bill) => ({
-        ...bill,
-        daysOverdue: Math.max(0, differenceInCalendarDays(now, new Date(bill.dueDate))),
-      }));
+    return bills.map((bill) => ({
+      ...bill,
+      // Marked overdue by hand without a due date: no days to count.
+      daysOverdue: bill.dueDate ? Math.max(0, differenceInCalendarDays(now, new Date(bill.dueDate))) : 0,
+    }));
   }, [bills]);
 
   return (

@@ -31,7 +31,14 @@ export type Bill = {
   netPayable: number;
   paidAmount: number;
   pendingAmount: number;
+  /** Fully received (a few rupees of rounding aside). */
+  isSettled: boolean;
+  /** As picked by hand in the form. */
   status: BillStatus;
+  /** What lists show and count: Overdue / Completed follow the due date and the money received. */
+  displayStatus: BillStatus;
+  isLocked: boolean;
+  lockedByName: string;
   remarks: string;
   /** Bill photos. */
   attachments: ImagePreviewItem[];

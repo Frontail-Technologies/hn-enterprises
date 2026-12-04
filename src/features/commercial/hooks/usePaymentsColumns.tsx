@@ -1,4 +1,5 @@
 import type { ListColumn } from "@/components/shared/list";
+import { LockedMark } from "@/components/shared/RecordLock";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import type { ExportColumn } from "@/lib/export-excel";
 import type { Payment } from "../types/payment.types";
@@ -23,7 +24,7 @@ export function usePaymentsColumns({ plumberNameById }: { plumberNameById: Map<s
   const paidTo = (row: Payment) => row.paidTo || plumberNameById.get(row.plumberId) || "-";
 
   const columns: ListColumn<Payment>[] = [
-    { id: "id", header: "Entry ID", width: 120, value: entryId, isTitle: true, hideable: false, columnFilter: true },
+    { id: "id", header: "Entry ID", width: 130, value: entryId, isTitle: true, hideable: false, columnFilter: true, cell: (row) => <span className="flex items-center gap-1.5"><LockedMark record={row} />{entryId(row)}</span> },
     { id: "category", header: "Category", width: 190, value: (row) => row.category, columnFilter: true },
     { id: "project", header: "Project", width: 190, value: (row) => row.projectName || (row.projectId ? "-" : "General / office"), columnFilter: true },
     {

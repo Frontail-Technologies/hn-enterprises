@@ -8,14 +8,16 @@ import { ListTable, useClientRows, useListState, type ListColumn } from "@/compo
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { DetailRows, ProgressList, RecordHeader, RecordLayout } from "@/components/shared/record";
+import { LockedMark, LockToggle } from "@/components/shared/RecordLock";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { exportGridToExcel } from "@/lib/export-excel";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
-import { useBillPaymentsQuery, useBillQuery, useDeleteBill, useUpdateBillPaymentStatus } from "../hooks/useBills";
+import { useBillPaymentsQuery, useBillQuery, useDeleteBill, useLockBill, useUpdateBillPaymentStatus } from "../hooks/useBills";
 import { getBillingPaymentColumns } from "../hooks/billing-payment.columns";
 import { buildInvoiceGrid } from "../mappers/billing-invoice.mapper";
 import type { BillPayment, BillPaymentStatus } from "../types/bill.types";
+import { pendingClass, receivedClass } from "../utils/billing.utils";
 import { formatDate, money } from "../utils/format";
 import { BillDialog } from "./billing/BillDialog";
 import { PaymentDialog } from "./billing/PaymentDialog";
@@ -45,6 +47,7 @@ export function BillingDetailPage({
   } = useBillPaymentsQuery(id);
   const { data: project } = useProjectQuery(bill?.projectId ?? "");
   const deleteMutation = useDeleteBill();
+  const lockBill = useLockBill();
   const updatePaymentStatus = useUpdateBillPaymentStatus(id);
   useBreadcrumbLabel(id, bill?.billNumber);
 
@@ -67,7 +70,7 @@ export function BillingDetailPage({
     updatePaymentStatus.mutate({ paymentId, status });
   }
 
-  const columns = getBillingPaymentColumns({ onStatusChange: handleStatusChange });
+  const columns = getBillingPaymentColumns({ onStatusChange: handleStatusChange, readOnly: bill.isLocked });
 
   function handleDownloadInvoice() {
     if (!bill) return;
@@ -82,7 +85,12 @@ export function BillingDetailPage({
     <div className="flex flex-col gap-5">
       <RecordHeader
         title={bill.billNumber}
-        badges={<StatusBadge status={bill.status} />}
+        badges={
+          <>
+            <StatusBadge status={bill.displayStatus} />
+            <LockedMark record={bill} />
+          </>
+        }
         meta={[
           { icon: BuildingsIcon, label: bill.projectName },
           { icon: CalendarBlankIcon, label: `Billed ${formatDate(bill.billDate)}` },
@@ -90,27 +98,32 @@ export function BillingDetailPage({
         ]}
         figure={{
           label: "Balance due",
-          value: <span className={bill.pendingAmount > 0 ? "text-destructive" : undefined}>{money(bill.pendingAmount)}</span>,
+          value: <span className={pendingClass(bill)}>{money(bill.pendingAmount)}</span>,
         }}
         actions={
           <>
-            <BillDialog
-              bill={bill}
-              triggerLabel="Edit Bill"
-              icon={<NotePencilIcon size={15} />}
-              tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
-              billingType={billingType}
-            />
-            <DeleteConfirmDialog
-              itemName={`Bill ${bill.billNumber}`}
-              description="It moves to the Recycle Bin with its payments and can be restored within 30 days."
-              variant="full"
-              onConfirm={() =>
-                deleteMutation.mutate(bill.id, {
-                  onSuccess: () => router.push(basePath),
-                })
-              }
-            />
+            <LockToggle full record={bill} isPending={lockBill.isPending} onToggle={(locked) => lockBill.mutate({ id: bill.id, locked })} />
+            {bill.isLocked ? null : (
+              <>
+                <BillDialog
+                  bill={bill}
+                  triggerLabel="Edit Bill"
+                  icon={<NotePencilIcon size={15} />}
+                  tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
+                  billingType={billingType}
+                />
+                <DeleteConfirmDialog
+                  itemName={`Bill ${bill.billNumber}`}
+                  description="It moves to the Recycle Bin with its payments and can be restored within 30 days."
+                  variant="full"
+                  onConfirm={() =>
+                    deleteMutation.mutate(bill.id, {
+                      onSuccess: () => router.push(basePath),
+                    })
+                  }
+                />
+              </>
+            )}
           </>
         }
       />
@@ -133,7 +146,7 @@ export function BillingDetailPage({
                     value: (
                       <span className="flex items-center justify-end gap-2">
                         {money(bill.bgHeld)} held{bill.bgReleased ? ` · ${money(bill.bgReleased)} released` : ""}
-                        {bill.bgHeld > 0 ? <ReleaseAmountDialog billId={bill.id} kind="bg" held={bill.bgHeld} /> : null}
+                        {bill.bgHeld > 0 && !bill.isLocked ? <ReleaseAmountDialog billId={bill.id} kind="bg" held={bill.bgHeld} /> : null}
                       </span>
                     ),
                   },
@@ -142,13 +155,13 @@ export function BillingDetailPage({
                     value: (
                       <span className="flex items-center justify-end gap-2">
                         {money(bill.holdHeld)} held{bill.holdReleased ? ` · ${money(bill.holdReleased)} released` : ""}
-                        {bill.holdHeld > 0 ? <ReleaseAmountDialog billId={bill.id} kind="hold" held={bill.holdHeld} /> : null}
+                        {bill.holdHeld > 0 && !bill.isLocked ? <ReleaseAmountDialog billId={bill.id} kind="hold" held={bill.holdHeld} /> : null}
                       </span>
                     ),
                   },
                   { label: "Net to receive", value: money(bill.netPayable) },
-                  { label: "Received", value: money(bill.paidAmount) },
-                  { label: "Pending", value: <span className="text-destructive">{money(bill.pendingAmount)}</span> },
+                  { label: "Received", value: <span className={receivedClass(bill)}>{money(bill.paidAmount)}</span> },
+                  { label: "Pending", value: <span className={pendingClass(bill)}>{money(bill.pendingAmount)}</span> },
                   { label: "Bill date", value: formatDate(bill.billDate) },
                   { label: "Due date", value: bill.dueDate ? formatDate(bill.dueDate) : null },
                   { label: "Remarks", value: bill.remarks },
@@ -196,7 +209,7 @@ export function BillingDetailPage({
             onRetry={() => void refetchPayments()}
             actions={
               <>
-                <PaymentDialog billId={bill.id} />
+                {bill.isLocked ? null : <PaymentDialog billId={bill.id} />}
                 <Button type="button" variant="outline" size="compact" onClick={handleDownloadInvoice}>
                   <DownloadSimpleIcon size={14} />
                   Download Invoice

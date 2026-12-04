@@ -11,7 +11,8 @@ import { ActionLink } from "../shared/ActionLink";
 import { BillDialog } from "./BillDialog";
 import { PaymentDialog } from "./PaymentDialog";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
-import { useDeleteBill } from "../../hooks/useBills";
+import { LockToggle } from "@/components/shared/RecordLock";
+import { useDeleteBill, useLockBill } from "../../hooks/useBills";
 
 export function BillingActions({
   bill,
@@ -25,6 +26,7 @@ export function BillingActions({
   tdsGstLabel?: string;
 }) {
   const deleteMutation = useDeleteBill();
+  const lockBill = useLockBill();
   const [isDownloading, setIsDownloading] = useState(false);
 
   async function handleDownloadInvoice() {
@@ -49,13 +51,15 @@ export function BillingActions({
         icon={<EyeIcon size={15} />}
         labels={labels}
       />
-      <BillDialog
-        bill={bill}
-        triggerLabel="Edit Bill"
-        icon={<NotePencilIcon size={15} />}
-        iconOnly={!labels}
-        tdsGstLabel={tdsGstLabel}
-      />
+      {bill.isLocked ? null : (
+        <BillDialog
+          bill={bill}
+          triggerLabel="Edit Bill"
+          icon={<NotePencilIcon size={15} />}
+          iconOnly={!labels}
+          tdsGstLabel={tdsGstLabel}
+        />
+      )}
       <ActionButton
         label="Download Invoice"
         icon={<DownloadSimpleIcon size={15} />}
@@ -63,16 +67,21 @@ export function BillingActions({
         onClick={handleDownloadInvoice}
         disabled={isDownloading}
       />
-      <PaymentDialog
-        billId={bill.id}
-        icon={<ReceiptIcon size={15} />}
-        iconOnly={!labels}
-      />
-      <DeleteConfirmDialog
-        itemName={`Bill ${bill.billNumber}`}
-        description="It moves to the Recycle Bin with its payments and can be restored within 30 days."
-        onConfirm={() => deleteMutation.mutateAsync(bill.id)}
-      />
+      {bill.isLocked ? null : (
+        <PaymentDialog
+          billId={bill.id}
+          icon={<ReceiptIcon size={15} />}
+          iconOnly={!labels}
+        />
+      )}
+      <LockToggle record={bill} isPending={lockBill.isPending} onToggle={(locked) => lockBill.mutate({ id: bill.id, locked })} />
+      {bill.isLocked ? null : (
+        <DeleteConfirmDialog
+          itemName={`Bill ${bill.billNumber}`}
+          description="It moves to the Recycle Bin with its payments and can be restored within 30 days."
+          onConfirm={() => deleteMutation.mutateAsync(bill.id)}
+        />
+      )}
     </div>
   );
 }

@@ -65,6 +65,18 @@ export function useUpdateBill(id: string) {
   });
 }
 
+export function useLockBill() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, locked }: { id: string; locked: boolean }) => billsApi.setLocked(id, locked),
+    onSuccess: (_result, { locked }) => {
+      void queryClient.invalidateQueries({ queryKey: billsKey });
+      toast.success(locked ? "Bill locked" : "Bill unlocked");
+    },
+    onError: (error: Error) => toast.error(error.message || "Couldn't change the lock"),
+  });
+}
+
 export function useDeleteBill() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -106,7 +118,8 @@ export function useUpdateBillPaymentStatus(billId: string) {
     mutationFn: ({ paymentId, status }: { paymentId: string; status: BillPaymentStatus }) =>
       billsApi.updatePaymentStatus(billId, paymentId, status),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: paymentsKey(billId) });
+      // Received, pending and the status follow the payment's status.
+      queryClient.invalidateQueries({ queryKey: billsKey });
       toast.success("Payment status updated");
     },
     onError: (error: Error) => toast.error(error.message || "Failed to update payment status"),

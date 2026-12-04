@@ -55,6 +55,18 @@ export function useUpdatePayment(id: string) {
   });
 }
 
+export function useLockPayment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, locked }: { id: string; locked: boolean }) => paymentsApi.setLocked(id, locked),
+    onSuccess: (_result, { locked }) => {
+      void queryClient.invalidateQueries({ queryKey: paymentsKey });
+      toast.success(locked ? "Expense locked" : "Expense unlocked");
+    },
+    onError: (error: Error) => toast.error(error.message || "Couldn't change the lock"),
+  });
+}
+
 export function useDeletePayment() {
   const queryClient = useQueryClient();
   return useMutation({

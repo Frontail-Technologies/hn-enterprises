@@ -69,7 +69,11 @@ type BackendBill = {
   netPayable?: number;
   paidAmount: string;
   pendingAmount: number;
+  isSettled?: boolean;
   status: BackendBillStatus;
+  displayStatus?: BackendBillStatus;
+  lockedAt?: string | null;
+  lockedByName?: string | null;
   remarks: string | null;
   attachments?: { id: string; label: string; fileName: string; fileUrl: string }[] | null;
 };
@@ -108,7 +112,11 @@ function mapBill(raw: BackendBill): Bill {
     netPayable: Number(raw.netPayable ?? Number(raw.totalAmount) + Number(raw.tax)),
     paidAmount: Number(raw.paidAmount),
     pendingAmount: raw.pendingAmount,
+    isSettled: raw.isSettled ?? raw.pendingAmount <= 0,
     status: STATUS_TO_FRONTEND[raw.status] ?? "Draft",
+    displayStatus: STATUS_TO_FRONTEND[raw.displayStatus ?? raw.status] ?? "Draft",
+    isLocked: Boolean(raw.lockedAt),
+    lockedByName: raw.lockedByName ?? "",
     remarks: raw.remarks ?? "",
     attachments: (raw.attachments ?? []).map((item) => ({ ...item, status: "uploaded" as const })),
   };
@@ -244,6 +252,10 @@ export const billsApi = {
       ),
     });
     return mapBill(raw);
+  },
+
+  async setLocked(id: string, locked: boolean): Promise<void> {
+    await apiRequest(`/bills/${id}/lock`, { method: "POST", body: JSON.stringify({ locked }) });
   },
 
   async delete(id: string): Promise<void> {

@@ -22,7 +22,7 @@ const columns: ListColumn<BillRow>[] = [
   { id: "deductions", header: "TDS / PRS / BG / Hold", width: 160, align: "end", sortable: true, value: (row) => row.tdsIncome + row.tdsGst + row.prs + row.bgHeld + row.holdHeld, cell: (row) => money(row.tdsIncome + row.tdsGst + row.prs + row.bgHeld + row.holdHeld) },
   { id: "paidAmount", header: "Received", width: 150, align: "end", sortable: true, columnFilter: true, value: (row) => row.paidAmount, cell: (row) => money(row.paidAmount) },
   { id: "pendingAmount", header: "Pending Amount", width: 150, align: "end", sortable: true, columnFilter: true, value: (row) => row.pendingAmount, cell: (row) => money(row.pendingAmount) },
-  { id: "status", header: "Status", width: 130, sortable: true, columnFilter: true, value: (row) => row.status, cell: (row) => <StatusBadge status={row.status} /> },
+  { id: "status", header: "Status", width: 130, sortable: true, columnFilter: true, value: (row) => row.displayStatus, cell: (row) => <StatusBadge status={row.displayStatus} /> },
 ];
 
 export function BillingPendingSummaryDetail({
@@ -38,7 +38,8 @@ export function BillingPendingSummaryDetail({
 
   const rows = useMemo(() => {
     const range = getPeriodRange(period);
-    return bills.filter((bill) => withinRange(bill.billDate, range));
+    // Drafts are not billed yet, so the card leaves them out too.
+    return bills.filter((bill) => bill.status !== "Draft" && withinRange(bill.billDate, range));
   }, [bills, period]);
 
   return (

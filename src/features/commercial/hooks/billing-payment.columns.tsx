@@ -6,6 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import type { BillPayment, BillPaymentStatus } from "../types/bill.types";
 import { formatDate, money } from "../utils/format";
 
@@ -13,8 +14,10 @@ const paymentStatuses: BillPaymentStatus[] = ["Cleared", "Pending", "Bounced"];
 
 export function getBillingPaymentColumns(params: {
   onStatusChange: (paymentId: string, status: BillPaymentStatus) => void;
+  /** Locked bill: the status is only shown. */
+  readOnly?: boolean;
 }): ListColumn<BillPayment>[] {
-  const { onStatusChange } = params;
+  const { onStatusChange, readOnly = false } = params;
 
   return [
     {
@@ -50,7 +53,7 @@ export function getBillingPaymentColumns(params: {
       width: 150,
       sortable: true,
       value: (row) => row.status,
-      cell: (row) => (
+      cell: (row) => readOnly ? <StatusBadge status={row.status} /> : (
         <Select
           value={row.status}
           onValueChange={(status) => {

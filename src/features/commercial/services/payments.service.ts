@@ -81,6 +81,8 @@ type BackendPayment = {
   supervisorName: string | null;
   createdById: string | null;
   createdByName: string | null;
+  lockedAt?: string | null;
+  lockedByName?: string | null;
 };
 
 function mapPayment(raw: BackendPayment): Payment {
@@ -107,6 +109,8 @@ function mapPayment(raw: BackendPayment): Payment {
     supervisorName: raw.supervisorName ?? "",
     createdById: raw.createdById ?? "",
     createdByName: raw.createdByName ?? "",
+    isLocked: Boolean(raw.lockedAt),
+    lockedByName: raw.lockedByName ?? "",
   };
 }
 
@@ -222,6 +226,10 @@ export const paymentsApi = {
       body: buildPaymentFormData(values),
     });
     return mapPayment(raw);
+  },
+
+  async setLocked(id: string, locked: boolean): Promise<void> {
+    await apiRequest(`/payments/${id}/lock`, { method: "POST", body: JSON.stringify({ locked }) });
   },
 
   async remove(id: string): Promise<void> {

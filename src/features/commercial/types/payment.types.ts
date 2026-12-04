@@ -44,6 +44,8 @@ export type Payment = {
   /** The actual authenticated actor who created the record (may be an admin, on behalf of supervisorId). */
   createdById: string;
   createdByName: string;
+  isLocked: boolean;
+  lockedByName: string;
 };
 
 export type PaymentFormValues = {

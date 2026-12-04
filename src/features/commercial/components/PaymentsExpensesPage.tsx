@@ -152,7 +152,7 @@ export function PaymentsExpensesPage({ projectId: fixedProjectId }: { projectId?
         onRetry={() => void refetch()}
         enableFullView
         empty={{ illustration: "billing", title: `No ${active.toLowerCase()} entries`, description: "Expenses recorded in this category will appear here." }}
-        rowActionsWidth={110}
+        rowActionsWidth={142}
         renderRowActions={(row) => <PaymentActions payment={row} />}
         actions={
           <>
