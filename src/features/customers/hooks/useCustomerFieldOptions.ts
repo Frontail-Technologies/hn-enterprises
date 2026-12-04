@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
+import { useActiveMasterValuesQuery } from "@/features/management/hooks/useMasters";
 import type { FieldDefinition } from "../config/customer-fields";
 import { paymentStatusOptions, yesNoOptions } from "../config/customer-options";
 import type {
@@ -12,18 +12,18 @@ import type {
  * The one hook that resolves runtime master-data options (connection types,
  * house types, schemes, meter types, document categories) for use alongside
  * the static field shape in `config/customer-fields.ts` and `config/lmc-fields.ts`.
- * Consolidates what used to be three separate `useMasterValuesQuery`-calling
+ * Consolidates what used to be three separate `useActiveMasterValuesQuery`-calling
  * hooks (`useCustomerConnectionFields`, `useCommissioningConversionFields`,
  * `useCustomerDocumentCategories`) into a single call site.
  */
 export function useCustomerFieldOptions() {
-  const { data: connectionTypes = [] } = useMasterValuesQuery("Connection Types");
-  const { data: houseTypes = [] } = useMasterValuesQuery("House Types");
-  const { data: schemes = [] } = useMasterValuesQuery("Schemes");
-  const { data: meterTypes = [] } = useMasterValuesQuery("Meter Types");
-  const { data: regulatorPressures = [] } = useMasterValuesQuery("Regulator Pressures");
-  const { data: documentCategoryValues = [] } = useMasterValuesQuery("Document Categories");
-  const { data: paymentModes = [] } = useMasterValuesQuery("Payment Types");
+  const { data: connectionTypes = [] } = useActiveMasterValuesQuery("Connection Types");
+  const { data: houseTypes = [] } = useActiveMasterValuesQuery("House Types");
+  const { data: schemes = [] } = useActiveMasterValuesQuery("Schemes");
+  const { data: meterTypes = [] } = useActiveMasterValuesQuery("Meter Types");
+  const { data: regulatorPressures = [] } = useActiveMasterValuesQuery("Regulator Pressures");
+  const { data: documentCategoryValues = [] } = useActiveMasterValuesQuery("Document Categories");
+  const { data: paymentModes = [] } = useActiveMasterValuesQuery("Payment Types");
 
   const customerConnectionFields = useMemo<FieldDefinition<CustomerConnectionDetails>[]>(
     () => [
@@ -72,7 +72,7 @@ export function useCustomerFieldOptions() {
         key: "regulatorPressure",
         label: "Regulator Pressure",
         input: "select",
-        options: regulatorPressures.filter((p) => p.status === "Active").map((p) => p.value),
+        options: regulatorPressures.map((p) => p.value),
       },
       { key: "regulatorNo", label: "Regulator No." },
       {

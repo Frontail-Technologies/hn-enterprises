@@ -7,7 +7,7 @@ import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
+import { useActiveMasterValuesQuery } from "@/features/management/hooks/useMasters";
 import { usePlumbersQuery } from "@/features/plumbers/hooks/usePlumbers";
 import { plumberLabel } from "@/features/plumbers/utils/plumber-label";
 import { exportColumnTemplate, type TemplateColumn } from "@/lib/export-excel";
@@ -69,7 +69,7 @@ const PREVIEW_COLUMNS: ImportPreviewColumn<PaymentImportRowData>[] = [
 ];
 
 function PaymentImportRowEditor({ data, onChange, errors }: RowEditorProps<PaymentImportRowData>) {
-  const { data: paymentModes = [] } = useMasterValuesQuery("Payment Types");
+  const { data: paymentModes = [] } = useActiveMasterValuesQuery("Payment Types");
   const { data: plumbers = [] } = usePlumbersQuery();
   const isPlumberCategory = data.category === "Plumber Payments";
 

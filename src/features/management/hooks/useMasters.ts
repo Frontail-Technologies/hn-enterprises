@@ -2,10 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { holidaysApi, masterValuesApi } from "../services/masters.service";
 import type {
+  MasterValue,
   HolidayFormValues,
   MasterValueCategory,
   MasterValueFormValues,
 } from "../types/masters.types";
+
+const onlyActive = (rows: MasterValue[]) => rows.filter((row) => row.status === "Active");
 
 const masterValuesKey = (category: MasterValueCategory) => ["masters", "values", category] as const;
 const masterValueKey = (id: string) => ["masters", "values", "detail", id] as const;
@@ -15,6 +18,15 @@ export function useMasterValuesQuery(category: MasterValueCategory, search?: str
   return useQuery({
     queryKey: [...masterValuesKey(category), search ?? ""],
     queryFn: () => masterValuesApi.list(category, search),
+  });
+}
+
+/** The values to offer in a selector: inactive ones are left out (same cached list as above). */
+export function useActiveMasterValuesQuery(category: MasterValueCategory) {
+  return useQuery({
+    queryKey: [...masterValuesKey(category), ""],
+    queryFn: () => masterValuesApi.list(category),
+    select: onlyActive,
   });
 }
 

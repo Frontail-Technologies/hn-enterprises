@@ -13,6 +13,7 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { SegmentedDigitInput } from "@/components/shared/SegmentedDigitInput";
+import { textOptions } from "@/lib/select-options";
 import type { FieldDefinition } from "../../config/customer-fields";
 
 /**
@@ -98,7 +99,7 @@ export function MasterField<T extends Record<string, string | boolean>>({
       <FormField label={field.label} required={required}>
         <SearchableSelect
           value={String(value || "")}
-          options={(field.options ?? []).map((o) => ({ value: o, label: o }))}
+          options={textOptions(field.options ?? [], String(value || ""))}
           placeholder={`Select ${field.label.toLowerCase()}`}
           onValueChange={(next) => onChange(next ?? "")}
         />

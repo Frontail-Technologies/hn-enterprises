@@ -9,6 +9,7 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
+import { textOptions } from "@/lib/select-options";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -30,7 +31,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { usePlumbersQuery } from "@/features/plumbers/hooks/usePlumbers";
 import { plumberLabel } from "@/features/plumbers/utils/plumber-label";
-import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
+import { useActiveMasterValuesQuery } from "@/features/management/hooks/useMasters";
 import { useRosterQuery } from "@/features/management/hooks/useAttendance";
 import { useCustomerSelectorOptions } from "@/features/customers/hooks/useCustomerSelectorOptions";
 import { useAuth } from "@/features/auth/hooks/useAuth";
@@ -98,7 +99,7 @@ export function PaymentDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const { data: paymentModes = [] } = useMasterValuesQuery("Payment Types");
+  const { data: paymentModes = [] } = useActiveMasterValuesQuery("Payment Types");
   const { data: plumbers = [] } = usePlumbersQuery();
   const { data: projects = [] } = useProjectsQuery();
   const { data: supervisors = [] } = useRosterQuery("supervisor");
@@ -314,7 +315,7 @@ export function PaymentDialog({
                 <SearchableSelect
                   value={field.value}
                   onValueChange={(mode) => field.onChange(mode)}
-                  options={paymentModes.map((mode) => ({ value: mode.value, label: mode.value }))}
+                  options={textOptions(paymentModes.map((mode) => mode.value), field.value)}
                   placeholder="Select payment mode"
                 />
               )}

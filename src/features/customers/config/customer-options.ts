@@ -4,12 +4,6 @@ import type {
   CustomerSurveyWorkableStatus,
 } from "../types/customer.types";
 
-export const connectionTypeOptions = [
-  "Domestic",
-  "Commercial",
-  "Industrial",
-] as const;
-
 export const customerStatusOptions = [
   "Draft",
   "Pending",

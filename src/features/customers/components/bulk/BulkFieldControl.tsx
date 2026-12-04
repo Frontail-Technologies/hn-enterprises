@@ -4,7 +4,6 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import {
-  connectionTypeOptions,
   customerStatusOptions,
   paymentStatusOptions,
 } from "../../config/customer-options";
@@ -38,7 +37,7 @@ interface BulkFieldControlProps {
 }
 
 export function BulkFieldControl({ field, value, onChange, fieldOptions }: BulkFieldControlProps) {
-  const { projects, plumbers, schemes, houseTypes } = fieldOptions;
+  const { projects, plumbers, schemes, houseTypes, connectionTypes } = fieldOptions;
 
   switch (field) {
     case "plumberId":
@@ -80,7 +79,7 @@ export function BulkFieldControl({ field, value, onChange, fieldOptions }: BulkF
           value={value}
           onChange={onChange}
           placeholder="Select connection type"
-          options={connectionTypeOptions}
+          options={connectionTypes.map((item) => item.value)}
         />
       );
 

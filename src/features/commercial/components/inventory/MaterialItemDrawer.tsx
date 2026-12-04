@@ -27,7 +27,7 @@ import {
 import { useCreateMaterial, useUpdateMaterial } from "../../hooks/useMaterials";
 import { materialItemFormSchema } from "../../schemas/material-item.schema";
 import type { Material, MaterialFormValues } from "../../types/material.types";
-import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
+import { useActiveMasterValuesQuery } from "@/features/management/hooks/useMasters";
 
 const unitOptions = ["Meter", "Nos", "Roll", "Set", "Kg", "Litre"];
 
@@ -51,7 +51,7 @@ export function MaterialItemDrawer({ material, trigger }: { material?: Material;
   const createMaterial = useCreateMaterial();
   const updateMaterial = useUpdateMaterial(material?.id ?? "");
   const saving = createMaterial.isPending || updateMaterial.isPending;
-  const { data: categories = [] } = useMasterValuesQuery("Material Categories");
+  const { data: categories = [] } = useActiveMasterValuesQuery("Material Categories");
   const form = useForm<MaterialFormValues>({
     resolver: zodResolver(materialItemFormSchema),
     defaultValues: material ? valuesFrom(material) : emptyValues(),

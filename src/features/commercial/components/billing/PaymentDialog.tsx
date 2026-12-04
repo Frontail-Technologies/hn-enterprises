@@ -30,7 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCreateBillPayment } from "../../hooks/useBills";
 import { billPaymentFormSchema } from "../../schemas/bill-payment.schema";
 import type { BillPaymentFormValues, BillPaymentStatus, PaymentMode } from "../../types/bill.types";
-import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
+import { useActiveMasterValuesQuery } from "@/features/management/hooks/useMasters";
 
 const paymentStatuses: BillPaymentStatus[] = ["Cleared", "Pending", "Bounced"];
 
@@ -59,7 +59,7 @@ export function PaymentDialog({
   const [open, setOpen] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const createPayment = useCreateBillPayment(billId);
-  const { data: paymentModes = [] } = useMasterValuesQuery("Payment Types");
+  const { data: paymentModes = [] } = useActiveMasterValuesQuery("Payment Types");
 
   const form = useForm<BillPaymentFormValues>({
     resolver: zodResolver(billPaymentFormSchema),
