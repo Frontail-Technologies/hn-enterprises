@@ -90,8 +90,8 @@ interface EnterpriseDataGridProps<T extends { id: string }> {
   onRowClick?: (row: T) => void;
   getRowClassName?: (row: T) => string | undefined;
   /**
-   * Row colour (hex, e.g. a work stage): a light tint over the whole row,
-   * pinned cells included, and a 3 px stripe on its left edge.
+   * Row colour (hex, e.g. a work stage): a tint over the whole row,
+   * pinned cells included, and a 5 px stripe on its left edge.
    */
   getRowTint?: (row: T) => string | undefined;
   rowSelection?: RowSelectionState;
@@ -665,8 +665,8 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                           // Layered over each cell's own (opaque) background, so pinned cells tint too.
                           const tintStyle = tint
                             ? {
-                                backgroundImage: `linear-gradient(${tint}14, ${tint}14)`,
-                                ...(slotIndex === 0 ? { boxShadow: `inset 3px 0 0 ${tint}` } : {}),
+                                backgroundImage: `linear-gradient(${tint}38, ${tint}38)`,
+                                ...(slotIndex === 0 ? { boxShadow: `inset 5px 0 0 ${tint}` } : {}),
                               }
                             : undefined;
                           if (!cell) {

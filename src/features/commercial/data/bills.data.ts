@@ -1,8 +1,8 @@
 import type { BillingView } from "../types/commercial.types";
 
 export const billingTabs: Array<{ id: BillingView; label: string }> = [
-  { id: "wages", label: "Wage Register" },
-  { id: "bills", label: "Bill Register" },
+  { id: "bills", label: "Bill" },
+  { id: "hn", label: "HN Billing" },
 ];
 
 export const paymentHistory = [

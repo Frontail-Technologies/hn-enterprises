@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   addMonths,
@@ -17,19 +17,41 @@ import { CaretLeftIcon, CaretRightIcon, ClockIcon, DownloadSimpleIcon, MapPinIco
 import { Button } from "@/components/ui/button";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
 import { FullViewPortal } from "@/components/shared/table/FullViewPortal";
 import { FullViewToggleButton } from "@/components/shared/table/FullViewToggleButton";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useDownloadAttendanceRegister } from "@/features/exports/hooks/useExports";
+import { useUrlTab } from "@/hooks/useUrlTab";
 import { cn } from "@/lib/utils";
 import { attendanceKey, useAttendanceQuery, useRosterQuery } from "../hooks/useAttendance";
 import type { AttendanceViewMode } from "../data/attendance.data";
+import { WageRegisterView } from "./WageRegisterView";
 import { AttendanceLegend } from "./attendance/AttendanceLegend";
 import { AttendanceRegister } from "./attendance/AttendanceRegister";
 import { AttendanceDrawer } from "./attendance/AttendanceDrawer";
 import { attendanceCellClass } from "./attendance/attendance-utils";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 
+type AttendanceView = "attendance" | "wages";
+
+const ATTENDANCE_TABS: { id: AttendanceView; label: string }[] = [
+  { id: "attendance", label: "Attendance" },
+  { id: "wages", label: "Wage Register" },
+];
+const ATTENDANCE_VIEWS = ATTENDANCE_TABS.map((tab) => tab.id);
+
+/** Attendance, and the wage register for the roles that handle wages (the same ones as Billing, where it was before). */
 export function AttendancePage() {
+  const { user } = useAuth();
+  const canSeeWages = user?.role === "super_admin" || user?.role === "admin" || user?.role === "accounts";
+  const [view, setView] = useUrlTab<AttendanceView>(ATTENDANCE_VIEWS, "attendance");
+  if (!canSeeWages) return <AttendanceRegisterView />;
+  const tabs = <UnderlineTabs items={ATTENDANCE_TABS} active={view} onChange={(id) => setView(id as AttendanceView)} />;
+  return view === "wages" ? <WageRegisterView tabs={tabs} /> : <AttendanceRegisterView tabs={tabs} />;
+}
+
+function AttendanceRegisterView({ tabs }: { tabs?: ReactNode }) {
   const [calendarMonth, setCalendarMonth] = useState(() =>
     startOfMonth(new Date()),
   );
@@ -152,6 +174,7 @@ export function AttendancePage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Attendance" description="Daily attendance for supervisors. Click any day to mark or change it." actions={attendanceControls} />
+      {tabs}
 
       <FullViewPortal active={fullView} onExit={() => setFullView(false)}>
         <div className={cn(fullView ? "flex min-h-0 flex-1 flex-col gap-3" : "contents")}>

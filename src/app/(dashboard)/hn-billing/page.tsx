@@ -1,5 +1,6 @@
-import { BillingPage } from "@/features/commercial/components/BillingPage";
+import { redirect } from "next/navigation";
 
-export default function HnBillingRoute() {
-  return <BillingPage title="HN Billing" basePath="/hn-billing" royaltyMode showWages={false} />;
+/** Moved into the Billing page. */
+export default function Page() {
+  redirect("/billing?tab=hn");
 }

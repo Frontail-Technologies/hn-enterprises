@@ -1,9 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { format, subMonths } from "date-fns";
 import { CoinsIcon, DownloadSimpleIcon, HourglassIcon, ReceiptIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { CompactStatGrid } from "@/components/shared/CompactStatGrid";
 import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
@@ -13,15 +12,7 @@ import { PageShell } from "@/components/shared/PageShell";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { exportRowsToExcel, type ExportColumn } from "@/lib/export-excel";
-import { useDownloadWageRegister } from "@/features/exports/hooks/useExports";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { billingTabs } from "../data/bills.data";
 import type { BillingView } from "../types/commercial.types";
@@ -32,8 +23,6 @@ import { formatDate, money } from "../utils/format";
 import { getBillHref, pendingClass, receivedClass } from "../utils/billing.utils";
 import { BillDialog } from "./billing/BillDialog";
 import { BillingActions } from "./billing/BillingActions";
-import { WageDialog } from "./billing/WageDialog";
-import { WageRegister } from "./billing/WageRegister";
 import { projectOption } from "@/features/projects/utils/project-option";
 import { useUrlTab } from "@/hooks/useUrlTab";
 
@@ -100,33 +89,23 @@ function getExportColumns(royaltyMode: boolean): ExportColumn<Bill>[] {
   ];
 }
 
-function monthOptions() {
-  const now = new Date();
-  return Array.from({ length: 12 }, (_, index) => {
-    const date = subMonths(now, index);
-    return { value: format(date, "yyyy-MM"), label: format(date, "MMMM yyyy") };
-  });
+const BILLING_VIEWS: BillingView[] = billingTabs.map((tab) => tab.id);
+
+/** Both kinds of bills, one tab each: the normal ones, and HN's own (with royalty instead of TDS on GST). */
+export function BillingPage() {
+  const [view, setView] = useUrlTab<BillingView>(BILLING_VIEWS, "bills");
+  return (
+    // Keyed: each tab has its own search, filters and page.
+    <BillsView
+      key={view}
+      royaltyMode={view === "hn"}
+      tabs={<UnderlineTabs items={billingTabs} active={view} onChange={(id) => setView(id as BillingView)} />}
+    />
+  );
 }
 
-export function BillingPage({
-  title = "Billing",
-  basePath = "/billing",
-  royaltyMode = false,
-  showWages = true,
-}: {
-  title?: string;
-  basePath?: string;
-  royaltyMode?: boolean;
-  showWages?: boolean;
-}) {
-  const [activeView, setActiveView] = useUrlTab<BillingView>(
-    showWages ? ["wages", "bills"] : ["bills"],
-    showWages ? "wages" : "bills",
-  );
-  const wageMonthOptions = useMemo(() => monthOptions(), []);
-  const [wageMonth, setWageMonth] = useState(wageMonthOptions[0].value);
-  const downloadWageRegister = useDownloadWageRegister();
-
+function BillsView({ royaltyMode, tabs }: { royaltyMode: boolean; tabs: ReactNode }) {
+  const basePath = royaltyMode ? "/billing/hn" : "/billing";
   const urlProjectId = useSearchParams().get("projectId");
   const list = useListState({ pageSize: 50, storageKey: royaltyMode ? "hn-bills" : "bills", initialFilters: urlProjectId ? { project: urlProjectId } : {} });
   const [isExporting, setIsExporting] = useState(false);
@@ -163,104 +142,62 @@ export function BillingPage({
     try {
       // Exports ALL bills matching the current filters, not just the loaded page.
       const { data: allRows } = await billsApi.listPage({ ...listParams, page: 1, limit: Math.max(total, 1) });
-      await exportRowsToExcel("bills.xlsx", exportColumns, allRows);
+      await exportRowsToExcel(royaltyMode ? "hn-bills.xlsx" : "bills.xlsx", exportColumns, allRows);
     } finally {
       setIsExporting(false);
     }
   }
 
-  function handleExportWageRegister() {
-    const [yearStr, monthStr] = wageMonth.split("-");
-    downloadWageRegister.mutate({ month: Number(monthStr), year: Number(yearStr) });
-  }
-
   return (
     <PageShell
-      title={title}
-      description={showWages ? "Monthly wages and project bills." : "Project bills with royalty deductions."}
-      tabs={showWages ? <UnderlineTabs items={billingTabs} active={activeView} onChange={(id) => setActiveView(id as BillingView)} /> : undefined}
+      title="Billing"
+      tabs={tabs}
       actions={
-        activeView === "bills" ? (
-          <BillDialog
-            triggerLabel="Create Bill"
-            defaultProjectId={list.filters.project || undefined}
-            tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
-            billingType={royaltyMode ? "hn" : "standard"}
-          />
-        ) : (
-          <>
-            <Select value={wageMonth} onValueChange={(value) => value && setWageMonth(value)}>
-              <SelectTrigger className="w-full bg-card sm:w-37.5" size="sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {wageMonthOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className="grid grid-cols-2 gap-2 sm:contents">
-              <WageDialog month={wageMonth} triggerLabel="Add Wage Entry" />
-              <Button
-                type="button"
-                variant="outline"
-                size="compact"
-                disabled={downloadWageRegister.isPending}
-                onClick={handleExportWageRegister}
-              >
-                <DownloadSimpleIcon size={12} />
-                {downloadWageRegister.isPending ? "Exporting..." : "Export Wage Register"}
-              </Button>
-            </div>
-          </>
-        )
+        <BillDialog
+          triggerLabel="Create Bill"
+          defaultProjectId={list.filters.project || undefined}
+          tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
+          billingType={royaltyMode ? "hn" : "standard"}
+        />
       }
     >
-      {activeView === "bills" ? (
-        <div className="space-y-4">
-          <CompactStatGrid columns={4}>
-            <DashboardStatCard label="Total Billed (with tax)" value={money(totals?.billed ?? 0)} icon={ReceiptIcon} tone="info" dense />
-            <DashboardStatCard label="Received" value={money(totals?.received ?? 0)} icon={CoinsIcon} tone="success" dense />
-            <DashboardStatCard label="Pending" value={money(totals?.pending ?? 0)} icon={HourglassIcon} tone="warning" dense />
-            <DashboardStatCard label="Overdue" value={money(totals?.overdue ?? 0)} icon={WarningCircleIcon} tone="danger" dense />
-            <DashboardStatCard label={royaltyMode ? "TDS / Royalty deducted" : "TDS deducted"} value={money(totals?.tds ?? 0)} icon={ReceiptIcon} tone="primary" dense />
-            <DashboardStatCard label="PRS" value={money(totals?.prs ?? 0)} icon={ReceiptIcon} tone="primary" dense />
-            <DashboardStatCard label="Bank guarantee held" value={money(totals?.bgHeld ?? 0)} icon={HourglassIcon} tone="warning" dense />
-            <DashboardStatCard label="Hold amount held" value={money(totals?.holdHeld ?? 0)} icon={HourglassIcon} tone="warning" dense />
-          </CompactStatGrid>
-          <ListTable
-            itemLabel="bill"
-            rows={bills}
-            total={total}
-            columns={billColumns}
-            state={list}
-            filters={filters}
-            searchPlaceholder="Search bill number..."
-            isLoading={isLoading}
-            isError={isError}
-            onRetry={() => void refetch()}
-            empty={{ illustration: "billing", title: "No bills yet", description: "Bills you create for projects will appear here." }}
-            actions={
-              <Button type="button" variant="outline" size="compact" disabled={isExporting || total === 0} onClick={handleExportBills}>
-                <DownloadSimpleIcon size={14} />
-                {isExporting ? "Exporting..." : "Export"}
-              </Button>
-            }
-            rowActionsWidth={208}
-            renderRowActions={(row) => (
-              <BillingActions
-                bill={row}
-                basePath={basePath}
-                tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
-              />
-            )}
+      <CompactStatGrid columns={4}>
+        <DashboardStatCard label="Total Billed (with tax)" value={money(totals?.billed ?? 0)} icon={ReceiptIcon} tone="info" dense />
+        <DashboardStatCard label="Received" value={money(totals?.received ?? 0)} icon={CoinsIcon} tone="success" dense />
+        <DashboardStatCard label="Pending" value={money(totals?.pending ?? 0)} icon={HourglassIcon} tone="warning" dense />
+        <DashboardStatCard label="Overdue" value={money(totals?.overdue ?? 0)} icon={WarningCircleIcon} tone="danger" dense />
+        <DashboardStatCard label={royaltyMode ? "TDS / Royalty deducted" : "TDS deducted"} value={money(totals?.tds ?? 0)} icon={ReceiptIcon} tone="primary" dense />
+        <DashboardStatCard label="PRS" value={money(totals?.prs ?? 0)} icon={ReceiptIcon} tone="primary" dense />
+        <DashboardStatCard label="Bank guarantee held" value={money(totals?.bgHeld ?? 0)} icon={HourglassIcon} tone="warning" dense />
+        <DashboardStatCard label="Hold amount held" value={money(totals?.holdHeld ?? 0)} icon={HourglassIcon} tone="warning" dense />
+      </CompactStatGrid>
+      <ListTable
+        itemLabel="bill"
+        rows={bills}
+        total={total}
+        columns={billColumns}
+        state={list}
+        filters={filters}
+        searchPlaceholder="Search bill number..."
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
+        empty={{ illustration: "billing", title: "No bills yet", description: "Bills you create for projects will appear here." }}
+        actions={
+          <Button type="button" variant="outline" size="compact" disabled={isExporting || total === 0} onClick={handleExportBills}>
+            <DownloadSimpleIcon size={14} />
+            {isExporting ? "Exporting..." : "Export"}
+          </Button>
+        }
+        rowActionsWidth={208}
+        renderRowActions={(row) => (
+          <BillingActions
+            bill={row}
+            basePath={basePath}
+            tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
           />
-        </div>
-      ) : (
-        <WageRegister month={wageMonth} />
-      )}
+        )}
+      />
     </PageShell>
   );
 }

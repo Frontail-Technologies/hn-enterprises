@@ -1,10 +1,7 @@
-import { BillingDetailPage } from "@/features/commercial/components/BillingDetailPage";
+import { redirect } from "next/navigation";
 
-export default async function HnBillingDetailRoute({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+/** Moved into the Billing page. */
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <BillingDetailPage id={id} basePath="/hn-billing" royaltyMode />;
+  redirect(`/billing/hn/${id}`);
 }
