@@ -200,6 +200,20 @@ function CustomerFormFields({
       console.error("[CustomerForm] save failed", { customerId, error });
       setUploadError(error instanceof Error ? error.message : "Unable to save customer");
     }
+  }, (invalid) => {
+    // Never fail silently: say what is missing (the field may be on another tab).
+    const first = (function find(node: unknown): string | undefined {
+      if (!node || typeof node !== "object") return undefined;
+      const message = (node as { message?: unknown }).message;
+      if (typeof message === "string" && message) return message;
+      for (const [key, child] of Object.entries(node)) {
+        if (key === "ref") continue;
+        const found = find(child);
+        if (found) return found;
+      }
+      return undefined;
+    })(invalid);
+    setUploadError(first ? `Can't save yet: ${first}` : "Can't save yet: please check the highlighted fields");
   });
 
   // useWatch (not the form's `watch()` function) so the value is derived via

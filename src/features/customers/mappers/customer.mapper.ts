@@ -245,7 +245,8 @@ export function mapCustomer(raw: BackendCustomer): Customer {
     id: raw.id,
     status: STATUS_TO_FRONTEND[raw.status] ?? "Draft",
     projectId: raw.projectId,
-    siteId: raw.siteId,
+    // Customers have no site any more (sites are not picked): "" rather than null.
+    siteId: raw.siteId ?? "",
     projectName: raw.project?.name ?? "",
     siteArea: raw.site?.name ?? "",
     city: raw.city ?? "",
