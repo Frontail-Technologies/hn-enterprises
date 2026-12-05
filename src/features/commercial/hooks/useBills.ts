@@ -112,6 +112,32 @@ export function useCreateBillPayment(billId: string) {
   });
 }
 
+/** A changed or removed payment moves received / pending and the bill's status. */
+function useBillPaymentChange<T>(mutationFn: (input: T) => Promise<unknown>, done: string, failed: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: billsKey });
+      void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      toast.success(done);
+    },
+    onError: (error: Error) => toast.error(error.message || failed),
+  });
+}
+
+export function useUpdateBillPayment(billId: string) {
+  return useBillPaymentChange(
+    ({ paymentId, values }: { paymentId: string; values: BillPaymentFormValues }) => billsApi.updatePayment(billId, paymentId, values),
+    "Payment updated",
+    "Failed to update the payment",
+  );
+}
+
+export function useDeleteBillPayment(billId: string) {
+  return useBillPaymentChange((paymentId: string) => billsApi.deletePayment(billId, paymentId), "Payment deleted", "Failed to delete the payment");
+}
+
 export function useUpdateBillPaymentStatus(billId: string) {
   const queryClient = useQueryClient();
   return useMutation({

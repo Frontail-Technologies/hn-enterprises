@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { format } from "date-fns";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
-import { ReceiptIcon } from "@phosphor-icons/react";
+import { PencilSimpleIcon, ReceiptIcon } from "@phosphor-icons/react";
 import { ActionTooltip } from "@/components/shared/ActionTooltip";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/shared/DatePicker";
@@ -27,14 +27,24 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { useCreateBillPayment } from "../../hooks/useBills";
+import { useCreateBillPayment, useUpdateBillPayment } from "../../hooks/useBills";
 import { billPaymentFormSchema } from "../../schemas/bill-payment.schema";
-import type { BillPaymentFormValues, BillPaymentStatus, PaymentMode } from "../../types/bill.types";
+import type { BillPayment, BillPaymentFormValues, BillPaymentStatus, PaymentMode } from "../../types/bill.types";
 import { useActiveMasterValuesQuery } from "@/features/management/hooks/useMasters";
 
 const paymentStatuses: BillPaymentStatus[] = ["Cleared", "Pending", "Bounced"];
 
-function emptyValues(): BillPaymentFormValues {
+function emptyValues(payment?: BillPayment): BillPaymentFormValues {
+  if (payment) {
+    return {
+      amount: String(payment.amount),
+      paymentDate: payment.paymentDate.slice(0, 10),
+      mode: payment.mode,
+      referenceNumber: payment.referenceNumber ?? "",
+      status: payment.status,
+      remarks: payment.remarks ?? "",
+    };
+  }
   return {
     amount: "",
     paymentDate: format(new Date(), "yyyy-MM-dd"),
@@ -45,13 +55,16 @@ function emptyValues(): BillPaymentFormValues {
   };
 }
 
+/** Record a payment against the bill, or (with `payment`) change one. */
 export function PaymentDialog({
   billId,
-  triggerLabel = "Record Payment",
+  payment,
+  triggerLabel = payment ? "Edit payment" : "Record Payment",
   icon,
-  iconOnly = false,
+  iconOnly = Boolean(payment),
 }: {
   billId: string;
+  payment?: BillPayment;
   triggerLabel?: string;
   icon?: ReactNode;
   iconOnly?: boolean;
@@ -59,6 +72,8 @@ export function PaymentDialog({
   const [open, setOpen] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const createPayment = useCreateBillPayment(billId);
+  const updatePayment = useUpdateBillPayment(billId);
+  const isSaving = createPayment.isPending || updatePayment.isPending;
   const { data: paymentModes = [] } = useActiveMasterValuesQuery("Payment Types");
 
   const form = useForm<BillPaymentFormValues>({
@@ -70,7 +85,7 @@ export function PaymentDialog({
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
-      reset(emptyValues());
+      reset(emptyValues(payment));
       setSubmitError("");
     }
     setOpen(nextOpen);
@@ -79,7 +94,8 @@ export function PaymentDialog({
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError("");
     try {
-      await createPayment.mutateAsync(values);
+      if (payment) await updatePayment.mutateAsync({ paymentId: payment.id, values });
+      else await createPayment.mutateAsync(values);
       setOpen(false);
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Unable to record payment");
@@ -100,7 +116,7 @@ export function PaymentDialog({
               />
             }
           >
-            {icon ?? <ReceiptIcon size={15} />}
+            {icon ?? (payment ? <PencilSimpleIcon size={15} /> : <ReceiptIcon size={15} />)}
           </DialogTrigger>
         </ActionTooltip>
       ) : (
@@ -111,8 +127,10 @@ export function PaymentDialog({
       )}
       <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
         <DialogHeader className="shrink-0 px-6 pt-6 pb-3">
-          <DialogTitle>Record Payment</DialogTitle>
-          <DialogDescription>Log a payment received against this bill.</DialogDescription>
+          <DialogTitle>{payment ? "Edit Payment" : "Record Payment"}</DialogTitle>
+          <DialogDescription>
+            {payment ? "Change this payment. Received and pending on the bill follow it." : "Log a payment received against this bill."}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
@@ -189,8 +207,8 @@ export function PaymentDialog({
 
         <DialogFooter className="shrink-0 border-t border-border px-6 py-4">
           <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-          <Button type="button" onClick={() => void onSubmit()} disabled={createPayment.isPending}>
-            {createPayment.isPending ? "Saving..." : "Record Payment"}
+          <Button type="button" onClick={() => void onSubmit()} disabled={isSaving}>
+            {isSaving ? "Saving..." : payment ? "Save Changes" : "Record Payment"}
           </Button>
         </DialogFooter>
       </DialogContent>

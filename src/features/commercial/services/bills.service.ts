@@ -282,6 +282,25 @@ export const billsApi = {
     return mapPayment(raw);
   },
 
+  async updatePayment(billId: string, paymentId: string, values: BillPaymentFormValues): Promise<BillPayment> {
+    const raw = await apiRequest<BackendBillPayment>(`/bills/${billId}/payments/${paymentId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        amount: toCurrencyNumber(values.amount),
+        paymentDate: values.paymentDate,
+        mode: values.mode,
+        referenceNumber: values.referenceNumber.trim(),
+        status: PAYMENT_STATUS_TO_BACKEND[values.status],
+        remarks: values.remarks,
+      }),
+    });
+    return mapPayment(raw);
+  },
+
+  async deletePayment(billId: string, paymentId: string): Promise<void> {
+    await apiRequest(`/bills/${billId}/payments/${paymentId}`, { method: "DELETE" });
+  },
+
   async updatePaymentStatus(billId: string, paymentId: string, status: BillPaymentStatus): Promise<BillPayment> {
     const raw = await apiRequest<BackendBillPayment>(`/bills/${billId}/payments/${paymentId}`, {
       method: "PATCH",

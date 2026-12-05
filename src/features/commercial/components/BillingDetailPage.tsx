@@ -13,7 +13,7 @@ import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { exportGridToExcel } from "@/lib/export-excel";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
-import { useBillPaymentsQuery, useBillQuery, useDeleteBill, useLockBill, useUpdateBillPaymentStatus } from "../hooks/useBills";
+import { useBillPaymentsQuery, useBillQuery, useDeleteBill, useDeleteBillPayment, useLockBill, useUpdateBillPaymentStatus } from "../hooks/useBills";
 import { getBillingPaymentColumns } from "../hooks/billing-payment.columns";
 import { buildInvoiceGrid } from "../mappers/billing-invoice.mapper";
 import type { BillPayment, BillPaymentStatus } from "../types/bill.types";
@@ -49,6 +49,7 @@ export function BillingDetailPage({
   const deleteMutation = useDeleteBill();
   const lockBill = useLockBill();
   const updatePaymentStatus = useUpdateBillPaymentStatus(id);
+  const deletePayment = useDeleteBillPayment(id);
   useBreadcrumbLabel(id, bill?.billNumber);
 
   if (isLoading) {
@@ -70,7 +71,12 @@ export function BillingDetailPage({
     updatePaymentStatus.mutate({ paymentId, status });
   }
 
-  const columns = getBillingPaymentColumns({ onStatusChange: handleStatusChange, readOnly: bill.isLocked });
+  const columns = getBillingPaymentColumns({
+    billId: bill.id,
+    onStatusChange: handleStatusChange,
+    onDelete: (paymentId) => deletePayment.mutate(paymentId),
+    readOnly: bill.isLocked,
+  });
 
   function handleDownloadInvoice() {
     if (!bill) return;
