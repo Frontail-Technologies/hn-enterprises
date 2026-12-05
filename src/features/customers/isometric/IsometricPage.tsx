@@ -207,6 +207,9 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
       event.preventDefault();
       setTool("pipe");
       addPipe(KEY_DIRECTIONS[key]);
+    } else if (key === "v") {
+      event.preventDefault();
+      setTool("select");
     } else if (key === "delete" || key === "backspace") {
       event.preventDefault();
       removeSelected();
@@ -336,6 +339,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
               </div>
               {view === "draw" ? (
                 <>
+                  {toolButton("select", "Select")}
                   {toolButton("pipe", "Pipe")}
                   {toolButton("valve", "Valve")}
                   {toolButton("regulator", "Regulator")}
@@ -414,8 +418,10 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
             </div>
             {view === "draw" ? (
               <p className="shrink-0 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
-                {tool === "pipe"
-                  ? "Move from the orange point and click to add a pipe, then type its length. Keys: U D R L F B add a pipe · Del removes · Esc deselects."
+                {tool === "select"
+                  ? "Click a pipe or item to select it (right-click for its menu), or empty grid to let go. Nothing is added in this mode. Keys: V select · Del removes · Esc deselects."
+                  : tool === "pipe"
+                  ? "Move from the orange point and click to add a pipe, then type its length. Keys: U D R L F B add a pipe · V select mode · Del removes · Esc deselects."
                   : "Click a joint on the line (or anywhere for the orange point) to put the item there."}
                 {selectedIndex >= 0 ? " New steps go in after the selected one." : ""}
               </p>

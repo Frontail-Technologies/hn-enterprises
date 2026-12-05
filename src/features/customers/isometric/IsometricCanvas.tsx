@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import { CornersOutIcon, MagnifyingGlassMinusIcon, MagnifyingGlassPlusIcon } from "@phosphor-icons/react";
+import { CheckIcon, CornersOutIcon, MagnifyingGlassMinusIcon, MagnifyingGlassPlusIcon } from "@phosphor-icons/react";
 import {
   AXIS,
   DIRECTIONS,
@@ -28,7 +28,8 @@ const ZOOM_MIN = 0.35;
 const ZOOM_MAX = 2.5;
 const clampZoom = (value: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(value * 100) / 100));
 
-export type CanvasTool = "pipe" | IsometricItem;
+/** "select": the plain cursor - click a pipe or item to select it, empty grid to let go; nothing is added. */
+export type CanvasTool = "select" | "pipe" | IsometricItem;
 
 type Ghost = { dir: IsometricDirection; units: number };
 
@@ -264,6 +265,11 @@ export function IsometricCanvas({
   const handleMove = (event: PointerEvent<SVGSVGElement>) => {
     const point = local(event);
     setHoverCell(cellAt(point));
+    if (tool === "select") {
+      setGhost(null);
+      setHoverNode(null);
+      return;
+    }
     if (tool !== "pipe") {
       setGhost(null);
       setHoverNode(nearestNode(point));
@@ -285,6 +291,11 @@ export function IsometricCanvas({
 
   const handleDown = (event: PointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) return;
+    if (tool === "select") {
+      // Let the length box lose focus (it keeps what was typed), and let go of the selection.
+      onClearSelection();
+      return;
+    }
     // Keep focus where it is, so the length box that opens next keeps it.
     event.preventDefault();
     if (tool === "pipe") {
@@ -345,7 +356,7 @@ export function IsometricCanvas({
               place={place}
               selectedId={selectedId}
               hoveredId={hoveredId}
-              onPick={tool === "pipe" ? onPick : undefined}
+              onPick={tool === "pipe" || tool === "select" ? onPick : undefined}
               onMenu={openMenu}
             />
 
@@ -411,7 +422,7 @@ export function IsometricCanvas({
               </g>
             ) : null}
 
-            {tool !== "pipe" && hoverNode !== null ? (
+            {tool !== "pipe" && tool !== "select" && hoverNode !== null ? (
               <circle cx={place(nodes[hoverNode])[0]} cy={place(nodes[hoverNode])[1]} r={10} fill={ACTIVE} fillOpacity={0.25} stroke={ACTIVE} pointerEvents="none" />
             ) : null}
 
@@ -501,6 +512,17 @@ function LengthBox({ at, initial, onDone }: { at: Point; initial: number; onDone
           onBlur={() => finish(true)}
         />
         <span className="pr-1 text-xs text-muted-foreground">m</span>
+        <button
+          type="button"
+          aria-label="Done"
+          title="Done (Enter)"
+          className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
+          // Don't take the focus first: the input's blur would finish it before the click.
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => finish(true)}
+        >
+          <CheckIcon size={14} weight="bold" />
+        </button>
       </div>
     </div>
   );

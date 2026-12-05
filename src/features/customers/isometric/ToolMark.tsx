@@ -1,9 +1,16 @@
 import type { IsometricItem } from "./isometric";
 
 /** Small version of the symbol a tool draws on the sheet, for the tool buttons. Uses the text colour. */
-export function ToolMark({ kind, size = 18 }: { kind: IsometricItem | "pipe"; size?: number }) {
+export function ToolMark({ kind, size = 18 }: { kind: IsometricItem | "pipe" | "select"; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", "aria-hidden": true } as const;
   switch (kind) {
+    case "select":
+      // The plain mouse pointer.
+      return (
+        <svg {...common} strokeWidth={1.5} strokeLinejoin="round">
+          <path d="M4 2.5v13.5l3.6-3.4 2.5 5.6 2.4-1.1-2.5-5.5h5z" fill="currentColor" fillOpacity={0.15} />
+        </svg>
+      );
     case "pipe":
       // A run going right, then up: like the pipe on the sheet.
       return (
