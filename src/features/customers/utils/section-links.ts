@@ -2,6 +2,7 @@ const customerSectionLinksBeforeGroups = [
   { href: "#customer-details", label: "Customer Details" },
   { href: "#survey", label: "Survey" },
   { href: "#gi", label: "GI Measurements" },
+  { href: "#isometric", label: "Isometric Drawing" },
   { href: "#isolation", label: "Isolation & Fittings" },
   { href: "#lmc", label: "LMC Pipeline" },
   { href: "#mdpe", label: "MDPE Fittings" },
@@ -14,7 +15,10 @@ const customerSectionLinksBeforeGroups = [
   { href: "#complaints", label: "Complaints" },
 ];
 
-const customerSectionLinksAfterGroups = [{ href: "#approvals", label: "Approvals / History" }];
+const customerSectionLinksAfterGroups = [
+  { href: "#approvals", label: "Approvals / History" },
+  { href: "#activity", label: "Recent Activity" },
+];
 
 export function groupAnchorId(group: string) {
   return `custom-${group.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`;

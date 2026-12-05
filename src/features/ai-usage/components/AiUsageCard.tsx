@@ -16,7 +16,7 @@ export function AiUsageCard() {
   const low = credit ? credit.remainingUsd < 1 : false;
 
   return (
-    <section className="rounded-card border border-border bg-card p-4 shadow-card">
+    <section className="rounded-card border border-border bg-card p-5 shadow-card">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="flex size-9 items-center justify-center rounded-lg bg-primary-soft text-primary">

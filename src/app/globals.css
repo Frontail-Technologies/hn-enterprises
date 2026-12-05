@@ -85,9 +85,8 @@
 
   --shadow-subtle: 0 1px 2px 0
     color-mix(in oklch, var(--foreground) 6%, transparent);
-  --shadow-card: 0 1px 2px 0
-      color-mix(in oklch, var(--foreground) 5%, transparent),
-    0 1px 3px 0 color-mix(in oklch, var(--foreground) 4%, transparent);
+  /* Cards are flat everywhere: no shadow (and no border, see .shadow-card below). */
+  --shadow-card: none;
   --shadow-floating: 0 8px 24px -8px
     color-mix(in oklch, var(--foreground) 18%, transparent);
 
@@ -118,7 +117,7 @@
   --border-strong: oklch(82% 0.012 80);
   --input: oklch(90.6% 0.01 80);
   --ring: oklch(69% 0.19 48);
-  --radius: 0.625rem;
+  --radius: 0.35rem;
 
   --surface: var(--card);
   --surface-muted: var(--secondary);
@@ -306,7 +305,18 @@ html[data-desktop] .app-titlebar {
   -webkit-app-region: drag;
   app-region: drag;
 }
-html[data-desktop] .app-titlebar :is(button, a, input, select, textarea, [role="button"], [role="combobox"], [data-slot]) {
+html[data-desktop]
+  .app-titlebar
+  :is(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    [role="button"],
+    [role="combobox"],
+    [data-slot]
+  ) {
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
@@ -325,7 +335,10 @@ html[data-desktop] [data-slot="sheet-content"][data-side="right"] {
   height: auto;
 }
 html[data-desktop] .app-titlebar-pad {
-  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 0.75rem);
+  padding-right: calc(
+    100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) +
+      0.75rem
+  );
 }
 .app-drag-strip {
   display: none;
@@ -444,4 +457,44 @@ html[data-desktop] .app-drag-strip {
 }
 .hn-show-labels .hn-pin-label {
   display: block;
+}
+
+/* Controls that sit on the page background (page header actions, dashboard filters) are flat
+   like the cards: no border and no shadow. The keyboard focus ring still shows.
+   A hand-made group of controls (one box around several buttons) takes data-slot="control-group".  */
+.flat-controls :is(button, input, textarea, [data-slot="control-group"]):not(:focus-visible) {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Controls inside a white card (list toolbars): soft grey fills instead of borders.
+   Outline and ghost buttons (marker classes from buttonVariants, so links styled as buttons
+   and popover/dialog triggers match too) and inputs only; primary buttons and an active filter (bg-primary-soft) keep
+   their own colour. The keyboard focus ring still shows.  */
+.soft-controls :is(.variant-outline, .variant-ghost, input):not([class~="bg-primary-soft"]) {
+  border-color: transparent;
+  box-shadow: none;
+  background-color: var(--muted);
+}
+.soft-controls :is(.variant-outline, .variant-ghost):not([class~="bg-primary-soft"]):not(:disabled):hover {
+  background-color: color-mix(in oklch, var(--muted), var(--foreground) 7%);
+}
+.soft-controls :is(.variant-outline, .variant-ghost, input):focus-visible {
+  border-color: var(--ring);
+}
+.soft-controls :is(.variant-outline, .variant-ghost)[class~="bg-primary-soft"] {
+  border-color: transparent;
+}
+
+/* Cards and table boxes are flat: no shadow and no border (kept transparent, so nothing shifts).
+   An attribute selector, so Tailwind keeps it apart from its own shadow-card utility. */
+[class~="shadow-card"] {
+  border-color: transparent;
+}
+
+/* Leaflet gives its panes and controls z-index 400-1000: keep every map in its own
+   stacking context so dialogs, menus and the top bar (z-50) stay above it. */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
 }

@@ -32,7 +32,8 @@ export function PageHeader({ title, iconName, eyebrow, actions, backHref, classN
       )}
     >
       <div className="flex min-w-0 items-center gap-3.5">
-        <PageBackButton href={backHref} />
+        {/* Same box as the page icon beside it, so the two line up. */}
+        <PageBackButton href={backHref} className={name ? 'size-12 rounded-xl border-transparent' : undefined} />
         {name ? <PageIcon name={name} /> : null}
         <div className="flex min-w-0 flex-col gap-1">
           {eyebrow ? (
@@ -43,7 +44,7 @@ export function PageHeader({ title, iconName, eyebrow, actions, backHref, classN
         </div>
       </div>
       {actions ? (
-        <div className="flex shrink-0 flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flat-controls flex shrink-0 flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {actions}
         </div>
       ) : null}

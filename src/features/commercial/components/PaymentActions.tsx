@@ -5,19 +5,18 @@ import { ActionButton } from "@/components/shared/ActionButton";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { resolveFileUrl } from "@/lib/upload";
 import { LockToggle } from "@/components/shared/RecordLock";
-import { useDeletePayment, useLockPayment } from "../hooks/usePayments";
+import { useDeletePayment } from "../hooks/usePayments";
 import type { Payment } from "../types/payment.types";
 import { PaymentDialog } from "./PaymentDialog";
 
 export function PaymentActions({ payment }: { payment: Payment }) {
   const href = resolveFileUrl(payment.evidence[0]?.fileUrl);
   const deletePayment = useDeletePayment();
-  const lockPayment = useLockPayment();
   return (
     <div className="flex items-center gap-1">
       <ActionButton label="View" icon={<EyeIcon size={15} />} href={href} disabled={!href} />
       {payment.isLocked ? null : <PaymentDialog payment={payment} iconOnly />}
-      <LockToggle record={payment} isPending={lockPayment.isPending} onToggle={(locked) => lockPayment.mutate({ id: payment.id, locked })} />
+      <LockToggle type="expense" id={payment.id} record={payment} />
       {payment.isLocked ? null : (
         <DeleteConfirmDialog
           itemName={payment.paidTo || payment.purpose || "this entry"}

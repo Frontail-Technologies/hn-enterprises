@@ -4,7 +4,7 @@ import Link from "next/link";
 import { BuildingsIcon, HashIcon, MapPinIcon, NotePencilIcon, PhoneIcon } from "@phosphor-icons/react";
 import { buttonVariants } from "@/components/ui/button";
 import { RecordHeader } from "@/components/shared/record";
-import { SectionAnchorTabs } from "@/components/shared/SectionAnchorTabs";
+import { LockedMark, LockToggle } from "@/components/shared/RecordLock";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import type { Customer } from "../../types/customer.types";
 
@@ -19,6 +19,7 @@ export function CustomerDetailHeader({ customer }: { customer: Customer }) {
         <>
           <StatusBadge status={connection.connectionType} />
           <StatusBadge status={customer.status} />
+          <LockedMark record={{ isLocked: Boolean(customer.isLocked), lockedByName: customer.lockedByName ?? "" }} />
         </>
       }
       meta={[
@@ -35,15 +36,16 @@ export function CustomerDetailHeader({ customer }: { customer: Customer }) {
         { icon: MapPinIcon, label: place },
       ]}
       actions={
-        <Link href={`/customers/${customer.id}?mode=edit`} className={buttonVariants({ variant: "default" })}>
-          <NotePencilIcon size={15} />
-          Edit
-        </Link>
+        <>
+          <LockToggle full type="customer" id={customer.id} record={{ isLocked: Boolean(customer.isLocked), lockedByName: customer.lockedByName ?? "" }} />
+          {customer.isLocked ? null : (
+            <Link href={`/customers/${customer.id}?mode=edit`} className={buttonVariants({ variant: "default" })}>
+              <NotePencilIcon size={15} />
+              Edit
+            </Link>
+          )}
+        </>
       }
     />
   );
-}
-
-export function CustomerSectionNav({ items }: { items: { href: string; label: string }[] }) {
-  return <SectionAnchorTabs items={items} />;
 }

@@ -41,7 +41,8 @@ export function DashboardHeader({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      {/* Filters sit flat on the page like the cards: no border, no shadow. */}
+      <div className="flat-controls flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <DashboardProjectFilter projects={projects} value={projectId} onChange={onProjectChange} />
         <DashboardPeriodFilter
           value={period}

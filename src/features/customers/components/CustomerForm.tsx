@@ -1,15 +1,16 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { TrashIcon } from "@phosphor-icons/react";
+import { TrashIcon, CubeIcon, LockSimpleIcon } from "@phosphor-icons/react";
+import { LockToggle, type LockState } from "@/components/shared/RecordLock";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
-import { ScrollableTabsList } from "@/components/shared/ScrollableTabsList";
+import { SideTabs, type SideTabGroup } from "@/components/shared/SideTabs";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { usePlumbersQuery } from "@/features/plumbers/hooks/usePlumbers";
 import { onlyPlumbers } from "@/features/plumbers/utils/plumber-label";
@@ -31,6 +32,7 @@ import { useCustomerQuery, useCustomerDeleteImpactQuery } from "../queries/useCu
 import { useDeleteCustomer, useSaveCustomerWithPipeRecords, useUpdateCustomer } from "../queries/useCustomerMutations";
 import { useCreateCustomerDocument } from "../queries/useCustomerDocuments";
 import { customersApi } from "../api/customers.api";
+import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
 import { CustomerBasicSection } from "./form/CustomerBasicSection";
 import { CustomerFieldGroupSection } from "./form/CustomerFieldGroupSection";
 import { CustomerSurveySection } from "./form/CustomerSurveySection";
@@ -73,6 +75,7 @@ export function CustomerForm({ mode, customerId }: CustomerFormProps) {
       defaultProjectId={isEdit ? undefined : defaultProjectId}
       completion={isEdit ? customer?.sectionCompletion : undefined}
       audit={isEdit ? customer?.completionAudit : undefined}
+      lock={isEdit && customer ? { isLocked: Boolean(customer.isLocked), lockedByName: customer.lockedByName ?? "" } : undefined}
     />
   );
 }
@@ -92,6 +95,7 @@ function CustomerFormFields({
   defaultProjectId,
   completion,
   audit,
+  lock,
 }: {
   mode: "create" | "edit";
   customerId?: string;
@@ -99,6 +103,8 @@ function CustomerFormFields({
   defaultProjectId?: string;
   completion?: CustomerSectionCompletion;
   audit?: CustomerCompletionAudit;
+  /** Admin lock of the customer being edited. */
+  lock?: LockState;
 }) {
   const router = useRouter();
   const isEdit = mode === "edit";
@@ -157,7 +163,7 @@ function CustomerFormFields({
   // The open tab is kept in the address (?tab=...), so refresh and links keep it.
   const formTabValues = [
     "customer", "survey", "gi", "isolation", "fittings", "lmc", "civil", "mdpe", "commissioning",
-    "milestones", "billing", "notes", "images", "reports", "complaints",
+    "milestones", "billing", "notes", "images", "reports", "complaints", "activity",
     ...Object.keys(customFieldGroups).map((group) => `custom-${group}`),
   ];
   const [formTab, setFormTab] = useUrlTab<string>(formTabValues, "customer");
@@ -221,6 +227,32 @@ function CustomerFormFields({
   // is always the full CustomerFormValues shape, so the deep-partial inference
   // here is a typing artifact only.
   const values = useWatch({ control }) as CustomerFormValues;
+  const hasRecord = Boolean(isEdit && customerId);
+  const customGroups = Object.keys(customFieldGroups).sort();
+  // One plain list (no group headings), in the order the work happens.
+  const formTabGroups: SideTabGroup[] = [
+    {
+      items: [
+        { id: "customer", label: "Customer Details" },
+        { id: "survey", label: "Survey" },
+        { id: "gi", label: "GI Measurements" },
+        { id: "isolation", label: "Isolation & Regulators" },
+        { id: "fittings", label: "Fittings & Accessories" },
+        { id: "lmc", label: "LMC Pipeline" },
+        { id: "civil", label: "Civil Work" },
+        { id: "mdpe", label: "MDPE Fittings" },
+        { id: "commissioning", label: "Meter & Commissioning" },
+        ...(hasRecord ? [{ id: "milestones", label: "Progress Milestones" }] : []),
+        { id: "billing", label: "Billing & Remarks" },
+        ...(hasRecord ? [{ id: "notes", label: "Notes" }] : []),
+        { id: "images", label: "Images / Evidence" },
+        { id: "reports", label: "Reports" },
+        ...customGroups.map((group) => ({ id: `custom-${group}`, label: group })),
+        ...(isEdit ? [{ id: "complaints", label: "Complaints" }] : []),
+        ...(hasRecord ? [{ id: "activity", label: "Recent Activity" }] : []),
+      ],
+    },
+  ];
 
   useBreadcrumbLabel(customerId, values.customerConnection?.customerName);
 
@@ -233,7 +265,26 @@ function CustomerFormFields({
             ? "Update connection, field work, commissioning and billing details."
             : "Enter the customer's connection details; field sections can be filled in later."
         }
+        actions={
+          isEdit && customerId ? (
+            <>
+              {lock ? <LockToggle full type="customer" id={customerId} record={lock} /> : null}
+              <Link
+                href={`/customers/${customerId}/isometric`}
+                className={buttonVariants({ variant: "outline", size: "default" })}
+              >
+                <CubeIcon /> Isometric Drawing
+              </Link>
+            </>
+          ) : undefined
+        }
       />
+      {lock?.isLocked ? (
+        <p className="flex items-center gap-2 rounded-card bg-warning-soft px-4 py-3 text-sm text-warning-foreground">
+          <LockSimpleIcon size={16} weight="fill" />
+          Locked{lock.lockedByName ? ` by ${lock.lockedByName}` : ""}: changes can&apos;t be saved until it is unlocked.
+        </p>
+      ) : null}
       <FormProvider {...form}>
         <form
           className="flex flex-col"
@@ -243,142 +294,129 @@ function CustomerFormFields({
           }}
         >
           <Tabs value={formTab} onValueChange={(value) => value && setFormTab(String(value))} className="flex flex-col gap-3">
-            <ScrollableTabsList>
-              <FormTab value="customer">Customer Details</FormTab>
-              <FormTab value="survey">Survey</FormTab>
-              <FormTab value="gi">GI Measurements</FormTab>
-              <FormTab value="isolation">Isolation & Regulators</FormTab>
-              <FormTab value="fittings">Fittings & Accessories</FormTab>
-              <FormTab value="lmc">LMC Pipeline</FormTab>
-              <FormTab value="civil">Civil Work</FormTab>
-              <FormTab value="mdpe">MDPE Fittings</FormTab>
-              <FormTab value="commissioning">Meter & Commissioning</FormTab>
-              {isEdit && customerId && <FormTab value="milestones">Progress Milestones</FormTab>}
-              <FormTab value="billing">Billing & Remarks</FormTab>
-              {isEdit && customerId && <FormTab value="notes">Notes</FormTab>}
-              <FormTab value="images">Images / Evidence</FormTab>
-              <FormTab value="reports">Reports</FormTab>
-              {Object.keys(customFieldGroups).sort().map((group) => (
-                <FormTab key={`tab-custom-${group}`} value={`custom-${group}`}>{group}</FormTab>
-              ))}
-              {isEdit && <FormTab value="complaints">Complaints</FormTab>}
-            </ScrollableTabsList>
+            <SideTabs groups={formTabGroups} active={formTab} onChange={setFormTab}>
 
-            <TabsContent value="customer">
-              <CustomerBasicSection
-                isEdit={isEdit}
-                defaultProjectId={defaultProjectId}
-                currentProjectName={values.projectName}
-                projectOptions={projectOptions}
-                plumbers={plumbers}
-                customerConnectionFields={customerConnectionFields}
-              />
-            </TabsContent>
-
-            <TabsContent value="survey">
-              <CustomerSurveySection customerId={customerId} requiredFields={completion?.survey.requiredFields} />
-            </TabsContent>
-
-            <TabsContent value="gi">
-              <CustomerFieldGroupSection title="GI Installation Measurements" name="giMeasurements" fields={giMeasurementFields} />
-            </TabsContent>
-
-            <TabsContent value="isolation">
-              <CustomerFieldGroupSection title="Isolation Valves & Regulators" name="valvesRegulators" fields={isolationValveFields} />
-            </TabsContent>
-
-            <TabsContent value="fittings">
-              <CustomerFieldGroupSection title="Fittings & Accessories" name="fittingsAccessories" fields={fittingAccessoryFields} />
-            </TabsContent>
-
-            <TabsContent value="lmc">
-              <Controller
-                control={control}
-                name="lmcPipelineWork"
-                render={({ field }) => (
-                  <LmcPipelineForm values={field.value} onChange={field.onChange} customerId={customerId} />
-                )}
-              />
-            </TabsContent>
-
-            <TabsContent value="civil">
-              <CustomerFieldGroupSection
-                title="Civil / Surface Work"
-                name="lmcPipelineWork"
-                fields={lmcPipelineFields}
-                pick={pickCivilFields}
-                merge={(value, next) => ({ ...value, ...next })}
-              />
-            </TabsContent>
-
-            <TabsContent value="mdpe">
-              <CustomerFieldGroupSection title="MDPE Fittings" name="mdpeFittings" fields={mdpeFittingFields} />
-            </TabsContent>
-
-            <TabsContent value="commissioning">
-              <CustomerFieldGroupSection
-                title="Commissioning & Conversion"
-                name="commissioningConversion"
-                fields={commissioningConversionFields}
-                requiredFields={completion?.commissioning.requiredFields}
-              />
-            </TabsContent>
-
-            {isEdit && customerId && (
-              <TabsContent value="milestones">
-                <SectionCard title="Progress Milestones">
-                  <CustomerProgressMilestones customerId={customerId} completion={completion} audit={audit} />
-                </SectionCard>
-              </TabsContent>
-            )}
-
-            <TabsContent value="billing">
-              <CustomerFieldGroupSection title="Billing & Completion Status" name="billingCompletion" fields={billingCompletionFields} />
-            </TabsContent>
-
-            {isEdit && customerId && (
-              <TabsContent value="notes">
-                <CustomerNotesPanel customerId={customerId} />
-              </TabsContent>
-            )}
-
-            <TabsContent value="images">
-              <Controller
-                control={control}
-                name="documents"
-                render={({ field }) => (
-                  <CustomerEvidencePanel
-                    survey={values.survey}
-                    lmcPipelineWork={values.lmcPipelineWork}
-                    documents={field.value}
-                    editable
-                    onDocumentsChange={field.onChange}
-                    customerId={customerId}
-                  />
-                )}
-              />
-            </TabsContent>
-
-            <TabsContent value="reports">
-              <CustomerReportsPanel customerId={customerId} customer={customerId ? { ...values, id: customerId, createdDate: "", updatedDate: "" } : undefined} />
-            </TabsContent>
-
-            {Object.entries(customFieldGroups).map(([group, fields]) => (
-              <TabsContent key={`content-custom-${group}`} value={`custom-${group}`}>
-                <CustomerFieldGroupSection
-                  title={group}
-                  name="customFields"
-                  fields={customFieldsToFieldDefinitions(fields, { isAdmin })}
-                  pick={(value) => (value ?? {}) as Record<string, string | boolean>}
+              <TabsContent value="customer">
+                <CustomerBasicSection
+                  isEdit={isEdit}
+                  defaultProjectId={defaultProjectId}
+                  currentProjectName={values.projectName}
+                  projectOptions={projectOptions}
+                  plumbers={plumbers}
+                  customerConnectionFields={customerConnectionFields}
                 />
               </TabsContent>
-            ))}
 
-            {isEdit && customerId && (
-              <TabsContent value="complaints">
-                <CustomerComplaintsPanel customerId={customerId} />
+              <TabsContent value="survey">
+                <CustomerSurveySection customerId={customerId} requiredFields={completion?.survey.requiredFields} />
               </TabsContent>
-            )}
+
+              <TabsContent value="gi">
+                <CustomerFieldGroupSection title="GI Installation Measurements" name="giMeasurements" fields={giMeasurementFields} />
+              </TabsContent>
+
+              <TabsContent value="isolation">
+                <CustomerFieldGroupSection title="Isolation Valves & Regulators" name="valvesRegulators" fields={isolationValveFields} />
+              </TabsContent>
+
+              <TabsContent value="fittings">
+                <CustomerFieldGroupSection title="Fittings & Accessories" name="fittingsAccessories" fields={fittingAccessoryFields} />
+              </TabsContent>
+
+              <TabsContent value="lmc">
+                <Controller
+                  control={control}
+                  name="lmcPipelineWork"
+                  render={({ field }) => (
+                    <LmcPipelineForm values={field.value} onChange={field.onChange} customerId={customerId} />
+                  )}
+                />
+              </TabsContent>
+
+              <TabsContent value="civil">
+                <CustomerFieldGroupSection
+                  title="Civil / Surface Work"
+                  name="lmcPipelineWork"
+                  fields={lmcPipelineFields}
+                  pick={pickCivilFields}
+                  merge={(value, next) => ({ ...value, ...next })}
+                />
+              </TabsContent>
+
+              <TabsContent value="mdpe">
+                <CustomerFieldGroupSection title="MDPE Fittings" name="mdpeFittings" fields={mdpeFittingFields} />
+              </TabsContent>
+
+              <TabsContent value="commissioning">
+                <CustomerFieldGroupSection
+                  title="Commissioning & Conversion"
+                  name="commissioningConversion"
+                  fields={commissioningConversionFields}
+                  requiredFields={completion?.commissioning.requiredFields}
+                />
+              </TabsContent>
+
+              {isEdit && customerId && (
+                <TabsContent value="milestones">
+                  <SectionCard title="Progress Milestones">
+                    <CustomerProgressMilestones customerId={customerId} completion={completion} audit={audit} />
+                  </SectionCard>
+                </TabsContent>
+              )}
+
+              <TabsContent value="billing">
+                <CustomerFieldGroupSection title="Billing & Completion Status" name="billingCompletion" fields={billingCompletionFields} />
+              </TabsContent>
+
+              {isEdit && customerId && (
+                <TabsContent value="notes">
+                  <CustomerNotesPanel customerId={customerId} />
+                </TabsContent>
+              )}
+
+              <TabsContent value="images">
+                <Controller
+                  control={control}
+                  name="documents"
+                  render={({ field }) => (
+                    <CustomerEvidencePanel
+                      survey={values.survey}
+                      lmcPipelineWork={values.lmcPipelineWork}
+                      documents={field.value}
+                      editable
+                      onDocumentsChange={field.onChange}
+                      customerId={customerId}
+                    />
+                  )}
+                />
+              </TabsContent>
+
+              <TabsContent value="reports">
+                <CustomerReportsPanel customerId={customerId} customer={customerId ? { ...values, id: customerId, createdDate: "", updatedDate: "" } : undefined} />
+              </TabsContent>
+
+              {Object.entries(customFieldGroups).map(([group, fields]) => (
+                <TabsContent key={`content-custom-${group}`} value={`custom-${group}`}>
+                  <CustomerFieldGroupSection
+                    title={group}
+                    name="customFields"
+                    fields={customFieldsToFieldDefinitions(fields, { isAdmin })}
+                    pick={(value) => (value ?? {}) as Record<string, string | boolean>}
+                  />
+                </TabsContent>
+              ))}
+
+              {isEdit && customerId && (
+                <TabsContent value="complaints">
+                  <CustomerComplaintsPanel customerId={customerId} />
+                </TabsContent>
+              )}
+              {customerId && isEdit ? (
+                <TabsContent value="activity">
+                  <CustomerActivityPanel customerId={customerId} />
+                </TabsContent>
+              ) : null}
+            </SideTabs>
           </Tabs>
 
           {uploadError ? <p className="mt-4 text-sm text-destructive">{uploadError}</p> : null}
@@ -447,8 +485,4 @@ function CustomerFormFields({
       </FormProvider>
     </div>
   );
-}
-
-function FormTab({ value, children }: { value: string; children: ReactNode }) {
-  return <TabsTrigger value={value}>{children}</TabsTrigger>;
 }

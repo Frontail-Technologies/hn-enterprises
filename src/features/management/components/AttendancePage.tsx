@@ -132,7 +132,7 @@ function AttendanceRegisterView({ tabs }: { tabs?: ReactNode }) {
         className="h-8 w-full bg-card sm:w-55"
         options={[{ value: "all", label: "All Supervisors" }, ...roster.map((supervisor) => ({ value: supervisor.id, label: supervisor.name }))]}
       />
-      <div className="flex w-full items-center rounded-md border border-border bg-card sm:w-auto">
+      <div data-slot="control-group" className="flex w-full items-center rounded-md border border-border bg-card sm:w-auto">
         <Button
           type="button"
           variant="ghost"

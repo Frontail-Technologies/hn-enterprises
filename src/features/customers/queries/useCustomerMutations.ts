@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { customersApi } from "../api/customers.api";
+import type { IsometricDrawing } from "../isometric/isometric";
 import { customerKey, customersKey } from "./customer.query-keys";
 import type { CompletionSectionKey, Customer, CustomerFormValues, LmcPipeSizeRecord } from "../types/customer.types";
 
@@ -48,6 +49,19 @@ export function useSaveCustomerWithPipeRecords(mode: "create" | "edit", id: stri
       toast.success(mode === "edit" ? "Customer updated successfully" : "Customer created successfully");
     },
     onError: (error: Error) => toast.error(error.message || "Unable to save customer"),
+  });
+}
+
+export function useSaveIsometricDrawing(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (drawing: IsometricDrawing) => customersApi.saveIsometricDrawing(id, drawing),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<Customer>(customerKey(id), (current) => (current ? { ...current, isometricDrawing: saved } : current));
+      queryClient.invalidateQueries({ queryKey: ["activity"] });
+      toast.success("Isometric drawing saved");
+    },
+    onError: (error: Error) => toast.error(error.message || "Unable to save the drawing"),
   });
 }
 

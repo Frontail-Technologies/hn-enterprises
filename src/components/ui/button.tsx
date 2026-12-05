@@ -9,8 +9,10 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "app-primary-action bg-primary text-white hover:bg-primary/80 hover:text-white",
+        // variant-outline / variant-ghost: plain marker classes (no styles) that globals.css
+        // uses to restyle these in a list toolbar, also on links that only take buttonVariants().
         outline:
-          "border-[color-mix(in_oklch,var(--border),black_12%)] bg-card shadow-xs hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "variant-outline border-[color-mix(in_oklch,var(--border),black_12%)] bg-card hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         /**
          * Secondary ACTION button: navy/blue, backed by `--secondary-action`.
          * Deliberately NOT backed by `--secondary`/`bg-secondary` - that
@@ -23,7 +25,7 @@ const buttonVariants = cva(
         secondary:
           "bg-secondary-action text-secondary-action-foreground hover:bg-[color-mix(in_oklch,var(--secondary-action),white_14%)] aria-expanded:bg-secondary-action aria-expanded:text-secondary-action-foreground",
         ghost:
-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+          "variant-ghost hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",

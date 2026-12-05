@@ -1,3 +1,4 @@
+import type { IsometricDrawing } from "../isometric/isometric";
 import { apiRequest, apiRequestPaginated, type PaginationMeta } from "@/lib/api-client";
 import type { DeleteImpactResult } from "@/components/shared/delete-impact.types";
 import type { ColumnPreferenceEntry, ResolvedCustomerColumn } from "../config/customer-columns";
@@ -250,6 +251,26 @@ export const customersApi = {
       body: JSON.stringify({ completed }),
     });
     return mapCustomer(raw);
+  },
+
+  async saveIsometricDrawing(id: string, drawing: IsometricDrawing): Promise<IsometricDrawing> {
+    const { steps, plumber, supervisor, elbow, clamp, nipple, notes } = drawing;
+    return apiRequest<IsometricDrawing>(`/customers/${id}/isometric`, {
+      method: "PUT",
+      body: JSON.stringify({
+        steps: steps.map((step) =>
+          step.kind === "pipe"
+            ? { id: step.id, kind: "pipe", dir: step.dir, length: Number(step.length) || 0, size: step.size }
+            : { id: step.id, kind: step.kind, label: step.label?.trim() || undefined },
+        ),
+        plumber: plumber?.trim() || undefined,
+        supervisor: supervisor?.trim() || undefined,
+        elbow: elbow?.trim() || undefined,
+        clamp: clamp?.trim() || undefined,
+        nipple: nipple?.trim() || undefined,
+        notes: notes?.trim() || undefined,
+      }),
+    });
   },
 
   /** `choices`: related records to delete as well (ticked in the delete dialog). */

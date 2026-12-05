@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { ArrowRightIcon } from "@phosphor-icons/react";
 import { Card, CardHeader, CardTitle, CardAction, CardContent } from "@/components/ui/card";
-import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ActivityItem } from "../data/dashboard.data";
 import type { ActivityType } from "../services/activity.service";
@@ -19,12 +19,12 @@ const TYPE_ICON_CLASSES: Record<ActivityType, string> = {
 
 export function RecentActivityCard({ items }: RecentActivityCardProps) {
   return (
-    <Card>
+    <Card className="h-full gap-4 py-5 [--card-spacing:--spacing(5)]">
       <CardHeader>
-        <CardTitle>Recent Activity</CardTitle>
+        <CardTitle className="text-section-title">Recent Activity</CardTitle>
         <CardAction>
-          <Link href="/activity" className={buttonVariants({ variant: "link", size: "sm" })}>
-            View all
+          <Link href="/activity" className="inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline">
+            View all <ArrowRightIcon size={13} />
           </Link>
         </CardAction>
       </CardHeader>

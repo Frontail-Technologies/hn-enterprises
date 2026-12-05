@@ -228,9 +228,6 @@ export const paymentsApi = {
     return mapPayment(raw);
   },
 
-  async setLocked(id: string, locked: boolean): Promise<void> {
-    await apiRequest(`/payments/${id}/lock`, { method: "POST", body: JSON.stringify({ locked }) });
-  },
 
   async remove(id: string): Promise<void> {
     await apiRequest<null>(`/payments/${id}`, { method: "DELETE" });

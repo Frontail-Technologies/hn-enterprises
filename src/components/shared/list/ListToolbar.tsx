@@ -52,7 +52,7 @@ function QuickFilter({ filter, state }: { filter: SelectFilter; state: ListState
           <Button
             variant="outline"
             size="compact"
-            className={cn("max-w-56 font-normal", selected && "border-primary/40 bg-primary-soft text-foreground hover:bg-primary-soft")}
+            className={cn("max-w-56", selected && "border-primary/40 bg-primary-soft text-foreground hover:bg-primary-soft")}
           />
         }
       >
@@ -238,7 +238,7 @@ export function ListToolbar<T>({
   const panelFilters = filters.filter((filter) => !(isSelect(filter) && filter.quick));
 
   return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+    <div className="soft-controls flex flex-col gap-3 lg:flex-row lg:items-center">
       {searchable ? (
       <div className="relative w-full lg:max-w-xs">
         <MagnifyingGlassIcon size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />

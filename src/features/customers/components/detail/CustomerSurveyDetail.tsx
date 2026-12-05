@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
 import { SectionCard } from "@/components/shared/SectionCard";
@@ -8,23 +9,17 @@ import { formatDate, formatDateTime } from "../../utils/format";
 import { SectionStatusBadge } from "./SectionCompletionActions";
 import type { CustomerSurvey, CustomerSurveyRevision, SectionCompletionResult } from "../../types/customer.types";
 
-export function CustomerSurveyDetail({ survey, completion }: { survey?: CustomerSurvey; completion?: SectionCompletionResult }) {
-  if (!survey) {
-    return (
-      <SectionCard
-        title="Survey"
-        action={
-          <Button type="button" variant="outline" size="sm">
-            Create Survey
-          </Button>
-        }
-      >
-        <p className="text-sm text-muted-foreground">
-          No survey record is available for this customer yet.
-        </p>
-      </SectionCard>
-    );
-  }
+/** Survey sections; with no survey yet every field shows "-" so the layout stays the same. */
+export function CustomerSurveyDetail({
+  customerId,
+  survey,
+  completion,
+}: {
+  customerId: string;
+  survey?: CustomerSurvey;
+  completion?: SectionCompletionResult;
+}) {
+  const hasLocation = Boolean(survey && (survey.latitude || survey.longitude));
 
   return (
     <div className="space-y-4">
@@ -33,14 +28,8 @@ export function CustomerSurveyDetail({ survey, completion }: { survey?: Customer
         action={
           <div className="flex flex-wrap items-center gap-2">
             <SectionStatusBadge result={completion} />
-            <Button type="button" variant="outline" size="sm">
-              Edit
-            </Button>
-            <Button type="button" variant="outline" size="sm">
-              Submit
-            </Button>
-            <Button type="button" size="sm">
-              Resubmit
+            <Button type="button" variant="outline" size="sm" render={<Link href={`/customers/${customerId}/edit?tab=survey`} />} nativeButton={false}>
+              {survey ? "Edit" : "Add Survey"}
             </Button>
           </div>
         }
@@ -48,31 +37,31 @@ export function CustomerSurveyDetail({ survey, completion }: { survey?: Customer
         <KeyValueGrid
           columns={3}
           items={[
-            { label: "Survey ID", value: survey.surveyId },
-            { label: "Survey Date", value: formatDate(survey.surveyDate) },
-            { label: "Assigned Surveyor", value: survey.assignedSurveyor },
-            { label: "GPS / Location", value: `${survey.latitude}, ${survey.longitude}` },
-            { label: "Capture Accuracy", value: survey.captureAccuracy },
-            { label: "Workable Status", value: <StatusBadge status={survey.workableStatus} /> },
-            { label: "Approval Status", value: <StatusBadge status={survey.approvalStatus} /> },
-            { label: "Submitted By", value: survey.submittedBy || "-" },
-            { label: "Submitted On", value: formatDateTime(survey.submissionDate) },
+            { label: "Survey ID", value: survey?.surveyId || "-" },
+            { label: "Survey Date", value: formatDate(survey?.surveyDate ?? "") },
+            { label: "Assigned Surveyor", value: survey?.assignedSurveyor || "-" },
+            { label: "GPS / Location", value: hasLocation ? `${survey?.latitude}, ${survey?.longitude}` : "-" },
+            { label: "Capture Accuracy", value: survey?.captureAccuracy || "-" },
+            { label: "Workable Status", value: survey?.workableStatus ? <StatusBadge status={survey.workableStatus} /> : "-" },
+            { label: "Approval Status", value: survey?.approvalStatus ? <StatusBadge status={survey.approvalStatus} /> : "-" },
+            { label: "Submitted By", value: survey?.submittedBy || "-" },
+            { label: "Submitted On", value: formatDateTime(survey?.submissionDate ?? "") },
           ]}
         />
       </SectionCard>
 
       <SectionCard title="Initial Measurements">
-        <p className="text-sm font-medium text-foreground">{survey.initialMeasurements || "-"}</p>
+        <p className="text-sm font-medium text-foreground">{survey?.initialMeasurements || "-"}</p>
         <div className="mt-3">
           <KeyValueGrid
             columns={3}
             items={[
-              { label: "Site Accessibility", value: survey.siteAccessibility || "-" },
-              { label: "Meter Placement", value: survey.meterPlacement || "-" },
-              { label: "Pipeline Route", value: survey.pipelineRoute || "-" },
-              { label: "Civil Work Required", value: survey.civilWorkRequired || "-" },
-              { label: "Reason", value: survey.reason || "-" },
-              { label: "Expected Resolution", value: formatDate(survey.expectedResolutionDate) },
+              { label: "Site Accessibility", value: survey?.siteAccessibility || "-" },
+              { label: "Meter Placement", value: survey?.meterPlacement || "-" },
+              { label: "Pipeline Route", value: survey?.pipelineRoute || "-" },
+              { label: "Civil Work Required", value: survey?.civilWorkRequired || "-" },
+              { label: "Reason", value: survey?.reason || "-" },
+              { label: "Expected Resolution", value: formatDate(survey?.expectedResolutionDate ?? "") },
             ]}
           />
         </div>
@@ -82,16 +71,16 @@ export function CustomerSurveyDetail({ survey, completion }: { survey?: Customer
         <KeyValueGrid
           columns={2}
           items={[
-            { label: "Obstacles", value: survey.obstaclesRemarks || "-" },
-            { label: "Recommended Action", value: survey.recommendedAction || "-" },
-            { label: "Survey Notes", value: survey.notes || "-" },
-            { label: "Approval Comments", value: survey.approvalComments || "-" },
+            { label: "Obstacles", value: survey?.obstaclesRemarks || "-" },
+            { label: "Recommended Action", value: survey?.recommendedAction || "-" },
+            { label: "Survey Notes", value: survey?.notes || "-" },
+            { label: "Approval Comments", value: survey?.approvalComments || "-" },
           ]}
         />
       </SectionCard>
 
       <SectionCard title="Revision History">
-        <SurveyRevisionHistory revisions={survey.revisions} />
+        <SurveyRevisionHistory revisions={survey?.revisions ?? []} />
       </SectionCard>
     </div>
   );

@@ -74,6 +74,8 @@ type BackendProject = {
   status: BackendProjectStatus;
   contractValue: string | null;
   projectManager: string | null;
+  lockedAt?: string | null;
+  lockedByName?: string | null;
 };
 
 
@@ -109,6 +111,8 @@ function mapProject(raw: BackendProject): Project {
     status: STATUS_TO_FRONTEND[raw.status] ?? "Draft",
     contractValue: formatCurrency(raw.contractValue),
     assignedManager: raw.projectManager ?? "",
+    isLocked: Boolean(raw.lockedAt),
+    lockedByName: raw.lockedByName ?? "",
   };
 }
 

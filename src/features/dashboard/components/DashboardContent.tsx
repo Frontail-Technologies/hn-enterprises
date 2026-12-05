@@ -76,8 +76,9 @@ export function DashboardContent() {
           <DashboardCharts charts={screen.charts} isLoading={screen.chartsLoading} />
         )}
 
-        <div className="grid items-start gap-5 xl:grid-cols-[0.75fr_1.25fr]">
-          <div className="grid gap-5">
+        {/* Cards in a row end at the same line: the right-hand cards stretch to the left column's height. */}
+        <div className="grid gap-5 xl:grid-cols-[0.75fr_1.25fr]">
+          <div className="grid content-start gap-5">
             <AttendanceSummary rows={screen.overview.attendance} />
             <AiUsageCard />
           </div>

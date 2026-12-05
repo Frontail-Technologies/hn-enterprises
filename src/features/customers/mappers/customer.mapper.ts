@@ -1,3 +1,4 @@
+import type { IsometricDrawing } from "../isometric/isometric";
 import { emptyCustomerConnection, emptyCustomerSurvey, emptyGiMeasurements, emptyValvesRegulators, emptyFittingsAccessories, emptyLmcPipelineWork, emptyMdpeFittings, emptyCommissioningConversion, emptyBillingCompletion, emptyPipeSizeRecord } from "../model/customer.defaults";
 import { lmcPipeSizeOptions } from "../config/lmc-fields";
 import { formatDate } from "../utils/format";
@@ -102,6 +103,9 @@ export type BackendCustomer = {
   conversionReportNumber: string | null;
   status: string;
   survey: Record<string, unknown> | null;
+  isometricDrawing?: IsometricDrawing | null;
+  lockedAt?: string | null;
+  lockedByName?: string | null;
   giMeasurements: Record<string, unknown> | null;
   valvesRegulators: Record<string, unknown> | null;
   fittingsAccessories: Record<string, unknown> | null;
@@ -304,6 +308,9 @@ export function mapCustomer(raw: BackendCustomer): Customer {
       ...(raw.billingCompletion as Partial<BillingCompletionStatus> | null),
     },
     customFields: (raw.customFields as Record<string, string | boolean> | null) ?? {},
+    isometricDrawing: raw.isometricDrawing ?? null,
+    isLocked: Boolean(raw.lockedAt),
+    lockedByName: raw.lockedByName ?? "",
     survey: raw.survey
       ? { ...emptyCustomerSurvey, ...(raw.survey as Partial<CustomerSurvey>) }
       : undefined,

@@ -84,7 +84,8 @@ export function CustomerMapPage() {
   const mapArea = (
     <div
       className={cn(
-        "relative flex min-h-[520px] overflow-hidden rounded-card border border-border bg-card shadow-card",
+        // isolate: Leaflet's panes (z 400-1000) and the tools here stay under dialogs, menus and the top bar.
+        "relative isolate flex min-h-[520px] overflow-hidden rounded-card border border-border bg-card shadow-card",
         fullScreen ? "fixed inset-3 z-50 min-h-0" : "md:min-h-0 md:flex-1",
       )}
     >
@@ -255,7 +256,7 @@ export function CustomerMapPage() {
   );
 
   return (
-    <PageShell title="Map" description="Customers with a saved location, coloured by stage." fillHeight>
+    <PageShell title="Map" description="Customers with a saved location, coloured by stage." hideTitle fillHeight>
       {fullScreen ? <div className="min-h-[520px] md:flex-1" /> : null}
       {mapArea}
     </PageShell>

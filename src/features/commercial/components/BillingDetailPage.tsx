@@ -13,7 +13,7 @@ import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { exportGridToExcel } from "@/lib/export-excel";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
-import { useBillPaymentsQuery, useBillQuery, useDeleteBill, useDeleteBillPayment, useLockBill, useUpdateBillPaymentStatus } from "../hooks/useBills";
+import { useBillPaymentsQuery, useBillQuery, useDeleteBill, useDeleteBillPayment, useUpdateBillPaymentStatus } from "../hooks/useBills";
 import { getBillingPaymentColumns } from "../hooks/billing-payment.columns";
 import { buildInvoiceGrid } from "../mappers/billing-invoice.mapper";
 import type { BillPayment, BillPaymentStatus } from "../types/bill.types";
@@ -47,7 +47,6 @@ export function BillingDetailPage({
   } = useBillPaymentsQuery(id);
   const { data: project } = useProjectQuery(bill?.projectId ?? "");
   const deleteMutation = useDeleteBill();
-  const lockBill = useLockBill();
   const updatePaymentStatus = useUpdateBillPaymentStatus(id);
   const deletePayment = useDeleteBillPayment(id);
   useBreadcrumbLabel(id, bill?.billNumber);
@@ -108,7 +107,7 @@ export function BillingDetailPage({
         }}
         actions={
           <>
-            <LockToggle full record={bill} isPending={lockBill.isPending} onToggle={(locked) => lockBill.mutate({ id: bill.id, locked })} />
+            <LockToggle full type="bill" id={bill.id} record={bill} />
             {bill.isLocked ? null : (
               <>
                 <BillDialog

@@ -65,18 +65,6 @@ export function useUpdateBill(id: string) {
   });
 }
 
-export function useLockBill() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, locked }: { id: string; locked: boolean }) => billsApi.setLocked(id, locked),
-    onSuccess: (_result, { locked }) => {
-      void queryClient.invalidateQueries({ queryKey: billsKey });
-      toast.success(locked ? "Bill locked" : "Bill unlocked");
-    },
-    onError: (error: Error) => toast.error(error.message || "Couldn't change the lock"),
-  });
-}
-
 export function useDeleteBill() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -9,6 +9,7 @@ import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { RecordHeader } from "@/components/shared/record";
+import { LockedMark, LockToggle } from "@/components/shared/RecordLock";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
@@ -64,12 +65,22 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
     );
   }
 
+  const lock = { isLocked: Boolean(project.isLocked), lockedByName: project.lockedByName ?? "" };
+
   return (
     <div className="flex flex-col gap-6">
       {/* Name and status on top; contract value and actions in a row under it,
           above the tabs. The project's other details live on the Overview tab. */}
       <div className="flex flex-col gap-4">
-        <RecordHeader title={project.name} badges={<StatusBadge status={project.status} />} />
+        <RecordHeader
+          title={project.name}
+          badges={
+            <>
+              <StatusBadge status={project.status} />
+              <LockedMark record={lock} />
+            </>
+          }
+        />
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           {project.contractValue ? (
             <div className="flex flex-col">
@@ -78,10 +89,13 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
             </div>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            <Link href={`/projects/${project.id}/edit`} className={buttonVariants({ variant: "default" })}>
-              <NotePencilIcon size={15} />
-              Edit project
-            </Link>
+            <LockToggle full type="project" id={project.id} record={lock} />
+            {lock.isLocked ? null : (
+              <Link href={`/projects/${project.id}/edit`} className={buttonVariants({ variant: "default" })}>
+                <NotePencilIcon size={15} />
+                Edit project
+              </Link>
+            )}
             {isSuperAdmin ? (
               <Link href={`/customers/import?projectId=${encodeURIComponent(project.id)}`} className={buttonVariants({ variant: "outline" })}>
                 <UploadSimpleIcon size={15} />

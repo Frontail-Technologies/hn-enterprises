@@ -1,7 +1,10 @@
 "use client";
 
+import { useEffect, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
+import { SideTabs } from "@/components/shared/SideTabs";
+import { useScrollSpy } from "@/hooks/useScrollSpy";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { useAuth } from "@/features/auth/hooks/useAuth";
@@ -21,7 +24,8 @@ import { CustomerApprovalsHistory } from "./detail/CustomerApprovalsHistory";
 import { CustomerCommissioningDetail } from "./detail/CustomerCommissioningDetail";
 import { CustomerConnectionDetails } from "./detail/CustomerConnectionDetails";
 import { CustomerCustomFieldsDetail } from "./detail/CustomerCustomFieldsDetail";
-import { CustomerDetailHeader, CustomerSectionNav } from "./detail/CustomerDetailHeader";
+import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
+import { CustomerDetailHeader } from "./detail/CustomerDetailHeader";
 import { CustomerProgressMilestones } from "./detail/CustomerProgressMilestones";
 import { CustomerSurveyDetail } from "./detail/CustomerSurveyDetail";
 import { SectionCompletionActions } from "./detail/SectionCompletionActions";
@@ -29,6 +33,7 @@ import { LmcPipelineDetail } from "./lmc/LmcPipelineDetail";
 import { CustomerEvidencePanel, CustomerReportsPanel } from "./CustomerEvidenceReports";
 import { CustomerComplaintsPanel } from "./CustomerComplaintsPanel";
 import { CustomerNotesPanel } from "./CustomerNotesPanel";
+import { IsometricSection } from "../isometric/IsometricSection";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 
 /**
@@ -49,6 +54,21 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   const { data: dynamicFields = [] } = useDynamicFieldsQuery("Active");
   const { customerConnectionFields, commissioningConversionFields, billingCompletionFields } =
     useCustomerFieldOptions();
+  const visibleFieldGroups = groupVisibleDynamicFields(dynamicFields, isAdmin);
+  const sectionIds = buildCustomerSectionLinks(Object.keys(visibleFieldGroups)).map((link) => link.href.slice(1));
+  // Every section is on the page; the side list jumps to one and follows the scroll.
+  const [activeSection, scrollToSection] = useScrollSpy(sectionIds);
+
+  // Arriving with #section (or a pipe link: LMC), go there once the customer has loaded.
+  const arrived = useRef(false);
+  const loaded = Boolean(customer);
+  useEffect(() => {
+    if (!loaded || arrived.current) return;
+    arrived.current = true;
+    const hash = window.location.hash.slice(1);
+    const target = hash && sectionIds.includes(hash) ? hash : initialPipeId ? "lmc" : null;
+    if (target) requestAnimationFrame(() => scrollToSection(target));
+  }, [loaded, sectionIds, initialPipeId, scrollToSection]);
 
   if (isLoading) {
     return <PageLoading />;
@@ -60,120 +80,119 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
 
   const completion = customer.sectionCompletion;
   const audit = customer.completionAudit;
-
-  const visibleFieldGroups = groupVisibleDynamicFields(dynamicFields, isAdmin);
   const sectionLinks = buildCustomerSectionLinks(Object.keys(visibleFieldGroups));
+
+  const sections: Record<string, ReactNode> = {
+    "customer-details": (
+      <CustomerConnectionDetails customer={customer} customerConnectionFields={customerConnectionFields} />
+    ),
+    "survey": (
+      <CustomerSurveyDetail customerId={customer.id} survey={customer.survey} completion={completion?.survey} />
+    ),
+    "gi": (
+      <SectionCard
+        title="GI Installation Measurements"
+        action={<SectionCompletionActions customerId={customer.id} sectionKey="giMeasurements" sectionLabel="GI Measurements" result={completion?.giMeasurements} />}
+      >
+        <KeyValueGridFor fields={giMeasurementFields} values={customer.giMeasurements} />
+      </SectionCard>
+    ),
+    "isometric": (
+      <IsometricSection customer={customer} canEdit={isAdmin} />
+    ),
+    "isolation": (
+      <div className="space-y-4">
+        <SectionCard
+          title="Isolation Valves & Regulators"
+          action={<SectionCompletionActions customerId={customer.id} sectionKey="valvesRegulators" sectionLabel="Isolation & Regulators" result={completion?.valvesRegulators} />}
+        >
+          <KeyValueGridFor fields={isolationValveFields} values={customer.valvesRegulators} />
+        </SectionCard>
+        <SectionCard
+          title="Fittings & Accessories"
+          action={<SectionCompletionActions customerId={customer.id} sectionKey="fittingsAccessories" sectionLabel="Fittings & Accessories" result={completion?.fittingsAccessories} />}
+        >
+          <KeyValueGridFor fields={fittingAccessoryFields} values={customer.fittingsAccessories} />
+        </SectionCard>
+      </div>
+    ),
+    "lmc": (
+      <LmcPipelineDetail
+        key={customer.id}
+        customerId={customer.id}
+        values={customer.lmcPipelineWork}
+        initialPipeId={initialPipeId}
+      />
+    ),
+    "mdpe": (
+      <SectionCard
+        title="MDPE Fittings"
+        action={<SectionCompletionActions customerId={customer.id} sectionKey="mdpeFittings" sectionLabel="MDPE Fittings" result={completion?.mdpeFittings} />}
+      >
+        <KeyValueGridFor fields={mdpeFittingFields} values={customer.mdpeFittings} />
+      </SectionCard>
+    ),
+    "commissioning": (
+      <CustomerCommissioningDetail
+        commissioningConversion={customer.commissioningConversion}
+        commissioningConversionFields={commissioningConversionFields}
+        completion={completion}
+      />
+    ),
+    "progress-milestones": (
+      <SectionCard title="Progress Milestones">
+        <CustomerProgressMilestones customerId={customer.id} completion={completion} audit={audit} />
+      </SectionCard>
+    ),
+    "billing": (
+      <SectionCard title="Billing & Completion Status">
+        <KeyValueGridFor fields={billingCompletionFields} values={customer.billingCompletion} columns={2} />
+      </SectionCard>
+    ),
+    "notes": (
+      <CustomerNotesPanel customerId={customer.id} />
+    ),
+    "documents": (
+      <CustomerEvidencePanel
+        survey={customer.survey}
+        lmcPipelineWork={customer.lmcPipelineWork}
+        documents={customer.documents}
+        customerId={customer.id}
+      />
+    ),
+    "reports": (
+      <CustomerReportsPanel customerId={customer.id} customer={customer} />
+    ),
+    "complaints": (
+      <CustomerComplaintsPanel customerId={customer.id} />
+    ),
+    "approvals": (
+      <CustomerApprovalsHistory customer={customer} />
+    ),
+    activity: <CustomerActivityPanel customerId={customer.id} />,
+  };
+  for (const [group, fields] of Object.entries(visibleFieldGroups)) {
+    sections[groupAnchorId(group)] = <CustomerCustomFieldsDetail group={group} fields={fields} values={customer.customFields} />;
+  }
 
   return (
     <div className="space-y-4">
       <CustomerDetailHeader customer={customer} />
 
-      <CustomerSectionNav items={sectionLinks} />
-
-      <div className="space-y-4">
-        <section id="customer-details" className="scroll-mt-32">
-          <CustomerConnectionDetails customer={customer} customerConnectionFields={customerConnectionFields} />
-        </section>
-
-        <section id="survey" className="scroll-mt-32">
-          <CustomerSurveyDetail survey={customer.survey} completion={completion?.survey} />
-        </section>
-
-        <section id="gi" className="scroll-mt-32">
-          <SectionCard
-            title="GI Installation Measurements"
-            action={<SectionCompletionActions customerId={customer.id} sectionKey="giMeasurements" sectionLabel="GI Measurements" result={completion?.giMeasurements} />}
-          >
-            <KeyValueGridFor fields={giMeasurementFields} values={customer.giMeasurements} />
-          </SectionCard>
-        </section>
-
-        <section id="isolation" className="scroll-mt-32">
-          <div className="space-y-4">
-            <SectionCard
-              title="Isolation Valves & Regulators"
-              action={<SectionCompletionActions customerId={customer.id} sectionKey="valvesRegulators" sectionLabel="Isolation & Regulators" result={completion?.valvesRegulators} />}
-            >
-              <KeyValueGridFor fields={isolationValveFields} values={customer.valvesRegulators} />
-            </SectionCard>
-            <SectionCard
-              title="Fittings & Accessories"
-              action={<SectionCompletionActions customerId={customer.id} sectionKey="fittingsAccessories" sectionLabel="Fittings & Accessories" result={completion?.fittingsAccessories} />}
-            >
-              <KeyValueGridFor fields={fittingAccessoryFields} values={customer.fittingsAccessories} />
-            </SectionCard>
-          </div>
-        </section>
-
-        <section id="lmc" className="scroll-mt-32">
-          <LmcPipelineDetail
-            key={customer.id}
-            customerId={customer.id}
-            values={customer.lmcPipelineWork}
-            initialPipeId={initialPipeId}
-          />
-        </section>
-
-        <section id="mdpe" className="scroll-mt-32">
-          <SectionCard
-            title="MDPE Fittings"
-            action={<SectionCompletionActions customerId={customer.id} sectionKey="mdpeFittings" sectionLabel="MDPE Fittings" result={completion?.mdpeFittings} />}
-          >
-            <KeyValueGridFor fields={mdpeFittingFields} values={customer.mdpeFittings} />
-          </SectionCard>
-        </section>
-
-        <section id="commissioning" className="scroll-mt-32">
-          <CustomerCommissioningDetail
-            commissioningConversion={customer.commissioningConversion}
-            commissioningConversionFields={commissioningConversionFields}
-            completion={completion}
-          />
-        </section>
-
-        <section id="progress-milestones" className="scroll-mt-32">
-          <SectionCard title="Progress Milestones">
-            <CustomerProgressMilestones customerId={customer.id} completion={completion} audit={audit} />
-          </SectionCard>
-        </section>
-
-        <section id="billing" className="scroll-mt-32">
-          <SectionCard title="Billing & Completion Status">
-            <KeyValueGridFor fields={billingCompletionFields} values={customer.billingCompletion} columns={2} />
-          </SectionCard>
-        </section>
-
-        <section id="notes" className="scroll-mt-32">
-          <CustomerNotesPanel customerId={customer.id} />
-        </section>
-
-        <section id="documents" className="scroll-mt-32">
-          <CustomerEvidencePanel
-            survey={customer.survey}
-            lmcPipelineWork={customer.lmcPipelineWork}
-            documents={customer.documents}
-            customerId={customer.id}
-          />
-        </section>
-
-        <section id="reports" className="scroll-mt-32">
-          <CustomerReportsPanel customerId={customer.id} customer={customer} />
-        </section>
-
-        <section id="complaints" className="scroll-mt-32">
-          <CustomerComplaintsPanel customerId={customer.id} />
-        </section>
-
-        {Object.entries(visibleFieldGroups).map(([group, fields]) => (
-          <section key={group} id={groupAnchorId(group)} className="scroll-mt-32">
-            <CustomerCustomFieldsDetail group={group} fields={fields} values={customer.customFields} />
-          </section>
-        ))}
-
-        <section id="approvals" className="scroll-mt-32">
-          <CustomerApprovalsHistory customer={customer} />
-        </section>
-      </div>
+      <SideTabs
+        groups={[{ items: sectionLinks.map((link) => ({ id: link.href.slice(1), label: link.label })) }]}
+        active={activeSection}
+        onChange={scrollToSection}
+      >
+        {sectionLinks.map((link) => {
+          const id = link.href.slice(1);
+          return (
+            <section key={id} id={id} className="scroll-mt-6">
+              {sections[id]}
+            </section>
+          );
+        })}
+      </SideTabs>
     </div>
   );
 }

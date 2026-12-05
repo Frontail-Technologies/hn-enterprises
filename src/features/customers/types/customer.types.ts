@@ -1,3 +1,4 @@
+import type { IsometricDrawing } from "../isometric/isometric";
 import type { StatusValue } from "@/components/shared/StatusBadge";
 
 export type ConnectionType = "Domestic" | "Commercial" | "Industrial";
@@ -207,6 +208,19 @@ export type MdpeFittings = {
   endCap90Mm: string;
 };
 
+/**
+ * Customer's signature, drawn in the mobile app: SVG paths on a width x height canvas.
+ * Kept in commissioningConversion.customerSignature (not on CommissioningConversionDetails,
+ * whose values the field helpers treat as text).
+ */
+export type CustomerSignature = {
+  paths: string[];
+  width: number;
+  height: number;
+  signerName: string;
+  signedAt: string;
+};
+
 export type CommissioningConversionDetails = {
   meterNo: string;
   installationDate: string;
@@ -329,6 +343,11 @@ export type Customer = {
   commissioningConversion: CommissioningConversionDetails;
   billingCompletion: BillingCompletionStatus;
   survey?: CustomerSurvey;
+  /** GI isometric drawing (admins draw it on the customer page). */
+  isometricDrawing?: IsometricDrawing | null;
+  /** Admin lock (with a PIN for the mobile app): nobody edits it until unlocked. */
+  isLocked?: boolean;
+  lockedByName?: string;
   media: UploadedImage[];
   documents: CustomerDocument[];
   customFields?: Record<string, string | boolean>;

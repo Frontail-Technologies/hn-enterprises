@@ -11,7 +11,7 @@ const TONE_CLASSES: Record<DashboardOverviewAlertTone, string> = {
 
 export function DashboardAlerts({ alerts }: { alerts: DashboardOverviewAlert[] }) {
   return (
-    <SectionCard title="Alerts">
+    <SectionCard title="Alerts" className="h-full">
       <div className="space-y-1">
         {alerts.length ? (
           alerts.map((alert) => (

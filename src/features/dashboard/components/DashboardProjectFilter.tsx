@@ -38,7 +38,7 @@ export function DashboardProjectFilter({ projects, value, onChange }: DashboardP
             type="button"
             variant="outline"
             className={cn(
-              "h-8 w-full justify-between px-3 text-xs font-normal sm:w-44",
+              "h-8 w-full justify-between px-3 text-[13px] sm:w-44",
               isFiltered && "border-primary/50 text-primary",
             )}
           />

@@ -11,6 +11,7 @@ const TYPE_PRESENTATION: Record<string, { label: string; rowClass?: string }> = 
   expense: { label: "Expense", rowClass: "bg-status-success/10 hover:bg-status-success/20" },
   complaint: { label: "Complaint", rowClass: "bg-destructive/10 hover:bg-destructive/15" },
   customer: { label: "Customer" },
+  lock: { label: "Lock", rowClass: "bg-warning-soft/60 hover:bg-warning-soft" },
   system: { label: "System" },
 };
 

@@ -35,6 +35,8 @@ export function PageShell({
   fillHeight = false,
   backHref,
 }: PageShellProps) {
+  // No title and nothing else up top (a top-level page): no header row at all.
+  const bareHeader = hideTitle && !actions && !tabs && !toolbar && !backHref;
   return (
     <div
       className={cn(
@@ -43,6 +45,7 @@ export function PageShell({
         className,
       )}
     >
+      {bareHeader ? null : (
       <header className={cn("space-y-4", fillHeight && "md:shrink-0 md:space-y-3")}>
         {hideTitle ? (
           <div className="flex items-center justify-between gap-2">
@@ -55,6 +58,7 @@ export function PageShell({
         {tabs ?? null}
         {toolbar ? <div>{toolbar}</div> : null}
       </header>
+      )}
 
       <div
         className={cn(

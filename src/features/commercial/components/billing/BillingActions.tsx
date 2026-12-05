@@ -12,7 +12,7 @@ import { BillDialog } from "./BillDialog";
 import { PaymentDialog } from "./PaymentDialog";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { LockToggle } from "@/components/shared/RecordLock";
-import { useDeleteBill, useLockBill } from "../../hooks/useBills";
+import { useDeleteBill } from "../../hooks/useBills";
 
 export function BillingActions({
   bill,
@@ -26,7 +26,6 @@ export function BillingActions({
   tdsGstLabel?: string;
 }) {
   const deleteMutation = useDeleteBill();
-  const lockBill = useLockBill();
   const [isDownloading, setIsDownloading] = useState(false);
 
   async function handleDownloadInvoice() {
@@ -74,7 +73,7 @@ export function BillingActions({
           iconOnly={!labels}
         />
       )}
-      <LockToggle record={bill} isPending={lockBill.isPending} onToggle={(locked) => lockBill.mutate({ id: bill.id, locked })} />
+      <LockToggle type="bill" id={bill.id} record={bill} />
       {bill.isLocked ? null : (
         <DeleteConfirmDialog
           itemName={`Bill ${bill.billNumber}`}

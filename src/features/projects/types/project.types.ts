@@ -24,6 +24,9 @@ export type Project = {
   status: ProjectStatus;
   contractValue: string;
   assignedManager: string;
+  /** Admin lock (with a PIN for the mobile app): nobody edits it until unlocked. */
+  isLocked?: boolean;
+  lockedByName?: string;
 };
 
 export type ProjectDocument = {

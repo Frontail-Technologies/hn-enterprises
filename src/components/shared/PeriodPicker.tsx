@@ -63,7 +63,7 @@ export function PeriodPicker({ value, onChange, minYear, className }: PeriodPick
         setOpen(next);
       }}
     >
-      <PopoverTrigger render={<Button variant="outline" size="compact" className={cn("font-normal", className)} />}>
+      <PopoverTrigger render={<Button variant="outline" size="compact" className={className} />}>
         <CalendarBlankIcon size={14} className="text-muted-foreground" />
         <span className="font-medium whitespace-nowrap text-foreground">{periodLabel(value)}</span>
         <CaretDownIcon size={12} className="text-muted-foreground" />

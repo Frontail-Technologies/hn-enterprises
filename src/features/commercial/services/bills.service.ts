@@ -254,9 +254,6 @@ export const billsApi = {
     return mapBill(raw);
   },
 
-  async setLocked(id: string, locked: boolean): Promise<void> {
-    await apiRequest(`/bills/${id}/lock`, { method: "POST", body: JSON.stringify({ locked }) });
-  },
 
   async delete(id: string): Promise<void> {
     await apiRequest(`/bills/${id}`, { method: "DELETE" });
