@@ -1,6 +1,7 @@
 import type { ElementType } from "react";
 import {
   CalendarCheckIcon,
+  ChatCircleDotsIcon,
   ClipboardTextIcon,
   CurrencyInrIcon,
   FolderOpenIcon,
@@ -22,6 +23,7 @@ export const METRIC_ICON_BY_ID: Record<string, ElementType> = {
   "monthly-expenses": CurrencyInrIcon,
   "dpr-pending": CalendarCheckIcon,
   "field-updates": UsersThreeIcon,
+  "open-complaints": ChatCircleDotsIcon,
   "total-customers": UsersThreeIcon,
   "survey-done": ClipboardTextIcon,
   "gi-done": GaugeIcon,
@@ -48,6 +50,7 @@ export const METRIC_TONE_BY_ID: Record<string, MetricTone> = {
   "monthly-expenses": "success",
   "dpr-pending": "warning",
   "field-updates": "info",
+  "open-complaints": "danger",
   "total-customers": "primary",
   "survey-done": "info",
   "gi-done": "info",
@@ -73,6 +76,7 @@ export const PRIMARY_METRIC_IDS = new Set([
   "dpr-pending",
   "field-updates",
   "total-customers",
+  "open-complaints",
 ]);
 
 export const ACTIVITY_ICON_BY_TYPE: Record<ActivityType, ElementType> = {
