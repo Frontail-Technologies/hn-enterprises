@@ -30,7 +30,7 @@ export function buildCustomerFormSchema(mode: "create" | "edit") {
       status: z.custom<CustomerStatus>(),
       projectId: z.string().min(1, "Project is required"),
       // Older customers may have no site (null); it is not edited on this form.
-      siteId: z.string().nullable(),
+      siteId: z.custom<string>(),
       projectName: z.string(),
       siteArea: z.string(),
       city: z.string(),
