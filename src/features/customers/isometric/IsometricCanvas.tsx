@@ -114,7 +114,7 @@ export function IsometricCanvas({
   const anchor = useRef<{ x: number; y: number; screenX: number; screenY: number } | null>(null);
 
   const { pipes, items, after } = layoutSteps(steps);
-  const nodes: Point[] = [[0, 0], ...after];
+  const nodes: Point[] = [[0, 0], ...after, ...items.flatMap((item) => item.box ?? [])];
   const xs = nodes.map((point) => point[0]);
   const ys = nodes.map((point) => point[1]);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];

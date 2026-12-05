@@ -64,7 +64,16 @@ export const AXIS: Record<IsometricDirection, [number, number]> = {
 
 export type Point = [number, number];
 export type LaidPipe = { step: IsometricPipeStep; from: Point; to: Point };
-export type LaidItem = { step: IsometricItemStep; at: Point; along: IsometricDirection | null };
+/** `box`: a meter's four corners (top-left, top-right, bottom-right, bottom-left), in grid units. */
+export type LaidItem = { step: IsometricItemStep; at: Point; along: IsometricDirection | null; box?: Point[] };
+
+/**
+ * A meter is drawn as on the paper sheets: a box on the grid, METER_WIDTH units along the line
+ * and METER_HEIGHT units tall, hanging below it (above it when the pipe comes up). The pipe
+ * comes in at one corner and leaves from the far top corner, so the meter moves the line on like a short pipe.
+ */
+export const METER_WIDTH = 2;
+export const METER_HEIGHT = 1.5;
 
 /**
  * Drawn length in grid units: short runs still show, long ones don't swamp the
@@ -87,6 +96,19 @@ export function layoutSteps(steps: IsometricStep[]) {
       pipes.push({ step, from: at, to });
       at = to;
       along = step.dir;
+    } else if (step.kind === "meter") {
+      // Along the line when it runs flat; after an upright pipe, to the right.
+      const axis: IsometricDirection = along && along !== "up" && along !== "down" ? along : "right";
+      const [dx, dy] = AXIS[axis];
+      // Coming up from below, the box sits above the line (so the pipe doesn't run through it).
+      const lift = along === "up" ? -METER_HEIGHT : METER_HEIGHT;
+      const to: Point = [at[0] + dx * METER_WIDTH, at[1] + dy * METER_WIDTH];
+      const box: Point[] = [at, to, [to[0], to[1] + lift], [at[0], at[1] + lift]];
+      const center: Point = [(at[0] + to[0]) / 2, (at[1] + to[1]) / 2 + lift / 2];
+      items.push({ step, at: center, along: axis, box });
+      // The pipe leaves from the upper far corner.
+      at = lift < 0 ? box[2] : to;
+      along = axis;
     } else {
       items.push({ step, at, along });
     }
@@ -95,11 +117,12 @@ export function layoutSteps(steps: IsometricStep[]) {
   return { pipes, items, after, end: at };
 }
 
-/** A bend wherever one pipe run turns into another (items in between don't count). */
+/** A bend wherever one pipe run turns into another (items in between don't count; a meter breaks the run). */
 export function countElbows(steps: IsometricStep[]) {
   let last: IsometricDirection | null = null;
   let elbows = 0;
   for (const step of steps) {
+    if (step.kind === "meter") last = null;
     if (step.kind !== "pipe") continue;
     if (last && last !== step.dir) elbows += 1;
     last = step.dir;
@@ -122,18 +145,20 @@ export const OPPOSITE: Record<IsometricDirection, IsometricDirection> = {
  */
 export function blockedDirections(steps: IsometricStep[], index: number) {
   const blocked = new Set<IsometricDirection>();
-  const before = steps.slice(0, index).reverse().find((step) => step.kind === "pipe");
-  const after = steps.slice(index).find((step) => step.kind === "pipe");
+  // A meter moves the line on, so a pipe past it can't run back over one before it.
+  const before = steps.slice(0, index).reverse().find((step) => step.kind === "pipe" || step.kind === "meter");
+  const after = steps.slice(index).find((step) => step.kind === "pipe" || step.kind === "meter");
   if (before?.kind === "pipe") blocked.add(OPPOSITE[before.dir]);
   if (after?.kind === "pipe") blocked.add(OPPOSITE[after.dir]);
   return blocked;
 }
 
-/** Pipes that run straight back over the pipe before them (items in between don't count). */
+/** Pipes that run straight back over the pipe before them (items in between don't count; a meter breaks the run). */
 export function reversedPipes(steps: IsometricStep[]) {
   const ids = new Set<string>();
   let last: IsometricDirection | null = null;
   for (const step of steps) {
+    if (step.kind === "meter") last = null;
     if (step.kind !== "pipe") continue;
     if (last && step.dir === OPPOSITE[last]) ids.add(step.id);
     last = step.dir;

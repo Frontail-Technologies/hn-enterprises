@@ -31,6 +31,7 @@ import {
 } from "./isometric";
 import { IsometricCanvas, type CanvasTool } from "./IsometricCanvas";
 import { downloadSheetPng, printSheet } from "./isometric-export";
+import { ToolMark } from "./ToolMark";
 import { IsometricSheet, type IsometricSheetInfo } from "./IsometricSheet";
 import { IsometricStepsPanel } from "./IsometricStepsPanel";
 import { IsoSelect } from "./IsoSelect";
@@ -289,6 +290,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
       variant={tool === value ? "default" : "outline"}
       onClick={() => setTool(value)}
     >
+      <ToolMark kind={value} />
       {label}
     </Button>
   );

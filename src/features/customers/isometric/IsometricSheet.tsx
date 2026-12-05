@@ -126,7 +126,7 @@ function labelSpot([x, y]: Point, along: IsometricDirection | null, distance: nu
   return { x: x + sx * distance, y: y + sy * distance + 3, anchor: sx < -0.1 ? "end" : sx > 0.1 ? "start" : "middle" };
 }
 
-function Item({ item, at }: { item: LaidItem; at: Point }) {
+function Item({ item, at, box }: { item: LaidItem; at: Point; box?: Point[] }) {
   const [x, y] = at;
   const label = item.step.label?.trim();
   switch (item.step.kind) {
@@ -152,25 +152,27 @@ function Item({ item, at }: { item: LaidItem; at: Point }) {
         </g>
       );
     case "meter": {
-      // The meter sits on the line: the pipe goes in on one side and out on the other.
-      const [rx, ry] = AXIS.right;
-      const width = 78;
-      const height = 34;
-      const corner = (along: number, down: number): Point => [x + rx * along, y + ry * along + down];
-      const corners = [corner(-width / 2, -height / 2), corner(width / 2, -height / 2), corner(width / 2, height / 2), corner(-width / 2, height / 2)];
+      // A box on the grid (see METER_WIDTH); the number is written along it.
+      const corners = box ?? [];
+      const [ax, ay] = AXIS[item.along ?? "right"];
+      let angle = (Math.atan2(ay, ax) * 180) / Math.PI;
+      if (angle > 90) angle -= 180;
+      if (angle <= -90) angle += 180;
+      const text = label || "METER";
       return (
         <g fontFamily={FONT}>
-          <polygon points={corners.map((point) => point.join(",")).join(" ")} fill="#fff" stroke={INK} strokeWidth={1.4} />
+          <polygon points={corners.map((point) => point.join(",")).join(" ")} fill="#fff" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" />
           <text
             x={x}
-            y={y + 4}
+            y={y}
             textAnchor="middle"
-            fontSize={label && label.length > 10 ? 9 : 11}
+            dominantBaseline="middle"
+            fontSize={text.length > 10 ? 10 : 12}
             fontWeight={700}
             fill={INK}
-            transform={`rotate(-30 ${x} ${y})`}
+            transform={`rotate(${angle} ${x} ${y})`}
           >
-            {label || "METER"}
+            {text}
           </text>
         </g>
       );
@@ -312,7 +314,7 @@ export function DrawingLayer({
           {item.step.id === selectedId || item.step.id === hoveredId ? (
             <circle key="highlight" cx={place(item.at)[0]} cy={place(item.at)[1]} r={22} fill={SELECT} fillOpacity={item.step.id === selectedId ? 0.2 : 0.12} />
           ) : null}
-          <Item key="item" item={item} at={place(item.at)} />
+          <Item key="item" item={item} at={place(item.at)} box={item.box?.map(place)} />
         </g>
       ))}
     </g>
@@ -337,7 +339,7 @@ export function IsometricSheet({
   const totals = totalsBySize(drawing.steps);
 
   // Fit the drawing (in axis units) into the drawing area.
-  const points: Point[] = [[0, 0], ...pipes.flatMap((pipe) => [pipe.from, pipe.to])];
+  const points: Point[] = [[0, 0], ...pipes.flatMap((pipe) => [pipe.from, pipe.to]), ...items.flatMap((item) => item.box ?? [])];
   const xs = points.map((point) => point[0]);
   const ys = points.map((point) => point[1]);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
