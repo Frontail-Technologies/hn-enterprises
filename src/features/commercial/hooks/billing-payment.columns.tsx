@@ -69,7 +69,11 @@ export function getBillingPaymentColumns(params: {
             }
           }}
         >
-          <SelectTrigger className="h-7 w-28 text-xs">
+          <SelectTrigger
+            size="xs"
+            aria-label="Payment status"
+            className="cursor-pointer border-0 bg-transparent text-sm shadow-none data-[size=xs]:px-0 data-[size=xs]:text-sm hover:text-primary dark:bg-transparent dark:hover:bg-transparent"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
