@@ -27,11 +27,11 @@ export function SideTabs({
         <UnderlineTabs items={groups.flatMap((group) => group.items)} active={active} onChange={onChange} />
       </div>
       <nav aria-label="Sections" className="hidden lg:block">
-        <div className="sticky top-4 space-y-4">
+        <div className="sticky top-4 space-y-3 rounded-card bg-card p-2">
           {groups.map((group, index) => (
             <div key={group.label ?? index} className="space-y-0.5">
               {group.label ? (
-                <p className="px-3 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group.label}</p>
+                <p className="px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group.label}</p>
               ) : null}
               {group.items.map((item) => {
                 const selected = item.id === active;
@@ -42,10 +42,10 @@ export function SideTabs({
                     aria-current={selected ? "page" : undefined}
                     onClick={() => onChange(item.id)}
                     className={cn(
-                      "flex h-9 w-full items-center rounded-lg px-3 text-left text-sm transition-colors",
+                      "relative flex h-10 w-full items-center rounded-lg px-3 text-left text-sm font-medium transition-colors",
                       selected
-                        ? "bg-primary/10 font-semibold text-primary"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        ? "bg-primary/10 font-semibold text-primary before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
+                        : "text-foreground/80 hover:bg-muted hover:text-foreground",
                     )}
                   >
                     <span className="truncate">{item.label}</span>
