@@ -7,7 +7,7 @@ import { BulkDeleteDialog } from "@/components/shared/bulk/BulkDeleteDialog";
 import { ListTable, useClientRows, type ListColumn } from "@/components/shared/list";
 import { PageShell } from "@/components/shared/PageShell";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
+import { SideTabs } from "@/components/shared/SideTabs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { HolidayDrawer } from "./HolidayDrawer";
 import { useHolidaysTab } from "./useHolidaysTab";
 import { useDeleteHoliday } from "../../hooks/useMasters";
-import { masterTabs, type Holiday, type MasterTabId } from "../../types/masters.types";
+import { masterTabGroups, type Holiday, type MasterTabId } from "../../types/masters.types";
 
 const holidayColumns: ListColumn<Holiday>[] = [
   { id: "name", header: "Holiday name", value: (row) => row.name, isTitle: true, hideable: false, sortable: true, width: 260, grow: true },
@@ -44,67 +44,64 @@ export function HolidaysTab({
   return (
     <PageShell
       title="Masters"
-      tabs={
-        <div className="border-b border-border">
-          <UnderlineTabs items={masterTabs} active={activeTab} onChange={(nextTab) => onTabChange(nextTab as MasterTabId)} />
-        </div>
-      }
       actions={<HolidayDrawer />}
     >
-      <ListTable
-        itemLabel="holiday"
-        rows={pageRows}
-        total={total}
-        columns={holidayColumns}
-        state={tab.list}
-        searchPlaceholder="Search holidays..."
-        isLoading={tab.isLoading}
-        isError={tab.isError}
-        onRetry={() => void tab.refetch()}
-        selectable
-        getRowLabel={(row) => row.name}
-        bulkActions={() => (
-          <Button type="button" variant="ghost" size="compact" onClick={() => tab.bulkDelete.onOpenChange(true)}>
-            <TrashIcon size={14} />
-            Delete
-          </Button>
-        )}
-        rowActionsWidth={88}
-        renderRowActions={(row) => (
-          <div className="flex items-center gap-0.5">
-            <HolidayDrawer holiday={row} iconOnly />
-            <DeleteHolidayButton id={row.id} label={row.name} />
-          </div>
-        )}
-        empty={{ illustration: "calendar", title: "No holidays added", description: "Company holidays you add will appear here." }}
-        actions={
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button type="button" variant="outline" size="compact">
-                  More
-                  <CaretDownIcon size={12} />
-                </Button>
-              }
-            />
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={tab.exportAction.onExport} disabled={tab.exportAction.isPending}>
-                <DownloadSimpleIcon size={14} />
-                {tab.exportAction.isPending ? "Exporting..." : "Export Excel"}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        }
-      />
+      <SideTabs groups={masterTabGroups} active={activeTab} onChange={(nextTab) => onTabChange(nextTab as MasterTabId)}>
+        <ListTable
+          itemLabel="holiday"
+          rows={pageRows}
+          total={total}
+          columns={holidayColumns}
+          state={tab.list}
+          searchPlaceholder="Search holidays..."
+          isLoading={tab.isLoading}
+          isError={tab.isError}
+          onRetry={() => void tab.refetch()}
+          selectable
+          getRowLabel={(row) => row.name}
+          bulkActions={() => (
+            <Button type="button" variant="ghost" size="compact" onClick={() => tab.bulkDelete.onOpenChange(true)}>
+              <TrashIcon size={14} />
+              Delete
+            </Button>
+          )}
+          rowActionsWidth={88}
+          renderRowActions={(row) => (
+            <div className="flex items-center gap-0.5">
+              <HolidayDrawer holiday={row} iconOnly />
+              <DeleteHolidayButton id={row.id} label={row.name} />
+            </div>
+          )}
+          empty={{ illustration: "calendar", title: "No holidays added", description: "Company holidays you add will appear here." }}
+          actions={
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button type="button" variant="outline" size="compact">
+                    More
+                    <CaretDownIcon size={12} />
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={tab.exportAction.onExport} disabled={tab.exportAction.isPending}>
+                  <DownloadSimpleIcon size={14} />
+                  {tab.exportAction.isPending ? "Exporting..." : "Export Excel"}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          }
+        />
 
-      <BulkDeleteDialog
-        open={tab.bulkDelete.open}
-        onOpenChange={tab.bulkDelete.onOpenChange}
-        selectedCount={tab.list.selection.size}
-        entityLabel="Holiday"
-        isSubmitting={tab.bulkDelete.isPending}
-        onConfirm={tab.bulkDelete.onConfirm}
-      />
+        <BulkDeleteDialog
+          open={tab.bulkDelete.open}
+          onOpenChange={tab.bulkDelete.onOpenChange}
+          selectedCount={tab.list.selection.size}
+          entityLabel="Holiday"
+          isSubmitting={tab.bulkDelete.isPending}
+          onConfirm={tab.bulkDelete.onConfirm}
+        />
+      </SideTabs>
     </PageShell>
   );
 }
