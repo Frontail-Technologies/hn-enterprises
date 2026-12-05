@@ -142,6 +142,8 @@ export const usersApi = {
       method: "PATCH",
       body: JSON.stringify({
         name: values.name,
+        username: values.username,
+        email: values.email,
         mobile: values.mobile || undefined,
         role: ROLE_TO_BACKEND[values.role],
         status: STATUS_TO_BACKEND[values.status],

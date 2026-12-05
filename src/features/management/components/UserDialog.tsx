@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { NotePencilIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { ActionTooltip } from "@/components/shared/ActionTooltip";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/shared/FormField";
 import { Input } from "@/components/ui/input";
@@ -61,6 +62,9 @@ export function UserDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const { user: currentUser } = useAuth();
+  // Only a super admin may change an admin's or super admin's login (the server checks it too).
+  const loginLocked = Boolean(user && (user.role === "Admin" || user.role === "Super Admin") && currentUser?.role !== "super_admin");
   const schema = buildUserFormSchema(user ? "edit" : "create");
   const { control, register, handleSubmit, reset, formState } = useForm<UserFormValues>({
     resolver: zodResolver(schema),
@@ -135,7 +139,7 @@ export function UserDialog({
         <DialogHeader className="shrink-0 px-6 pt-6 pb-3">
           <DialogTitle>{label}</DialogTitle>
           <DialogDescription>
-            {user ? "Update access, role or reset the password." : "Create a real login with an initial password."}
+            {user ? "Update login, access, role or reset the password." : "Create a real login with an initial password."}
           </DialogDescription>
         </DialogHeader>
 
@@ -149,11 +153,11 @@ export function UserDialog({
               <Input {...register("mobile")} />
             </FormField>
             <FormField label="Username" required>
-              <Input {...register("username")} disabled={Boolean(user)} />
+              <Input {...register("username")} disabled={loginLocked} />
               {formState.errors.username ? <p className="text-xs text-destructive">{formState.errors.username.message}</p> : null}
             </FormField>
             <FormField label="Email" required>
-              <Input type="email" {...register("email")} disabled={Boolean(user)} />
+              <Input type="email" {...register("email")} disabled={loginLocked} />
               {formState.errors.email ? <p className="text-xs text-destructive">{formState.errors.email.message}</p> : null}
             </FormField>
               <FormField label="Role">
