@@ -77,11 +77,11 @@ function CellView({ cell, data, plain, height, renamed }: { cell: LayoutCell; da
   );
 }
 
-function Grid({ block, data, topBorder }: { block: Extract<LayoutBlock, { type: "grid" }>; data: ReportData; topBorder: boolean }) {
+function Grid({ block, data, topBorder, rowH }: { block: Extract<LayoutBlock, { type: "grid" }>; data: ReportData; topBorder: boolean; rowH?: number }) {
   return (
     <View style={block.plain ? {} : { borderLeftWidth: LINE, borderColor: INK, ...(topBorder ? { borderTopWidth: LINE } : {}) }}>
       {block.rows.map((row, index) => (
-        <View key={index} wrap={false} style={{ flexDirection: "row", minHeight: row.h ?? (block.plain ? 14 : 15) }}>
+        <View key={index} wrap={false} style={{ flexDirection: "row", minHeight: row.h ?? rowH ?? (block.plain ? 14 : 15) }}>
           {row.cells.map((cell, cellIndex) => {
             // A label cell before a value cell prints the admin's wording for that value, if saved.
             const next = row.cells[cellIndex + 1];
@@ -99,7 +99,7 @@ const box = (topBorder: boolean): Style => ({ borderLeftWidth: LINE, borderRight
 function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: ReportData; topBorder: boolean; page: LayoutPage }) {
   switch (block.type) {
     case "grid":
-      return <Grid block={block} data={data} topBorder={topBorder} />;
+      return <Grid block={block} data={data} topBorder={topBorder} rowH={page.rowH} />;
     case "title":
       return (
         <Text
@@ -122,6 +122,7 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
       return (
         <Grid
           topBorder={topBorder}
+          rowH={page.rowH}
           data={data}
           block={{
             type: "grid",
@@ -141,6 +142,7 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
       return (
         <Grid
           topBorder={topBorder}
+          rowH={page.rowH}
           data={data}
           block={{
             type: "grid",
@@ -224,7 +226,21 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
 /** Blocks that draw their own top line; the next one shares it instead of doubling it. */
 const BORDERED = new Set<LayoutBlock["type"]>(["grid", "table", "checklist", "remarks", "signatures", "drawing"]);
 
-function LayoutPages({ layout, data }: { layout: ReportLayout; data: ReportData }) {
+/** The layout's defaults fill whatever the project / customer left empty. */
+function withDefaults(layout: ReportLayout, data: ReportData): ReportData {
+  if (!layout.defaults && !layout.defaultImages) return data;
+  const values = { ...data.values };
+  for (const [key, value] of Object.entries(layout.defaults ?? {})) if (!values[key]) values[key] = value;
+  const images = { ...data.images };
+  for (const [key, value] of Object.entries(layout.defaultImages ?? {})) {
+    const slot = key as keyof typeof images;
+    if (!images[slot]) images[slot] = value;
+  }
+  return { ...data, values, images };
+}
+
+function LayoutPages({ layout, data: raw }: { layout: ReportLayout; data: ReportData }) {
+  const data = withDefaults(layout, raw);
   return (
     <>
       {layout.pages.map((page, pageIndex) => (

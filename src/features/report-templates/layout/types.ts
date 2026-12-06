@@ -64,9 +64,21 @@ export type LayoutBlock =
   | { type: "signatures"; parties: string[]; style?: "box" | "signNameDate"; h?: number; images?: (ImageSlot | null)[] }
   | { type: "spacer"; h: number };
 
-export type LayoutPage = { blocks: LayoutBlock[]; landscape?: boolean; fontSize?: number };
+export type LayoutPage = {
+  blocks: LayoutBlock[];
+  landscape?: boolean;
+  fontSize?: number;
+  /** Height of grid rows that don't set their own (the paper forms have roomy rows). */
+  rowH?: number;
+};
 
-export type ReportLayout = { pages: LayoutPage[] };
+export type ReportLayout = {
+  pages: LayoutPage[];
+  /** Printed when the project has no value of its own (the form's usual wording / values). */
+  defaults?: Record<string, string>;
+  /** Pictures used when the project has none (e.g. the client's logo). */
+  defaultImages?: Partial<Record<ImageSlot, string>>;
+};
 
 /** Customer reports are made per customer; batch reports for a group (lane / section / area). */
 export type ReportLevel = "customer" | "batch";

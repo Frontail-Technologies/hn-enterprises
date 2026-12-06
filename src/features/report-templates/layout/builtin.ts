@@ -17,6 +17,30 @@ const grid = (...rows: LayoutRow[]): LayoutBlock => ({ type: "grid", rows });
 const logoHeader = (middle: LayoutCell, h = 46): LayoutBlock =>
   grid(row([{ w: 16, image: "consultantLogo" }, middle, { w: 16, image: "clientLogo" }], h));
 
+/**
+ * What Purba Bharati Gas / MECON's forms print when the project hasn't set its own
+ * (Project → Reports overrides every one).
+ */
+const PBG_DEFAULTS: Record<string, string> = {
+  "project.client": "PURBA BHARATI GAS PVT.LTD.",
+  "project.consultant": "MECON LIMITED",
+  "settings.subtitle": "(A JVC of AGCL, OIL & GAIL Gas)",
+  "settings.consultantShort": "MECON",
+  "settings.clientShort": "PBGPL",
+  "settings.meterMake": "RECHEM -G.1.6",
+  "settings.regulatorMake": "GREENGLOB",
+  "settings.riserTestPressure": "3.5KG",
+  "settings.riserTestTime": "4:00 HOURS",
+  "settings.meterTestPressure": "100MBAR",
+  "settings.meterTestTime": "15MIN",
+  "settings.extraGiRate": "450.25",
+  "settings.mdpeTestMedium": "AIR/NITROGEN",
+  "settings.mdpeTestPressure": "6.2 kg/Cm2",
+  "settings.mdpeHoldingTime": "24HR",
+  "settings.giHoldingTime": "4 HOURS",
+};
+const PBG_IMAGES = { consultantLogo: "/report-logos/mecon.png", clientLogo: "/report-logos/pbgpl.png" } as const;
+
 const signBoxes = (parties: string[], h = 52): LayoutBlock => ({ type: "signatures", parties, style: "box", h });
 const PARTIES = ["{{project.contractor}}", "{{settings.consultantShort}}", "{{settings.clientShort}}"];
 
@@ -29,6 +53,8 @@ const jobCard: ReportTemplateLayoutDefinition = {
   category: "Job Card",
   description: "Connection job card: customer, dates, isometric drawing, material, testing details and pressure chart.",
   layout: {
+    defaults: PBG_DEFAULTS,
+    defaultImages: PBG_IMAGES,
     pages: [
       {
         fontSize: 7,
@@ -90,13 +116,16 @@ const jmr: ReportTemplateLayoutDefinition = {
   category: "JMR",
   description: "Customer consent, meter and regulator, GI measurements, joint meter reading and signatures.",
   layout: {
+    defaults: PBG_DEFAULTS,
+    defaultImages: PBG_IMAGES,
     pages: [
       {
-        fontSize: 7,
+        fontSize: 8,
+        rowH: 21,
         blocks: [
           grid(
-            row([b(100, "{{project.client}}", { align: "center", size: 12, upper: true })], 22),
-            row([t(100, "{{settings.subtitle}}", { align: "center", size: 6 })], 12),
+            row([b(100, "{{project.client}}", { align: "center", size: 14, upper: true })], 28),
+            row([t(100, "{{settings.subtitle}}", { align: "center", size: 7 })], 14),
             row([b(100, "JMR SHEET/CUSTOMER CONSENT FORM", { align: "center", fill: true })]),
             row([b(22, "CONTRACTOR NAME"), f(38, "project.contractor", { align: "center", bold: true }), b(14, "REPORT NO"), f(26, "customer.reportNoConversion", { align: "center" })]),
             row([b(22, "CHARGE AREA"), f(20, "customer.area", { align: "center" }), b(18, "DATE OF VISIT RFC"), f(14, "dates.conversion", { align: "center" }), b(10, "BP NO"), f(16, "customer.bpNo", { hand: true })]),
@@ -119,15 +148,15 @@ const jmr: ReportTemplateLayoutDefinition = {
             giRow("Prevailing Rate of Extra GI including GST @18% (Rs./M)", '1"/3/4"/1/2"', "settings.extraGiRate", "Rs."),
             giRow("Amount Payable for Extra GI including GST @18%", "", "gi.extraAmount", "Rs.", true),
           ),
-          { type: "remarks", label: "Remarks:", field: "customer.remark", h: 38 },
+          { type: "remarks", label: "Remarks:", field: "customer.remark", h: 48 },
           grid(
             row([t(100, "")], 12),
             row([b(100, "JOINT METER READING", { align: "center", fill: true })]),
             row([b(22, "CUSTOMER NAME"), f(38, "customer.name", { hand: true }), b(20, "CONVERSION DATE"), f(20, "dates.conversion", { hand: true })]),
             row([b(22, "CUSTOMER ADDRESS"), f(38, "customer.address", { hand: true }), b(20, "METER READING"), f(20, "customer.meterReading", { hand: true })]),
           ),
-          { type: "remarks", label: "If No. Reason For Non-Conversion", field: "customer.nonConversionRemark", h: 52 },
-          { type: "signatures", parties: ["Customer Representative", "Consultant", "{{settings.clientShort}}", "Contractor"], style: "box", h: 62, images: ["customerSignature"] },
+          { type: "remarks", label: "If No. Reason For Non-Conversion", field: "customer.nonConversionRemark", h: 70 },
+          { type: "signatures", parties: ["Customer Representative", "Consultant", "{{settings.clientShort}}", "Contractor"], style: "box", h: 82, images: ["customerSignature"] },
         ],
       },
     ],
@@ -143,6 +172,8 @@ const conversion: ReportTemplateLayoutDefinition = {
   category: "Conversion",
   description: "Gas conversion: customer, meter and regulator, testing, safety checklist, customer signature.",
   layout: {
+    defaults: PBG_DEFAULTS,
+    defaultImages: PBG_IMAGES,
     pages: [
       {
         fontSize: 7.5,
@@ -228,6 +259,8 @@ const testing: ReportTemplateLayoutDefinition = {
     { key: "readings", label: "Pressure observation readings", type: "readings" },
   ],
   layout: {
+    defaults: PBG_DEFAULTS,
+    defaultImages: PBG_IMAGES,
     pages: [
       {
         fontSize: 7.5,
@@ -320,6 +353,8 @@ const preCommissioning: ReportTemplateLayoutDefinition = {
     { key: "chambers20", label: "Valve chambers 20MM", type: "number" },
   ],
   layout: {
+    defaults: PBG_DEFAULTS,
+    defaultImages: PBG_IMAGES,
     pages: [
       {
         fontSize: 8,
@@ -394,6 +429,8 @@ const gcPe: ReportTemplateLayoutDefinition = {
     { key: "sketch", label: "Lane sketch (photo / scan)", type: "image" },
   ],
   layout: {
+    defaults: PBG_DEFAULTS,
+    defaultImages: PBG_IMAGES,
     pages: [
       {
         landscape: true,
