@@ -15,7 +15,7 @@ import {
   type ImagePreviewItem,
 } from "@/components/shared/ImageUploadPreview";
 import { lmcPipeRecordFields } from "../../config/lmc-fields";
-import { pickPipeEditableFields } from "../../model/lmc-pipeline.rules";
+import { applyLmcStageDates, lmcStageProblem, pickPipeEditableFields } from "../../model/lmc-pipeline.rules";
 import { SectionFields } from "../shared-fields/SectionFields";
 import type { FieldDefinition } from "../../config/customer-fields";
 import type { LmcPipeEditableFields } from "../../model/lmc-pipeline.types";
@@ -72,9 +72,12 @@ export function LmcPipeEditorDialog({
               <SectionFields
                 fields={pipeInputFields}
                 values={pickPipeEditableFields(record)}
-                onChange={onFieldsChange}
+                onChange={(next) => onFieldsChange(applyLmcStageDates(pickPipeEditableFields(record), next))}
                 gridClassName="grid gap-4"
               />
+              {lmcStageProblem(record) ? (
+                <p className="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{lmcStageProblem(record)}</p>
+              ) : null}
               <div className="mt-4">
                 <FormField label="Evidence Images">
                   <ImageUploadPreview

@@ -160,7 +160,8 @@ export type LmcPipeStatus =
   | "In Progress"
   | "Laying Completed"
   | "Testing Pending"
-  | "Testing Completed"
+  | "Testing Passed"
+  | "Testing Failed"
   | "Purging Completed"
   | "Not Required"
   | "On Hold";

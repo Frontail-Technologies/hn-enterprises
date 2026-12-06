@@ -16,11 +16,17 @@ export const lmcPipeStatusOptions = [
   "In Progress",
   "Laying Completed",
   "Testing Pending",
-  "Testing Completed",
+  "Testing Passed",
+  "Testing Failed",
   "Purging Completed",
   "Not Required",
   "On Hold",
 ] as const satisfies readonly LmcPipeStatus[];
+
+/** Each stage's own statuses (laying -> testing -> purging). */
+export const lmcLayingStatusOptions = ["Not Started", "In Progress", "Laying Completed", "Not Required", "On Hold"] as const satisfies readonly LmcPipeStatus[];
+export const lmcTestingStatusOptions = ["Testing Pending", "In Progress", "Testing Passed", "Testing Failed", "Not Required", "On Hold"] as const satisfies readonly LmcPipeStatus[];
+export const lmcPurgingStatusOptions = ["Not Started", "In Progress", "Purging Completed", "Not Required", "On Hold"] as const satisfies readonly LmcPipeStatus[];
 
 export const lmcPipelineFields: FieldDefinition<LmcCivilWork>[] = [
   { key: "fourMetresUnderGc", label: "4 Metres Under GC", input: "number" },
@@ -50,19 +56,19 @@ export const lmcPipeRecordFields: FieldDefinition<LmcPipeEditableFields>[] = [
     key: "layingStatus",
     label: "Laying Status",
     input: "select",
-    options: lmcPipeStatusOptions,
+    options: lmcLayingStatusOptions,
   },
   {
     key: "testingStatus",
     label: "Testing Status",
     input: "select",
-    options: lmcPipeStatusOptions,
+    options: lmcTestingStatusOptions,
   },
   {
     key: "purgingStatus",
     label: "Purging Status",
     input: "select",
-    options: lmcPipeStatusOptions,
+    options: lmcPurgingStatusOptions,
   },
   {
     key: "jointFittingDetails",

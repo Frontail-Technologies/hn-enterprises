@@ -47,8 +47,8 @@ export function deriveLmcPipeCurrentStage(record: LmcPipeSizeRecord): LmcPipeSta
   }
 
   if (record.purgingStatus === "Purging Completed") return "Purging Completed";
-  if (record.testingStatus === "Testing Completed") return "Testing Completed";
-  if (record.testingStatus === "Testing Pending") return "Testing Pending";
+  if (record.testingStatus === "Testing Passed") return "Testing Passed";
+  if (record.testingStatus === "Testing Failed") return "Testing Failed";
   if (record.layingStatus === "Laying Completed") return "Laying Completed";
   if (
     record.layingStatus === "In Progress" ||
@@ -87,4 +87,34 @@ export function pickPipeEditableFields(record: LmcPipeSizeRecord): Omit<LmcPipeE
     jointFittingDetails: record.jointFittingDetails,
     remarks: record.remarks,
   };
+}
+
+const NOT_YET = new Set<LmcPipeStatus>(["Not Started", "Testing Pending", "In Progress"]);
+
+/**
+ * A date marks its stage done (the server does the same): laying date -> Laying Completed,
+ * testing date -> Testing Passed (unless it failed), purging date -> Purging Completed.
+ */
+export function applyLmcStageDates<T extends Pick<LmcPipeSizeRecord, "layingDate" | "testingDate" | "purgingDate" | "layingStatus" | "testingStatus" | "purgingStatus">>(
+  previous: T,
+  next: T,
+): T {
+  const result = { ...next };
+  if (next.layingDate && !previous.layingDate && NOT_YET.has(next.layingStatus)) result.layingStatus = "Laying Completed";
+  if (next.testingDate && !previous.testingDate && NOT_YET.has(next.testingStatus)) result.testingStatus = "Testing Passed";
+  if (next.purgingDate && !previous.purgingDate && NOT_YET.has(next.purgingStatus)) result.purgingStatus = "Purging Completed";
+  return result;
+}
+
+/** What is out of order (laying -> testing -> purging); the server refuses to save it. */
+export function lmcStageProblem(record: Pick<LmcPipeSizeRecord, "layingStatus" | "testingStatus" | "purgingStatus">) {
+  const layingDone = record.layingStatus === "Laying Completed" || record.layingStatus === "Not Required";
+  const testingDone = record.testingStatus === "Testing Passed" || record.testingStatus === "Not Required";
+  if (["In Progress", "Testing Passed", "Testing Failed"].includes(record.testingStatus) && !layingDone) {
+    return "Testing can start only after laying is completed.";
+  }
+  if (["In Progress", "Purging Completed"].includes(record.purgingStatus) && !testingDone) {
+    return "Purging can start only after testing has passed.";
+  }
+  return null;
 }

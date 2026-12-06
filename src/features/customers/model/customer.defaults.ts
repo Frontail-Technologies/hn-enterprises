@@ -111,7 +111,7 @@ export function emptyPipeSizeRecord(pipeSize: LmcPipeSize): LmcPipeSizeRecord {
     testingDate: "",
     purgingDate: "",
     layingStatus: "Not Started",
-    testingStatus: "Not Started",
+    testingStatus: "Testing Pending",
     purgingStatus: "Not Started",
     jointFittingDetails: "",
     remarks: "",

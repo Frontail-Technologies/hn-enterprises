@@ -64,18 +64,42 @@ export const LMC_STATUS_TO_BACKEND: Record<LmcPipeStatus, string> = {
   "In Progress": "in_progress",
   "Laying Completed": "laying_completed",
   "Testing Pending": "testing_pending",
-  "Testing Completed": "testing_completed",
+  "Testing Passed": "testing_completed",
+  "Testing Failed": "testing_failed",
   "Purging Completed": "purging_completed",
   "Not Required": "not_required",
   "On Hold": "on_hold",
 };
 
-const LMC_STATUS_TO_FRONTEND: Record<string, LmcPipeStatus> = Object.fromEntries(
-  Object.entries(LMC_STATUS_TO_BACKEND).map(([frontend, backend]) => [
-    backend,
-    frontend as LmcPipeStatus,
-  ]),
-);
+
+const COMMON_FROM_BACKEND: Record<string, LmcPipeStatus> = { in_progress: "In Progress", not_required: "Not Required", on_hold: "On Hold" };
+const LAYING_FROM_BACKEND: Record<string, LmcPipeStatus> = {
+  ...COMMON_FROM_BACKEND,
+  not_started: "Not Started",
+  laying_completed: "Laying Completed",
+  testing_pending: "Laying Completed",
+  testing_completed: "Laying Completed",
+  testing_failed: "Laying Completed",
+  purging_completed: "Laying Completed",
+};
+const TESTING_FROM_BACKEND: Record<string, LmcPipeStatus> = {
+  ...COMMON_FROM_BACKEND,
+  not_started: "Testing Pending",
+  laying_completed: "Testing Pending",
+  testing_pending: "Testing Pending",
+  testing_completed: "Testing Passed",
+  testing_failed: "Testing Failed",
+  purging_completed: "Testing Passed",
+};
+const PURGING_FROM_BACKEND: Record<string, LmcPipeStatus> = {
+  ...COMMON_FROM_BACKEND,
+  not_started: "Not Started",
+  laying_completed: "Not Started",
+  testing_pending: "Not Started",
+  testing_completed: "Not Started",
+  testing_failed: "Not Started",
+  purging_completed: "Purging Completed",
+};
 
 export function toDateOnly(value: string | null | undefined) {
   return value ? value.slice(0, 10) : "";
@@ -206,9 +230,10 @@ export function mapPipeRecord(raw: BackendLmcPipeRecord): LmcPipeSizeRecord {
     layingDate: toDateOnly(raw.layingDate),
     testingDate: toDateOnly(raw.testingDate),
     purgingDate: toDateOnly(raw.purgingDate),
-    layingStatus: LMC_STATUS_TO_FRONTEND[raw.layingStatus] ?? "Not Started",
-    testingStatus: LMC_STATUS_TO_FRONTEND[raw.testingStatus] ?? "Not Started",
-    purgingStatus: LMC_STATUS_TO_FRONTEND[raw.purgingStatus] ?? "Not Started",
+    // Each stage shows only its own statuses (older rows may hold another stage's value).
+    layingStatus: LAYING_FROM_BACKEND[raw.layingStatus] ?? "Not Started",
+    testingStatus: TESTING_FROM_BACKEND[raw.testingStatus] ?? "Testing Pending",
+    purgingStatus: PURGING_FROM_BACKEND[raw.purgingStatus] ?? "Not Started",
     jointFittingDetails: raw.jointFittingDetails ?? "",
     remarks: raw.remarks ?? "",
     evidence: raw.evidence?.length ? raw.evidence.map(mapEvidenceFile) : [],

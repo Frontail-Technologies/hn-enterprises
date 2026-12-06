@@ -750,7 +750,7 @@ function getCustomerReportStatus(
     templateId === "pressure-observation-chart"
   ) {
     return customer.lmcPipelineWork.pipeRecords.some(
-      (pipe) => pipe.testingStatus === "Testing Completed",
+      (pipe) => pipe.testingStatus === "Testing Passed",
     )
       ? "Completed"
       : "Pending";
