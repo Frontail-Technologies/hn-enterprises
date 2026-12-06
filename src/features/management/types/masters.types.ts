@@ -67,12 +67,5 @@ export const masterTabs: Array<{ id: MasterTabId; label: string }> = [
   { id: "Holidays", label: "Holidays" },
 ];
 
-/** Masters side tabs, grouped by what they are used for. */
-export const masterTabGroups: Array<{ label: string; items: Array<{ id: MasterTabId; label: string }> }> = (
-  [
-    ["Customers", ["Connection Types", "House Types", "Schemes", "Survey Reasons", "Document Categories"]],
-    ["Meter & pipeline", ["Meter Types", "Meter Placements", "Regulator Pressures", "Pipeline Routes"]],
-    ["Projects & billing", ["Project Types", "Payment Types", "Material Categories"]],
-    ["Company", ["Holidays"]],
-  ] as Array<[string, MasterTabId[]]>
-).map(([label, ids]) => ({ label, items: ids.map((id) => ({ id, label: id })) }));
+/** Masters side tabs: one plain list (no group headings). */
+export const masterTabGroups: Array<{ label?: string; items: Array<{ id: MasterTabId; label: string }> }> = [{ items: masterTabs }];
