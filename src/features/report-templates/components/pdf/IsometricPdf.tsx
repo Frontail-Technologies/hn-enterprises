@@ -43,7 +43,7 @@ export function IsometricPdf({
   caption?: string;
 }) {
   const steps = drawing?.steps ?? [];
-  const { pipes, items } = layoutSteps(steps);
+  const { pipes, items, branches } = layoutSteps(steps);
   const points: Point[] = [[0, 0], ...pipes.flatMap((pipe) => [pipe.from, pipe.to]), ...items.flatMap((item) => item.box ?? [item.at])];
   const xs = points.map((point) => point[0]);
   const ys = points.map((point) => point[1]);
@@ -83,6 +83,10 @@ export function IsometricPdf({
         return <Line key={pipe.step.id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={pipeColor(pipe.step.size)} strokeWidth={1.8} strokeLinecap="round" />;
       })}
       {pipes.length ? <Circle cx={place([0, 0])[0]} cy={place([0, 0])[1]} r={2.6} fill={INK} /> : null}
+      {/* Tees: a dot where a second line leaves the first. */}
+      {branches.map((branch) => (
+        <Circle key={branch.step.id} cx={place(branch.at)[0]} cy={place(branch.at)[1]} r={2.4} fill={INK} />
+      ))}
       {items.map((item) => (
         <PdfItem key={item.step.id} item={item} place={place} k={k} />
       ))}

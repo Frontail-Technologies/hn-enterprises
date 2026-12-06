@@ -10,7 +10,12 @@ export type IsometricItem = "valve" | "regulator" | "meter" | "appliance";
 
 export type IsometricPipeStep = { id: string; kind: "pipe"; dir: IsometricDirection; length: number; size: IsometricPipeSize };
 export type IsometricItemStep = { id: string; kind: IsometricItem; label?: string };
-export type IsometricStep = IsometricPipeStep | IsometricItemStep;
+/**
+ * A branch (tee): the steps after it start again from the point after step `from` (null: the
+ * start point) instead of where the line has got to.
+ */
+export type IsometricBranchStep = { id: string; kind: "branch"; from: string | null };
+export type IsometricStep = IsometricPipeStep | IsometricItemStep | IsometricBranchStep;
 
 export type IsometricDrawing = {
   steps: IsometricStep[];
@@ -84,15 +89,26 @@ export const METER_HEIGHT = 2;
  */
 export const drawnLength = (metres: number) => Math.min(Math.max(Math.round(metres * 2) / 2, 1), 4);
 
+/** A branch point on the drawing (drawn as a tee dot). */
+export type LaidBranch = { step: IsometricBranchStep; at: Point };
+
 export function layoutSteps(steps: IsometricStep[]) {
   let at: Point = [0, 0];
   let along: IsometricDirection | null = null;
   const pipes: LaidPipe[] = [];
   const items: LaidItem[] = [];
+  const branches: LaidBranch[] = [];
   /** `after[i]`: where the line is after step i (the start is [0, 0]). */
   const after: Point[] = [];
+  /** Where the line was after each step (and which way it ran), for branches. */
+  const reached = new Map<string, { at: Point; along: IsometricDirection | null }>();
   for (const step of steps) {
-    if (step.kind === "pipe") {
+    if (step.kind === "branch") {
+      const from = step.from ? reached.get(step.from) : undefined;
+      at = from?.at ?? [0, 0];
+      along = from?.along ?? null;
+      branches.push({ step, at });
+    } else if (step.kind === "pipe") {
       const [dx, dy] = AXIS[step.dir];
       const length = drawnLength(Number(step.length) || 0);
       const to: Point = [at[0] + dx * length, at[1] + dy * length];
@@ -118,21 +134,9 @@ export function layoutSteps(steps: IsometricStep[]) {
       items.push({ step, at, along });
     }
     after.push(at);
+    reached.set(step.id, { at, along });
   }
-  return { pipes, items, after, end: at };
-}
-
-/** A bend wherever one pipe run turns into another (items in between don't count; a meter breaks the run). */
-export function countElbows(steps: IsometricStep[]) {
-  let last: IsometricDirection | null = null;
-  let elbows = 0;
-  for (const step of steps) {
-    if (step.kind === "meter") last = null;
-    if (step.kind !== "pipe") continue;
-    if (last && last !== step.dir) elbows += 1;
-    last = step.dir;
-  }
-  return elbows;
+  return { pipes, items, branches, after, end: at };
 }
 
 export const OPPOSITE: Record<IsometricDirection, IsometricDirection> = {
@@ -144,31 +148,177 @@ export const OPPOSITE: Record<IsometricDirection, IsometricDirection> = {
   back: "front",
 };
 
+/** A pipe end at a joint: its size and the way it leaves the joint. */
+type JointEnd = { size: IsometricPipeSize; dir: IsometricDirection; pipeId: string };
+
 /**
- * Directions a new pipe can't take at this point (inserted before steps[index]): straight back
- * over the pipe that arrives here, or one the next pipe would then run back over.
+ * The joints of the line: which pipe ends meet at each point. Points are logical (the start, a
+ * pipe's end, a meter's outlet), not places on the sheet, so pipes that only look as if they
+ * touch don't count. Items sit on the point the line has reached.
+ */
+function joints(steps: IsometricStep[]) {
+  const ends = new Map<string, JointEnd[]>();
+  const itemsAt: { kind: IsometricItem; node: string }[] = [];
+  const add = (node: string, end: JointEnd) => ends.set(node, [...(ends.get(node) ?? []), end]);
+  let node = "start";
+  /** The point the line is at after each step. */
+  const nodeAfter = new Map<string, string>();
+  for (const step of steps) {
+    if (step.kind === "branch") {
+      node = (step.from && nodeAfter.get(step.from)) || "start";
+    } else if (step.kind === "pipe") {
+      add(node, { size: step.size, dir: step.dir, pipeId: step.id });
+      node = `p:${step.id}`;
+      add(node, { size: step.size, dir: OPPOSITE[step.dir], pipeId: step.id });
+    } else {
+      itemsAt.push({ kind: step.kind, node });
+      // The meter's outlet is a new point: the pipes in and out of it don't join each other.
+      if (step.kind === "meter") node = `m:${step.id}`;
+    }
+    nodeAfter.set(step.id, node);
+  }
+  return { ends, itemsAt, nodeAfter };
+}
+
+const straight = (a: JointEnd, b: JointEnd) => a.dir === OPPOSITE[b.dir];
+
+/** A bend wherever two pipes meet at an angle (where three meet it is a tee, not a bend). */
+export function countElbows(steps: IsometricStep[]) {
+  let elbows = 0;
+  for (const meeting of joints(steps).ends.values()) if (meeting.length === 2 && !straight(meeting[0], meeting[1])) elbows += 1;
+  return elbows;
+}
+
+/** The step whose end point the line is at before steps[index] (null: the start point). */
+function pointBefore(steps: IsometricStep[], index: number) {
+  return index > 0 ? steps[index - 1].id : null;
+}
+
+/**
+ * Directions a new pipe can't take from the point it is added at (inserted before steps[index]):
+ * along a pipe that already leaves or arrives there, or one the next pipe would then run back over.
  */
 export function blockedDirections(steps: IsometricStep[], index: number) {
   const blocked = new Set<IsometricDirection>();
-  // A meter moves the line on, so a pipe past it can't run back over one before it.
-  const before = steps.slice(0, index).reverse().find((step) => step.kind === "pipe" || step.kind === "meter");
-  const after = steps.slice(index).find((step) => step.kind === "pipe" || step.kind === "meter");
-  if (before?.kind === "pipe") blocked.add(OPPOSITE[before.dir]);
+  const { ends, nodeAfter } = joints(steps.slice(0, index));
+  const before = pointBefore(steps, index);
+  const node = (before && nodeAfter.get(before)) || "start";
+  for (const end of ends.get(node) ?? []) blocked.add(end.dir);
+  // The pipes after the new one go on from its end: the next one can't come straight back.
+  const after = steps.slice(index).find((step) => step.kind === "pipe" || step.kind === "meter" || step.kind === "branch");
   if (after?.kind === "pipe") blocked.add(OPPOSITE[after.dir]);
   return blocked;
 }
 
-/** Pipes that run straight back over the pipe before them (items in between don't count; a meter breaks the run). */
+/** Pipes that run back over another pipe at the point they leave from. */
 export function reversedPipes(steps: IsometricStep[]) {
   const ids = new Set<string>();
-  let last: IsometricDirection | null = null;
-  for (const step of steps) {
-    if (step.kind === "meter") last = null;
-    if (step.kind !== "pipe") continue;
-    if (last && step.dir === OPPOSITE[last]) ids.add(step.id);
-    last = step.dir;
+  for (const meeting of joints(steps).ends.values()) {
+    for (const [index, end] of meeting.entries()) {
+      // The later of two ends leaving the same way is the one drawn over the other.
+      if (meeting.slice(0, index).some((other) => other.dir === end.dir)) ids.add(end.pipeId);
+    }
   }
   return ids;
+}
+
+/** One line describing a step ("3. Pipe 1.5 m up 3/4"", "4. Valve"), for lists of points. */
+export function stepTitle(step: IsometricStep, index: number) {
+  if (step.kind === "pipe") return `${index + 1}. Pipe ${formatMetres(Number(step.length) || 0)} m ${directionLabel(step.dir).toLowerCase()} ${PIPE_SIZES.find((size) => size.value === step.size)?.label ?? ""}`;
+  if (step.kind === "branch") return `${index + 1}. Branch`;
+  return `${index + 1}. ${itemLabel(step.kind)}`;
+}
+
+/** Points a branch at steps[index] can start from: the start, or the end of an earlier step. */
+export function branchPointOptions(steps: IsometricStep[], index: number) {
+  return [
+    { value: "start", label: "Start (service point)" },
+    ...steps
+      .slice(0, index)
+      .map((step, at) => ({ step, at }))
+      .filter(({ step }) => step.kind !== "branch")
+      .map(({ step, at }) => ({ value: step.id, label: `After ${stepTitle(step, at)}` })),
+  ];
+}
+
+const SIZE_RANK: Record<IsometricPipeSize, number> = { "1/2": 0, "3/4": 1, "1": 2 };
+const SIZE_LABEL: Record<IsometricPipeSize, string> = { "1/2": '1/2"', "3/4": '3/4"', "1": '1"' };
+const SIZE_KEY: Record<IsometricPipeSize, string> = { "1/2": "HalfInch", "3/4": "ThreeQuarterInch", "1": "OneInch" };
+
+/** Where a material goes in the customer's record (`section.field`), if it has a field. */
+export type DrawingMaterial = { label: string; qty: number; unit: "MTR" | "NOS"; field?: string };
+
+/** Reducer fields the job card has (bigger size to smaller). */
+const REDUCER_ELBOW: Record<string, string> = {
+  "1>1/2": "fittingsAccessories.reducerElbowOneToHalfInch",
+  "3/4>1/2": "fittingsAccessories.reducerElbowThreeQuarterToHalfInch",
+};
+const REDUCER_SOCKET: Record<string, string> = {
+  "1>3/4": "fittingsAccessories.reducerSocketOneToThreeQuarterInch",
+  "1>1/2": "fittingsAccessories.reducerSocketOneToHalfInch",
+};
+/** Run size > branch size. */
+const REDUCER_TEE: Record<string, string> = {
+  "3/4>1": "fittingsAccessories.reducerTeeThreeQuarterToOneInch",
+  "3/4>1/2": "fittingsAccessories.reducerTeeThreeQuarterToHalfInch",
+};
+
+/**
+ * The material the drawing needs, counted from its joints: pipe per size, a bend where two pipes
+ * meet at an angle (reducer elbow if the sizes differ), a reducer socket where a straight run
+ * changes size, a tee where three pipes meet (reducer tee if the branch is another size), and an
+ * isolation valve per valve (by the pipe it sits on) and an appliance valve per stove.
+ */
+export function drawingMaterials(steps: IsometricStep[]): DrawingMaterial[] {
+  const counts = new Map<string, DrawingMaterial>();
+  const add = (label: string, unit: DrawingMaterial["unit"], qty: number, field?: string) => {
+    const current = counts.get(label);
+    counts.set(label, { label, unit, field, qty: (current?.qty ?? 0) + qty });
+  };
+  const bigFirst = (a: JointEnd, b: JointEnd) => (SIZE_RANK[a.size] >= SIZE_RANK[b.size] ? [a, b] : [b, a]);
+
+  for (const total of totalsBySize(steps)) {
+    add(`GI pipe ${total.label}`, "MTR", total.metres, { "1/2": "giMeasurements.totalGiPipeHalfInch", "3/4": "giMeasurements.giPipeThreeQuarterInch", "1": "giMeasurements.giPipeOneInch" }[total.value]);
+  }
+
+  const { ends, itemsAt } = joints(steps);
+  for (const meeting of ends.values()) {
+    if (meeting.length === 2) {
+      const [big, small] = bigFirst(meeting[0], meeting[1]);
+      const reducer = `${big.size}>${small.size}`;
+      if (straight(big, small)) {
+        if (big.size !== small.size) add(`Reducer socket ${SIZE_LABEL[big.size]} x ${SIZE_LABEL[small.size]}`, "NOS", 1, REDUCER_SOCKET[reducer]);
+      } else if (big.size === small.size) {
+        add(`Elbow ${SIZE_LABEL[big.size]}`, "NOS", 1, `fittingsAccessories.elbow${SIZE_KEY[big.size]}`);
+      } else {
+        add(`Reducer elbow ${SIZE_LABEL[big.size]} x ${SIZE_LABEL[small.size]}`, "NOS", 1, REDUCER_ELBOW[reducer]);
+      }
+    } else if (meeting.length === 3) {
+      // The run is the straight pair (else the two biggest); the third end is the branch.
+      const pair = [[0, 1], [0, 2], [1, 2]].find(([a, b]) => straight(meeting[a], meeting[b]));
+      const sorted = [...meeting].sort((a, b) => SIZE_RANK[b.size] - SIZE_RANK[a.size]);
+      const run = pair ? meeting[pair[0]] : sorted[0];
+      const branch = pair ? meeting[3 - pair[0] - pair[1]] : sorted[2];
+      if (meeting.every((end) => end.size === run.size)) {
+        add(`Equal tee ${SIZE_LABEL[run.size]}`, "NOS", 1, `fittingsAccessories.tee${SIZE_KEY[run.size]}`);
+      } else {
+        add(`Reducer tee ${SIZE_LABEL[run.size]} x ${SIZE_LABEL[branch.size]}`, "NOS", 1, REDUCER_TEE[`${run.size}>${branch.size}`]);
+      }
+    } else if (meeting.length >= 4) {
+      add("Cross", "NOS", 1);
+    }
+  }
+
+  for (const item of itemsAt) {
+    if (item.kind === "valve") {
+      // By the pipe it sits on (the one arriving, else the one leaving).
+      const size = ends.get(item.node)?.[0]?.size ?? "1/2";
+      add(`Isolation valve ${SIZE_LABEL[size]}`, "NOS", 1, `valvesRegulators.isolationValve${SIZE_KEY[size]}`);
+    } else if (item.kind === "appliance") {
+      add('Appliance valve 1/2"', "NOS", 1, "valvesRegulators.applianceValveHalfInch");
+    }
+  }
+  return [...counts.values()];
 }
 
 export function totalsBySize(steps: IsometricStep[]) {

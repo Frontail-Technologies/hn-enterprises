@@ -1,7 +1,7 @@
 import type { Customer, CustomerSignature } from "@/features/customers/types/customer.types";
 import type { Project } from "@/features/projects/types/project.types";
 import { resolveFileUrl } from "@/lib/upload";
-import { countElbows } from "@/features/customers/isometric/isometric";
+import { countElbows, drawingMaterials, type IsometricDrawing } from "@/features/customers/isometric/isometric";
 import { MDPE_SIZES } from "./fields";
 import type { ReportData, ReportTableRow } from "./types";
 
@@ -51,16 +51,33 @@ function projectValues(project: Project | undefined) {
   };
 }
 
+/**
+ * A section with its blank quantities taken from the isometric drawing (pipe per size, elbows,
+ * tees, reducers, valves): what was typed always wins, the drawing only fills what is empty.
+ */
+function withDrawing<T extends object>(section: string, data: T, drawing: IsometricDrawing | null): T {
+  if (!drawing?.steps.length) return data;
+  const out = { ...data } as Record<string, unknown>;
+  for (const material of drawingMaterials(drawing.steps)) {
+    if (!material.field?.startsWith(`${section}.`) || !material.qty) continue;
+    const key = material.field.slice(section.length + 1);
+    // 1/2" elbows typed as M/F elbows count as typed too.
+    const typed = [key, ...(key === "elbowHalfInch" ? ["mfElbowHalfInch"] : [])].some((name) => String(out[name] ?? "").trim());
+    if (!typed) out[key] = String(Math.round(material.qty * 100) / 100);
+  }
+  return out as T;
+}
+
 /** One customer's report data. */
 export function resolveCustomerReportData(customer: Customer, project?: Project): ReportData {
   const base = projectValues(project);
   const connection = customer.customerConnection;
   const meter = customer.commissioningConversion;
-  const gi = customer.giMeasurements;
-  const valves = customer.valvesRegulators;
-  const fittings = customer.fittingsAccessories;
-  const billing = customer.billingCompletion;
   const drawing = customer.isometricDrawing ?? null;
+  const gi = withDrawing("giMeasurements", customer.giMeasurements, drawing);
+  const valves = withDrawing("valvesRegulators", customer.valvesRegulators, drawing);
+  const fittings = withDrawing("fittingsAccessories", customer.fittingsAccessories, drawing);
+  const billing = customer.billingCompletion;
   const audit = customer.completionAudit;
 
   const extraGi = num(fittings.extraGiAbove10Metres);

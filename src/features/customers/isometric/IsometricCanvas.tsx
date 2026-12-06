@@ -52,6 +52,7 @@ export function IsometricCanvas({
   onStepChange,
   onStepRemove,
   onLengthEdit,
+  onBranch,
   blocked,
 }: {
   steps: IsometricStep[];
@@ -72,6 +73,8 @@ export function IsometricCanvas({
   onStepChange: (stepId: string, patch: Partial<IsometricPipeStep>) => void;
   onStepRemove: (stepId: string) => void;
   onLengthEdit: (stepId: string) => void;
+  /** Start a second line (tee) from the end of this step (null: the start point). */
+  onBranch: (fromStepId: string | null) => void;
   /** Directions the next pipe can't take from the orange point (back over a pipe). */
   blocked: Set<IsometricDirection>;
 }) {
@@ -79,6 +82,8 @@ export function IsometricCanvas({
   const [box, setBox] = useState({ w: 900, h: 600 });
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const [hoverNode, setHoverNode] = useState<number | null>(null);
+  /** Pipe tool over a joint behind the orange point: a click starts a branch there (index into `nodes`). */
+  const [branchNode, setBranchNode] = useState<number | null>(null);
   /** The grid triangle under the mouse (lit up, like the tile cursor of isometric editors). */
   const [hoverCell, setHoverCell] = useState<Point[] | null>(null);
   /** Right-click menu: the step and where it opens (in the canvas box). */
@@ -114,7 +119,7 @@ export function IsometricCanvas({
   /** Set while zooming: the drawing point (relative to the start) that must stay under this screen spot. */
   const anchor = useRef<{ x: number; y: number; screenX: number; screenY: number } | null>(null);
 
-  const { pipes, items, after } = layoutSteps(steps);
+  const { pipes, items, branches, after } = layoutSteps(steps);
   const nodes: Point[] = [[0, 0], ...after, ...items.flatMap((item) => item.box ?? [])];
   const xs = nodes.map((point) => point[0]);
   const ys = nodes.map((point) => point[1]);
@@ -233,10 +238,10 @@ export function IsometricCanvas({
     return [(event.clientX - rect.left) / zoom, (event.clientY - rect.top) / zoom];
   };
 
-  const nearestNode = (point: Point) => {
+  const nearestNode = (point: Point, limit = nodes.length) => {
     let best: number | null = null;
     let bestDistance = 18 / zoom;
-    nodes.forEach((node, index) => {
+    nodes.slice(0, limit).forEach((node, index) => {
       const [x, y] = place(node);
       const distance = Math.hypot(point[0] - x, point[1] - y);
       if (distance < bestDistance) {
@@ -268,7 +273,19 @@ export function IsometricCanvas({
     if (tool === "select") {
       setGhost(null);
       setHoverNode(null);
+      setBranchNode(null);
       return;
+    }
+    if (tool === "pipe") {
+      // A joint on the line (not the orange point): a click starts a branch from it.
+      const node = nearestNode(point, steps.length + 1);
+      const at = node === null ? null : place(nodes[node]);
+      if (node !== null && at && Math.hypot(at[0] - active[0], at[1] - active[1]) > 1) {
+        setBranchNode(node);
+        setGhost(null);
+        return;
+      }
+      setBranchNode(null);
     }
     if (tool !== "pipe") {
       setGhost(null);
@@ -299,7 +316,10 @@ export function IsometricCanvas({
     // Keep focus where it is, so the length box that opens next keeps it.
     event.preventDefault();
     if (tool === "pipe") {
-      if (ghost) onPlacePipe(ghost.dir, ghost.units);
+      if (branchNode !== null) {
+        onBranch(branchNode === 0 ? null : steps[branchNode - 1].id);
+        setBranchNode(null);
+      } else if (ghost) onPlacePipe(ghost.dir, ghost.units);
       else onClearSelection();
       return;
     }
@@ -326,6 +346,7 @@ export function IsometricCanvas({
             onPointerLeave={() => {
               setGhost(null);
               setHoverNode(null);
+              setBranchNode(null);
               setHoverCell(null);
             }}
             onPointerDown={handleDown}
@@ -353,6 +374,7 @@ export function IsometricCanvas({
             <DrawingLayer
               pipes={pipes}
               items={items}
+              branches={branches}
               place={place}
               selectedId={selectedId}
               hoveredId={hoveredId}
@@ -422,6 +444,15 @@ export function IsometricCanvas({
               </g>
             ) : null}
 
+            {branchNode !== null ? (
+              <g pointerEvents="none">
+                <circle cx={place(nodes[branchNode])[0]} cy={place(nodes[branchNode])[1]} r={11} fill={ACTIVE} fillOpacity={0.2} stroke={ACTIVE} strokeWidth={2} />
+                <text x={place(nodes[branchNode])[0] + 14} y={place(nodes[branchNode])[1] - 10} fontSize={11} fontWeight={700} fill={ACTIVE}>
+                  Click: branch (tee) from here
+                </text>
+              </g>
+            ) : null}
+
             {tool !== "pipe" && tool !== "select" && hoverNode !== null ? (
               <circle cx={place(nodes[hoverNode])[0]} cy={place(nodes[hoverNode])[1]} r={10} fill={ACTIVE} fillOpacity={0.25} stroke={ACTIVE} pointerEvents="none" />
             ) : null}
@@ -453,6 +484,7 @@ export function IsometricCanvas({
           onChange={onStepChange}
           onRemove={onStepRemove}
           onAddItem={(kind, afterIndex) => onPlaceItem(kind, afterIndex)}
+          onBranch={onBranch}
         />
       ) : null}
 
@@ -548,6 +580,7 @@ function StepMenuBody({
   onChange,
   onRemove,
   onAddItem,
+  onBranch,
   height,
   onMeasure,
 }: {
@@ -562,8 +595,10 @@ function StepMenuBody({
   onChange: (stepId: string, patch: Partial<IsometricPipeStep>) => void;
   onRemove: (stepId: string) => void;
   onAddItem: (kind: IsometricItem, afterIndex: number) => void;
+  onBranch: (fromStepId: string | null) => void;
 }) {
   const isPipe = step.kind === "pipe";
+  const name = step.kind === "pipe" ? "pipe" : step.kind === "branch" ? "branch" : itemLabel(step.kind).toLowerCase();
   // Kept inside the canvas box (its real height is measured once it is drawn).
   const left = Math.max(8, Math.min(at[0], box[0] - MENU_WIDTH - 8));
   const top = Math.max(8, Math.min(at[1], box[1] - height - 8));
@@ -587,7 +622,7 @@ function StepMenuBody({
       onContextMenu={(event) => event.preventDefault()}
     >
       <p className="px-1 text-xs font-semibold text-muted-foreground">
-        Step {index + 1} · {isPipe ? `${formatMetres(Number(step.length) || 0)} m pipe` : itemLabel(step.kind)}
+        Step {index + 1} · {step.kind === "pipe" ? `${formatMetres(Number(step.length) || 0)} m pipe` : step.kind === "branch" ? "Branch (tee)" : itemLabel(step.kind)}
       </p>
       {isPipe ? (
         <>
@@ -640,6 +675,11 @@ function StepMenuBody({
           </div>
         </>
       ) : null}
+      {step.kind !== "branch" ? (
+        <button type="button" role="menuitem" className="w-full rounded-md px-2 py-1.5 text-left hover:bg-muted" onClick={run(() => onBranch(step.id))}>
+          Start a branch (tee) from its end
+        </button>
+      ) : null}
       <div className="border-t border-border pt-1">
         <button
           type="button"
@@ -647,7 +687,7 @@ function StepMenuBody({
           className="w-full rounded-md px-2 py-1.5 text-left text-destructive hover:bg-destructive/10"
           onClick={run(() => onRemove(step.id))}
         >
-          Delete {isPipe ? "pipe" : itemLabel(step.kind).toLowerCase()}
+          Delete {name}
         </button>
       </div>
     </div>

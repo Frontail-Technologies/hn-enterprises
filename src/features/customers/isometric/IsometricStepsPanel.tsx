@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { PlusIcon } from "@phosphor-icons/react";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   DIRECTIONS,
   ITEMS,
+  branchPointOptions,
   type IsometricDirection,
   type IsometricDrawing,
   reversedPipes,
@@ -29,7 +30,9 @@ export function IsometricStepsPanel({
   onSelect,
   onAddPipe,
   onAddItem,
+  onAddBranch,
   onHover,
+  footer,
 }: {
   draft: IsometricDrawing;
   setDraft: (update: (current: IsometricDrawing) => IsometricDrawing) => void;
@@ -38,8 +41,12 @@ export function IsometricStepsPanel({
   /** Both insert after the selected step, or at the end. */
   onAddPipe: (dir: IsometricDirection) => void;
   onAddItem: (kind: IsometricItem) => void;
+  /** A tee at the end of the selected step (or the start); the next pipes go from there. */
+  onAddBranch: () => void;
   /** The step under the mouse, lit up on the grid as well. */
   onHover: (stepId: string | null) => void;
+  /** Under the steps (the material counted from the drawing). */
+  footer?: ReactNode;
 }) {
   const rows = useRef(new Map<string, HTMLDivElement>());
   const [itemToAdd, setItemToAdd] = useState<IsometricItem>("valve");
@@ -96,6 +103,12 @@ export function IsometricStepsPanel({
                   </Button>
                 </div>
               </div>
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Second line (tee)</p>
+                <Button type="button" variant="outline" size="sm" className="w-full" onClick={onAddBranch}>
+                  <PlusIcon /> Branch from {selectedId ? "the selected step" : "the start point"}
+                </Button>
+              </div>
             </div>
             <div className="space-y-1.5 p-4">
               <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
@@ -123,10 +136,12 @@ export function IsometricStepsPanel({
                       onHover={(hovered) => onHover(hovered ? step.id : null)}
                       onUpdate={(patch) => update(step.id, patch)}
                       onRemove={() => remove(step.id)}
+                      branchOptions={step.kind === "branch" ? branchPointOptions(steps, index) : undefined}
                     />
                   ))}
                 </SortableContext>
               </DndContext>
+              {footer}
             </div>
           </div>
   );

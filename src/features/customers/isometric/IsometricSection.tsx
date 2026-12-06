@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { Customer } from "../types/customer.types";
 import { countElbows, formatMetres, totalsBySize } from "./isometric";
 import { isometricSheetInfo } from "./IsometricPage";
+import { DrawingMaterials } from "./DrawingMaterials";
 import { IsometricSheet } from "./IsometricSheet";
 
 /** Customer page: a small preview; the drawing itself lives on its own page. */
@@ -56,6 +57,7 @@ export function IsometricSection({ customer, canEdit }: { customer: Customer; ca
               </dd>
             </div>
           </dl>
+          <DrawingMaterials steps={drawing.steps} customer={customer} className="w-full max-w-xl" />
         </div>
       ) : (
         <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">

@@ -29,6 +29,7 @@ import {
   type IsometricPipeSize,
   type IsometricStep,
 } from "./isometric";
+import { DrawingMaterials } from "./DrawingMaterials";
 import { IsometricCanvas, type CanvasTool } from "./IsometricCanvas";
 import { downloadSheetPng, printSheet } from "./isometric-export";
 import { ToolMark } from "./ToolMark";
@@ -171,6 +172,16 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
       { id: newStepId(), kind, label: kind === "meter" ? info.meterNo : kind === "regulator" ? info.regulatorNo : "" },
       afterIndex + 1,
     );
+
+  /** A tee: added at the end; the next pipes start from the end of step `from` (null: the start). */
+  const addBranch = (from: string | null) => {
+    const point = from ? steps.find((step) => step.id === from) : null;
+    const id = newStepId();
+    setDraft((current) => ({ ...current, steps: [...current.steps, { id, kind: "branch", from: point?.kind === "branch" ? point.from : from }] }));
+    setSelectedId(id);
+    setLengthEditId(null);
+    setTool("pipe");
+  };
 
   const removeSelected = () => {
     if (selectedIndex < 0) return;
@@ -320,6 +331,8 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
               }}
               onAddPipe={(dir) => addPipe(dir)}
               onAddItem={(kind) => addItem(kind)}
+              onAddBranch={() => addBranch(selectedId)}
+              footer={<DrawingMaterials steps={steps} customer={customer} className="pt-4" />}
               onHover={setHoveredId}
             />
           </div>
@@ -383,6 +396,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
                   onClearSelection={() => setSelectedId(null)}
                   onPlacePipe={(dir, units) => addPipe(dir, units)}
                   onPlaceItem={(kind, afterIndex) => addItem(kind, afterIndex)}
+                  onBranch={addBranch}
                   onLengthDone={finishLength}
                   onStepChange={(id, patch) => {
                     const index = steps.findIndex((step) => step.id === id);
@@ -421,7 +435,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
                 {tool === "select"
                   ? "Click a pipe or item to select it (right-click for its menu), or empty grid to let go. Nothing is added in this mode. Keys: V select · Del removes · Esc deselects."
                   : tool === "pipe"
-                  ? "Move from the orange point and click to add a pipe, then type its length. Keys: U D R L F B add a pipe · V select mode · Del removes · Esc deselects."
+                  ? "Move from the orange point and click to add a pipe, then type its length. Click a joint on the line to start a second line (tee) from there. Keys: U D R L F B add a pipe · V select mode · Del removes · Esc deselects."
                   : "Click a joint on the line (or anywhere for the orange point) to put the item there."}
                 {selectedIndex >= 0 ? " New steps go in after the selected one." : ""}
               </p>

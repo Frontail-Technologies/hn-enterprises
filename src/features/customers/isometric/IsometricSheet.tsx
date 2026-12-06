@@ -10,6 +10,7 @@ import {
   totalsBySize,
   type IsometricDirection,
   type IsometricDrawing,
+  type LaidBranch,
   type LaidItem,
   type LaidPipe,
   type Point,
@@ -214,6 +215,7 @@ function Field({ x, y, label, value, width }: { x: number; y: number; label: str
 export function DrawingLayer({
   pipes,
   items,
+  branches = [],
   place,
   selectedId,
   hoveredId,
@@ -222,6 +224,8 @@ export function DrawingLayer({
 }: {
   pipes: LaidPipe[];
   items: LaidItem[];
+  /** Tee points (where a second line starts). */
+  branches?: LaidBranch[];
   place: (point: Point) => Point;
   selectedId?: string | null;
   hoveredId?: string | null;
@@ -317,6 +321,18 @@ export function DrawingLayer({
         </g>
       ) : null}
 
+      {/* A tee: a dot where the second line leaves the first. */}
+      {branches.map((branch) => {
+        const [x, y] = place(branch.at);
+        const lit = branch.step.id === selectedId || branch.step.id === hoveredId;
+        return (
+          <g key={branch.step.id} {...pick(branch.step.id)}>
+            {lit ? <circle key="highlight" cx={x} cy={y} r={14} fill={SELECT} fillOpacity={branch.step.id === selectedId ? 0.25 : 0.15} /> : null}
+            <circle key="tee" cx={x} cy={y} r={4.5} fill={INK} stroke="#ffffff" strokeWidth={1.2} />
+          </g>
+        );
+      })}
+
       {items.map((item) => (
         <g key={item.step.id} {...pick(item.step.id)}>
           {item.step.id === selectedId || item.step.id === hoveredId ? (
@@ -342,7 +358,7 @@ export function IsometricSheet({
   className?: string;
 }) {
   const clipId = `iso-area-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const { pipes, items } = layoutSteps(drawing.steps);
+  const { pipes, items, branches } = layoutSteps(drawing.steps);
   const autoElbows = countElbows(drawing.steps);
   const totals = totalsBySize(drawing.steps);
 
@@ -412,7 +428,7 @@ export function IsometricSheet({
         </text>
       ) : null}
 
-      <DrawingLayer pipes={pipes} items={items} place={place} />
+      <DrawingLayer pipes={pipes} items={items} branches={branches} place={place} />
 
       {/* Compass and legend */}
       <Compass cx={AREA.x + AREA.w - 85} cy={AREA.y + 75} />

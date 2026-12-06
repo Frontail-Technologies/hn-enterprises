@@ -271,7 +271,9 @@ export const customersApi = {
         steps: steps.map((step) =>
           step.kind === "pipe"
             ? { id: step.id, kind: "pipe", dir: step.dir, length: Number(step.length) || 0, size: step.size }
-            : { id: step.id, kind: step.kind, label: step.label?.trim() || undefined },
+            : step.kind === "branch"
+              ? { id: step.id, kind: "branch", from: step.from ?? "" }
+              : { id: step.id, kind: step.kind, label: step.label?.trim() || undefined },
         ),
         plumber: plumber?.trim() || undefined,
         supervisor: supervisor?.trim() || undefined,

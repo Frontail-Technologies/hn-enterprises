@@ -28,8 +28,11 @@ export function IsometricStepRow({
   onHover,
   onUpdate,
   onRemove,
+  branchOptions = [],
 }: {
   step: IsometricStep;
+  /** Branch rows: the points it can start from. */
+  branchOptions?: { value: string; label: string }[];
   index: number;
   selected: boolean;
   /** Runs straight back over the pipe before it: shown in red. */
@@ -102,6 +105,20 @@ export function IsometricStepRow({
             value={step.size}
             options={PIPE_SIZES.map((size) => ({ value: size.value, label: size.label }))}
             onChange={(size) => onUpdate({ size })}
+          />
+        </>
+      ) : step.kind === "branch" ? (
+        <>
+          <span className="h-6 w-1 shrink-0 rounded-full bg-amber-500" />
+          <span className="w-[104px] shrink-0 truncate text-sm font-semibold" title="A tee: the steps below start from this point">
+            Branch (tee)
+          </span>
+          <IsoSelect<string>
+            ariaLabel="Branch starts from"
+            className="min-w-0 flex-1"
+            value={step.from || "start"}
+            options={branchOptions}
+            onChange={(value) => onUpdate({ from: value === "start" ? null : value })}
           />
         </>
       ) : (
