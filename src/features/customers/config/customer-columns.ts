@@ -30,6 +30,8 @@ export type ResolvedCustomerColumn = {
   width: number;
   visible: boolean;
   custom: boolean;
+  /** Can be filtered on the server (backend customer-filter-columns.ts). */
+  filterable?: boolean;
 };
 
 export type ColumnPreferenceEntry = { key: string; visible: boolean };

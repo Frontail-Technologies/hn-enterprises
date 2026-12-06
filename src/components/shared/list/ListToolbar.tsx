@@ -29,7 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import type { ListState } from "./useListState";
-import { joinFilterValue, splitFilterValue, type ListColumn, type ListFilter } from "./types";
+import { joinFilterValue, splitFilterValue, type FilterOption, type ListColumn, type ListFilter } from "./types";
 
 type SelectFilter = Extract<ListFilter, { options: unknown }>;
 
@@ -89,13 +89,27 @@ function QuickFilter({ filter, state }: { filter: SelectFilter; state: ListState
 /** Filters panel: pick several values (ticks), with search when the list is long. */
 function MultiFilterSelect({ filter, state }: { filter: SelectFilter; state: ListState }) {
   const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState<FilterOption[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const options = loaded ?? filter.options;
   const values = splitFilterValue(state.filters[filter.id]);
-  const labels = values.map((value) => filter.options.find((option) => option.value === value)?.label ?? value);
+  const labels = values.map((value) => options.find((option) => option.value === value)?.label ?? value);
+  const openChange = (next: boolean) => {
+    setOpen(next);
+    if (next && filter.loadOptions) {
+      setLoading(true);
+      filter
+        .loadOptions()
+        .then(setLoaded)
+        .catch(() => setLoaded(null))
+        .finally(() => setLoading(false));
+    }
+  };
   const toggle = (value: string) =>
     state.setFilter(filter.id, joinFilterValue(values.includes(value) ? values.filter((item) => item !== value) : [...values, value]));
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={openChange}>
       <PopoverTrigger render={<Button variant="outline" className="h-9 w-full justify-between font-normal" />}>
         <span className={cn("truncate", !values.length && "text-muted-foreground")}>
           {values.length ? labels.join(", ") : `All ${filter.label.toLowerCase()}`}
@@ -104,11 +118,11 @@ function MultiFilterSelect({ filter, state }: { filter: SelectFilter; state: Lis
       </PopoverTrigger>
       <PopoverContent align="start" className="w-(--anchor-width) min-w-64 p-0">
         <Command>
-          {filter.options.length > 7 ? <CommandInput placeholder={`Search ${filter.label.toLowerCase()}...`} /> : null}
+          {options.length > 7 ? <CommandInput placeholder={`Search ${filter.label.toLowerCase()}...`} /> : null}
           <CommandList>
-            <CommandEmpty>No matches</CommandEmpty>
+            <CommandEmpty>{loading ? "Loading..." : "No values"}</CommandEmpty>
             <CommandGroup>
-              {filter.options.map((option) => {
+              {options.map((option) => {
                 const checked = values.includes(option.value);
                 return (
                   <CommandItem key={option.value} value={`${option.label} ${option.value}`} onSelect={() => toggle(option.value)}>
@@ -141,6 +155,17 @@ function MultiFilterSelect({ filter, state }: { filter: SelectFilter; state: Lis
 
 function FiltersPanel({ filters, state, resultCount }: { filters: ListFilter[]; state: ListState; resultCount?: number }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  // Filters under their headings (in first-seen order), narrowed by the search box.
+  const groups: [string, ListFilter[]][] = [];
+  for (const filter of filters) {
+    if (needle && !`${filter.label} ${filter.group ?? ""}`.toLowerCase().includes(needle)) continue;
+    const group = filter.group ?? "";
+    const found = groups.find(([name]) => name === group);
+    if (found) found[1].push(filter);
+    else groups.push([group, [filter]]);
+  }
   const count = filters.filter((filter) => state.filters[filter.id] || (filter.type === "dateRange" && state.filters[filter.toId])).length;
 
   return (
@@ -157,27 +182,40 @@ function FiltersPanel({ filters, state, resultCount }: { filters: ListFilter[]; 
           <SheetHeader className="border-b border-border px-5 py-4">
             <SheetTitle>Filters</SheetTitle>
           </SheetHeader>
+          {filters.length > 10 ? (
+            <div className="border-b border-border px-5 py-3">
+              <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search filters..." className="h-9" />
+            </div>
+          ) : null}
           <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
-            {filters.map((filter) => (
-              <section key={filter.id} className="flex flex-col gap-2">
-                <h3 className="text-[13px] font-semibold text-foreground">{filter.label}</h3>
-                {isSelect(filter) && filter.multiple ? (
-                  <MultiFilterSelect filter={filter} state={state} />
-                ) : isSelect(filter) ? (
-                  <SearchableSelect
-                    value={state.filters[filter.id] ?? "all"}
-                    onValueChange={(value) => state.setFilter(filter.id, value === "all" ? "" : value)}
-                    options={[{ value: "all", label: `All ${filter.label.toLowerCase()}` }, ...filter.options]}
-                    className="h-9 w-full"
-                  />
-                ) : (
-                  <div className="grid grid-cols-2 gap-2">
-                    <DatePicker value={state.filters[filter.id]} onChange={(value) => state.setFilter(filter.id, value)} placeholder="From" className="h-9" />
-                    <DatePicker value={state.filters[filter.toId]} onChange={(value) => state.setFilter(filter.toId, value)} placeholder="To" className="h-9" />
-                  </div>
-                )}
-              </section>
+            {groups.map(([group, groupFilters]) => (
+              <div key={group || "_"} className="flex flex-col gap-4">
+                {group ? (
+                  <p className="border-b border-border pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group}</p>
+                ) : null}
+                {groupFilters.map((filter) => (
+                  <section key={filter.id} className="flex flex-col gap-2">
+                    <h3 className="text-[13px] font-semibold text-foreground">{filter.label}</h3>
+                    {isSelect(filter) && filter.multiple ? (
+                      <MultiFilterSelect filter={filter} state={state} />
+                    ) : isSelect(filter) ? (
+                      <SearchableSelect
+                        value={state.filters[filter.id] ?? "all"}
+                        onValueChange={(value) => state.setFilter(filter.id, value === "all" ? "" : value)}
+                        options={[{ value: "all", label: `All ${filter.label.toLowerCase()}` }, ...filter.options]}
+                        className="h-9 w-full"
+                      />
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2">
+                        <DatePicker value={state.filters[filter.id]} onChange={(value) => state.setFilter(filter.id, value)} placeholder="From" className="h-9" />
+                        <DatePicker value={state.filters[filter.toId]} onChange={(value) => state.setFilter(filter.toId, value)} placeholder="To" className="h-9" />
+                      </div>
+                    )}
+                  </section>
+                ))}
+              </div>
             ))}
+            {!groups.length ? <p className="text-sm text-muted-foreground">No filter matches “{query}”.</p> : null}
           </div>
           <SheetFooter className="flex-row justify-end gap-2 border-t border-border px-5 py-4">
             <Button variant="ghost" onClick={state.clearFilters}>

@@ -72,7 +72,36 @@ const SORTABLE_MASTER_KEY_TO_BACKEND_FIELD: Record<string, CustomersListParams["
  * Filters that are both in the Filters panel and in their column's header: one value
  * (list.filters, several picks joined) drives both, so they always agree.
  */
-const PANEL_COLUMN_KEYS = new Set(["city", "paymentStatus", "paymentMode", "connectionType", "houseType", "scheme", "plumberName"]);
+const CURATED_PANEL_KEYS = new Set(["city", "paymentStatus", "paymentMode", "connectionType", "houseType", "scheme", "plumberName"]);
+/** Columns with a short list of values: picked from a list (several at once). Other text columns: filled / empty. */
+const CATEGORY_KEYS = new Set([
+  "jobCardDone",
+  "regulatorPressure",
+  "meterType",
+  "giApprovalStatus",
+  "lmcApprovalStatus",
+  "surveyApprovalStatus",
+  "workableStatus",
+  "siteAccessibility",
+  "meterPlacement",
+  "pipelineRoute",
+  "civilWorkRequired",
+  "assignedSurveyor",
+  "submittedBy",
+  "captureAccuracy",
+  "surveyReason",
+]);
+/** Already searched by the search box. */
+const SEARCH_KEYS = new Set(["customerName", "trBpNo", "mobileNo", "fullAddress"]);
+const PANEL_COLUMN_KEYS = new Set([...CURATED_PANEL_KEYS, ...CATEGORY_KEYS]);
+const FILLED_OPTIONS = [
+  { value: "__filled", label: "Filled" },
+  { value: "__empty", label: "Empty" },
+];
+const YES_NO_OPTIONS = [
+  { value: "true", label: "Yes" },
+  { value: "false", label: "No" },
+];
 
 /** Toolbar filters sent as their own query params instead of column filters. */
 const SCOPE_FILTER_KEYS = new Set(["projectId", "stage", "statKey", "tempIds"]);
@@ -148,19 +177,20 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
             {
               id: "statKey",
               label: "Work Done",
+              group: "Work",
               options: Object.entries(STAGE_FILTER_LABELS).map(([value, label]) => ({
                 value,
                 label: label.charAt(0).toUpperCase() + label.slice(1),
               })),
             },
           ]),
-      { id: "city", multiple: true, label: "City", options: cityRows.filter(Boolean).map((value) => ({ value, label: value })) },
-      { id: "paymentStatus", multiple: true, label: "Payment Status", options: paymentStatusOptions.map((value) => ({ value, label: value })) },
-      { id: "paymentMode", multiple: true, label: "Payment Mode", options: fromMaster(paymentModeRows) },
-      { id: "connectionType", multiple: true, label: "Connection Type", options: fromMaster(connectionTypeRows) },
-      { id: "houseType", multiple: true, label: "House Type", options: fromMaster(houseTypeRows) },
-      { id: "scheme", multiple: true, label: "Scheme", options: fromMaster(schemeRows) },
-      { id: "plumberName", multiple: true, label: "Plumber", options: plumberRows.map((plumber) => ({ value: plumber.name, label: plumber.name })) },
+      { id: "city", group: "Customer", multiple: true, label: "City", options: cityRows.filter(Boolean).map((value) => ({ value, label: value })) },
+      { id: "paymentStatus", group: "Payment", multiple: true, label: "Payment Status", options: paymentStatusOptions.map((value) => ({ value, label: value })) },
+      { id: "paymentMode", group: "Payment", multiple: true, label: "Payment Mode", options: fromMaster(paymentModeRows) },
+      { id: "connectionType", group: "Customer", multiple: true, label: "Connection Type", options: fromMaster(connectionTypeRows) },
+      { id: "houseType", group: "Customer", multiple: true, label: "House Type", options: fromMaster(houseTypeRows) },
+      { id: "scheme", group: "Customer", multiple: true, label: "Scheme", options: fromMaster(schemeRows) },
+      { id: "plumberName", group: "Customer", multiple: true, label: "Plumber", options: plumberRows.map((plumber) => ({ value: plumber.name, label: plumber.name })) },
     ];
   }, [projectId, statKey, projectRows, plumberRows, connectionTypeRows, houseTypeRows, schemeRows, paymentModeRows, cityRows]);
   const projectFilter = projectId ?? (list.filters.projectId || undefined);
@@ -177,7 +207,13 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
     }
     for (const [key, value] of Object.entries(list.filters)) {
       if (SCOPE_FILTER_KEYS.has(key) || !value) continue;
-      record[key] = PANEL_COLUMN_KEYS.has(key) ? splitFilterValue(value) : [value];
+      // Date ranges are kept as "<column>:from" / "<column>:to" and sent as tokens.
+      const range = /^(.+):(from|to)$/.exec(key);
+      if (range) {
+        record[range[1]] = [...(record[range[1]] ?? []), `__${range[2]}:${value}`];
+        continue;
+      }
+      record[key] = [...(record[key] ?? []), ...(PANEL_COLUMN_KEYS.has(key) ? splitFilterValue(value) : [value])];
     }
     return record;
   }, [columnFilters, list.filters]);
@@ -288,6 +324,33 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
 
   const masterSheetRows = useMemo(() => getCustomerMasterSheetRows(customers), [customers]);
 
+  // Every other filterable column in the Filters panel, under its column group, by type.
+  const columnPanelFilters = useMemo<ListFilter[]>(
+    () =>
+      resolvedColumns
+        .filter((column) => column.filterable && !CURATED_PANEL_KEYS.has(column.key) && !SEARCH_KEYS.has(column.key))
+        .map((column): ListFilter => {
+          const base = { label: column.label, group: column.group };
+          if (column.type === "date") return { ...base, type: "dateRange", id: `${column.key}:from`, toId: `${column.key}:to` };
+          if (column.type === "bool") return { ...base, id: column.key, options: YES_NO_OPTIONS };
+          if (column.type === "text" && CATEGORY_KEYS.has(column.key)) {
+            return {
+              ...base,
+              id: column.key,
+              multiple: true,
+              options: [],
+              loadOptions: () =>
+                customersApi
+                  .filterOptions({ column: column.key, projectId: projectFilter, statKey: statKeyFilter, stage: stageFilter })
+                  .then((values) => values.map((value) => ({ value, label: value }))),
+            };
+          }
+          return { ...base, id: column.key, options: FILLED_OPTIONS };
+        }),
+    [resolvedColumns, projectFilter, statKeyFilter, stageFilter],
+  );
+  const listFilters = useMemo(() => [...toolbarFilters, ...columnPanelFilters], [toolbarFilters, columnPanelFilters]);
+
   useEffect(() => {
     warnIfMasterSheetProjectionIncomplete(resolvedColumns, masterSheetRows);
   }, [resolvedColumns, masterSheetRows]);
@@ -313,10 +376,10 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         // ever be page-local under real pagination, which is misleading
         // presented as a filter, so it's hidden rather than left visible
         // and wrong.
-        columnFilter: isServerFilterableMasterKey(column.key),
+        columnFilter: column.filterable === undefined ? isServerFilterableMasterKey(column.key) : column.filterable && column.type === "text",
         // Fetches distinct values scoped to the whole filtered dataset
         // instead of just this page (see customer-filter-columns.ts).
-        getRemoteFilterOptions: isServerFilterableMasterKey(column.key)
+        getRemoteFilterOptions: (column.filterable ?? isServerFilterableMasterKey(column.key))
           ? () =>
               customersApi.filterOptions({
                 column: column.key,
@@ -501,7 +564,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         columns={masterSheetColumns}
         state={list}
         searchPlaceholder="Search by name, BR/TR or mobile..."
-        filters={toolbarFilters}
+        filters={listFilters}
         actions={toolbarActions}
         isLoading={isLoading || columnsLoading}
         isError={isError}

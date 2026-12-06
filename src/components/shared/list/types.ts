@@ -50,6 +50,10 @@ export type ListFilter =
       quick?: boolean;
       /** Several values may be picked (kept joined; see splitFilterValue). */
       multiple?: boolean;
+      /** Heading it sits under in the Filters panel. */
+      group?: string;
+      /** Options fetched when the list opens (instead of, or added to, `options`). */
+      loadOptions?: () => Promise<FilterOption[]>;
     }
   | {
       type: "dateRange";
@@ -58,6 +62,7 @@ export type ListFilter =
       /** Key holding the "to" date (yyyy-MM-dd). */
       toId: string;
       label: string;
+      group?: string;
     };
 
 export type SortState = { id: string; desc: boolean } | null;
