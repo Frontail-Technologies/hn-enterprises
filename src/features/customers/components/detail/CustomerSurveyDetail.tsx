@@ -7,6 +7,7 @@ import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { formatDate, formatDateTime } from "../../utils/format";
 import { SectionStatusBadge } from "./SectionCompletionActions";
+import type { SectionReview } from "../../review/section-review";
 import type { CustomerSurvey, CustomerSurveyRevision, SectionCompletionResult } from "../../types/customer.types";
 
 /** Survey sections; with no survey yet every field shows "-" so the layout stays the same. */
@@ -14,10 +15,13 @@ export function CustomerSurveyDetail({
   customerId,
   survey,
   completion,
+  review,
 }: {
   customerId: string;
   survey?: CustomerSurvey;
   completion?: SectionCompletionResult;
+  /** Approval record: who submitted it and when (older surveys: the typed values). */
+  review?: SectionReview;
 }) {
   const hasLocation = Boolean(survey && (survey.latitude || survey.longitude));
 
@@ -44,8 +48,8 @@ export function CustomerSurveyDetail({
             { label: "Capture Accuracy", value: survey?.captureAccuracy || "-" },
             { label: "Workable Status", value: survey?.workableStatus ? <StatusBadge status={survey.workableStatus} /> : "-" },
             { label: "Approval Status", value: survey?.approvalStatus ? <StatusBadge status={survey.approvalStatus} /> : "-" },
-            { label: "Submitted By", value: survey?.submittedBy || "-" },
-            { label: "Submitted On", value: formatDateTime(survey?.submissionDate ?? "") },
+            { label: "Submitted By", value: review?.submittedByName || survey?.submittedBy || "-" },
+            { label: "Submitted On", value: formatDateTime(review?.submittedAt || survey?.submissionDate || "") },
           ]}
         />
       </SectionCard>

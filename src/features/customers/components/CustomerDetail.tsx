@@ -89,7 +89,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       <CustomerConnectionDetails customer={customer} customerConnectionFields={customerConnectionFields} />
     ),
     "survey": (
-      <CustomerSurveyDetail customerId={customer.id} survey={customer.survey} completion={completion?.survey} />
+      <CustomerSurveyDetail customerId={customer.id} review={customer.reviews?.survey} survey={customer.survey} completion={completion?.survey} />
     ),
     "gi": (
       <SectionCard

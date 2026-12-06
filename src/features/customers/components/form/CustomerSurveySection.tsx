@@ -1,6 +1,6 @@
 "use client";
 
-import { Controller, useFormContext } from "react-hook-form";
+import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/shared/DatePicker";
@@ -12,15 +12,18 @@ import { TextField } from "../shared-fields/SectionFields";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
+import { useProjectMembersQuery } from "@/features/projects/hooks/useProjectMembers";
+import { useCustomerQuery } from "../../queries/useCustomersQuery";
 import {
   siteAccessibilityOptions,
-  surveyApprovalStatusOptions,
   surveyWorkableStatusOptions,
   yesNoOptions,
 } from "../../config/customer-options";
 import { emptyCustomerSurvey } from "../../model/customer.defaults";
 import { imagesToSurveyPhotos, surveyPhotosToImages } from "../../mappers/evidence.mapper";
 import type { CustomerFormValues, CustomerSurvey } from "../../types/customer.types";
+
+const REVIEW_STATUS_LABEL = { draft: "Draft", submitted: "Submitted", approved: "Approved", sent_back: "Sent Back" } as const;
 
 /**
  * Survey tab (§5 of the Checkpoint B brief), extracted out of
@@ -74,6 +77,17 @@ function CustomerSurveyEditor({
   const { data: routeRows } = useMasterValuesQuery("Pipeline Routes");
   const { data: reasonRows } = useMasterValuesQuery("Survey Reasons");
   const isRequired = (key: string) => requiredFields?.includes(key) ?? false;
+  // Surveyor: one of the project's supervisors (left empty, it becomes whoever submits it).
+  const projectId = useWatch<CustomerFormValues, "projectId">({ name: "projectId" });
+  const { data: members = [] } = useProjectMembersQuery(projectId ?? "");
+  const supervisorNames = [...new Set(members.filter((member) => member.memberType === "supervisor" && !member.removedAt).map((member) => member.name))];
+  // Who submitted it and when: from the approval record (older surveys: the typed values).
+  const { data: customer } = useCustomerQuery(customerId ?? "");
+  const review = customer?.reviews?.survey;
+  const submittedAt = review?.submittedAt || survey.submissionDate;
+  const submittedOn = submittedAt
+    ? new Date(submittedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : "";
 
   return (
     <div className="space-y-4">
@@ -91,18 +105,26 @@ function CustomerSurveyEditor({
           <FormField label="Survey Date" required={isRequired("surveyDate")}>
             <DatePicker value={survey.surveyDate} onChange={(value) => update("surveyDate", value)} className="w-full" />
           </FormField>
-          <TextField label="Assigned Surveyor" value={survey.assignedSurveyor} onChange={(value) => update("assignedSurveyor", value)} />
-          <FormField label="Approval Status">
+          <FormField label="Assigned Surveyor">
             <CustomerSelect
-              value={survey.approvalStatus}
-              options={surveyApprovalStatusOptions}
-              placeholder="Select approval status"
-              onChange={(value) => update("approvalStatus", value as CustomerSurvey["approvalStatus"])}
+              value={survey.assignedSurveyor}
+              options={withCurrent(supervisorNames, survey.assignedSurveyor)}
+              placeholder="Whoever submits it"
+              onChange={(value) => update("assignedSurveyor", value)}
             />
           </FormField>
-          <TextField label="Submitted By" value={survey.submittedBy} onChange={(value) => update("submittedBy", value)} />
+          {/* Set by the approval flow (mobile submit, Approve / Send back on the customer page), not typed here. */}
+          <FormField label="Approval Status">
+            <div className="flex h-9 items-center gap-2">
+              <StatusBadge status={REVIEW_STATUS_LABEL[review?.state ?? "draft"]} />
+              {review?.state === "submitted" ? <span className="text-xs text-muted-foreground">Approve or send back on the customer page</span> : null}
+            </div>
+          </FormField>
+          <FormField label="Submitted By">
+            <Input value={review?.submittedByName || survey.submittedBy || ""} placeholder="Filled when it is submitted" disabled readOnly />
+          </FormField>
           <FormField label="Submission Date / Time">
-            <DatePicker value={survey.submissionDate} onChange={(value) => update("submissionDate", value)} className="w-full" />
+            <Input value={submittedOn} placeholder="Filled when it is submitted" disabled readOnly />
           </FormField>
           <TextField label="Latitude" type="number" value={String(survey.latitude || "")} onChange={(value) => update("latitude", Number(value) || 0)} />
           <TextField label="Longitude" type="number" value={String(survey.longitude || "")} onChange={(value) => update("longitude", Number(value) || 0)} />
