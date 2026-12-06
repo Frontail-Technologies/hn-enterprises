@@ -44,12 +44,25 @@ export function IsometricPdf({
   const ys = points.map((point) => point[1]);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const pad = 46;
-  // Keep the drawing clear of the compass (top) when it is shown.
-  const top = compass ? 104 : pad;
-  const scale = Math.min((width - 2 * pad) / Math.max(maxX - minX, 0.01), (height - top - pad) / Math.max(maxY - minY, 0.01), 60);
-  const offsetX = width / 2 - ((minX + maxX) / 2) * scale;
-  const offsetY = (top + height - pad) / 2 - ((minY + maxY) / 2) * scale;
+  const fit = (top: number, areaW: number) => {
+    const scale = Math.min((areaW - 2 * pad) / Math.max(maxX - minX, 0.01), (height - top - pad) / Math.max(maxY - minY, 0.01), 60);
+    const offsetX = areaW / 2 - ((minX + maxX) / 2) * scale;
+    const offsetY = (top + height - pad) / 2 - ((minY + maxY) / 2) * scale;
+    return { scale, offsetX, offsetY };
+  };
+  // With the compass, the drawing either keeps the left part (compass on the right, under the
+  // notes) or the full width below it - whichever lets the drawing be bigger.
+  let layout = fit(pad, width);
+  let compassAt: Point | null = null;
+  if (compass) {
+    const beside = fit(pad, width - 170);
+    const below = fit(104, width);
+    [layout, compassAt] = beside.scale >= below.scale ? [beside, [width - 112, 112]] : [below, [width * 0.56, 56]];
+  }
+  const { scale, offsetX, offsetY } = layout;
   const place = ([x, y]: Point): Point => [offsetX + x * scale, offsetY + y * scale];
+  // Symbols shrink a little on crowded (small-scale) drawings so they don't sit on the lengths.
+  const k = Math.max(0.65, Math.min(1, scale / 40));
 
   return (
     <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
@@ -57,31 +70,46 @@ export function IsometricPdf({
       {pipes.map((pipe) => {
         const [x1, y1] = place(pipe.from);
         const [x2, y2] = place(pipe.to);
+        return <Line key={pipe.step.id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={pipeColor(pipe.step.size)} strokeWidth={1.8} strokeLinecap="round" />;
+      })}
+      {pipes.length ? <Circle cx={place([0, 0])[0]} cy={place([0, 0])[1]} r={2.6} fill={INK} /> : null}
+      {items.map((item) => (
+        <PdfItem key={item.step.id} item={item} place={place} k={k} />
+      ))}
+      {/* Lengths last, on a white patch, so a regulator / meter / stove never hides them. */}
+      {pipes.map((pipe) => {
+        const [x1, y1] = place(pipe.from);
+        const [x2, y2] = place(pipe.to);
         const [dx, dy] = AXIS[pipe.step.dir];
-        const upright = dx === 0;
-        const mx = (x1 + x2) / 2 + (upright ? 5 : -dy * 9);
-        const my = (y1 + y2) / 2 + (upright ? 2 : dx * -9);
+        const side = dx === 0 ? -1 : 1;
+        const mx = (x1 + x2) / 2 - dy * 9 * side;
+        const my = (y1 + y2) / 2 - dx * 9 * side;
+        const text = formatMetres(Number(pipe.step.length) || 0);
+        const w = text.length * 3.9 + 3;
         return (
-          <G key={pipe.step.id}>
-            <Line x1={x1} y1={y1} x2={x2} y2={y2} stroke={pipeColor(pipe.step.size)} strokeWidth={1.8} />
-            <Text x={mx} y={my} style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={pipeColor(pipe.step.size)}>
-              {formatMetres(Number(pipe.step.length) || 0)}
+          <G key={`length-${pipe.step.id}`} transform={`rotate(${angleOf(pipe.step.dir)}, ${mx}, ${my})`}>
+            <Rect x={mx - w / 2} y={my - 4.5} width={w} height={9} fill="#ffffff" />
+            <Text x={mx} y={my + 2.6} textAnchor="middle" style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={pipeColor(pipe.step.size)}>
+              {text}
             </Text>
           </G>
         );
       })}
-      {pipes.length ? (
-        <Circle cx={place([0, 0])[0]} cy={place([0, 0])[1]} r={2.6} fill={INK} />
-      ) : null}
-      {items.map((item) => (
-        <PdfItem key={item.step.id} item={item} place={place} />
-      ))}
-      {compass ? <CompassPdf cx={width * 0.56} cy={56} /> : null}
+      {compassAt ? <CompassPdf cx={compassAt[0]} cy={compassAt[1]} /> : null}
     </Svg>
   );
 }
 
-function PdfItem({ item, place }: { item: LaidItem; place: (point: Point) => Point }) {
+/** Text along a pipe, turned so it never reads upside down. */
+function angleOf(dir: keyof typeof AXIS) {
+  const [dx, dy] = AXIS[dir];
+  let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  if (angle > 90) angle -= 180;
+  if (angle <= -90) angle += 180;
+  return angle;
+}
+
+function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => Point; k: number }) {
   const [x, y] = place(item.at);
   const label = item.step.label?.trim();
   switch (item.step.kind) {
@@ -89,7 +117,7 @@ function PdfItem({ item, place }: { item: LaidItem; place: (point: Point) => Poi
       const [dx, dy] = AXIS[item.along ?? "right"];
       const [nx, ny] = [-dy, dx];
       const tip = (side: number) =>
-        `${x},${y} ${x + dx * 6 * side + nx * 4},${y + dy * 6 * side + ny * 4} ${x + dx * 6 * side - nx * 4},${y + dy * 6 * side - ny * 4}`;
+        `${x},${y} ${x + (dx * 6 * side + nx * 4) * k},${y + (dy * 6 * side + ny * 4) * k} ${x + (dx * 6 * side - nx * 4) * k},${y + (dy * 6 * side - ny * 4) * k}`;
       return (
         <G>
           <Polygon points={tip(1)} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
@@ -100,8 +128,8 @@ function PdfItem({ item, place }: { item: LaidItem; place: (point: Point) => Poi
     case "regulator":
       return (
         <G>
-          <Circle cx={x} cy={y} r={6.5} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
-          <Text x={x - 2.4} y={y + 2.6} style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={INK}>R</Text>
+          <Circle cx={x} cy={y} r={6.5 * k} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
+          <Text x={x} y={y + 2.5 * k} textAnchor="middle" style={{ fontSize: 7 * k, fontFamily: "Helvetica-Bold" }} fill={INK}>R</Text>
         </G>
       );
     case "meter": {
@@ -110,17 +138,17 @@ function PdfItem({ item, place }: { item: LaidItem; place: (point: Point) => Poi
       return (
         <G>
           <Polygon points={corners.map((point) => point.join(",")).join(" ")} fill="#ffffff" stroke={INK} strokeWidth={1} />
-          <Text x={x - text.length * 2.1} y={y + 2.5} style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={INK}>{text}</Text>
+          <Text x={x} y={y + 2.5} textAnchor="middle" style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={INK}>{text}</Text>
         </G>
       );
     }
     case "appliance":
       return (
         <G>
-          <Rect x={x - 11} y={y} width={22} height={13} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
-          <Circle cx={x - 5} cy={y + 6.5} r={2.6} fill="none" stroke={INK} strokeWidth={0.8} />
-          <Circle cx={x + 5} cy={y + 6.5} r={2.6} fill="none" stroke={INK} strokeWidth={0.8} />
-          <Text x={x - 9} y={y + 21} style={{ fontSize: 5.5, fontFamily: "Helvetica-Bold" }} fill={INK}>{(label || "STOVE").toUpperCase()}</Text>
+          <Rect x={x - 11 * k} y={y} width={22 * k} height={13 * k} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
+          <Circle cx={x - 5 * k} cy={y + 6.5 * k} r={2.6 * k} fill="none" stroke={INK} strokeWidth={0.8} />
+          <Circle cx={x + 5 * k} cy={y + 6.5 * k} r={2.6 * k} fill="none" stroke={INK} strokeWidth={0.8} />
+          <Text x={x} y={y + 13 * k + 6.5} textAnchor="middle" style={{ fontSize: 5.5, fontFamily: "Helvetica-Bold" }} fill={INK}>{(label || "STOVE").toUpperCase()}</Text>
         </G>
       );
   }
