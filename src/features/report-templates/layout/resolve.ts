@@ -25,6 +25,12 @@ const sum = (values: unknown[]) => {
 };
 const money = (value: number) => (value ? value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
 
+/**
+ * Logos shipped with the app for known clients, used when the project hasn't set its own
+ * (Project → Reports). Matched on the project's Client name.
+ */
+const KNOWN_CLIENT_LOGOS: { match: RegExp; logo: string }[] = [{ match: /purba\s*bharati/i, logo: "/report-logos/pbgpl.png" }];
+
 /** Project values every report can print (header, parties, RO, settings, logos). */
 function projectValues(project: Project | undefined) {
   const settings = project?.reportSettings ?? {};
@@ -45,7 +51,7 @@ function projectValues(project: Project | undefined) {
     values,
     images: {
       consultantLogo: logo(settings.logos?.consultant),
-      clientLogo: logo(settings.logos?.client),
+      clientLogo: logo(settings.logos?.client) ?? KNOWN_CLIENT_LOGOS.find((known) => known.match.test(project?.client ?? ""))?.logo,
       contractorLogo: logo(settings.logos?.contractor),
     },
   };
