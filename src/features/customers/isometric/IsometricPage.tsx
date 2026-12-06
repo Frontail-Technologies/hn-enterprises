@@ -6,6 +6,7 @@ import {
   ArrowCounterClockwiseIcon,
   DownloadSimpleIcon,
   PencilSimpleIcon,
+  StopCircleIcon,
   PlusIcon,
   PrinterIcon,
   TrashIcon,
@@ -104,6 +105,8 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
     return last?.kind === "pipe" ? last.size : "3/4";
   });
   const [lengthEditId, setLengthEditId] = useState<string | null>(null);
+  /** Full stop: the line ends here; the next click picks the joint a new line starts from. */
+  const [stopped, setStopped] = useState(false);
   const [view, setView] = useState<"draw" | "sheet">("draw");
   const save = useSaveIsometricDrawing(customer.id);
   const sheetRef = useRef<SVGSVGElement>(null);
@@ -166,9 +169,12 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
     const id = newStepId();
     insert({ id, kind: "pipe", dir, length, size: newSize });
     setLengthEditId(id);
+    setStopped(false);
   };
 
-  const addItem = (kind: IsometricItem, afterIndex = insertIndex - 1) =>
+  const addItem = (kind: IsometricItem, afterIndex = insertIndex - 1) => {
+    // A stove or a plug is the end of a line: stop, so the next click picks where the next one starts.
+    if (kind === "appliance" || kind === "plug") setStopped(true);
     insert(
       {
         id: newStepId(),
@@ -178,6 +184,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
       },
       afterIndex + 1,
     );
+  };
 
   /** A tee: added at the end; the next pipes start from the end of step `from` (null: the start). */
   const addBranch = (from: string | null) => {
@@ -187,6 +194,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
     setSelectedId(id);
     setLengthEditId(null);
     setTool("pipe");
+    setStopped(false);
   };
 
   const removeSelected = () => {
@@ -224,6 +232,11 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
       event.preventDefault();
       setTool("pipe");
       addPipe(KEY_DIRECTIONS[key]);
+    } else if (key === "." || key === "s") {
+      // Full stop: end the line here (again to carry on).
+      event.preventDefault();
+      setTool("pipe");
+      setStopped((value) => !value);
     } else if (key === "v") {
       event.preventDefault();
       setTool("select");
@@ -360,6 +373,19 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
                 <>
                   {toolButton("select", "Select")}
                   {toolButton("pipe", "Pipe")}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={stopped ? "default" : "outline"}
+                    title="End the line here; then click a joint to start the next line from there (key: . or S)"
+                    onClick={() => {
+                      setTool("pipe");
+                      setStopped((value) => !value);
+                    }}
+                  >
+                    <StopCircleIcon />
+                    {stopped ? "Line stopped" : "Stop line"}
+                  </Button>
                   {toolButton("valve", "Valve")}
                   {toolButton("regulator", "Regulator")}
                   {toolButton("meter", "Meter")}
@@ -408,6 +434,8 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
                   onPlacePipe={(dir, units) => addPipe(dir, units)}
                   onPlaceItem={(kind, afterIndex) => addItem(kind, afterIndex)}
                   onBranch={addBranch}
+                  stopped={stopped}
+                  onResume={() => setStopped(false)}
                   onLengthDone={finishLength}
                   onStepChange={(id, patch) => {
                     const index = steps.findIndex((step) => step.id === id);
@@ -445,6 +473,8 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
               <p className="shrink-0 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
                 {tool === "select"
                   ? "Click a pipe or item to select it (right-click for its menu), or empty grid to let go. Nothing is added in this mode. Keys: V select · Del removes · Esc deselects."
+                  : tool === "pipe" && stopped
+                  ? "Line stopped: click any joint to start a new line from there (or the end point to carry on). Nothing follows the mouse now. Key . or S toggles."
                   : tool === "pipe"
                   ? "Move from the orange point and click to add a pipe, then type its length. Click a joint on the line to start a second line (tee) from there. Keys: U D R L F B add a pipe · V select mode · Del removes · Esc deselects."
                   : "Click a joint on the line (or anywhere for the orange point) to put the item there."}

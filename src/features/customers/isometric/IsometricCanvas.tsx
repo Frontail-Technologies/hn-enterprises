@@ -53,6 +53,8 @@ export function IsometricCanvas({
   onStepRemove,
   onLengthEdit,
   onBranch,
+  stopped = false,
+  onResume,
   blocked,
 }: {
   steps: IsometricStep[];
@@ -75,6 +77,10 @@ export function IsometricCanvas({
   onLengthEdit: (stepId: string) => void;
   /** Start a second line (tee) from the end of this step (null: the start point). */
   onBranch: (fromStepId: string | null) => void;
+  /** The line is stopped: a click doesn't carry on from the orange point, it picks where the next line starts. */
+  stopped?: boolean;
+  /** Carry on from the orange point again. */
+  onResume?: () => void;
   /** Directions the next pipe can't take from the orange point (back over a pipe). */
   blocked: Set<IsometricDirection>;
 }) {
@@ -276,6 +282,12 @@ export function IsometricCanvas({
       setBranchNode(null);
       return;
     }
+    if (tool === "pipe" && stopped) {
+      // Stopped: nothing follows the mouse; a joint under it is where the next line starts.
+      setGhost(null);
+      setBranchNode(nearestNode(point, steps.length + 1));
+      return;
+    }
     if (tool === "pipe") {
       // A joint on the line (not the orange point): a click starts a branch from it.
       const node = nearestNode(point, steps.length + 1);
@@ -306,6 +318,19 @@ export function IsometricCanvas({
     setGhost({ dir: best.dir, units: Math.min(Math.max(Math.round((best.along / U) * 2) / 2, 0.5), 4) });
   };
 
+  /** A joint is at the orange point when it is where the line is now. */
+  const isActive = (node: number) => {
+    const at = place(nodes[node]);
+    return Math.hypot(at[0] - active[0], at[1] - active[1]) <= 1;
+  };
+
+  /** Click on a joint with the pipe tool: carry on from it if it is the orange point, else a new line (tee) from it. */
+  const clickJoint = (node: number) => {
+    if (isActive(node)) onResume?.();
+    else onBranch(node === 0 ? null : steps[node - 1].id);
+    setBranchNode(null);
+  };
+
   const handleDown = (event: PointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) return;
     if (tool === "select") {
@@ -316,10 +341,9 @@ export function IsometricCanvas({
     // Keep focus where it is, so the length box that opens next keeps it.
     event.preventDefault();
     if (tool === "pipe") {
-      if (branchNode !== null) {
-        onBranch(branchNode === 0 ? null : steps[branchNode - 1].id);
-        setBranchNode(null);
-      } else if (ghost) onPlacePipe(ghost.dir, ghost.units);
+      if (branchNode !== null) clickJoint(branchNode);
+      else if (stopped) return;
+      else if (ghost) onPlacePipe(ghost.dir, ghost.units);
       else onClearSelection();
       return;
     }
@@ -378,7 +402,14 @@ export function IsometricCanvas({
               place={place}
               selectedId={selectedId}
               hoveredId={hoveredId}
-              onPick={tool === "pipe" || tool === "select" ? onPick : undefined}
+              // Over a joint, the pipe tool's click starts a line there (the pipe under it isn't picked).
+              onPick={
+                tool === "select"
+                  ? onPick
+                  : tool === "pipe"
+                    ? (id) => (branchNode !== null ? clickJoint(branchNode) : stopped ? undefined : onPick(id))
+                    : undefined
+              }
               onMenu={openMenu}
             />
 
@@ -443,7 +474,7 @@ export function IsometricCanvas({
               <g pointerEvents="none">
                 <circle cx={place(nodes[branchNode])[0]} cy={place(nodes[branchNode])[1]} r={11} fill={ACTIVE} fillOpacity={0.2} stroke={ACTIVE} strokeWidth={2} />
                 <text x={place(nodes[branchNode])[0] + 14} y={place(nodes[branchNode])[1] - 10} fontSize={11} fontWeight={700} fill={ACTIVE}>
-                  Click: branch (tee) from here
+                  {stopped && isActive(branchNode) ? "Click: carry on from here" : stopped ? "Click: new line from here" : "Click: branch (tee) from here"}
                 </text>
               </g>
             ) : null}
@@ -452,9 +483,14 @@ export function IsometricCanvas({
               <circle cx={place(nodes[hoverNode])[0]} cy={place(nodes[hoverNode])[1]} r={10} fill={ACTIVE} fillOpacity={0.25} stroke={ACTIVE} pointerEvents="none" />
             ) : null}
 
-            <circle cx={active[0]} cy={active[1]} r={7} fill="none" stroke={ACTIVE} strokeWidth={2.5} pointerEvents="none">
-              <animate attributeName="r" values="6;10;6" dur="1.6s" repeatCount="indefinite" />
-            </circle>
+            {stopped ? (
+              // Stopped: the end of the line is marked, but nothing grows from it.
+              <circle cx={active[0]} cy={active[1]} r={6} fill="#fff" stroke="#94a3b8" strokeWidth={2} pointerEvents="none" />
+            ) : (
+              <circle cx={active[0]} cy={active[1]} r={7} fill="none" stroke={ACTIVE} strokeWidth={2.5} pointerEvents="none">
+                <animate attributeName="r" values="6;10;6" dur="1.6s" repeatCount="indefinite" />
+              </circle>
+            )}
           </svg>
 
           {editing && editAt ? (
