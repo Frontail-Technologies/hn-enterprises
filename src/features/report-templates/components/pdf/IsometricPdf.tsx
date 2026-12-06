@@ -1,0 +1,140 @@
+"use client";
+
+import { Circle, G, Line, Path, Polygon, Rect, Svg, Text } from "@react-pdf/renderer";
+import {
+  AXIS,
+  formatMetres,
+  layoutSteps,
+  pipeColor,
+  type IsometricDrawing,
+  type LaidItem,
+  type Point,
+} from "@/features/customers/isometric/isometric";
+import type { CustomerSignature } from "@/features/customers/types/customer.types";
+
+const INK = "#111827";
+const GRID = "#c9d3df";
+const C = Math.cos(Math.PI / 6);
+
+/**
+ * The customer's isometric drawing drawn straight into the PDF (react-pdf Svg), scaled to
+ * fit the box, on an isometric grid like the paper job card. Same geometry as the web
+ * sheet (isometric.ts).
+ */
+export function IsometricPdf({ drawing, width, height, grid = true }: { drawing?: IsometricDrawing | null; width: number; height: number; grid?: boolean }) {
+  const steps = drawing?.steps ?? [];
+  const { pipes, items } = layoutSteps(steps);
+  const points: Point[] = [[0, 0], ...pipes.flatMap((pipe) => [pipe.from, pipe.to]), ...items.flatMap((item) => item.box ?? [item.at])];
+  const xs = points.map((point) => point[0]);
+  const ys = points.map((point) => point[1]);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const pad = 46;
+  const scale = Math.min((width - 2 * pad) / Math.max(maxX - minX, 0.01), (height - 2 * pad) / Math.max(maxY - minY, 0.01), 60);
+  const offsetX = width / 2 - ((minX + maxX) / 2) * scale;
+  const offsetY = height / 2 - ((minY + maxY) / 2) * scale;
+  const place = ([x, y]: Point): Point => [offsetX + x * scale, offsetY + y * scale];
+
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      {grid ? <IsoGrid width={width} height={height} cell={14} /> : null}
+      {pipes.map((pipe) => {
+        const [x1, y1] = place(pipe.from);
+        const [x2, y2] = place(pipe.to);
+        const [dx, dy] = AXIS[pipe.step.dir];
+        const upright = dx === 0;
+        const mx = (x1 + x2) / 2 + (upright ? 5 : -dy * 9);
+        const my = (y1 + y2) / 2 + (upright ? 2 : dx * -9);
+        return (
+          <G key={pipe.step.id}>
+            <Line x1={x1} y1={y1} x2={x2} y2={y2} stroke={pipeColor(pipe.step.size)} strokeWidth={1.8} />
+            <Text x={mx} y={my} style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={pipeColor(pipe.step.size)}>
+              {formatMetres(Number(pipe.step.length) || 0)}
+            </Text>
+          </G>
+        );
+      })}
+      {pipes.length ? (
+        <Circle cx={place([0, 0])[0]} cy={place([0, 0])[1]} r={2.6} fill={INK} />
+      ) : null}
+      {items.map((item) => (
+        <PdfItem key={item.step.id} item={item} place={place} />
+      ))}
+    </Svg>
+  );
+}
+
+function PdfItem({ item, place }: { item: LaidItem; place: (point: Point) => Point }) {
+  const [x, y] = place(item.at);
+  const label = item.step.label?.trim();
+  switch (item.step.kind) {
+    case "valve": {
+      const [dx, dy] = AXIS[item.along ?? "right"];
+      const [nx, ny] = [-dy, dx];
+      const tip = (side: number) =>
+        `${x},${y} ${x + dx * 6 * side + nx * 4},${y + dy * 6 * side + ny * 4} ${x + dx * 6 * side - nx * 4},${y + dy * 6 * side - ny * 4}`;
+      return (
+        <G>
+          <Polygon points={tip(1)} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
+          <Polygon points={tip(-1)} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
+        </G>
+      );
+    }
+    case "regulator":
+      return (
+        <G>
+          <Circle cx={x} cy={y} r={6.5} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
+          <Text x={x - 2.4} y={y + 2.6} style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={INK}>R</Text>
+        </G>
+      );
+    case "meter": {
+      const corners = (item.box ?? []).map(place);
+      const text = label || "METER";
+      return (
+        <G>
+          <Polygon points={corners.map((point) => point.join(",")).join(" ")} fill="#ffffff" stroke={INK} strokeWidth={1} />
+          <Text x={x - text.length * 2.1} y={y + 2.5} style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={INK}>{text}</Text>
+        </G>
+      );
+    }
+    case "appliance":
+      return (
+        <G>
+          <Rect x={x - 11} y={y} width={22} height={13} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
+          <Circle cx={x - 5} cy={y + 6.5} r={2.6} fill="none" stroke={INK} strokeWidth={0.8} />
+          <Circle cx={x + 5} cy={y + 6.5} r={2.6} fill="none" stroke={INK} strokeWidth={0.8} />
+          <Text x={x - 9} y={y + 21} style={{ fontSize: 5.5, fontFamily: "Helvetica-Bold" }} fill={INK}>{(label || "STOVE").toUpperCase()}</Text>
+        </G>
+      );
+  }
+}
+
+/** Isometric paper grid: vertical lines and lines at ±30°. */
+function IsoGrid({ width, height, cell }: { width: number; height: number; cell: number }) {
+  const step = C * cell;
+  const lines: { x1: number; y1: number; x2: number; y2: number }[] = [];
+  for (let x = 0; x <= width; x += step) lines.push({ x1: x, y1: 0, x2: x, y2: height });
+  // Slanted lines: y = ±tan(30°)·x + k, spaced `cell` apart vertically.
+  const slope = Math.tan(Math.PI / 6);
+  for (let k = -width * slope; k <= height + width * slope; k += cell) {
+    lines.push({ x1: 0, y1: k, x2: width, y2: k + width * slope });
+    lines.push({ x1: 0, y1: k, x2: width, y2: k - width * slope });
+  }
+  return (
+    <G>
+      {lines.map((line, index) => (
+        <Line key={index} {...line} stroke={GRID} strokeWidth={0.35} />
+      ))}
+    </G>
+  );
+}
+
+/** The customer's signature from the mobile app (strokes as SVG paths), fitted to the box. */
+export function SignaturePdf({ signature, width, height }: { signature: CustomerSignature; width: number; height: number }) {
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${signature.width} ${signature.height}`} preserveAspectRatio="xMidYMid meet">
+      {signature.paths.map((d, index) => (
+        <Path key={index} d={d} stroke="#1f3270" strokeWidth={Math.max(1.5, signature.width / 160)} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+    </Svg>
+  );
+}

@@ -181,7 +181,7 @@ function TemplateEditForm({ template, loadFailed }: { template: EffectiveReportT
                 <TableBody>
                   {fields.map((field) => {
                     const info = FIELD_INFO[field.key];
-                    const sample = data?.[field.key];
+                    const sample = data?.values[field.key];
                     return (
                       <TableRow key={field.key} className="align-top">
                         <TableCell className="w-[120px] text-xs font-medium text-muted-foreground">{info.section}</TableCell>

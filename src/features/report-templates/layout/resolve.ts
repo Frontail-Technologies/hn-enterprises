@@ -1,0 +1,195 @@
+import type { Customer, CustomerSignature } from "@/features/customers/types/customer.types";
+import type { Project } from "@/features/projects/types/project.types";
+import { resolveFileUrl } from "@/lib/upload";
+import { countElbows } from "@/features/customers/isometric/isometric";
+import { MDPE_SIZES } from "./fields";
+import type { ReportData, ReportTableRow } from "./types";
+
+/** Paper dates: 2026-05-16 -> 16.05.2026 (anything else as it is). */
+export function paperDate(value: string | null | undefined) {
+  if (!value) return "";
+  const [year, month, day] = value.slice(0, 10).split("-");
+  return year && month && day ? `${day}.${month}.${year}` : value;
+}
+
+const num = (value: unknown) => {
+  const parsed = Number(String(value ?? "").replace(/,/g, "").trim());
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+/** A total, or "" when there is nothing to add (blank on paper rather than 0). */
+const sum = (values: unknown[]) => {
+  const filled = values.filter((value) => String(value ?? "").trim() !== "");
+  if (!filled.length) return "";
+  const total = filled.reduce<number>((acc, value) => acc + num(value), 0);
+  return String(Math.round(total * 100) / 100);
+};
+const money = (value: number) => (value ? value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
+
+/** Project values every report can print (header, parties, RO, settings, logos). */
+function projectValues(project: Project | undefined) {
+  const settings = project?.reportSettings ?? {};
+  const values: Record<string, string> = {
+    "project.name": project?.name ?? "",
+    "project.client": project?.client ?? "",
+    "project.consultant": project?.consultant ?? "",
+    "project.contractor": project?.contractor ?? "",
+    "project.area": project?.area || project?.city || "",
+    "project.city": project?.city ?? "",
+  };
+  for (const [key, value] of Object.entries(settings.values ?? {})) values[`settings.${key}`] = value;
+  // Short party names for signature boxes fall back to the full names.
+  values["settings.consultantShort"] ||= values["project.consultant"];
+  values["settings.clientShort"] ||= values["project.client"];
+  const logo = (url?: string) => (!url ? undefined : url.startsWith("data:") ? url : resolveFileUrl(url));
+  return {
+    values,
+    images: {
+      consultantLogo: logo(settings.logos?.consultant),
+      clientLogo: logo(settings.logos?.client),
+      contractorLogo: logo(settings.logos?.contractor),
+    },
+  };
+}
+
+/** One customer's report data. */
+export function resolveCustomerReportData(customer: Customer, project?: Project): ReportData {
+  const base = projectValues(project);
+  const connection = customer.customerConnection;
+  const meter = customer.commissioningConversion;
+  const gi = customer.giMeasurements;
+  const valves = customer.valvesRegulators;
+  const fittings = customer.fittingsAccessories;
+  const billing = customer.billingCompletion;
+  const drawing = customer.isometricDrawing ?? null;
+  const audit = customer.completionAudit;
+
+  const extraGi = num(fittings.extraGiAbove10Metres);
+  const rate = num(base.values["settings.extraGiRate"]);
+
+  const values: Record<string, string> = {
+    ...base.values,
+    "customer.name": connection.customerName,
+    "customer.bpNo": connection.trBpNo,
+    "customer.mobile": connection.mobileNo,
+    "customer.address": connection.fullAddress,
+    "customer.area": customer.city || base.values["project.area"] || "",
+    "customer.connectionType": connection.connectionType,
+    "customer.houseType": connection.houseType,
+    "customer.scheme": connection.scheme,
+    "customer.plumber": drawing?.plumber || connection.plumberName,
+    "customer.supervisor": drawing?.supervisor || audit?.giCompletedBy || audit?.fittingsCompletedBy || "",
+    "customer.reportNoGi": connection.reportNoGi,
+    "customer.reportNoGc": connection.reportNoGc,
+    "customer.reportNoConversion": connection.reportNoConversion,
+    "customer.meterNo": meter.meterNo,
+    "customer.meterType": meter.meterType,
+    "customer.meterReading": meter.meterReading,
+    "customer.regulatorNo": meter.regulatorNo,
+    "customer.regulatorPressure": meter.regulatorPressure,
+    "customer.nonConversionRemark": meter.nonConversionRemark,
+    "customer.remark": billing.remark,
+    "dates.installation": paperDate(meter.installationDate),
+    "dates.commissioning": paperDate(meter.commissioningDate),
+    "dates.conversion": paperDate(meter.conversionDate),
+    "gi.tfToRegulator": gi.tfToRegulator,
+    "gi.lateral": gi.inlet,
+    "gi.outlet": gi.outlet,
+    "gi.half": gi.totalGiPipeHalfInch,
+    "gi.threeQuarter": gi.giPipeThreeQuarterInch,
+    "gi.one": gi.giPipeOneInch,
+    // ½" + ¾" (the job card's "TOTAL GI PIPE 1/2" + 3/4"" row).
+    "gi.total": sum([gi.totalGiPipeHalfInch, gi.giPipeThreeQuarterInch]),
+    "gi.extra": fittings.extraGiAbove10Metres,
+    "gi.extraAmount": extraGi && rate ? money(extraGi * rate) : "",
+    "valves.half": valves.isolationValveHalfInch,
+    "valves.threeQuarter": valves.isolationValveThreeQuarterInch,
+    "valves.appliance": valves.applianceValveHalfInch,
+    "valves.regulator6to21": valves.regulator6BarTo21Mbar,
+    "valves.regulator100to21": valves.regulator100MbarTo21Mbar,
+    "valves.regulator6to100": valves.regulator6BarTo100Mbar,
+    "valves.warningPlate": valves.warningPlate,
+    "iso.elbow": drawing?.elbow || (drawing?.steps.length ? String(countElbows(drawing.steps)) : "") || sum([fittings.elbowHalfInch, fittings.mfElbowHalfInch, fittings.reducerElbowThreeQuarterToHalfInch]),
+    "iso.clamp": drawing?.clamp || sum([fittings.clampHalfInch, fittings.clamp3InchToHalfInch]),
+    "iso.nipple": drawing?.nipple || sum([fittings.nipple2Inch, fittings.nipple3Inch, fittings.nipple4Inch]),
+  };
+
+  const signature = (meter as { customerSignature?: CustomerSignature | null }).customerSignature ?? null;
+  return { values, lists: {}, images: base.images, drawing, signature };
+}
+
+export type ReportBatchRecord = {
+  id: string;
+  projectId: string;
+  templateId: string;
+  kind: string;
+  name: string;
+  customerIds: string[];
+  inputs: Record<string, unknown>;
+  createdByName?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PressureReading = { date?: string; time?: string; reading?: string };
+
+/** A group report's data: typed inputs, plus totals over its customers' LMC / MDPE / civil work. */
+export function resolveBatchReportData(batch: Pick<ReportBatchRecord, "name" | "inputs">, customers: Customer[], project?: Project): ReportData {
+  const base = projectValues(project);
+  const values: Record<string, string> = { ...base.values, "batch.name": batch.name };
+  for (const [key, value] of Object.entries(batch.inputs ?? {})) {
+    if (typeof value === "string" || typeof value === "number") values[`batch.${key}`] = String(value);
+  }
+  // Dates typed as yyyy-mm-dd print the paper way.
+  for (const key of Object.keys(values)) {
+    if (key.startsWith("batch.") && /^\d{4}-\d{2}-\d{2}$/.test(values[key])) values[key] = paperDate(values[key]);
+  }
+
+  const pipes = customers.flatMap((customer) => customer.lmcPipelineWork.pipeRecords);
+  let total = 0;
+  for (const size of MDPE_SIZES) {
+    const length = pipes.filter((pipe) => pipe.pipeSize === size.pipeSize).reduce((acc, pipe) => acc + num(pipe.lengthMetres), 0);
+    total += length;
+    values[`totals.pipe${size.key}`] = length ? length.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00";
+  }
+  values["totals.pipeAll"] = total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const lmc = customers.map((customer) => customer.lmcPipelineWork);
+  const mdpe = customers.map((customer) => customer.mdpeFittings);
+  const total2 = (pick: (row: (typeof lmc)[number]) => unknown) => sum(lmc.map(pick)) || "0.00";
+  const totalM = (pick: (row: (typeof mdpe)[number]) => unknown) => sum(mdpe.map(pick)) || "0.00";
+  Object.assign(values, {
+    "totals.tf": sum(lmc.flatMap((row) => [row.tfHalfInch, row.tfOneInch])) || "0.00",
+    "totals.pcc": total2((row) => row.pcc),
+    "totals.rcc": total2((row) => row.rccNalaCrossing),
+    "totals.paver": total2((row) => row.paverBlocks),
+    "totals.hardRock": total2((row) => row.hardRock),
+    "totals.malua": total2((row) => row.malua),
+    "totals.coupler32to20": totalM((row) => row.reducerCoupler32To20Mm),
+    "totals.saddle32to20": totalM((row) => row.saddle32To20Mm),
+    "totals.saddle63to32": totalM((row) => row.saddle63To32Mm),
+    "totals.tee32": totalM((row) => row.tee32Mm),
+    "totals.tee20": totalM((row) => row.tee20Mm),
+    "totals.customers": String(customers.length),
+  });
+
+  const readings = Array.isArray(batch.inputs?.readings) ? (batch.inputs.readings as PressureReading[]) : [];
+  const readingRows: ReportTableRow[] = readings
+    .filter((row) => row && (row.date || row.time || row.reading))
+    .map((row, index) => [String(index + 1), paperDate(row.date), row.time ?? "", row.reading ?? ""]);
+  const customerRows: ReportTableRow[] = customers.map((customer, index) => [
+    String(index + 1),
+    customer.customerConnection.trBpNo,
+    customer.customerConnection.customerName,
+    customer.customerConnection.fullAddress,
+  ]);
+
+  const raw = typeof batch.inputs?.sketch === "string" ? batch.inputs.sketch : "";
+  const sketch = !raw ? undefined : raw.startsWith("data:") ? raw : resolveFileUrl(raw);
+  return { values, lists: { readings: readingRows, customers: customerRows }, images: { ...base.images, sketch } };
+}
+
+/** Blank paper form: same layout, every value empty. */
+export function blankReportData(project?: Project): ReportData {
+  const base = projectValues(project);
+  return { values: base.values, lists: {}, images: base.images };
+}

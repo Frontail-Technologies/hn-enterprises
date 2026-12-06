@@ -42,9 +42,11 @@ import {
   type ImagePreviewItem,
 } from "@/components/shared/ImageUploadPreview";
 import {
-  reportTemplates,
+  customerReportTemplates,
   resolveReportTemplateDataFromCustomer,
 } from "@/features/report-templates/services/report-templates.service";
+import { useQuery } from "@tanstack/react-query";
+import { projectsApi } from "@/features/projects/services/projects.service";
 import type {
   ReportTemplateDefinition,
   ReportTemplateId,
@@ -382,7 +384,7 @@ export function CustomerReportsPanel({
 }) {
   const [activeTemplate, setActiveTemplate] =
     useState<ReportTemplateDefinition | null>(null);
-  const reports = reportTemplates.map((template) => ({
+  const reports = customerReportTemplates.map((template) => ({
     ...template,
     reportNo: getCustomerReportNo(template.id, customer),
     status: getCustomerReportStatus(template.id, customer),
@@ -390,6 +392,10 @@ export function CustomerReportsPanel({
 
   return (
     <SectionCard title="Generated Reports">
+      <p className="mb-3 text-xs text-muted-foreground">
+        Testing Report, Pre-Commissioning and GCD PE reports cover a group of customers: tick them in the Customers list and use
+        &quot;Make report&quot;.
+      </p>
       {!customerId ? (
         <p className="text-sm text-muted-foreground">
           Save the customer first to generate reports from templates.
@@ -461,7 +467,27 @@ function CustomerReportPreviewSheet({
     return null;
   }
 
-  const data = resolveReportTemplateDataFromCustomer(template.id, customer);
+  return <CustomerReportPreview template={template} customer={customer} open={open} onClose={onClose} />;
+}
+
+/** The report filled with the customer's data and their project's logos, RO and standard values. */
+function CustomerReportPreview({
+  template,
+  customer,
+  open,
+  onClose,
+}: {
+  template: ReportTemplateDefinition;
+  customer: Customer;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { data: project } = useQuery({
+    queryKey: ["projects", customer.projectId, "for-report"],
+    queryFn: () => projectsApi.get(customer.projectId),
+    enabled: Boolean(customer.projectId),
+  });
+  const data = resolveReportTemplateDataFromCustomer(template.id, customer, project);
   const document = <ReportPdfDocument templateId={template.id} data={data} />;
 
   return (
@@ -713,57 +739,23 @@ function documentToEvidence(document: CustomerDocument): EvidenceItem {
   };
 }
 
-function getCustomerReportNo(
-  templateId: ReportTemplateId,
-  customer?: Customer,
-) {
+/** Report no. printed on each customer report. */
+function getCustomerReportNo(templateId: ReportTemplateId, customer?: Customer) {
   if (!customer) return "-";
   const connection = customer.customerConnection;
-
-  if (templateId === "gc-report") return connection.reportNoGc || "-";
-  if (templateId === "conversion-report")
-    return connection.reportNoConversion || "-";
-  if (templateId === "png-connection-job-card")
+  if (templateId === "jmr-customer-consent" || templateId === "conversion-report" || templateId === "png-connection-job-card") {
     return connection.reportNoConversion || connection.reportNoGi || "-";
+  }
   return connection.reportNoGi || "-";
 }
 
-function getCustomerReportStatus(
-  templateId: ReportTemplateId,
-  customer?: Customer,
-) {
+function getCustomerReportStatus(templateId: ReportTemplateId, customer?: Customer) {
   if (!customer) return "Pending";
-
-  if (templateId === "jmr-customer-consent") {
-    return customer.billingCompletion.jmrDone ? "Completed" : "Pending";
-  }
-  if (templateId === "gc-report") {
-    return customer.billingCompletion.gcBillDone ? "Completed" : "In Review";
-  }
-  if (templateId === "conversion-report") {
-    return customer.billingCompletion.conversionBillDone
-      ? "Completed"
-      : "Pending";
-  }
-  if (
-    templateId === "testing-report-mdpe-line" ||
-    templateId === "pressure-observation-chart"
-  ) {
-    return customer.lmcPipelineWork.pipeRecords.some(
-      (pipe) => pipe.testingStatus === "Testing Passed",
-    )
-      ? "Completed"
-      : "Pending";
-  }
-  if (templateId === "pre-commissioning-report") {
-    return customer.lmcPipelineWork.pipeRecords.some(
-      (pipe) => pipe.purgingStatus === "Purging Completed",
-    )
-      ? "Completed"
-      : "Pending";
-  }
-
-  return customer.status;
+  const billing = customer.billingCompletion;
+  if (templateId === "jmr-customer-consent") return billing.jmrDone ? "Completed" : "Pending";
+  if (templateId === "conversion-report") return billing.conversionBillDone || customer.commissioningConversion.conversionDate ? "Completed" : "Pending";
+  if (templateId === "png-connection-job-card") return customer.isometricDrawing?.steps.length ? "Completed" : "Pending";
+  return "Pending";
 }
 
 function isImageFile(fileName: string) {

@@ -1,6 +1,7 @@
 import { apiRequest } from "@/lib/api-client";
 import type {
   Project,
+  ProjectReportSettings,
   ProjectDocument,
   ProjectFormValues,
   ProjectSummary,
@@ -76,6 +77,7 @@ type BackendProject = {
   projectManager: string | null;
   lockedAt?: string | null;
   lockedByName?: string | null;
+  reportSettings?: ProjectReportSettings | null;
 };
 
 
@@ -113,6 +115,7 @@ function mapProject(raw: BackendProject): Project {
     assignedManager: raw.projectManager ?? "",
     isLocked: Boolean(raw.lockedAt),
     lockedByName: raw.lockedByName ?? "",
+    reportSettings: raw.reportSettings ?? {},
   };
 }
 

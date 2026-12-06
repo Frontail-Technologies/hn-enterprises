@@ -27,6 +27,8 @@ export type Project = {
   /** Admin lock (with a PIN for the mobile app): nobody edits it until unlocked. */
   isLocked?: boolean;
   lockedByName?: string;
+  /** Report paperwork: logos, RO, standard values, chosen templates (Project → Reports). */
+  reportSettings?: ProjectReportSettings;
 };
 
 export type ProjectDocument = {
@@ -173,4 +175,10 @@ export type ProjectTeam = {
   supervisors: ProjectTeamSupervisor[];
   plumbers: ProjectTeamPlumber[];
   staff: ProjectTeamStaffMember[];
+};
+
+export type ProjectReportSettings = {
+  values?: Record<string, string>;
+  logos?: { consultant?: string; client?: string; contractor?: string };
+  templates?: Record<string, string>;
 };

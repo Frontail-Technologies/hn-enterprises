@@ -1,0 +1,427 @@
+import type { LayoutBlock, LayoutCell, LayoutRow, ReportTemplateLayoutDefinition } from "./types";
+
+/**
+ * The built-in report set, laid out like Purba Bharati Gas / MECON's paper forms
+ * (references/reports). Plain data: a project can pick another template per report
+ * kind, and copies can be edited once a template builder exists.
+ */
+
+type CellExtra = Omit<LayoutCell, "w" | "text" | "field">;
+const t = (w: number, text: string, extra: CellExtra = {}): LayoutCell => ({ w, text, ...extra });
+const f = (w: number, field: string, extra: CellExtra = {}): LayoutCell => ({ w, field, ...extra });
+const b = (w: number, text: string, extra: CellExtra = {}): LayoutCell => t(w, text, { bold: true, ...extra });
+const row = (cells: LayoutCell[], h?: number): LayoutRow => ({ cells, h });
+const grid = (...rows: LayoutRow[]): LayoutBlock => ({ type: "grid", rows });
+
+/** MECON logo | title lines | client logo (most PBG forms). */
+const logoHeader = (middle: LayoutCell, h = 46): LayoutBlock =>
+  grid(row([{ w: 16, image: "consultantLogo" }, middle, { w: 16, image: "clientLogo" }], h));
+
+const signBoxes = (parties: string[], h = 52): LayoutBlock => ({ type: "signatures", parties, style: "box", h });
+const PARTIES = ["{{project.contractor}}", "{{settings.consultantShort}}", "{{settings.clientShort}}"];
+
+// ---------------------------------------------------------------- Job Card (customer)
+const jobCard: ReportTemplateLayoutDefinition = {
+  id: "png-connection-job-card",
+  kind: "job_card",
+  level: "customer",
+  title: "PNG Connection Job Card",
+  category: "Job Card",
+  description: "Connection job card: customer, dates, isometric drawing, material, testing details and pressure chart.",
+  layout: {
+    pages: [
+      {
+        fontSize: 7,
+        blocks: [
+          grid(
+            row(
+              [
+                { w: 16, image: "consultantLogo" },
+                t(60, "CLIENT          : {{project.client}}\nCONSULTANT : {{project.consultant}}\n\nPNG CONNECTION JOB CARD", { bold: true, size: 8 }),
+                { w: 24, image: "clientLogo" },
+              ],
+              50,
+            ),
+            row([b(16, "BP NO-:"), f(44, "customer.bpNo", { hand: true }), b(18, "REPORT NO"), f(22, "customer.reportNoConversion")]),
+            row([b(16, "CUSTOMER NAME-:"), f(44, "customer.name", { hand: true }), b(18, "METER NO"), f(22, "customer.meterNo", { hand: true })]),
+            row([b(16, "ADDRESS-:"), f(44, "customer.address", { hand: true }), b(18, "CONNECTION TYPE"), f(22, "customer.connectionType", { hand: true })]),
+            row([b(16, "MOBILE NO-:"), f(44, "customer.mobile", { hand: true }), b(18, "INSTALLATION DATE-:"), f(22, "dates.installation", { hand: true })]),
+            row([b(16, ""), t(44, ""), b(18, "TESTING DATE-:"), t(22, "")]),
+            row([b(16, ""), t(44, ""), b(18, "COMMISSIONING DATE-:"), f(22, "dates.commissioning", { hand: true })]),
+            row([b(16, "CONTRACTOR-:"), f(44, "project.contractor", { bold: true }), b(18, "CONVERSION DATE-:"), f(22, "dates.conversion", { hand: true })]),
+          ),
+          {
+            type: "drawing",
+            source: "isometric",
+            h: 330,
+            grid: true,
+            notesLeft: ["Plumber - {{customer.plumber}}", "Supervisor - {{customer.supervisor}}"],
+            notesRight: ["R.No = {{customer.regulatorNo}}", "Elbow = {{iso.elbow}}", "Clamp = {{iso.clamp}}", "Nipple = {{iso.nipple}}"],
+          },
+          grid(
+            row([b(54, "MATERIAL DETAILS", { align: "center", fill: true }), b(46, "TESTING DETAILS", { align: "center", fill: true })]),
+            row([b(6, "S.NO."), b(20, "DESCRIPTION"), b(10, "SIZE"), b(8, "UNIT"), b(10, "QUANTITY"), b(20, "TESTING DATE"), t(26, "", { align: "center" })]),
+            row([t(6, "1"), t(20, "GI PIPE"), t(10, '1/2"'), t(8, "MTR"), f(10, "gi.half", { hand: true }), b(20, "GAUGE CALIBRATION NO"), f(26, "settings.gaugeCalibrationNo", { align: "center" })]),
+            row([t(6, "2"), t(20, "GI PIPE"), t(10, '3/4"'), t(8, "MTR"), f(10, "gi.threeQuarter", { hand: true }), b(20, "GAUGE CALIBRATION DATE UP TO"), f(26, "settings.gaugeCalibrationValidity", { align: "center" })]),
+            row([t(6, "3"), t(20, "TOTAL GI PIPE"), t(10, '1/2"+3/4"'), t(8, "MTR"), f(10, "gi.total", { hand: true }), b(20, "HOLDING TIME"), f(26, "settings.giHoldingTime", { align: "center" })]),
+            row([t(6, "4"), t(20, "ISOLATION VALVE"), t(10, '1/2"'), t(8, "NOS"), f(10, "valves.half", { hand: true }), b(20, "REMARK-:"), f(26, "customer.remark")]),
+            row([t(6, "5"), t(20, "ISOLATION VALVE"), t(10, '3/4"'), t(8, "NOS"), f(10, "valves.threeQuarter", { hand: true }), b(46, "PRESSURE OBSERVATION CHART", { align: "center", fill: true })]),
+            row([t(6, "6"), t(20, "APPLIANCE VALVE"), t(10, '1/2"'), t(8, "NOS"), f(10, "valves.appliance", { hand: true }), t(4, "1", { align: "center" }), t(11, ""), t(10, ""), t(11, ""), t(10, "")]),
+            row([t(6, "7"), t(20, "REGULATOR"), t(10, "6BAR-21MBAR"), t(8, "NOS"), f(10, "valves.regulator6to21", { hand: true }), t(4, "2", { align: "center" }), t(11, ""), t(10, ""), t(11, ""), t(10, "")]),
+            row([t(6, "8"), t(20, "REGULATOR"), t(10, "100MBAR-21MBAR"), t(8, "NOS"), f(10, "valves.regulator100to21", { hand: true }), t(46, "")]),
+            row([t(6, "9"), t(20, "WARNING PLATE"), t(10, "3MM"), t(8, "NOS"), f(10, "valves.warningPlate", { hand: true }), t(46, "")]),
+          ),
+          signBoxes(["CONTRACTOR-:", "{{settings.consultantShort}}-:", "{{settings.clientShort}}-:"], 56),
+        ],
+      },
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- JMR / consent (customer)
+const giRow = (description: string, size: string, field: string | null, unit: string, bold = false) =>
+  row([t(62, description, { bold }), t(16, size), field ? f(12, field, { hand: true, align: "center" }) : t(12, ""), t(10, unit)]);
+
+const jmr: ReportTemplateLayoutDefinition = {
+  id: "jmr-customer-consent",
+  kind: "jmr",
+  level: "customer",
+  title: "JMR Sheet / Customer Consent Form",
+  category: "JMR",
+  description: "Customer consent, meter and regulator, GI measurements, joint meter reading and signatures.",
+  layout: {
+    pages: [
+      {
+        fontSize: 7,
+        blocks: [
+          grid(
+            row([b(100, "{{project.client}}", { align: "center", size: 12, upper: true })], 22),
+            row([t(100, "{{settings.subtitle}}", { align: "center", size: 6 })], 12),
+            row([b(100, "JMR SHEET/CUSTOMER CONSENT FORM", { align: "center", fill: true })]),
+            row([b(22, "CONTRACTOR NAME"), f(38, "project.contractor", { align: "center", bold: true }), b(14, "REPORT NO"), f(26, "customer.reportNoConversion", { align: "center" })]),
+            row([b(22, "CHARGE AREA"), f(20, "customer.area", { align: "center" }), b(18, "DATE OF VISIT RFC"), f(14, "dates.conversion", { align: "center" }), b(10, "BP NO"), f(16, "customer.bpNo", { hand: true })]),
+            row([b(22, "CUSTOMER NAME"), f(52, "customer.name", { hand: true }), b(10, "PHONE NO"), f(16, "customer.mobile", { hand: true })]),
+            row([b(22, "CUSTOMER ADDRESS"), f(78, "customer.address", { hand: true })]),
+            row([b(22, "METER NO"), f(20, "customer.meterNo", { hand: true, align: "center" }), b(16, "METER MAKE"), f(14, "settings.meterMake"), b(12, "METER TYPE"), f(16, "customer.meterType", { align: "center" })]),
+            row([b(22, "REGULATOR NO"), f(20, "customer.regulatorNo", { hand: true, align: "center" }), b(16, "REGULATOR MAKE"), f(14, "settings.regulatorMake"), b(12, "REGULATOR PRESSURE"), f(16, "customer.regulatorPressure", { align: "center" })]),
+            row([b(22, "RISER TESTING PRESSURE"), f(30, "settings.riserTestPressure", { align: "center" }), b(30, "RISER TESTING TIME"), f(18, "settings.riserTestTime", { align: "center" })]),
+            row([b(22, "METER TESTING PRESSURE"), f(30, "settings.meterTestPressure", { align: "center" }), b(30, "METER TESTING TIME"), f(18, "settings.meterTestTime", { align: "center" })]),
+            row([t(100, "")], 12),
+            row([b(100, "GI MEASUREMENT DETAILS", { align: "center", fill: true })]),
+            giRow("TF to Regulators", '1"/ 1/2"', "gi.tfToRegulator", "mtr"),
+            giRow("GI Common Riser Length Regulator Outlet to Riser Last Point", '1"/3/4"/1/2"', null, "mtr"),
+            giRow("Total No of houses that can be connected through common riser", "", null, "nos"),
+            giRow("GI Common Riser Length Per House", '1"/3/4"/1/2"', null, "mtr"),
+            giRow("GI Lateral Length For House ( Tee to Meter Inlet )", '1/2"', "gi.lateral", "mtr"),
+            giRow("Total GI Length Meter Outlet to Appliance Valve", '1/2"', "gi.outlet", "mtr"),
+            giRow("Total GI Length Per House", '1/2"', "gi.half", "mtr"),
+            giRow("Extra GI Length ( if any beyond 15mtr)", '1"/3/4"/1/2"', "gi.extra", "mtr", true),
+            giRow("Prevailing Rate of Extra GI including GST @18% (Rs./M)", '1"/3/4"/1/2"', "settings.extraGiRate", "Rs."),
+            giRow("Amount Payable for Extra GI including GST @18%", "", "gi.extraAmount", "Rs.", true),
+          ),
+          { type: "remarks", label: "Remarks:", field: "customer.remark", h: 38 },
+          grid(
+            row([t(100, "")], 12),
+            row([b(100, "JOINT METER READING", { align: "center", fill: true })]),
+            row([b(22, "CUSTOMER NAME"), f(38, "customer.name", { hand: true }), b(20, "CONVERSION DATE"), f(20, "dates.conversion", { hand: true })]),
+            row([b(22, "CUSTOMER ADDRESS"), f(38, "customer.address", { hand: true }), b(20, "METER READING"), f(20, "customer.meterReading", { hand: true })]),
+          ),
+          { type: "remarks", label: "If No. Reason For Non-Conversion", field: "customer.nonConversionRemark", h: 52 },
+          { type: "signatures", parties: ["Customer Representative", "Consultant", "{{settings.clientShort}}", "Contractor"], style: "box", h: 62, images: ["customerSignature"] },
+        ],
+      },
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- Conversion (customer)
+const conversion: ReportTemplateLayoutDefinition = {
+  id: "conversion-report",
+  kind: "conversion",
+  level: "customer",
+  title: "NG Conversion Report",
+  category: "Conversion",
+  description: "Gas conversion: customer, meter and regulator, testing, safety checklist, customer signature.",
+  layout: {
+    pages: [
+      {
+        fontSize: 7.5,
+        blocks: [
+          logoHeader(t(68, "NG CONVERSION REPORT\n{{project.client}}", { bold: true, align: "center", size: 11 })),
+          grid(
+            row([b(20, "CLIENT"), f(80, "project.client")]),
+            row([b(20, "CONSULTANT"), f(80, "project.consultant")]),
+            row([b(20, "CONTRACTOR"), f(80, "project.contractor")]),
+            row([b(20, "RO NO & DATE"), t(80, "{{settings.roNumber}}   {{settings.roDate}}")]),
+            row([b(20, "REPORT NO"), f(30, "customer.reportNoConversion"), b(20, "CONVERSION DATE"), f(30, "dates.conversion", { hand: true })]),
+            row([b(100, "CUSTOMER DETAILS", { align: "center", fill: true })]),
+            row([b(20, "BP / TR NO"), f(30, "customer.bpNo", { hand: true }), b(20, "MOBILE NO"), f(30, "customer.mobile", { hand: true })]),
+            row([b(20, "CUSTOMER NAME"), f(30, "customer.name", { hand: true }), b(20, "CONNECTION TYPE"), f(30, "customer.connectionType")]),
+            row([b(20, "ADDRESS"), f(80, "customer.address", { hand: true })], 22),
+            row([b(20, "CHARGE AREA"), f(80, "customer.area")]),
+            row([b(100, "METER & REGULATOR", { align: "center", fill: true })]),
+            row([b(20, "METER NO"), f(30, "customer.meterNo", { hand: true }), b(20, "METER MAKE"), f(30, "settings.meterMake")]),
+            row([b(20, "METER TYPE"), f(30, "customer.meterType"), b(20, "INITIAL METER READING"), f(30, "customer.meterReading", { hand: true })]),
+            row([b(20, "REGULATOR NO"), f(30, "customer.regulatorNo", { hand: true }), b(20, "REGULATOR MAKE"), f(30, "settings.regulatorMake")]),
+            row([b(20, "REGULATOR PRESSURE"), f(30, "customer.regulatorPressure"), b(20, "INSTALLATION DATE"), f(30, "dates.installation")]),
+            row([b(100, "TESTING", { align: "center", fill: true })]),
+            row([b(20, "RISER TESTING PRESSURE"), f(30, "settings.riserTestPressure"), b(20, "RISER TESTING TIME"), f(30, "settings.riserTestTime")]),
+            row([b(20, "METER TESTING PRESSURE"), f(30, "settings.meterTestPressure"), b(20, "METER TESTING TIME"), f(30, "settings.meterTestTime")]),
+            row([b(20, "COMMISSIONING DATE"), f(30, "dates.commissioning"), b(20, "CONVERSION DATE"), f(30, "dates.conversion")]),
+            row([b(100, "CONVERSION CHECK LIST", { align: "center", fill: true })]),
+          ),
+          {
+            type: "checklist",
+            numbering: "number",
+            answer: "Yes / No",
+            labelW: 75,
+            items: [
+              "Leak test of all joints done with soap solution - no leakage",
+              "Meter and regulator fixed firmly, isolation valve working",
+              "Appliance valve, rubber hose and hose clamps fitted properly",
+              "Burner flame checked - blue and steady after conversion",
+              "Customer briefed on safe use of PNG and what to do on gas smell",
+              "Emergency contact number sticker provided to the customer",
+              "Warning plate fixed",
+            ],
+          },
+          { type: "remarks", label: "If not converted - reason", field: "customer.nonConversionRemark", h: 36 },
+          grid(
+            row(
+              [
+                t(
+                  100,
+                  "CUSTOMER DECLARATION: The gas connection has been converted to Natural Gas in my presence. The appliance is working properly and the safety precautions have been explained to me.",
+                  { size: 7 },
+                ),
+              ],
+              26,
+            ),
+          ),
+          { type: "signatures", parties: ["Customer", ...PARTIES], style: "box", h: 62, images: ["customerSignature"] },
+        ],
+      },
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- Testing report MDPE + pressure chart (batch)
+const SIZES = ["20", "32", "63", "90", "125"] as const;
+const testingDetail = (serial: string, label: string, value: LayoutCell) => row([t(6, serial, { align: "center" }), t(40, label), t(4, ":", { align: "center" }), value]);
+
+const testingHeader = logoHeader(b(68, "TESTING REPORT MDPE LINE", { align: "center", size: 11 }), 44);
+
+const testing: ReportTemplateLayoutDefinition = {
+  id: "testing-report-mdpe-line",
+  kind: "testing",
+  level: "batch",
+  title: "Testing Report MDPE Line",
+  category: "Testing",
+  description: "Pneumatic test of a pipeline section (checklist, pipe totals, result) with its pressure observation chart.",
+  inputs: [
+    { key: "area", label: "Area", type: "text", hint: "e.g. Ambika Nagar, Geeta Nagar" },
+    { key: "location", label: "Location", type: "text", hint: "e.g. Mother Teresa main road, Narikel Bari all bylane" },
+    { key: "date", label: "Report date", type: "date" },
+    { key: "holdingDate", label: "Holding date", type: "date" },
+    { key: "result", label: "Result", type: "text", hint: "OK / Not OK" },
+    { key: "remarks", label: "Remarks", type: "textarea" },
+    { key: "readings", label: "Pressure observation readings", type: "readings" },
+  ],
+  layout: {
+    pages: [
+      {
+        fontSize: 7.5,
+        blocks: [
+          testingHeader,
+          grid(
+            row([b(100, "Project :- {{project.name}}", { align: "center" })]),
+            row([t(18, "Client:"), f(82, "project.client")]),
+            row([t(18, "Consultant:"), f(82, "project.consultant")]),
+            row([t(18, "Contractor:"), f(82, "project.contractor")]),
+            row([t(60, "AREA : {{batch.area}}"), t(40, "DATE :  {{batch.date}}")], 20),
+            row([t(100, "Location:  {{batch.location}}")], 20),
+            row([t(100, "")], 10),
+            row([b(100, "PNEUMATIC TESTING REPORT:\nCheck List:-", { align: "center", underline: true })], 24),
+          ),
+          {
+            type: "checklist",
+            numbering: "number",
+            answer: "Yes / No / NA",
+            labelW: 70,
+            items: [
+              "Flushing : Pipe cleared from water & debris",
+              "GI Sleeves / Half round concrete sleeve properly installed",
+              "Isolation Valve plugged",
+              "All Regulator pieces properly clamped",
+              "Isolation Valve in open condition with open end plugged",
+              "Videography / Photography (Real Time showing Test Pressure)",
+              "Backfilling of soil done after completion of Pressure Testing",
+              "Isometric sketch showing complete length of pipeline section including branch line of Pipeline Section under Testing",
+            ],
+          },
+          grid(
+            row([t(6, "1", { align: "center" }), t(40, "Sizes of MDPE Pipe"), t(4, ":", { align: "center" }), ...SIZES.map((size) => b(10, `${size}MM`, { align: "center" }))]),
+            row([t(6, "2", { align: "center" }), t(40, "Total Length of the pipe (as per Isometric sketch)"), t(4, ":", { align: "center" }), ...SIZES.map((size) => f(10, `totals.pipe${size}`, { align: "center" }))]),
+            testingDetail("3", "Testing Medium", f(50, "settings.mdpeTestMedium", { align: "center", bold: true })),
+            testingDetail("4", "Testing Pressure", f(50, "settings.mdpeTestPressure", { align: "center", bold: true })),
+            testingDetail("5", "Pressure Gauge Make/ No", f(50, "settings.mdpeGaugeMakeNo", { align: "center", bold: true })),
+            testingDetail("6", "Gauge calibration validity", f(50, "settings.mdpeGaugeValidity", { align: "center", bold: true })),
+            testingDetail("7", "Holding Time", f(50, "settings.mdpeHoldingTime", { align: "center", bold: true })),
+            testingDetail("8", "Holding Date", f(50, "batch.holdingDate", { align: "center", bold: true })),
+            testingDetail("9", "Result", f(50, "batch.result", { align: "center", bold: true })),
+          ),
+          { type: "remarks", label: "REMARKS:", field: "batch.remarks", h: 46 },
+          { type: "signatures", parties: PARTIES, style: "signNameDate", h: 96 },
+        ],
+      },
+      {
+        fontSize: 7.5,
+        blocks: [
+          testingHeader,
+          grid(row([b(100, "PRESSURE OBSERVATION CHART", { align: "center", underline: true })], 20)),
+          {
+            type: "table",
+            source: "readings",
+            columns: [
+              { text: "SL. NO.", w: 10, align: "center" },
+              { text: "DATE", w: 22, align: "center" },
+              { text: "TIME", w: 28, align: "center" },
+              { text: "Reading(kg/cm2)", w: 40, align: "center" },
+            ],
+            minRows: 25,
+            rowH: 15,
+          },
+          { type: "remarks", label: "REMARKS:", h: 34 },
+          { type: "signatures", parties: PARTIES, style: "signNameDate", h: 96 },
+        ],
+      },
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- Pre-commissioning (batch: area / phase)
+const preCommissioning: ReportTemplateLayoutDefinition = {
+  id: "pre-commissioning-report",
+  kind: "pre_commissioning",
+  level: "batch",
+  title: "Pre-Commissioning Report",
+  category: "Pre-Commissioning",
+  description: "N2 purging, PE pipe tested and flushed (totals by size), valve chambers and readiness checklist for an area.",
+  inputs: [
+    { key: "phase", label: "Phase", type: "text", hint: "e.g. 1st PHASE" },
+    { key: "location", label: "Location", type: "text" },
+    { key: "purgingDate", label: "Purging date", type: "date" },
+    { key: "cylinders", label: "Nitrogen cylinders consumed", type: "text", hint: "e.g. 23.5 NOS" },
+    { key: "testingDate", label: "Date of pneumatic testing", type: "date" },
+    { key: "chambers125", label: "Valve chambers 125MM", type: "number" },
+    { key: "chambers90", label: "Valve chambers 90MM", type: "number" },
+    { key: "chambers63", label: "Valve chambers 63MM", type: "number" },
+    { key: "chambers32", label: "Valve chambers 32MM", type: "number" },
+    { key: "chambers20", label: "Valve chambers 20MM", type: "number" },
+  ],
+  layout: {
+    pages: [
+      {
+        fontSize: 8,
+        blocks: [
+          { type: "title", text: "{{batch.phase}}", align: "right", size: 10, bold: true },
+          { type: "title", text: "PRE-COMMISSIONING REPORT", align: "center", size: 11, underline: true, bold: true, space: 10 },
+          {
+            type: "grid",
+            plain: true,
+            rows: [
+              row([b(18, "Project"), f(82, "project.name")]),
+              row([b(18, "Client"), f(82, "project.client")]),
+              row([b(18, "Consultant:"), f(82, "project.consultant")]),
+              row([b(18, "Contractor"), f(82, "project.contractor")]),
+              row([b(18, "Location"), f(82, "batch.location", { underline: true })]),
+            ],
+          },
+          { type: "spacer", h: 6 },
+          grid(
+            row([b(8, "S. No"), b(32, "Description"), b(60, "Details", { align: "center" })]),
+            row([t(8, "1."), t(32, "N2 Purging Detail"), t(26, "Purging Date: -"), f(34, "batch.purgingDate", { align: "right" })]),
+            row([t(8, ""), t(32, ""), t(26, "Number of nitrogen cylinder consumed: -"), f(34, "batch.cylinders", { align: "right" })]),
+            row([t(8, "2."), t(32, "Length of PE Pipe Pneumatically Tested and flushed as well as cleaned (m)"), t(26, "Date of Pneumatic testing: -"), f(34, "batch.testingDate", { align: "right" })], 28),
+            row([t(8, ""), t(32, ""), t(26, "Type/size"), ...["125", "90", "63", "32", "20"].map((size) => b(6.8, `${size}MM`, { align: "center" }))]),
+            row([t(8, ""), t(32, ""), t(26, "Length of Pipe"), ...["125", "90", "63", "32", "20"].map((size) => f(6.8, `totals.pipe${size}`, { align: "center", size: 6.5 }))]),
+            row([t(8, ""), t(32, ""), t(26, "Total Length"), b(34, "{{totals.pipeAll}} MTR", { align: "center", size: 10 })]),
+            row([t(8, "3."), t(58, "No of PE Isolation Valve Chamber (in Nos.): -"), ...["125", "90", "63", "32", "20"].map((size) => f(6.8, `batch.chambers${size}`, { align: "center" }))]),
+            row([t(8, "4."), t(92, "Check List: -")]),
+          ),
+          {
+            type: "checklist",
+            numbering: "letter",
+            answer: "Yes / No",
+            labelW: 62,
+            rowH: 20,
+            items: [
+              "Isolation valve plugged|Yes / No /NA",
+              "Any Exposed Pipe",
+              "RCC/Plate/Pole Markers installation",
+              "Charging Tools available",
+              "As-built Drawing",
+              "Certificates confirming nitrogen available",
+              "Fire Extinguisher / Gas Detector",
+              "Sleeves / half round filled with sand|Yes / No/NA",
+              "Valve Chamber construction done|Yes / No/NA",
+              "Safety equipment /First Aid available",
+              "Emergency Nos. provided to the society|Yes / No / NA",
+            ],
+          },
+          { type: "spacer", h: 10 },
+          { type: "signatures", parties: PARTIES, style: "box", h: 70 },
+        ],
+      },
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- GCD PE report (batch: lane)
+const gcPe: ReportTemplateLayoutDefinition = {
+  id: "gc-report",
+  kind: "gc_pe",
+  level: "batch",
+  title: "GCD PE Report",
+  category: "GC",
+  description: "PE laying of one lane: pipe lengths, fittings and civil work of its customers, with the lane sketch.",
+  inputs: [
+    { key: "reportNo", label: "Report no.", type: "text", hint: "e.g. PKG-63-19" },
+    { key: "location", label: "Address / lane", type: "text" },
+    { key: "date", label: "Date", type: "date" },
+    { key: "layingType", label: "Laying type", type: "text", hint: "OPEN CUT LAYING / HDD" },
+    { key: "meterNo", label: "Meter no.", type: "text" },
+    { key: "sketch", label: "Lane sketch (photo / scan)", type: "image" },
+  ],
+  layout: {
+    pages: [
+      {
+        landscape: true,
+        fontSize: 7,
+        blocks: [
+          grid(
+            row(
+              [
+                { w: 17, image: "consultantLogo" },
+                t(59, "CLIENT          : {{project.client}}\nCONSULTANT : {{project.consultant}}\nCONTRACTOR : {{project.contractor}}\nRO NO & DATE-:{{settings.roNumber}} {{settings.roDate}}", { bold: true }),
+                { w: 24, image: "clientLogo" },
+              ],
+              52,
+            ),
+            row([t(17, ""), b(59, "GCD PE REPORT", { align: "center", size: 12 }), b(10, "REPORT NO", { align: "center" }), f(14, "batch.reportNo", { bold: true, align: "center" })]),
+            row([b(10, "BP NO-"), t(27, "{{batch.layingType}}      DATE  {{batch.date}}"), b(13, "METER NO", { align: "center" }), f(14, "batch.meterNo", { align: "center" }), b(14, "PCC", { align: "center" }), f(22, "totals.pcc", { align: "center" })]),
+            row([b(10, "CUSTOMER NAME-"), f(27, "batch.name"), b(6, "20MM"), f(7, "totals.pipe20", { align: "center" }), b(7, "COUPLER 32/20MM", { size: 6 }), f(7, "totals.coupler32to20", { align: "center" }), b(14, "RCC/NALA CROSSING", { align: "center" }), f(22, "totals.rcc", { align: "center" })]),
+            row([t(10, ""), t(27, ""), b(6, "32MM"), f(7, "totals.pipe32", { align: "center" }), b(7, "SAD 32/20MM", { size: 6 }), f(7, "totals.saddle32to20", { align: "center" }), b(14, "PAVER BLOCKS", { align: "center" }), f(22, "totals.paver", { align: "center" })]),
+            row([b(10, "ADDRESS-"), f(27, "batch.location"), b(6, "63MM"), f(7, "totals.pipe63", { align: "center" }), b(7, "SAD 63/32MM", { size: 6 }), f(7, "totals.saddle63to32", { align: "center" }), b(14, "HARD ROCK (Cu M)", { align: "center" }), f(22, "totals.hardRock", { align: "center" })]),
+            row([t(10, ""), t(27, ""), b(6, 'TF 1/2"/1"', { size: 6 }), f(7, "totals.tf", { align: "center" }), b(7, "TEE 32MM", { size: 6 }), f(7, "totals.tee32", { align: "center" }), b(14, "MALWA", { align: "center" }), f(22, "totals.malua", { align: "center" })]),
+          ),
+          { type: "drawing", source: "sketch", h: 250 },
+          signBoxes(["CONTRACTOR-:", "{{settings.consultantShort}}-:", "{{settings.clientShort}}-:"], 56),
+        ],
+      },
+    ],
+  },
+};
+
+/** Built-in templates, customer reports first. */
+export const BUILTIN_REPORT_TEMPLATES: ReportTemplateLayoutDefinition[] = [jmr, jobCard, conversion, testing, preCommissioning, gcPe];

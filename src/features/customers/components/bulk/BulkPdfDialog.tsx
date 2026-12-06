@@ -46,7 +46,9 @@ export function BulkPdfDialog({
   onOpenChange: (open: boolean) => void;
   customerIds: string[];
 }) {
-  const { templates } = useEffectiveReportTemplates();
+  // Per-customer forms only; group reports (testing, pre-commissioning, GC) are made with "Make report".
+  const { templates: allTemplates } = useEffectiveReportTemplates();
+  const templates = allTemplates.filter((template) => template.level === "customer");
   const [chosen, setChosen] = useState<string[]>([]);
   const [mode, setMode] = useState<OutputMode>("combined");
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);

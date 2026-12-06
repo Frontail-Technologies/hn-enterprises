@@ -10,6 +10,7 @@ import {
   DownloadSimpleIcon,
   PlusIcon,
   UploadSimpleIcon,
+  FilePdfIcon,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -40,6 +41,8 @@ import { useBulkDeleteCustomers, useBulkRemarkCustomers, useBulkUpdateCustomers 
 import { buildBulkQuickSuccessMessage, type BulkQuickAction } from "../utils/bulk-quick-actions";
 import { BulkActionToolbar } from "./bulk/BulkActionToolbar";
 import { BulkLockButtons } from "@/components/shared/RecordLock";
+import { BatchReportDialog, BatchReportPreview } from "@/features/report-templates/components/BatchReport";
+import type { ReportBatchRecord } from "@/features/report-templates/layout/resolve";
 import { BulkEditDialog } from "./bulk/BulkEditDialog";
 import { BulkQuickFieldDialog } from "./bulk/BulkQuickFieldDialog";
 import { BulkRemarkDialog } from "./bulk/BulkRemarkDialog";
@@ -131,6 +134,8 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   // Only customers still waiting for their real BR/TR number (TEMP-... IDs).
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [madeBatch, setMadeBatch] = useState<ReportBatchRecord | null>(null);
 
   // Toolbar filters (Filters button / quick dropdowns): project goes to the
   // project scope, the rest join the server-side column filters.
@@ -553,8 +558,28 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         canEdit={canBulkEdit}
         canRemark={canBulkRemark}
         canDelete={canBulkDelete}
-        extraActions={<BulkLockButtons type="customer" ids={Array.from(selection.selectedIds)} onDone={selection.clear} size="sm" />}
+        extraActions={
+          <>
+            {canBulkEdit ? (
+              <Button type="button" variant="outline" size="sm" className="h-8 gap-1 text-xs" onClick={() => setBatchOpen(true)}>
+                <FilePdfIcon size={14} />
+                Make report
+              </Button>
+            ) : null}
+            <BulkLockButtons type="customer" ids={Array.from(selection.selectedIds)} onDone={selection.clear} size="sm" />
+          </>
+        }
       />
+      {batchOpen ? (
+        <BatchReportDialog
+          open
+          onOpenChange={setBatchOpen}
+          projectId={projectFilter}
+          customerIds={Array.from(selection.selectedIds)}
+          onSaved={(batch) => setMadeBatch(batch)}
+        />
+      ) : null}
+      <BatchReportPreview batch={madeBatch} onClose={() => setMadeBatch(null)} />
       <BulkPdfDialog open={pdfDialogOpen} onOpenChange={setPdfDialogOpen} customerIds={Array.from(selection.selectedIds)} />
       <StageLegend />
       <ListTable
