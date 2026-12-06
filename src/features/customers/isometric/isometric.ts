@@ -69,14 +69,14 @@ export type LaidPipe = { step: IsometricPipeStep; from: Point; to: Point };
 export type LaidItem = { step: IsometricItemStep; at: Point; along: IsometricDirection | null; box?: Point[] };
 
 /**
- * A meter is drawn as on the paper sheets: a box on the grid, METER_WIDTH units along the line
- * and METER_HEIGHT units tall, hanging below it (above it when the pipe comes up). One grid
- * column (half a unit) is left empty before it, and the box is six columns wide (client's
- * format). The pipe leaves from the far top corner, so the meter moves the line on like a short pipe.
+ * A meter is drawn as on the client's paper job card: a box on the grid, METER_WIDTH units (six
+ * grid columns) along the line and METER_HEIGHT units tall, hanging below it (above it when the
+ * pipe comes up). The box starts one column (METER_OVERHANG) before the point where the pipe
+ * meets it, and the pipe leaves from its top edge one column before the far corner.
  */
-export const METER_GAP = 0.5;
+export const METER_OVERHANG = 0.5;
 export const METER_WIDTH = 3;
-export const METER_HEIGHT = 1.5;
+export const METER_HEIGHT = 2;
 
 /**
  * Drawn length in grid units: short runs still show, long ones don't swamp the
@@ -105,13 +105,14 @@ export function layoutSteps(steps: IsometricStep[]) {
       const [dx, dy] = AXIS[axis];
       // Coming up from below, the box sits above the line (so the pipe doesn't run through it).
       const lift = along === "up" ? -METER_HEIGHT : METER_HEIGHT;
-      const from: Point = [at[0] + dx * METER_GAP, at[1] + dy * METER_GAP];
+      const from: Point = [at[0] - dx * METER_OVERHANG, at[1] - dy * METER_OVERHANG];
       const to: Point = [from[0] + dx * METER_WIDTH, from[1] + dy * METER_WIDTH];
       const box: Point[] = [from, to, [to[0], to[1] + lift], [from[0], from[1] + lift]];
       const center: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 + lift / 2];
       items.push({ step, at: center, along: axis, box });
-      // The pipe leaves from the upper far corner.
-      at = lift < 0 ? box[2] : to;
+      // The pipe leaves from the top edge, one column before the far corner.
+      const out = METER_WIDTH - 2 * METER_OVERHANG;
+      at = [at[0] + dx * out, at[1] + dy * out + (lift < 0 ? lift : 0)];
       along = axis;
     } else {
       items.push({ step, at, along });
