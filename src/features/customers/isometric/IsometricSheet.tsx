@@ -116,14 +116,12 @@ function angleOf(dir: IsometricDirection) {
 function ItemLabel({ at, along, distance, text }: { at: Point; along: IsometricDirection | null; distance: number; text: string }) {
   const spot = labelSpot(at, along, distance);
   return (
-    <text x={spot.x} y={spot.y} textAnchor={spot.anchor} fontSize={9} fontWeight={600} fill={MUTED} fontFamily={FONT} {...HALO}>
+    <text x={spot.x} y={spot.y} textAnchor={spot.anchor} fontSize={9} fontWeight={600} fill={MUTED} fontFamily={FONT}>
       {text}
     </text>
   );
 }
 
-/** A white outline behind text, so a label stays readable where it crosses a pipe. */
-const HALO = { stroke: "#fff", strokeWidth: 3, strokeLinejoin: "round" as const, paintOrder: "stroke" as const };
 
 /** Where an item's label goes: beside the item, across the pipe from it (above it, or right of an upright pipe). */
 function labelSpot([x, y]: Point, along: IsometricDirection | null, distance: number): { x: number; y: number; anchor: "start" | "middle" | "end" } {
@@ -321,7 +319,6 @@ export function DrawingLayer({
             fill={pipeColor(pipe.step.size)}
             transform={`rotate(${angleOf(pipe.step.dir)} ${mid[0]} ${mid[1]})`}
             pointerEvents="none"
-            {...HALO}
           >
             {formatMetres(Number(pipe.step.length) || 0)}
           </text>
@@ -331,7 +328,6 @@ export function DrawingLayer({
       {pipes.length > 0 ? (
         <g>
           <circle cx={place([0, 0])[0]} cy={place([0, 0])[1]} r={4.5} fill={INK} />
-          <text x={place([0, 0])[0] - 8} y={place([0, 0])[1] + 16} textAnchor="end" fontSize={9} fontWeight={700} fill={INK} {...HALO}>START</text>
         </g>
       ) : null}
 

@@ -383,12 +383,7 @@ export function IsometricCanvas({
             />
 
             {pipes.length === 0 ? (
-              <g>
-                <circle cx={place([0, 0])[0]} cy={place([0, 0])[1]} r={4.5} fill="#111827" />
-                <text x={place([0, 0])[0] - 8} y={place([0, 0])[1] + 16} textAnchor="end" fontSize={9} fontWeight={700} fill="#111827">
-                  START
-                </text>
-              </g>
+              <circle cx={place([0, 0])[0]} cy={place([0, 0])[1]} r={4.5} fill="#111827" />
             ) : null}
 
             {/* The lit triangle shows the spot under the mouse; while a pipe is being placed, its end ring shows that instead. */}

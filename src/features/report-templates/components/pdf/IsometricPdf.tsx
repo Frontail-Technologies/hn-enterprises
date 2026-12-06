@@ -91,7 +91,7 @@ export function IsometricPdf({
       {items.map((item) => (
         <PdfItem key={item.step.id} item={item} place={place} k={k} />
       ))}
-      {/* Lengths last, on a white patch, so a regulator / meter / stove never hides them. */}
+      {/* Lengths last, so a regulator / meter / stove never hides them (no white patch: it would cut the pipes). */}
       {pipes.map((pipe) => {
         const [x1, y1] = place(pipe.from);
         const [x2, y2] = place(pipe.to);
@@ -100,10 +100,8 @@ export function IsometricPdf({
         const mx = (x1 + x2) / 2 - dy * 9 * side;
         const my = (y1 + y2) / 2 - dx * 9 * side;
         const text = formatMetres(Number(pipe.step.length) || 0);
-        const w = text.length * 3.9 + 3;
         return (
           <G key={`length-${pipe.step.id}`} transform={`rotate(${angleOf(pipe.step.dir)}, ${mx}, ${my})`}>
-            <Rect x={mx - w / 2} y={my - 4.5} width={w} height={9} fill="#ffffff" />
             <Text x={mx} y={my + 2.6} textAnchor="middle" style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={pipeColor(pipe.step.size)}>
               {text}
             </Text>
