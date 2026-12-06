@@ -39,6 +39,7 @@ import { useBulkFieldOptions } from "../hooks/useBulkFieldOptions";
 import { useBulkDeleteCustomers, useBulkRemarkCustomers, useBulkUpdateCustomers } from "../hooks/useCustomerBulk";
 import { buildBulkQuickSuccessMessage, type BulkQuickAction } from "../utils/bulk-quick-actions";
 import { BulkActionToolbar } from "./bulk/BulkActionToolbar";
+import { BulkLockButtons } from "@/components/shared/RecordLock";
 import { BulkEditDialog } from "./bulk/BulkEditDialog";
 import { BulkQuickFieldDialog } from "./bulk/BulkQuickFieldDialog";
 import { BulkRemarkDialog } from "./bulk/BulkRemarkDialog";
@@ -477,6 +478,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         canEdit={canBulkEdit}
         canRemark={canBulkRemark}
         canDelete={canBulkDelete}
+        extraActions={<BulkLockButtons type="customer" ids={Array.from(selection.selectedIds)} onDone={selection.clear} size="sm" />}
       />
       <BulkPdfDialog open={pdfDialogOpen} onOpenChange={setPdfDialogOpen} customerIds={Array.from(selection.selectedIds)} />
       <StageLegend />

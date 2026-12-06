@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
   CaretDownIcon,
   DotsThreeIcon,
@@ -39,6 +40,8 @@ interface BulkActionToolbarProps {
   canEdit: boolean;
   canRemark: boolean;
   canDelete: boolean;
+  /** Extra buttons (Lock / Unlock), before the export buttons. */
+  extraActions?: ReactNode;
 }
 
 export function BulkActionToolbar({
@@ -56,6 +59,7 @@ export function BulkActionToolbar({
   canEdit,
   canRemark,
   canDelete,
+  extraActions,
 }: BulkActionToolbarProps) {
   if (selectedCount === 0) return null;
 
@@ -160,6 +164,8 @@ export function BulkActionToolbar({
               Add Remark
             </Button>
           )}
+
+          {extraActions}
 
           <Button
             type="button"

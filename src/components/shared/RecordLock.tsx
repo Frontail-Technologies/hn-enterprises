@@ -131,11 +131,14 @@ export function LockToggle({
 
 function LockDialog({
   type,
+  count,
   pending,
   onClose,
   onLock,
 }: {
   type: LockableType;
+  /** Locking several at once (list checkboxes). */
+  count?: number;
   pending: boolean;
   onClose: () => void;
   onLock: (editMinutes: number) => Promise<void>;
@@ -154,10 +157,11 @@ function LockDialog({
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Lock this {LABEL[type]}</DialogTitle>
+          <DialogTitle>{count ? `Lock ${count} ${LABEL[type]}${count === 1 ? "" : "s"}` : `Lock this ${LABEL[type]}`}</DialogTitle>
           <DialogDescription>
-            Nobody can change it while it is locked. When a supervisor needs to edit it, make them a one-time PIN with the
-            PIN button: it opens it in the mobile app for the time below. Deleting it needs an unlock.
+            {count
+              ? `Nobody can change them while they are locked. When a supervisor needs to edit one, make a one-time PIN on that ${LABEL[type]}'s page: it opens it in the mobile app for the time below.`
+              : "Nobody can change it while it is locked. When a supervisor needs to edit it, make them a one-time PIN with the PIN button: it opens it in the mobile app for the time below. Deleting it needs an unlock."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5 text-sm font-medium">
@@ -185,6 +189,73 @@ function LockDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Lock / Unlock for the rows ticked in a list (admins only). PINs stay per record:
+ * they are made on the record's own page.
+ */
+export function BulkLockButtons({
+  type,
+  ids,
+  onDone,
+  size = "compact",
+}: {
+  type: LockableType;
+  ids: string[];
+  onDone?: () => void;
+  size?: "compact" | "sm";
+}) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const mutation = useMutation({
+    mutationFn: (body: { locked: boolean; editMinutes?: number }) =>
+      apiRequest<{ changed: number; skipped: number }>(`/locks/bulk/${type}`, { method: "POST", body: JSON.stringify({ ids, ...body }) }),
+    onSuccess: (result, { locked }) => {
+      void queryClient.invalidateQueries({ queryKey: [QUERY_ROOT[type]] });
+      void queryClient.invalidateQueries({ queryKey: ["activity"] });
+      const word = locked ? "locked" : "unlocked";
+      const noun = (n: number) => `${LABEL[type]}${n === 1 ? "" : "s"}`;
+      toast.success(
+        `${result.changed} ${noun(result.changed)} ${word}${result.skipped ? ` · ${result.skipped} already ${word}` : ""}`,
+      );
+      onDone?.();
+    },
+    onError: (error: Error) => toast.error(error.message || "Couldn't change the locks"),
+  });
+  if (user?.role !== "admin" && user?.role !== "super_admin") return null;
+  const buttonClass = size === "sm" ? "h-8 gap-1 text-xs" : "gap-1";
+
+  return (
+    <>
+      <Button type="button" variant="outline" size={size} className={buttonClass} disabled={mutation.isPending || !ids.length} onClick={() => setOpen(true)}>
+        <LockSimpleIcon size={14} weight="fill" /> Lock
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size={size}
+        className={buttonClass}
+        disabled={mutation.isPending || !ids.length}
+        onClick={() => mutation.mutate({ locked: false })}
+      >
+        <LockSimpleOpenIcon size={14} /> Unlock
+      </Button>
+      {open ? (
+        <LockDialog
+          type={type}
+          count={ids.length}
+          pending={mutation.isPending}
+          onClose={() => setOpen(false)}
+          onLock={async (editMinutes) => {
+            await mutation.mutateAsync({ locked: true, editMinutes });
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 

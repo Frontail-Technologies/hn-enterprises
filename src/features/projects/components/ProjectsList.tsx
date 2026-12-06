@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { DownloadSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BulkDeleteDialog } from "@/components/shared/bulk/BulkDeleteDialog";
+import { BulkLockButtons } from "@/components/shared/RecordLock";
 import { ListTable, useClientRows, useListState, type ListColumn } from "@/components/shared/list";
 import { PageShell } from "@/components/shared/PageShell";
 import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
@@ -108,11 +109,14 @@ export function ProjectsList() {
         onRowClick={(row) => router.push(`/projects/${row.id}`)}
         selectable={isSuperAdmin}
         getRowLabel={(row) => row.values.name}
-        bulkActions={() => (
-          <Button type="button" size="compact" variant="ghost" onClick={() => setDeleteOpen(true)}>
-            <TrashIcon size={14} />
-            Delete
-          </Button>
+        bulkActions={(selectedIds, clear) => (
+          <>
+            <BulkLockButtons type="project" ids={selectedIds} onDone={clear} />
+            <Button type="button" size="compact" variant="ghost" onClick={() => setDeleteOpen(true)}>
+              <TrashIcon size={14} />
+              Delete
+            </Button>
+          </>
         )}
         empty={
           isSuperAdmin
