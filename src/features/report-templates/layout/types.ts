@@ -32,6 +32,13 @@ export type LayoutCell = {
   /** Blue "filled in by hand" look for customer values. */
   hand?: boolean;
   color?: string;
+  /** Text at the top of the cell (default: middle). */
+  valign?: "top" | "middle";
+  /**
+   * Rows inside this cell (widths in % of the cell): a cell that spans several rows next to
+   * cells that don't, like Excel's merged cells.
+   */
+  stack?: LayoutRow[];
 };
 
 export type LayoutRow = { cells: LayoutCell[]; h?: number };
@@ -63,7 +70,21 @@ export type LayoutBlock =
       answerAlign?: "left" | "center";
     }
   /** Isometric drawing (customer), uploaded sketch (batch) or an empty box, with notes in the corners. */
-  | { type: "drawing"; source: "isometric" | "sketch" | "blank"; h: number; notesLeft?: string[]; notesRight?: string[]; grid?: boolean; compass?: boolean }
+  | {
+      type: "drawing";
+      source: "isometric" | "sketch" | "blank";
+      h: number;
+      notesLeft?: string[];
+      notesRight?: string[];
+      grid?: boolean;
+      compass?: boolean;
+      /** "left": pipe size colours top-left and the compass alone top-right (Excel job card). */
+      legend?: "compass" | "left";
+      /** Small boxed caption under the compass (e.g. "ISOMETRIC"). */
+      caption?: string;
+      /** Where the notes go (default top corners). */
+      notesAt?: "top" | "bottom";
+    }
   | { type: "remarks"; label: string; field?: string; h: number }
   /** One box per party; `images` puts a picture (the customer's signature) in the matching box. */
   | { type: "signatures"; parties: string[]; style?: "box" | "signNameDate" | "plain"; h?: number; images?: (ImageSlot | null)[] }
@@ -75,6 +96,8 @@ export type LayoutPage = {
   fontSize?: number;
   /** Height of grid rows that don't set their own (the paper forms have roomy rows). */
   rowH?: number;
+  /** Padding inside cells (default 2.5; dense Excel-like forms use less). */
+  cellPad?: number;
 };
 
 export type ReportLayout = {

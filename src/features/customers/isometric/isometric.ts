@@ -33,10 +33,11 @@ export const DIRECTIONS: { value: IsometricDirection; label: string; arrow: stri
   { value: "front", label: "Front", arrow: "↘" },
 ];
 
-export const PIPE_SIZES: { value: IsometricPipeSize; label: string; color: string }[] = [
-  { value: "1", label: '1"', color: "#1d4ed8" },
-  { value: "3/4", label: '3/4"', color: "#111827" },
-  { value: "1/2", label: '1/2"', color: "#15803d" },
+/** Pipe colours as on the client's job card: blue 1/2", black 3/4", green 1". */
+export const PIPE_SIZES: { value: IsometricPipeSize; label: string; color: string; colorName: string }[] = [
+  { value: "1/2", label: '1/2"', color: "#1d4ed8", colorName: "BLUE" },
+  { value: "3/4", label: '3/4"', color: "#111827", colorName: "BLACK" },
+  { value: "1", label: '1"', color: "#15803d", colorName: "GREEN" },
 ];
 
 export const ITEMS: { value: IsometricItem; label: string }[] = [

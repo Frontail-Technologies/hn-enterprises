@@ -1,9 +1,12 @@
 "use client";
 
-import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
+import { Document, Font, Image, Page, Text, View } from "@react-pdf/renderer";
 import type { Style } from "@react-pdf/types";
 import type { ImageSlot, LayoutBlock, LayoutCell, LayoutPage, ReportData, ReportLayout } from "../../layout/types";
 import { IsometricPdf, SignaturePdf } from "./IsometricPdf";
+
+// Paper forms never hyphenate ("PRES-SURE"): words wrap whole.
+Font.registerHyphenationCallback((word) => [word]);
 
 const LINE = 0.75;
 const INK = "#111111";
@@ -36,11 +39,31 @@ function imageSrc(slot: ImageSlot | "sketch", data: ReportData) {
 /** Page content width in points (A4 minus margins). */
 const contentWidth = (landscape?: boolean) => (landscape ? 842 : 595) - 2 * 22;
 
-function CellView({ cell, data, plain, height, renamed }: { cell: LayoutCell; data: ReportData; plain?: boolean; height?: number; renamed?: string }) {
+type CellProps = { cell: LayoutCell; data: ReportData; plain?: boolean; height?: number; renamed?: string; pad?: number; rowH?: number };
+
+/** A cell holding its own rows (spans several rows of its neighbours, like a merged Excel cell). */
+function StackCell({ cell, data, pad, rowH }: CellProps) {
+  const rows = cell.stack ?? [];
+  return (
+    <View style={{ width: `${cell.w}%`, flexDirection: "column" }}>
+      {rows.map((row, index) => (
+        <View key={index} style={{ flexDirection: "row", minHeight: row.h ?? rowH ?? 15, flexGrow: index === rows.length - 1 ? 1 : 0 }}>
+          {row.cells.map((inner, cellIndex) => (
+            <CellView key={cellIndex} cell={inner} data={data} height={row.h} pad={pad} rowH={rowH} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function CellView({ cell, data, plain, height, renamed, pad = 2.5, rowH }: CellProps) {
+  if (cell.stack) return <StackCell cell={cell} data={data} pad={pad} rowH={rowH} />;
   const style: Style = {
     width: `${cell.w}%`,
-    padding: 2.5,
-    justifyContent: "center",
+    paddingHorizontal: pad,
+    paddingVertical: Math.min(pad, 2.5),
+    justifyContent: cell.valign === "top" ? "flex-start" : "center",
     ...(plain ? {} : { borderRightWidth: LINE, borderBottomWidth: LINE, borderColor: INK }),
     ...(cell.fill ? { backgroundColor: FILL } : {}),
   };
@@ -81,7 +104,7 @@ function CellView({ cell, data, plain, height, renamed }: { cell: LayoutCell; da
   );
 }
 
-function Grid({ block, data, topBorder, rowH }: { block: Extract<LayoutBlock, { type: "grid" }>; data: ReportData; topBorder: boolean; rowH?: number }) {
+function Grid({ block, data, topBorder, rowH, pad }: { block: Extract<LayoutBlock, { type: "grid" }>; data: ReportData; topBorder: boolean; rowH?: number; pad?: number }) {
   return (
     <View style={block.plain ? {} : { borderLeftWidth: LINE, borderColor: INK, ...(topBorder ? { borderTopWidth: LINE } : {}) }}>
       {block.rows.map((row, index) => (
@@ -90,7 +113,7 @@ function Grid({ block, data, topBorder, rowH }: { block: Extract<LayoutBlock, { 
             // A label cell before a value cell prints the admin's wording for that value, if saved.
             const next = row.cells[cellIndex + 1];
             const renamed = cell.text && !cell.field && next?.field ? data.fieldLabels?.[next.field] : undefined;
-            return <CellView key={cellIndex} cell={cell} data={data} plain={block.plain} height={row.h} renamed={renamed} />;
+            return <CellView key={cellIndex} cell={cell} data={data} plain={block.plain} height={row.h} renamed={renamed} pad={pad} rowH={rowH} />;
           })}
         </View>
       ))}
@@ -103,7 +126,7 @@ const box = (topBorder: boolean): Style => ({ borderLeftWidth: LINE, borderRight
 function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: ReportData; topBorder: boolean; page: LayoutPage }) {
   switch (block.type) {
     case "grid":
-      return <Grid block={block} data={data} topBorder={topBorder} rowH={page.rowH} />;
+      return <Grid block={block} data={data} topBorder={topBorder} rowH={page.rowH} pad={page.cellPad} />;
     case "title":
       return (
         <Text
@@ -226,7 +249,7 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
       const width = contentWidth(page.landscape);
       const notes = (lines: string[] | undefined, align: "left" | "right") =>
         lines?.length ? (
-          <View style={{ position: "absolute", top: 6, [align]: 8, gap: 3 }}>
+          <View style={{ position: "absolute", [block.notesAt === "bottom" ? "bottom" : "top"]: 6, [align]: 8, gap: 3 }}>
             {lines.map((line, index) => (
               <Text key={index} style={{ color: HAND, fontSize: 8, textAlign: align }}>{fill(line, data)}</Text>
             ))}
@@ -235,7 +258,15 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
       return (
         <View wrap={false} style={{ ...box(topBorder), height: block.h, overflow: "hidden" }}>
           {block.source === "isometric" ? (
-            <IsometricPdf drawing={data.drawing} width={width - 2} height={block.h - 2} grid={block.grid} compass={block.compass} />
+            <IsometricPdf
+              drawing={data.drawing}
+              width={width - 2}
+              height={block.h - 2}
+              grid={block.grid}
+              compass={block.compass}
+              legend={block.legend}
+              caption={block.caption}
+            />
           ) : block.source === "sketch" && data.images.sketch ? (
             // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt.
             <Image src={data.images.sketch} style={{ width: "100%", height: "100%", objectFit: "contain" }} />

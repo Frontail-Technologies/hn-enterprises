@@ -45,62 +45,217 @@ const signBoxes = (parties: string[], h = 52): LayoutBlock => ({ type: "signatur
 const PARTIES = ["{{project.contractor}}", "{{settings.consultantShort}}", "{{settings.clientShort}}"];
 
 // ---------------------------------------------------------------- Job Card (customer)
+/*
+ * Laid out cell for cell like the client's Excel job card (references/sap.xlsx): columns A-M at
+ * Excel's widths, merged cells as stacked cells, row heights scaled to fill A4.
+ */
+const XL_COLS: Record<string, number> = { A: 9.14, B: 9.86, C: 9.14, D: 9.14, E: 9.14, F: 13.57, G: 13.86, H: 9.14, I: 9.57, J: 11.57, K: 9.14, L: 6, M: 19 };
+const XL_LETTERS = Object.keys(XL_COLS);
+/** Width of Excel columns "C:H" (or "D"). */
+const xlW = (range: string) => {
+  const [from, to = from] = range.split(":");
+  return XL_LETTERS.slice(XL_LETTERS.indexOf(from), XL_LETTERS.indexOf(to) + 1).reduce((acc, letter) => acc + XL_COLS[letter], 0);
+};
+/** Cell builders for columns `range` inside a parent span (widths are % of the parent). */
+const xl = (parent: string) => {
+  const pct = (range: string) => (xlW(range) / xlW(parent)) * 100;
+  return {
+    t: (range: string, text: string, extra: CellExtra = {}) => t(pct(range), text, extra),
+    b: (range: string, text: string, extra: CellExtra = {}) => b(pct(range), text, extra),
+    f: (range: string, field: string, extra: CellExtra = {}) => f(pct(range), field, { hand: true, align: "center", ...extra }),
+    stack: (range: string, rows: LayoutRow[]): LayoutCell => ({ w: pct(range), stack: rows }),
+    image: (range: string, image: LayoutCell["image"]): LayoutCell => ({ w: pct(range), image }),
+  };
+};
+const JC_ROW = 10.4;
+
+/** Description spanning its size rows: "ELBOW" | 1/2" qty / 3/4" qty / 1" qty. */
+const fittingGroup = (label: string, sizes: [string, string][]) => {
+  const g = xl("G:I");
+  const inner = xl("H:I");
+  return row([g.b("G", label), g.stack("H:I", sizes.map(([size, field]) => row([inner.b("H", size), field ? inner.f("I", field) : inner.t("I", "")])))]);
+};
+/** "PIPE NIPPLE": size | length | qty, the size spanning its lengths. */
+const sizedGroup = (label: string, groups: [string, [string, string][]][]) => {
+  const p = xl("J:M");
+  const k = xl("K:M");
+  const l = xl("L:M");
+  return row([
+    p.b("J", label),
+    p.stack(
+      "K:M",
+      groups.map(([size, items]) => row([k.b("K", size), k.stack("L:M", items.map(([length, field]) => row([l.b("L", length), field ? l.f("M", field) : l.t("M", "")])))])),
+    ),
+  ]);
+};
+
+const jcLeft = (() => {
+  const p = xl("A:F");
+  const d = xl("D:F");
+  const c = xl("C:F");
+  const serials = (from: number) => p.stack("A", [0, 1, 2].map((n) => row([t(100, String(from + n))])));
+  const sized = (items: [string, string, string][]) => p.stack("D:F", items.map(([size, unit, field]) => row([d.b("D", size), d.b("E", unit), d.f("F", field)])));
+  const single = (no: string, label: string, size: string, unit: string, field: string) =>
+    row([p.t("A", no), p.b("B:C", label), p.b("D", size), p.b("E", unit), p.f("F", field)]);
+  return [
+    single("1", "TF TO REG GI PIPE", '1/2"', "MTR", "gi.tfToRegulator"),
+    single("2", "INLET GI PIPE", '1/2"', "MTR", "gi.lateral"),
+    single("3", "OUTLET GI PIPE", '1/2"', "MTR", "gi.outlet"),
+    row([serials(4), p.b("B:C", "TOTAL GI PIPE"), sized([['1/2"', "MTR", "gi.half"], ['3/4"', "MTR", "gi.threeQuarter"], ['1"', "MTR", "gi.one"]])]),
+    row([serials(7), p.b("B:C", "ISOLATION VALVE"), sized([['1/2"', "NOS", "valves.half"], ['3/4"', "NOS", "valves.threeQuarter"], ['1"', "NOS", "valves.one"]])]),
+    single("10", "APPLIANCE VALVE", '1/2"', "NOS", "valves.appliance"),
+    row([
+      serials(11),
+      p.b("B", "REGULATOR", { size: 5.6 }),
+      p.stack(
+        "C:F",
+        [
+          ["6BAR-100MBAR", "valves.regulator6to100"],
+          ["6BAR-21MBAR", "valves.regulator6to21"],
+          ["100MBAR-21MBAR", "valves.regulator100to21"],
+        ].map(([type, field]) => row([c.b("C:D", type), c.b("E", "NOS"), c.f("F", field)])),
+      ),
+    ]),
+    single("14", "WARNING PLATE", "3MM", "NOS", "valves.warningPlate"),
+    row([p.b("A:F", "TESTING DETAILS", { align: "center", size: 7.5 })]),
+    row([p.b("A:C", "GAUGE CALIBRATION NO", { align: "center" }), p.f("D:F", "settings.gaugeCalibrationNo", { hand: false, bold: true })]),
+    row([p.b("A:C", "GAUGE CALIBRATION DATE UP TO", { align: "center" }), p.f("D:F", "settings.gaugeCalibrationValidity", { hand: false, bold: true })]),
+    row([p.t("A", "1"), p.f("B:C", "gi.test1Time"), p.f("D", "gi.test1Pressure"), p.f("E", "gi.test2Time"), p.f("F", "gi.test2Pressure")]),
+    row([p.t("A", "2"), p.f("B:C", "gi.test3Time"), p.f("D", "gi.test3Pressure"), p.f("E", "gi.test4Time"), p.f("F", "gi.test4Pressure")], 16),
+    row(
+      [
+        p.b(
+          "A:F",
+          "REMARK-: I HERE BY CONFIRM THAT METER INSTALLATION AND ROUTING OF GI AND COPPER PIPES WERE CARRIED OUT BY {{settings.clientShort}} IN MY HOUSE HAS BEEN DONE TO THE BEST OF MY SATISFACTION.",
+          { valign: "top", size: 6 },
+        ),
+      ],
+      JC_ROW * 3,
+    ),
+  ];
+})();
+
+const jcMiddle = [
+  fittingGroup("ELBOW", [['1/2"', "fit.elbowHalfAll"], ['3/4"', "fit.elbowThreeQuarterInch"], ['1"', "fit.elbowOneInch"]]),
+  fittingGroup("EQUAL TEE", [['1/2"', "fit.teeHalfInch"], ['3/4"', "fit.teeThreeQuarterInch"], ['1"', "fit.teeOneInch"]]),
+  fittingGroup("SOCKET", [['1/2"', "fit.socketHalfInch"], ['3/4"', "fit.socketThreeQuarterInch"], ['1"', "fit.socketOneInch"]]),
+  fittingGroup("PLUG", [['1/2"', "fit.plugHalfInch"], ['3/4"', "fit.plugThreeQuarterInch"], ['1"', "fit.plugOneInch"]]),
+  fittingGroup("CLAMP", [['1/2"', "fit.clampHalfInch"], ['3/4"', "fit.clampThreeQuarterInch"], ['1"', "fit.clampOneInch"]]),
+  fittingGroup("HEIGHT CLAMP", [['1/2"x3"', "fit.clamp3InchToHalfInch"], ['1/2"x4"', "fit.heightClampHalfBy4Inch"], ['1/2"x6"', "fit.heightClampHalfBy6Inch"]]),
+  { ...fittingGroup("METER ADAPTER SET", [['3/4"x1/2"', "fit.meterAdapterSet"]]), h: 16 },
+  fittingGroup("UNION", [['1/2"', "fit.unionHalfInch"], ['3/4"', "fit.unionThreeQuarterInch"], ['1"', "fit.unionOneInch"]]),
+];
+
+const jcRight = (() => {
+  const p = xl("J:M");
+  return [
+    sizedGroup("PIPE NIPPLE", [
+      ['1/2"', [['2"', "fit.nipple2Inch"], ['3"', "fit.nipple3Inch"], ['4"', "fit.nipple4Inch"]]],
+      ['3/4"', [['2"', "fit.nippleThreeQuarterBy2Inch"], ['3"', "fit.nippleThreeQuarterBy3Inch"], ['4"', "fit.nippleThreeQuarterBy4Inch"]]],
+      ['1"', [['2"', "fit.nippleOneBy2Inch"], ['3"', "fit.nippleOneBy3Inch"], ['4"', "fit.nippleOneBy4Inch"]]],
+    ]),
+    sizedGroup("R ELBOW", [['1/2"', [['1"', "fit.reducerElbowOneToHalfInch"], ['3/4"', "fit.reducerElbowThreeQuarterToHalfInch"], ["", ""]]]]),
+    sizedGroup("R TEE", [['3/4"', [['1"', "fit.reducerTeeThreeQuarterToOneInch"], ['1/2"', "fit.reducerTeeThreeQuarterToHalfInch"], ["", ""]]]]),
+    sizedGroup("R SOCKET", [['1"', [['3/4"', "fit.reducerSocketOneToThreeQuarterInch"], ['1/2"', "fit.reducerSocketOneToHalfInch"], ["", ""]]]]),
+    row([p.b("J:L", "METER CLAMP"), p.f("M", "fit.meterClamp")], 16),
+    ...[0, 1, 2].map(() => row([p.t("J", ""), p.t("K", ""), p.t("L", ""), p.t("M", "")])),
+  ];
+})();
+
 const jobCard: ReportTemplateLayoutDefinition = {
   id: "png-connection-job-card",
   kind: "job_card",
   level: "customer",
   title: "PNG Connection Job Card",
   category: "Job Card",
-  description: "Connection job card: customer, dates, isometric drawing, material, testing details and pressure chart.",
+  description: "Connection job card as the client's Excel: customer, dates, isometric, full material list (GI, valves, fittings), testing and signatures.",
   layout: {
     defaults: PBG_DEFAULTS,
     defaultImages: PBG_IMAGES,
     pages: [
       {
-        fontSize: 7.5,
-        rowH: 16,
+        fontSize: 6.3,
+        rowH: JC_ROW,
+        cellPad: 1.6,
         blocks: [
-          grid(
-            row(
-              [
-                { w: 16, image: "consultantLogo" },
-                t(60, "CLIENT          : {{project.client}}\nCONSULTANT : {{project.consultant}}\n\nPNG CONNECTION JOB CARD", { bold: true, size: 8 }),
-                { w: 24, image: "clientLogo" },
-              ],
-              50,
-            ),
-            row([b(16, "BP NO-:"), f(44, "customer.bpNo", { hand: true }), b(18, "REPORT NO"), f(22, "customer.reportNoConversion")]),
-            row([b(16, "CUSTOMER NAME-:"), f(44, "customer.name", { hand: true }), b(18, "METER NO"), f(22, "customer.meterNo", { hand: true })]),
-            row([b(16, "ADDRESS-:"), f(44, "customer.address", { hand: true }), b(18, "CONNECTION TYPE"), f(22, "customer.connectionType", { hand: true })]),
-            // Phone written under the address, like the paper card.
-            row([b(16, ""), f(44, "customer.mobile", { hand: true }), b(18, "INSTALLATION DATE-:"), f(22, "dates.installation", { hand: true })]),
-            row([b(16, ""), t(44, ""), b(18, "TESTING DATE-:"), f(22, "dates.giTesting", { hand: true })]),
-            row([b(16, ""), t(44, ""), b(18, "COMMISSIONING DATE-:"), f(22, "dates.commissioning", { hand: true })]),
-            row([b(16, "CONTRACTOR-:"), f(44, "project.contractor", { bold: true }), b(18, "CONVERSION DATE-:"), f(22, "dates.conversion", { hand: true })]),
-          ),
+          (() => {
+            const all = xl("A:M");
+            const head = xl("C:K");
+            const left = xl("A:H");
+            const right = xl("I:M");
+            const date = (label: string, field: string) => row([right.b("I:J", label), right.f("K:M", field)]);
+            return grid(
+              row(
+                [
+                  all.image("A:B", "consultantLogo"),
+                  all.stack("C:K", [
+                    row([head.b("C:K", "CLIENT                    : {{project.client}}", { size: 9.5 })], 13.5),
+                    row([head.b("C:K", "CONSULTANT      : {{project.consultant}}", { size: 9.5 })], 13.5),
+                    row([head.b("C:H", "PNG CONNECTION JOB CARD", { size: 9.5 }), head.b("I", "REPORT NO"), head.f("J:K", "customer.reportNoConversion", { hand: false, bold: true })], 21),
+                  ]),
+                  all.image("L:M", "clientLogo"),
+                ],
+                48,
+              ),
+              row([
+                all.stack("A:H", [
+                  row([left.b("A:B", "BP NO-:"), left.f("C:H", "customer.bpNo", { align: "left" })]),
+                  row([left.b("A:B", "CUSTOMER NAME-:"), left.f("C:H", "customer.name", { align: "left" })]),
+                  row([left.b("A:B", "ADDRESS-:", { valign: "top" }), left.t("C:H", "{{customer.address}}\n{{customer.mobile}}", { hand: true, valign: "top" })], JC_ROW * 3),
+                  row([left.b("A:B", "CONTRACTOR-:"), left.f("C:H", "project.contractor", { hand: false, bold: true, align: "left" })]),
+                ]),
+                all.stack("I:M", [
+                  date("METER NO", "customer.meterNo"),
+                  date("CONNECTION TYPE", "customer.connectionType"),
+                  date("INSTALLATION DATE-:", "dates.installation"),
+                  date("TESTING DATE-:", "dates.giTesting"),
+                  date("COMMISSIONING DATE-:", "dates.commissioning"),
+                  date("CONVERSION DATE-:", "dates.conversion"),
+                ]),
+              ]),
+            );
+          })(),
           {
             type: "drawing",
             source: "isometric",
-            h: 372,
+            h: 350,
             grid: true,
             compass: true,
+            legend: "left",
+            caption: "ISOMETRIC",
+            notesAt: "bottom",
             notesLeft: ["Plumber - {{customer.plumber}}", "Supervisor - {{customer.supervisor}}"],
-            notesRight: ["R.No = {{customer.regulatorNo}}", "Elbow = {{iso.elbow}}", "Clamp = {{iso.clamp}}", "Nipple = {{iso.nipple}}"],
+            notesRight: ["R.No = {{customer.regulatorNo}}"],
           },
-          grid(
-            row([b(54, "MATERIAL DETAILS", { align: "center", fill: true }), b(46, "TESTING DETAILS", { align: "center", fill: true })]),
-            row([b(6, "S.NO."), b(20, "DESCRIPTION"), b(10, "SIZE"), b(8, "UNIT"), b(10, "QUANTITY"), b(20, "TESTING DATE"), f(26, "dates.giTesting", { align: "center", hand: true })]),
-            row([t(6, "1"), t(20, "GI PIPE"), t(10, '1/2"'), t(8, "MTR"), f(10, "gi.half", { hand: true }), b(20, "GAUGE CALIBRATION NO"), f(26, "settings.gaugeCalibrationNo", { align: "center" })]),
-            row([t(6, "2"), t(20, "GI PIPE"), t(10, '3/4"'), t(8, "MTR"), f(10, "gi.threeQuarter", { hand: true }), b(20, "GAUGE CALIBRATION DATE UP TO"), f(26, "settings.gaugeCalibrationValidity", { align: "center" })]),
-            row([t(6, "3"), t(20, "TOTAL GI PIPE"), t(10, '1/2"+3/4"'), t(8, "MTR"), f(10, "gi.total", { hand: true }), b(20, "HOLDING TIME"), f(26, "settings.giHoldingTime", { align: "center" })]),
-            row([t(6, "4"), t(20, "ISOLATION VALVE"), t(10, '1/2"'), t(8, "NOS"), f(10, "valves.half", { hand: true }), b(20, "REMARK-:"), f(26, "customer.remark")]),
-            row([t(6, "5"), t(20, "ISOLATION VALVE"), t(10, '3/4"'), t(8, "NOS"), f(10, "valves.threeQuarter", { hand: true }), b(46, "PRESSURE OBSERVATION CHART", { align: "center", fill: true })]),
-            row([t(6, "6"), t(20, "APPLIANCE VALVE"), t(10, '1/2"'), t(8, "NOS"), f(10, "valves.appliance", { hand: true }), t(4, "1", { align: "center" }), f(11, "gi.test1Time", { hand: true }), f(10, "gi.test1Pressure", { hand: true }), f(11, "gi.test2Time", { hand: true }), f(10, "gi.test2Pressure", { hand: true })]),
-            row([t(6, "7"), t(20, "REGULATOR"), t(10, "6BAR-21MBAR"), t(8, "NOS"), f(10, "valves.regulator6to21", { hand: true }), t(4, "2", { align: "center" }), f(11, "gi.test3Time", { hand: true }), f(10, "gi.test3Pressure", { hand: true }), f(11, "gi.test4Time", { hand: true }), f(10, "gi.test4Pressure", { hand: true })]),
-            row([t(6, "8"), t(20, "REGULATOR"), t(10, "100MBAR-21MBAR"), t(8, "NOS"), f(10, "valves.regulator100to21", { hand: true }), t(46, "")]),
-            row([t(6, "9"), t(20, "WARNING PLATE"), t(10, "3MM"), t(8, "NOS"), f(10, "valves.warningPlate", { hand: true }), t(46, "")]),
-          ),
-          signBoxes(["CONTRACTOR-:", "{{settings.consultantShort}}-:", "{{settings.clientShort}}-:"], 56),
+          (() => {
+            const all = xl("A:M");
+            const head = (range: string, text: string) => all.b(range, text, { size: 5.8 });
+            return grid(
+              row([all.b("A:M", "MATERIAL DETAILS", { align: "center", size: 8 })], 13),
+              row([
+                head("A", "S.NO."),
+                head("B:C", "DESCRIPTION"),
+                head("D", "SIZE"),
+                head("E", "UNIT"),
+                head("F", "QUANTITY"),
+                head("G", "DESCRIPTION"),
+                head("H", "SIZE"),
+                head("I", "QUANTITY"),
+                head("J", "DESCRIPTION"),
+                head("K:L", "SIZE"),
+                head("M", "QUANTITY"),
+              ]),
+              row([all.stack("A:F", jcLeft), all.stack("G:I", jcMiddle), all.stack("J:M", jcRight)]),
+              row(
+                [
+                  all.b("A:E", "CONTRACTOR", { valign: "top", size: 8 }),
+                  all.b("F:I", "{{settings.consultantShort}}", { valign: "top", size: 8 }),
+                  all.b("J:M", "{{settings.clientShort}}", { valign: "top", size: 8 }),
+                ],
+                42,
+              ),
+            );
+          })(),
         ],
       },
     ],

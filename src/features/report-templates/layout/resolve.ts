@@ -134,6 +134,12 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
     "iso.nipple": drawing?.nipple || sum([fittings.nipple2Inch, fittings.nipple3Inch, fittings.nipple4Inch]),
   };
 
+  // Every fitting by its own key (fit.elbowOneInch, fit.nipple2Inch, ...) for the full material table.
+  for (const [key, value] of Object.entries(fittings)) if (typeof value === "string") values[`fit.${key}`] = value;
+  // 1/2" elbows: plain and M/F together.
+  values["fit.elbowHalfAll"] = sum([fittings.elbowHalfInch, fittings.mfElbowHalfInch]);
+  values["valves.one"] = valves.isolationValveOneInch;
+
   const signature = (meter as { customerSignature?: CustomerSignature | null }).customerSignature ?? null;
   return { values, lists: {}, images: base.images, drawing, signature };
 }

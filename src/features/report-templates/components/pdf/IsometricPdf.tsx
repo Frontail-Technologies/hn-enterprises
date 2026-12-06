@@ -29,6 +29,8 @@ export function IsometricPdf({
   height,
   grid = true,
   compass = false,
+  legend = "compass",
+  caption,
 }: {
   drawing?: IsometricDrawing | null;
   width: number;
@@ -36,6 +38,9 @@ export function IsometricPdf({
   grid?: boolean;
   /** Direction marks and the pipe size colours, top right like the paper card. */
   compass?: boolean;
+  /** "left": colour names top-left, compass alone top-right (the Excel job card). */
+  legend?: "compass" | "left";
+  caption?: string;
 }) {
   const steps = drawing?.steps ?? [];
   const { pipes, items } = layoutSteps(steps);
@@ -54,7 +59,12 @@ export function IsometricPdf({
   // notes) or the full width below it - whichever lets the drawing be bigger.
   let layout = fit(pad, width);
   let compassAt: Point | null = null;
-  if (compass) {
+  if (compass && legend === "left") {
+    // Compass top-right (with its caption), colour names top-left.
+    const beside = fit(56, width - 150);
+    const below = fit(112, width);
+    [layout, compassAt] = beside.scale >= below.scale ? [beside, [width - 62, 46]] : [below, [width - 62, 46]];
+  } else if (compass) {
     const beside = fit(pad, width - 170);
     const below = fit(104, width);
     [layout, compassAt] = beside.scale >= below.scale ? [beside, [width - 112, 112]] : [below, [width * 0.56, 56]];
@@ -95,7 +105,14 @@ export function IsometricPdf({
           </G>
         );
       })}
-      {compassAt ? <CompassPdf cx={compassAt[0]} cy={compassAt[1]} /> : null}
+      {compassAt ? <CompassPdf cx={compassAt[0]} cy={compassAt[1]} sizes={legend !== "left"} caption={caption} /> : null}
+      {compass && legend === "left"
+        ? PIPE_SIZES.map((size, index) => (
+            <Text key={size.value} x={6} y={12 + index * 9} style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={size.color}>
+              {`${size.colorName}-${size.label}`}
+            </Text>
+          ))
+        : null}
     </Svg>
   );
 }
@@ -160,7 +177,7 @@ function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => 
 const ACCENT = "#b91c1c";
 
 /** Axis marks (Up / Down / Right / Left / Back / Front) and which colour is which pipe size. */
-function CompassPdf({ cx, cy }: { cx: number; cy: number }) {
+function CompassPdf({ cx, cy, sizes = true, caption }: { cx: number; cy: number; sizes?: boolean; caption?: string }) {
   return (
     <G>
       {DIRECTIONS.map(({ value, label }) => {
@@ -176,7 +193,15 @@ function CompassPdf({ cx, cy }: { cx: number; cy: number }) {
         );
       })}
       <Circle cx={cx} cy={cy} r={2} fill={ACCENT} />
-      {PIPE_SIZES.map((size, index) => (
+      {caption ? (
+        <G>
+          <Rect x={cx - 40} y={cy + 46} width={80} height={12} fill="#ffffff" stroke={INK} strokeWidth={0.6} />
+          <Text x={cx} y={cy + 54.5} textAnchor="middle" style={{ fontSize: 6.5, fontFamily: "Helvetica-Bold" }} fill={INK}>
+            {caption}
+          </Text>
+        </G>
+      ) : null}
+      {(sizes ? PIPE_SIZES : []).map((size, index) => (
         <G key={size.value}>
           <Line x1={cx + 60} y1={cy - 14 + index * 13} x2={cx + 76} y2={cy - 14 + index * 13} stroke={size.color} strokeWidth={2} />
           <Text x={cx + 80} y={cy - 11.5 + index * 13} style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={size.color}>
