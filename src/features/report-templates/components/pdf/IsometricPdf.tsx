@@ -45,7 +45,7 @@ export function IsometricPdf({
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const pad = 46;
   const fit = (top: number, areaW: number) => {
-    const scale = Math.min((areaW - 2 * pad) / Math.max(maxX - minX, 0.01), (height - top - pad) / Math.max(maxY - minY, 0.01), 60);
+    const scale = Math.min((areaW - 2 * pad) / Math.max(maxX - minX, 0.01), (height - top - pad) / Math.max(maxY - minY, 0.01), 36);
     const offsetX = areaW / 2 - ((minX + maxX) / 2) * scale;
     const offsetY = (top + height - pad) / 2 - ((minY + maxY) / 2) * scale;
     return { scale, offsetX, offsetY };
@@ -66,7 +66,7 @@ export function IsometricPdf({
 
   return (
     <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-      {grid ? <IsoGrid width={width} height={height} cell={14} /> : null}
+      {grid ? <IsoGrid width={width} height={height} cell={scale / 2} origin={place([0, 0])} /> : null}
       {pipes.map((pipe) => {
         const [x1, y1] = place(pipe.from);
         const [x2, y2] = place(pipe.to);
@@ -138,7 +138,10 @@ function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => 
       return (
         <G>
           <Polygon points={corners.map((point) => point.join(",")).join(" ")} fill="#ffffff" stroke={INK} strokeWidth={1} />
-          <Text x={x} y={y + 2.5} textAnchor="middle" style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={INK}>{text}</Text>
+          {/* Written along the box, like the meter number on the paper card. */}
+          <G transform={`rotate(${angleOf(item.along ?? "right")}, ${x}, ${y})`}>
+            <Text x={x} y={y + 2.5} textAnchor="middle" style={{ fontSize: 7.5, fontFamily: "Helvetica-Bold" }} fill={INK}>{text}</Text>
+          </G>
         </G>
       );
     }
@@ -186,15 +189,24 @@ function CompassPdf({ cx, cy }: { cx: number; cy: number }) {
 }
 
 /** Isometric paper grid: vertical lines and lines at ±30°. */
-function IsoGrid({ width, height, cell }: { width: number; height: number; cell: number }) {
+function IsoGrid({ width, height, cell, origin }: { width: number; height: number; cell: number; origin: Point }) {
+  // Half-unit triangles through the drawing's start, so pipe ends and the meter sit on grid
+  // corners (a "column" is half a unit along Right, as on the editor's grid).
+  const [ox, oy] = origin;
   const step = C * cell;
   const lines: { x1: number; y1: number; x2: number; y2: number }[] = [];
-  for (let x = 0; x <= width; x += step) lines.push({ x1: x, y1: 0, x2: x, y2: height });
-  // Slanted lines: y = ±tan(30°)·x + k, spaced `cell` apart vertically.
+  for (let x = ox - Math.floor(ox / step) * step; x <= width; x += step) lines.push({ x1: x, y1: 0, x2: x, y2: height });
+  // Slanted lines y = oy + j·cell ± tan(30°)·(x - ox).
   const slope = Math.tan(Math.PI / 6);
-  for (let k = -width * slope; k <= height + width * slope; k += cell) {
-    lines.push({ x1: 0, y1: k, x2: width, y2: k + width * slope });
-    lines.push({ x1: 0, y1: k, x2: width, y2: k - width * slope });
+  for (const sign of [1, -1]) {
+    const atLeft = oy - sign * slope * ox;
+    const reach = width * slope;
+    const first = Math.floor((-reach - atLeft) / cell);
+    const last = Math.ceil((height + reach - atLeft) / cell);
+    for (let j = first; j <= last; j += 1) {
+      const y1 = atLeft + j * cell;
+      lines.push({ x1: 0, y1, x2: width, y2: y1 + sign * reach });
+    }
   }
   return (
     <G>

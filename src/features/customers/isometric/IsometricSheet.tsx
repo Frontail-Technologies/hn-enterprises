@@ -57,16 +57,24 @@ const formatDate = (value: string) => {
   return year && month && day ? `${day}-${month}-${year}` : "-";
 };
 
-function IsoGrid({ clipId }: { clipId: string }) {
-  const step = 16;
+/** Half-unit triangles through the drawing's start, so pipe ends and the meter sit on grid corners. */
+function IsoGrid({ clipId, cell, origin }: { clipId: string; cell: number; origin: Point }) {
   const slope = Math.tan(Math.PI / 6);
   const { x, y, w, h } = AREA;
+  const [ox, oy] = origin;
+  const step = cell * Math.cos(Math.PI / 6);
   const lines: string[] = [];
-  for (let gx = x; gx <= x + w; gx += step * Math.cos(Math.PI / 6) * 2) lines.push(`M${gx} ${y}V${y + h}`);
+  for (let gx = ox - Math.ceil((ox - x) / step) * step; gx <= x + w; gx += step) lines.push(`M${gx} ${y}V${y + h}`);
   const span = w * slope;
-  for (let b = y - span; b <= y + h + span; b += step) {
-    lines.push(`M${x} ${b}L${x + w} ${b + span}`);
-    lines.push(`M${x} ${b + span}L${x + w} ${b}`);
+  for (const sign of [1, -1]) {
+    // y = oy + j·cell + sign·slope·(gx - ox), drawn from the area's left edge.
+    const atLeft = oy + sign * slope * (x - ox);
+    const first = Math.floor((y - span - atLeft) / cell);
+    const last = Math.ceil((y + h + span - atLeft) / cell);
+    for (let j = first; j <= last; j += 1) {
+      const b = atLeft + j * cell;
+      lines.push(`M${x} ${b}L${x + w} ${b + sign * span}`);
+    }
   }
   return (
     <g clipPath={`url(#${clipId})`}>
@@ -347,7 +355,7 @@ export function IsometricSheet({
   const scale = Math.min(
     (DRAW.w - 2 * pad) / Math.max(maxX - minX, 0.01),
     (DRAW.h - 2 * pad) / Math.max(maxY - minY, 0.01),
-    95,
+    64,
   );
   const offsetX = DRAW.x + DRAW.w / 2 - ((minX + maxX) / 2) * scale;
   const offsetY = DRAW.y + DRAW.h / 2 - ((minY + maxY) / 2) * scale;
@@ -395,7 +403,7 @@ export function IsometricSheet({
       <Field x={M + 12 + headerCol * 3} y={row3} width={headerCol} label="Meter No." value={info.meterNo} />
 
       {/* Drawing area */}
-      <IsoGrid clipId={clipId} />
+      <IsoGrid clipId={clipId} cell={scale / 2} origin={place([0, 0])} />
       <rect x={AREA.x} y={AREA.y} width={AREA.w} height={AREA.h} fill="none" stroke={INK} strokeWidth={1} />
 
       {pipes.length === 0 ? (
