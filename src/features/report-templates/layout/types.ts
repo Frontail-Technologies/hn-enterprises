@@ -58,12 +58,15 @@ export type LayoutBlock =
       numbering?: "number" | "letter";
       labelW?: number;
       rowH?: number;
+      /** Print a ":" column between item and answer (default yes). */
+      colon?: boolean;
+      answerAlign?: "left" | "center";
     }
   /** Isometric drawing (customer), uploaded sketch (batch) or an empty box, with notes in the corners. */
-  | { type: "drawing"; source: "isometric" | "sketch" | "blank"; h: number; notesLeft?: string[]; notesRight?: string[]; grid?: boolean }
+  | { type: "drawing"; source: "isometric" | "sketch" | "blank"; h: number; notesLeft?: string[]; notesRight?: string[]; grid?: boolean; compass?: boolean }
   | { type: "remarks"; label: string; field?: string; h: number }
   /** One box per party; `images` puts a picture (the customer's signature) in the matching box. */
-  | { type: "signatures"; parties: string[]; style?: "box" | "signNameDate"; h?: number; images?: (ImageSlot | null)[] }
+  | { type: "signatures"; parties: string[]; style?: "box" | "signNameDate" | "plain"; h?: number; images?: (ImageSlot | null)[] }
   | { type: "spacer"; h: number };
 
 export type LayoutPage = {

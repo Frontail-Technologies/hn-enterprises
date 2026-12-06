@@ -57,7 +57,8 @@ const jobCard: ReportTemplateLayoutDefinition = {
     defaultImages: PBG_IMAGES,
     pages: [
       {
-        fontSize: 7,
+        fontSize: 7.5,
+        rowH: 16,
         blocks: [
           grid(
             row(
@@ -71,7 +72,8 @@ const jobCard: ReportTemplateLayoutDefinition = {
             row([b(16, "BP NO-:"), f(44, "customer.bpNo", { hand: true }), b(18, "REPORT NO"), f(22, "customer.reportNoConversion")]),
             row([b(16, "CUSTOMER NAME-:"), f(44, "customer.name", { hand: true }), b(18, "METER NO"), f(22, "customer.meterNo", { hand: true })]),
             row([b(16, "ADDRESS-:"), f(44, "customer.address", { hand: true }), b(18, "CONNECTION TYPE"), f(22, "customer.connectionType", { hand: true })]),
-            row([b(16, "MOBILE NO-:"), f(44, "customer.mobile", { hand: true }), b(18, "INSTALLATION DATE-:"), f(22, "dates.installation", { hand: true })]),
+            // Phone written under the address, like the paper card.
+            row([b(16, ""), f(44, "customer.mobile", { hand: true }), b(18, "INSTALLATION DATE-:"), f(22, "dates.installation", { hand: true })]),
             row([b(16, ""), t(44, ""), b(18, "TESTING DATE-:"), t(22, "")]),
             row([b(16, ""), t(44, ""), b(18, "COMMISSIONING DATE-:"), f(22, "dates.commissioning", { hand: true })]),
             row([b(16, "CONTRACTOR-:"), f(44, "project.contractor", { bold: true }), b(18, "CONVERSION DATE-:"), f(22, "dates.conversion", { hand: true })]),
@@ -79,8 +81,9 @@ const jobCard: ReportTemplateLayoutDefinition = {
           {
             type: "drawing",
             source: "isometric",
-            h: 330,
+            h: 372,
             grid: true,
+            compass: true,
             notesLeft: ["Plumber - {{customer.plumber}}", "Supervisor - {{customer.supervisor}}"],
             notesRight: ["R.No = {{customer.regulatorNo}}", "Elbow = {{iso.elbow}}", "Clamp = {{iso.clamp}}", "Nipple = {{iso.nipple}}"],
           },
@@ -120,8 +123,8 @@ const jmr: ReportTemplateLayoutDefinition = {
     defaultImages: PBG_IMAGES,
     pages: [
       {
-        fontSize: 8,
-        rowH: 21,
+        fontSize: 8.5,
+        rowH: 22,
         blocks: [
           grid(
             row([b(100, "{{project.client}}", { align: "center", size: 14, upper: true, sub: "{{settings.subtitle}}" })], 44),
@@ -132,8 +135,8 @@ const jmr: ReportTemplateLayoutDefinition = {
             row([b(22, "CUSTOMER ADDRESS"), f(78, "customer.address", { hand: true })]),
             row([b(22, "METER NO"), f(20, "customer.meterNo", { hand: true, align: "center" }), b(16, "METER MAKE"), f(14, "settings.meterMake"), b(12, "METER TYPE"), f(16, "customer.meterType", { align: "center" })]),
             row([b(22, "REGULATOR NO"), f(20, "customer.regulatorNo", { hand: true, align: "center" }), b(16, "REGULATOR MAKE"), f(14, "settings.regulatorMake"), b(12, "REGULATOR PRESSURE"), f(16, "customer.regulatorPressure", { align: "center" })]),
-            row([b(22, "RISER TESTING PRESSURE"), f(30, "settings.riserTestPressure", { align: "center" }), b(30, "RISER TESTING TIME"), f(18, "settings.riserTestTime", { align: "center" })]),
-            row([b(22, "METER TESTING PRESSURE"), f(30, "settings.meterTestPressure", { align: "center" }), b(30, "METER TESTING TIME"), f(18, "settings.meterTestTime", { align: "center" })]),
+            row([b(24, "RISER TESTING PRESSURE"), f(28, "settings.riserTestPressure", { align: "center" }), b(30, "RISER TESTING TIME"), f(18, "settings.riserTestTime", { align: "center" })]),
+            row([b(24, "METER TESTING PRESSURE"), f(28, "settings.meterTestPressure", { align: "center" }), b(30, "METER TESTING TIME"), f(18, "settings.meterTestTime", { align: "center" })]),
             row([t(100, "")], 12),
             row([b(100, "GI MEASUREMENT DETAILS", { align: "center", fill: true })]),
             giRow("TF to Regulators", '1"/ 1/2"', "gi.tfToRegulator", "mtr"),
@@ -236,7 +239,7 @@ const conversion: ReportTemplateLayoutDefinition = {
 };
 
 // ---------------------------------------------------------------- Testing report MDPE + pressure chart (batch)
-const SIZES = ["20", "32", "63", "90", "125"] as const;
+const SIZES = ["32", "63", "90", "125"] as const;
 const testingDetail = (serial: string, label: string, value: LayoutCell) => row([t(6, serial, { align: "center" }), t(40, label), t(4, ":", { align: "center" }), value]);
 
 const testingHeader = logoHeader(b(68, "TESTING REPORT MDPE LINE", { align: "center", size: 11 }), 44);
@@ -262,7 +265,8 @@ const testing: ReportTemplateLayoutDefinition = {
     defaultImages: PBG_IMAGES,
     pages: [
       {
-        fontSize: 7.5,
+        fontSize: 8.5,
+        rowH: 22,
         blocks: [
           testingHeader,
           grid(
@@ -292,8 +296,8 @@ const testing: ReportTemplateLayoutDefinition = {
             ],
           },
           grid(
-            row([t(6, "1", { align: "center" }), t(40, "Sizes of MDPE Pipe"), t(4, ":", { align: "center" }), ...SIZES.map((size) => b(10, `${size}MM`, { align: "center" }))]),
-            row([t(6, "2", { align: "center" }), t(40, "Total Length of the pipe (as per Isometric sketch)"), t(4, ":", { align: "center" }), ...SIZES.map((size) => f(10, `totals.pipe${size}`, { align: "center" }))]),
+            row([t(6, "1", { align: "center" }), t(40, "Sizes of MDPE Pipe"), t(4, ":", { align: "center" }), ...SIZES.map((size) => b(12.5, `${size}MM`, { align: "center" }))]),
+            row([t(6, "2", { align: "center" }), t(40, "Total Length of the pipe (as per Isometric sketch)"), t(4, ":", { align: "center" }), ...SIZES.map((size) => f(12.5, `totals.pipe${size}`, { align: "center" }))]),
             testingDetail("3", "Testing Medium", f(50, "settings.mdpeTestMedium", { align: "center", bold: true })),
             testingDetail("4", "Testing Pressure", f(50, "settings.mdpeTestPressure", { align: "center", bold: true })),
             testingDetail("5", "Pressure Gauge Make/ No", f(50, "settings.mdpeGaugeMakeNo", { align: "center", bold: true })),
@@ -302,12 +306,12 @@ const testing: ReportTemplateLayoutDefinition = {
             testingDetail("8", "Holding Date", f(50, "batch.holdingDate", { align: "center", bold: true })),
             testingDetail("9", "Result", f(50, "batch.result", { align: "center", bold: true })),
           ),
-          { type: "remarks", label: "REMARKS:", field: "batch.remarks", h: 46 },
-          { type: "signatures", parties: PARTIES, style: "signNameDate", h: 96 },
+          { type: "remarks", label: "REMARKS:", field: "batch.remarks", h: 56 },
+          { type: "signatures", parties: PARTIES, style: "signNameDate", h: 104 },
         ],
       },
       {
-        fontSize: 7.5,
+        fontSize: 8.5,
         blocks: [
           testingHeader,
           grid(row([b(100, "PRESSURE OBSERVATION CHART", { align: "center", underline: true })], 20)),
@@ -321,9 +325,9 @@ const testing: ReportTemplateLayoutDefinition = {
               { text: "Reading(kg/cm2)", w: 40, align: "center" },
             ],
             minRows: 25,
-            rowH: 15,
+            rowH: 20,
           },
-          { type: "remarks", label: "REMARKS:", h: 34 },
+          { type: "remarks", label: "REMARKS:", h: 40 },
           { type: "signatures", parties: PARTIES, style: "signNameDate", h: 96 },
         ],
       },
@@ -356,10 +360,11 @@ const preCommissioning: ReportTemplateLayoutDefinition = {
     defaultImages: PBG_IMAGES,
     pages: [
       {
-        fontSize: 8,
+        fontSize: 10,
+        rowH: 22,
         blocks: [
-          { type: "title", text: "{{batch.phase}}", align: "right", size: 10, bold: true },
-          { type: "title", text: "PRE-COMMISSIONING REPORT", align: "center", size: 11, underline: true, bold: true, space: 10 },
+          { type: "title", text: "{{batch.phase}}", align: "right", size: 12, bold: true },
+          { type: "title", text: "PRE-COMMISSIONING REPORT", align: "center", size: 13, underline: true, bold: true, space: 12 },
           {
             type: "grid",
             plain: true,
@@ -377,9 +382,9 @@ const preCommissioning: ReportTemplateLayoutDefinition = {
             row([t(8, "1."), t(32, "N2 Purging Detail"), t(26, "Purging Date: -"), f(34, "batch.purgingDate", { align: "right" })]),
             row([t(8, ""), t(32, ""), t(26, "Number of nitrogen cylinder consumed: -"), f(34, "batch.cylinders", { align: "right" })]),
             row([t(8, "2."), t(32, "Length of PE Pipe Pneumatically Tested and flushed as well as cleaned (m)"), t(26, "Date of Pneumatic testing: -"), f(34, "batch.testingDate", { align: "right" })], 28),
-            row([t(8, ""), t(32, ""), t(26, "Type/size"), ...["125", "90", "63", "32", "20"].map((size) => b(6.8, `${size}MM`, { align: "center" }))]),
-            row([t(8, ""), t(32, ""), t(26, "Length of Pipe"), ...["125", "90", "63", "32", "20"].map((size) => f(6.8, `totals.pipe${size}`, { align: "center", size: 6.5 }))]),
-            row([t(8, ""), t(32, ""), t(26, "Total Length"), b(34, "{{totals.pipeAll}} MTR", { align: "center", size: 10 })]),
+            row([t(8, ""), t(32, ""), t(26, "Type/size"), ...["125", "90", "63", "32", "20"].map((size) => b(6.8, `${size}MM`, { align: "center", size: 8 }))]),
+            row([t(8, ""), t(32, ""), t(26, "Length of Pipe"), ...["125", "90", "63", "32", "20"].map((size) => f(6.8, `totals.pipe${size}`, { align: "center", size: 7.5 }))]),
+            row([t(8, ""), t(32, ""), t(26, "Total Length"), b(34, "{{totals.pipeAll}} MTR", { align: "center", size: 13 })]),
             row([t(8, "3."), t(58, "No of PE Isolation Valve Chamber (in Nos.): -"), ...["125", "90", "63", "32", "20"].map((size) => f(6.8, `batch.chambers${size}`, { align: "center" }))]),
             row([t(8, "4."), t(92, "Check List: -")]),
           ),
@@ -387,8 +392,10 @@ const preCommissioning: ReportTemplateLayoutDefinition = {
             type: "checklist",
             numbering: "letter",
             answer: "Yes / No",
-            labelW: 62,
-            rowH: 20,
+            labelW: 56,
+            rowH: 25,
+            colon: false,
+            answerAlign: "left",
             items: [
               "Isolation valve plugged|Yes / No /NA",
               "Any Exposed Pipe",
@@ -403,8 +410,7 @@ const preCommissioning: ReportTemplateLayoutDefinition = {
               "Emergency Nos. provided to the society|Yes / No / NA",
             ],
           },
-          { type: "spacer", h: 10 },
-          { type: "signatures", parties: PARTIES, style: "box", h: 70 },
+          { type: "signatures", parties: PARTIES, style: "plain", h: 90 },
         ],
       },
     ],
@@ -433,7 +439,8 @@ const gcPe: ReportTemplateLayoutDefinition = {
     pages: [
       {
         landscape: true,
-        fontSize: 7,
+        fontSize: 7.5,
+        rowH: 17,
         blocks: [
           grid(
             row(
@@ -445,13 +452,13 @@ const gcPe: ReportTemplateLayoutDefinition = {
               52,
             ),
             row([t(17, ""), b(59, "GCD PE REPORT", { align: "center", size: 12 }), b(10, "REPORT NO", { align: "center" }), f(14, "batch.reportNo", { bold: true, align: "center" })]),
-            row([b(10, "BP NO-"), t(27, "{{batch.layingType}}      DATE  {{batch.date}}"), b(13, "METER NO", { align: "center" }), f(14, "batch.meterNo", { align: "center" }), b(14, "PCC", { align: "center" }), f(22, "totals.pcc", { align: "center" })]),
+            row([b(10, "BP NO-"), f(13, "batch.layingType", { bold: true }), b(6, "DATE", { align: "center" }), f(8, "batch.date", { align: "center" }), b(13, "METER NO", { align: "center" }), f(14, "batch.meterNo", { align: "center" }), b(14, "PCC", { align: "center" }), f(22, "totals.pcc", { align: "center" })]),
             row([b(10, "CUSTOMER NAME-"), f(27, "batch.name"), b(6, "20MM"), f(7, "totals.pipe20", { align: "center" }), b(7, "COUPLER 32/20MM", { size: 6 }), f(7, "totals.coupler32to20", { align: "center" }), b(14, "RCC/NALA CROSSING", { align: "center" }), f(22, "totals.rcc", { align: "center" })]),
             row([t(10, ""), t(27, ""), b(6, "32MM"), f(7, "totals.pipe32", { align: "center" }), b(7, "SAD 32/20MM", { size: 6 }), f(7, "totals.saddle32to20", { align: "center" }), b(14, "PAVER BLOCKS", { align: "center" }), f(22, "totals.paver", { align: "center" })]),
             row([b(10, "ADDRESS-"), f(27, "batch.location"), b(6, "63MM"), f(7, "totals.pipe63", { align: "center" }), b(7, "SAD 63/32MM", { size: 6 }), f(7, "totals.saddle63to32", { align: "center" }), b(14, "HARD ROCK (Cu M)", { align: "center" }), f(22, "totals.hardRock", { align: "center" })]),
             row([t(10, ""), t(27, ""), b(6, 'TF 1/2"/1"', { size: 6 }), f(7, "totals.tf", { align: "center" }), b(7, "TEE 32MM", { size: 6 }), f(7, "totals.tee32", { align: "center" }), b(14, "MALWA", { align: "center" }), f(22, "totals.malua", { align: "center" })]),
           ),
-          { type: "drawing", source: "sketch", h: 250 },
+          { type: "drawing", source: "sketch", h: 318 },
           signBoxes(["CONTRACTOR-:", "{{settings.consultantShort}}-:", "{{settings.clientShort}}-:"], 56),
         ],
       },

@@ -152,12 +152,19 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
               const number = block.numbering === "letter" ? `${String.fromCharCode(97 + index)})` : `${index + 1}.`;
               return {
                 h: block.rowH,
-                cells: [
-                  { w: 6, text: number, align: "center" as const },
-                  { w: labelW - 6, text },
-                  { w: 4, text: ":", align: "center" as const },
-                  { w: 100 - labelW - 4, text: answer ?? block.answer, align: "center" as const },
-                ],
+                cells:
+                  block.colon === false
+                    ? [
+                        { w: 6, text: number, align: "center" as const },
+                        { w: labelW - 6, text, bold: true },
+                        { w: 100 - labelW, text: answer ?? block.answer, align: block.answerAlign ?? "center" },
+                      ]
+                    : [
+                        { w: 6, text: number, align: "center" as const },
+                        { w: labelW - 6, text },
+                        { w: 4, text: ":", align: "center" as const },
+                        { w: 100 - labelW - 4, text: answer ?? block.answer, align: block.answerAlign ?? "center" },
+                      ],
               };
             }),
           }}
@@ -173,6 +180,18 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
       );
     case "signatures": {
       const width = 100 / block.parties.length;
+      if (block.style === "plain") {
+        // Names only, room above for sign + stamp (no boxes, like the paper form).
+        return (
+          <View wrap={false} style={{ flexDirection: "row", minHeight: block.h ?? 60, alignItems: "flex-end" }}>
+            {block.parties.map((party, index) => (
+              <Text key={index} style={{ width: `${width}%`, textAlign: "center", fontFamily: "Helvetica-Bold" }}>
+                {fill(party, data)}
+              </Text>
+            ))}
+          </View>
+        );
+      }
       return (
         <View wrap={false} style={{ flexDirection: "row", borderLeftWidth: LINE, borderColor: INK, ...(topBorder ? { borderTopWidth: LINE } : {}) }}>
           {block.parties.map((party, index) => {
@@ -211,7 +230,7 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
       return (
         <View wrap={false} style={{ ...box(topBorder), height: block.h, overflow: "hidden" }}>
           {block.source === "isometric" ? (
-            <IsometricPdf drawing={data.drawing} width={width - 2} height={block.h - 2} grid={block.grid} />
+            <IsometricPdf drawing={data.drawing} width={width - 2} height={block.h - 2} grid={block.grid} compass={block.compass} />
           ) : block.source === "sketch" && data.images.sketch ? (
             // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt.
             <Image src={data.images.sketch} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
@@ -253,7 +272,7 @@ function LayoutPages({ layout, data: raw }: { layout: ReportLayout; data: Report
         >
           {page.blocks.map((block, index) => {
             const previous = page.blocks[index - 1];
-            const bordered = (candidate?: LayoutBlock) => Boolean(candidate && BORDERED.has(candidate.type) && !(candidate.type === "grid" && candidate.plain));
+            const bordered = (candidate?: LayoutBlock) => Boolean(candidate && BORDERED.has(candidate.type) && !(candidate.type === "grid" && candidate.plain) && !(candidate.type === "signatures" && candidate.style === "plain"));
             return <Block key={index} block={block} data={data} page={page} topBorder={!bordered(previous)} />;
           })}
         </Page>

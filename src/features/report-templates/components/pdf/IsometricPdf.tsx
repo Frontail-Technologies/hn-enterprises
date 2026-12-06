@@ -3,6 +3,8 @@
 import { Circle, G, Line, Path, Polygon, Rect, Svg, Text } from "@react-pdf/renderer";
 import {
   AXIS,
+  DIRECTIONS,
+  PIPE_SIZES,
   formatMetres,
   layoutSteps,
   pipeColor,
@@ -21,7 +23,20 @@ const C = Math.cos(Math.PI / 6);
  * fit the box, on an isometric grid like the paper job card. Same geometry as the web
  * sheet (isometric.ts).
  */
-export function IsometricPdf({ drawing, width, height, grid = true }: { drawing?: IsometricDrawing | null; width: number; height: number; grid?: boolean }) {
+export function IsometricPdf({
+  drawing,
+  width,
+  height,
+  grid = true,
+  compass = false,
+}: {
+  drawing?: IsometricDrawing | null;
+  width: number;
+  height: number;
+  grid?: boolean;
+  /** Direction marks and the pipe size colours, top right like the paper card. */
+  compass?: boolean;
+}) {
   const steps = drawing?.steps ?? [];
   const { pipes, items } = layoutSteps(steps);
   const points: Point[] = [[0, 0], ...pipes.flatMap((pipe) => [pipe.from, pipe.to]), ...items.flatMap((item) => item.box ?? [item.at])];
@@ -29,9 +44,11 @@ export function IsometricPdf({ drawing, width, height, grid = true }: { drawing?
   const ys = points.map((point) => point[1]);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const pad = 46;
-  const scale = Math.min((width - 2 * pad) / Math.max(maxX - minX, 0.01), (height - 2 * pad) / Math.max(maxY - minY, 0.01), 60);
+  // Keep the drawing clear of the compass (top) when it is shown.
+  const top = compass ? 104 : pad;
+  const scale = Math.min((width - 2 * pad) / Math.max(maxX - minX, 0.01), (height - top - pad) / Math.max(maxY - minY, 0.01), 60);
   const offsetX = width / 2 - ((minX + maxX) / 2) * scale;
-  const offsetY = height / 2 - ((minY + maxY) / 2) * scale;
+  const offsetY = (top + height - pad) / 2 - ((minY + maxY) / 2) * scale;
   const place = ([x, y]: Point): Point => [offsetX + x * scale, offsetY + y * scale];
 
   return (
@@ -59,6 +76,7 @@ export function IsometricPdf({ drawing, width, height, grid = true }: { drawing?
       {items.map((item) => (
         <PdfItem key={item.step.id} item={item} place={place} />
       ))}
+      {compass ? <CompassPdf cx={width * 0.56} cy={56} /> : null}
     </Svg>
   );
 }
@@ -106,6 +124,37 @@ function PdfItem({ item, place }: { item: LaidItem; place: (point: Point) => Poi
         </G>
       );
   }
+}
+
+const ACCENT = "#b91c1c";
+
+/** Axis marks (Up / Down / Right / Left / Back / Front) and which colour is which pipe size. */
+function CompassPdf({ cx, cy }: { cx: number; cy: number }) {
+  return (
+    <G>
+      {DIRECTIONS.map(({ value, label }) => {
+        const [dx, dy] = AXIS[value];
+        const text = label.toUpperCase();
+        return (
+          <G key={value}>
+            <Line x1={cx} y1={cy} x2={cx + dx * 26} y2={cy + dy * 26} stroke={ACCENT} strokeWidth={1.2} />
+            <Text x={cx + dx * 37 - text.length * 2.1} y={cy + dy * 37 + 2.5} style={{ fontSize: 6.5, fontFamily: "Helvetica-Bold" }} fill={INK}>
+              {text}
+            </Text>
+          </G>
+        );
+      })}
+      <Circle cx={cx} cy={cy} r={2} fill={ACCENT} />
+      {PIPE_SIZES.map((size, index) => (
+        <G key={size.value}>
+          <Line x1={cx + 60} y1={cy - 14 + index * 13} x2={cx + 76} y2={cy - 14 + index * 13} stroke={size.color} strokeWidth={2} />
+          <Text x={cx + 80} y={cy - 11.5 + index * 13} style={{ fontSize: 7, fontFamily: "Helvetica-Bold" }} fill={size.color}>
+            {size.label}
+          </Text>
+        </G>
+      ))}
+    </G>
+  );
 }
 
 /** Isometric paper grid: vertical lines and lines at ±30°. */
