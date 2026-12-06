@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  ArrowLeftIcon,
   ArrowRightIcon,
   ArrowsClockwiseIcon,
   CheckCircleIcon,
@@ -26,6 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import { PageBackButton } from "@/components/shared/PageBackButton";
 import { PageIcon, pageIconForPath } from "@/components/shared/PageIcon";
 import { FullViewPortal } from "@/components/shared/table/FullViewPortal";
 import { FullViewToggleButton } from "@/components/shared/table/FullViewToggleButton";
@@ -126,16 +126,7 @@ export function ImportWorkspace<TData>({
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          {backHref ? (
-            <a
-              href={backHref}
-              aria-label={backLabel}
-              title={backLabel}
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <ArrowLeftIcon size={18} />
-            </a>
-          ) : null}
+          {backHref ? <PageBackButton href={backHref} label={backLabel} /> : null}
           <PageIcon name={sectionIcon} />
           <div className="min-w-0">
             <h1 className="truncate text-page-title">{config.title}</h1>

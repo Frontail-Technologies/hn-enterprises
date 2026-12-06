@@ -27,7 +27,7 @@ export function RecordHeader({ title, leading, badges, meta, figure, actions, ba
   return (
     <header className={cn("flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8", className)}>
       <div className="flex min-w-0 flex-1 items-center gap-4">
-        <PageBackButton href={backHref} className="self-start mt-1" />
+        <PageBackButton href={backHref} className="self-start" />
         {leading}
         <div className="flex min-w-0 flex-col gap-2">
           {/* Long names wrap to two lines (full name on hover) instead of being cut to one. */}

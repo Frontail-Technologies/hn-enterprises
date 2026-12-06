@@ -19,9 +19,9 @@ function parentPath(pathname: string) {
   return path || "/dashboard";
 }
 
-type Props = { href?: string; className?: string };
+type Props = { href?: string; className?: string; /** Tooltip, e.g. "Back to Customers". */ label?: string };
 
-function BackButton({ href, className }: Props) {
+function BackButton({ href, className, label: labelOverride }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const projectId = useSearchParams().get("projectId");
@@ -31,7 +31,7 @@ function BackButton({ href, className }: Props) {
   if (!href && !fromProject && (segments.length <= 1 || TOP_LEVEL.has(pathname))) return null;
 
   const target = href ?? (fromProject ? `/projects/${encodeURIComponent(projectId!)}` : parentPath(pathname));
-  const label = fromProject && !href ? "Back to project" : "Back";
+  const label = labelOverride ?? (fromProject && !href ? "Back to project" : "Back");
 
   function goBack() {
     // Prefer the real previous page (e.g. the project tab a customer was opened from).
@@ -46,13 +46,14 @@ function BackButton({ href, className }: Props) {
       aria-label={label}
       title={label}
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+        // Same tile as the page icon (PageIcon), so every page's back arrow looks alike.
+        "flex size-12 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground shadow-card transition-colors hover:bg-muted hover:text-foreground",
         // Small screens already have the back arrow in the top bar on nested pages.
         !fromProject && "max-md:hidden",
         className,
       )}
     >
-      <ArrowLeftIcon size={16} />
+      <ArrowLeftIcon size={18} />
     </button>
   );
 }
