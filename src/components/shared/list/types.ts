@@ -48,6 +48,8 @@ export type ListFilter =
       options: FilterOption[];
       /** Also show as a dropdown in the toolbar (not only in the Filters panel). */
       quick?: boolean;
+      /** Several values may be picked (kept joined; see splitFilterValue). */
+      multiple?: boolean;
     }
   | {
       type: "dateRange";
@@ -76,3 +78,8 @@ export type ListEmpty = {
   illustration?: EmptyIllustrationName;
   action?: { label: string; onClick: () => void };
 };
+
+/** A multi-select filter's values are kept in one string, joined by this character. */
+const MULTI_SEPARATOR = "";
+export const splitFilterValue = (value: string | undefined) => (value ? value.split(MULTI_SEPARATOR).filter(Boolean) : []);
+export const joinFilterValue = (values: string[]) => values.filter(Boolean).join(MULTI_SEPARATOR);

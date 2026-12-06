@@ -19,7 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ListTable, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
+import { joinFilterValue, ListTable, splitFilterValue, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
 import { useMasterValuesQuery } from "@/features/management/hooks/useMasters";
 import { paymentStatusOptions } from "../config/customer-options";
 import { CUSTOMER_STAGES, customerStage } from "../config/customer-stages";
@@ -68,8 +68,14 @@ const SORTABLE_MASTER_KEY_TO_BACKEND_FIELD: Record<string, CustomersListParams["
   mobileNo: "mobileNumber",
 };
 
+/**
+ * Filters that are both in the Filters panel and in their column's header: one value
+ * (list.filters, several picks joined) drives both, so they always agree.
+ */
+const PANEL_COLUMN_KEYS = new Set(["city", "paymentStatus", "paymentMode", "connectionType", "houseType", "scheme", "plumberName"]);
+
 /** Toolbar filters sent as their own query params instead of column filters. */
-const SCOPE_FILTER_KEYS = new Set(["projectId", "stage", "statKey"]);
+const SCOPE_FILTER_KEYS = new Set(["projectId", "stage", "statKey", "tempIds"]);
 
 /** Readable names for the stage filters linked from Project detail (`?statKey=`). */
 const STAGE_FILTER_LABELS: Record<string, string> = {
@@ -95,7 +101,6 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
   const sortOrder: "asc" | "desc" | undefined = sortBy ? (list.sort?.desc ? "desc" : "asc") : undefined;
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   // Only customers still waiting for their real BR/TR number (TEMP-... IDs).
-  const [tempOnly, setTempOnly] = useState(false);
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
 
   // Toolbar filters (Filters button / quick dropdowns): project goes to the
@@ -135,6 +140,8 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         quick: true,
         options: CUSTOMER_STAGES.map((stage) => ({ value: stage.key, label: stage.label })),
       },
+      // Customers still on a temporary ID (no BR/TR number yet).
+      { id: "tempIds", label: "ID", quick: true, options: [{ value: "temp", label: "Only TEMP IDs" }] },
       ...(statKey
         ? []
         : [
@@ -147,18 +154,19 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
               })),
             },
           ]),
-      { id: "city", label: "City", options: cityRows.filter(Boolean).map((value) => ({ value, label: value })) },
-      { id: "paymentStatus", label: "Payment Status", options: paymentStatusOptions.map((value) => ({ value, label: value })) },
-      { id: "paymentMode", label: "Payment Mode", options: fromMaster(paymentModeRows) },
-      { id: "connectionType", label: "Connection Type", options: fromMaster(connectionTypeRows) },
-      { id: "houseType", label: "House Type", options: fromMaster(houseTypeRows) },
-      { id: "scheme", label: "Scheme", options: fromMaster(schemeRows) },
-      { id: "plumberName", label: "Plumber", options: plumberRows.map((plumber) => ({ value: plumber.name, label: plumber.name })) },
+      { id: "city", multiple: true, label: "City", options: cityRows.filter(Boolean).map((value) => ({ value, label: value })) },
+      { id: "paymentStatus", multiple: true, label: "Payment Status", options: paymentStatusOptions.map((value) => ({ value, label: value })) },
+      { id: "paymentMode", multiple: true, label: "Payment Mode", options: fromMaster(paymentModeRows) },
+      { id: "connectionType", multiple: true, label: "Connection Type", options: fromMaster(connectionTypeRows) },
+      { id: "houseType", multiple: true, label: "House Type", options: fromMaster(houseTypeRows) },
+      { id: "scheme", multiple: true, label: "Scheme", options: fromMaster(schemeRows) },
+      { id: "plumberName", multiple: true, label: "Plumber", options: plumberRows.map((plumber) => ({ value: plumber.name, label: plumber.name })) },
     ];
   }, [projectId, statKey, projectRows, plumberRows, connectionTypeRows, houseTypeRows, schemeRows, paymentModeRows, cityRows]);
   const projectFilter = projectId ?? (list.filters.projectId || undefined);
   // Stage / Work Done are their own server params, not column filters.
   const stageFilter = list.filters.stage || undefined;
+  const tempOnly = list.filters.tempIds === "temp";
   const statKeyFilter = statKey ?? (list.filters.statKey || undefined);
 
   const columnFiltersRecord = useMemo(() => {
@@ -168,7 +176,8 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
       if (Array.isArray(values) && values.length) record[filter.id] = values;
     }
     for (const [key, value] of Object.entries(list.filters)) {
-      if (!SCOPE_FILTER_KEYS.has(key) && value) record[key] = [value];
+      if (SCOPE_FILTER_KEYS.has(key) || !value) continue;
+      record[key] = PANEL_COLUMN_KEYS.has(key) ? splitFilterValue(value) : [value];
     }
     return record;
   }, [columnFilters, list.filters]);
@@ -196,8 +205,24 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
   const canBulkRemark = canBulkEdit || user?.role === "supervisor";
   const canBulkDelete = canBulkEdit;
 
+  // The header filters of the panel's columns read and write the panel's value.
+  const gridColumnFilters = useMemo<ColumnFiltersState>(
+    () => [
+      ...columnFilters.filter((filter) => !PANEL_COLUMN_KEYS.has(filter.id)),
+      ...[...PANEL_COLUMN_KEYS]
+        .filter((key) => list.filters[key])
+        .map((key) => ({ id: key, value: splitFilterValue(list.filters[key]) })),
+    ],
+    [columnFilters, list.filters],
+  );
+
   function handleGridColumnFiltersChange(next: ColumnFiltersState) {
-    setColumnFilters(next);
+    setColumnFilters(next.filter((filter) => !PANEL_COLUMN_KEYS.has(filter.id)));
+    for (const key of PANEL_COLUMN_KEYS) {
+      const values = (next.find((filter) => filter.id === key)?.value as string[] | undefined) ?? [];
+      const joined = joinFilterValue(values);
+      if (joined !== (list.filters[key] ?? "")) list.setFilter(key, joined);
+    }
     list.setPage(1);
   }
 
@@ -406,19 +431,6 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
 
   const toolbarActions = (
     <>
-      <Button
-        type="button"
-        variant={tempOnly ? "default" : "outline"}
-        size="compact"
-        aria-pressed={tempOnly}
-        title="Show only customers still on a temporary ID (no BR/TR number yet)"
-        onClick={() => {
-          setTempOnly((current) => !current);
-          list.setPage(1);
-        }}
-      >
-        TEMP IDs
-      </Button>
       {canBulkEdit ? <ReplaceTempIdsDialog triggerClassName="hidden xl:inline-flex" /> : null}
       <CustomizeColumnsDialog triggerClassName={buttonVariants({ variant: "outline", size: "compact" })} iconClassName="size-3.5" />
       {isSuperAdmin ? (
@@ -526,7 +538,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         onRowSelectionChange={selection.setRowSelection}
         getRowLabel={(row) => `Select ${row.values.customerName || "customer"}`}
         onVisibleRowsChange={setGridContext}
-        columnFilters={columnFilters}
+        columnFilters={gridColumnFilters}
         onColumnFiltersChange={handleGridColumnFiltersChange}
       />
 

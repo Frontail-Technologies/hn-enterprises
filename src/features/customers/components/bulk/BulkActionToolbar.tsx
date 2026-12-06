@@ -15,7 +15,10 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -86,71 +89,38 @@ export function BulkActionToolbar({
           {canEdit && (
             <DropdownMenu>
               <DropdownMenuTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1 text-xs"
-                  />
-                }
+                render={<Button type="button" variant="outline" size="sm" className="h-8 gap-1 text-xs" />}
               >
-                <UserSwitchIcon size={14} />
-                Assign
+                <NotePencilIcon size={14} />
+                Change
                 <CaretDownIcon size={11} />
               </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                {BULK_ASSIGN_ACTIONS.map((action) => (
-                  <DropdownMenuItem
-                    key={action.field}
-                    onClick={() => onOpenQuickAction(action)}
-                  >
-                    {action.menuLabel}
-                  </DropdownMenuItem>
-                ))}
+              <DropdownMenuContent className="max-h-80 min-w-56">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Assign</DropdownMenuLabel>
+                  {BULK_ASSIGN_ACTIONS.map((action) => (
+                    <DropdownMenuItem key={action.field} onClick={() => onOpenQuickAction(action)}>
+                      <UserSwitchIcon size={14} />
+                      {action.menuLabel}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Update</DropdownMenuLabel>
+                  {BULK_UPDATE_ACTIONS.map((action) => (
+                    <DropdownMenuItem key={action.field} onClick={() => onOpenQuickAction(action)}>
+                      {action.menuLabel}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onOpenBulkEdit}>
+                  <NotePencilIcon size={14} />
+                  Edit many fields...
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          )}
-
-          {canEdit && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1 text-xs"
-                  />
-                }
-              >
-                Update
-                <CaretDownIcon size={11} />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="max-h-72">
-                {BULK_UPDATE_ACTIONS.map((action) => (
-                  <DropdownMenuItem
-                    key={action.field}
-                    onClick={() => onOpenQuickAction(action)}
-                  >
-                    {action.menuLabel}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-
-          {canEdit && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1 text-xs"
-              onClick={onOpenBulkEdit}
-            >
-              <NotePencilIcon size={14} />
-              Bulk Edit
-            </Button>
           )}
 
           {canRemark && (

@@ -29,7 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import type { ListState } from "./useListState";
-import type { ListColumn, ListFilter } from "./types";
+import { joinFilterValue, splitFilterValue, type ListColumn, type ListFilter } from "./types";
 
 type SelectFilter = Extract<ListFilter, { options: unknown }>;
 
@@ -86,6 +86,59 @@ function QuickFilter({ filter, state }: { filter: SelectFilter; state: ListState
   );
 }
 
+/** Filters panel: pick several values (ticks), with search when the list is long. */
+function MultiFilterSelect({ filter, state }: { filter: SelectFilter; state: ListState }) {
+  const [open, setOpen] = useState(false);
+  const values = splitFilterValue(state.filters[filter.id]);
+  const labels = values.map((value) => filter.options.find((option) => option.value === value)?.label ?? value);
+  const toggle = (value: string) =>
+    state.setFilter(filter.id, joinFilterValue(values.includes(value) ? values.filter((item) => item !== value) : [...values, value]));
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger render={<Button variant="outline" className="h-9 w-full justify-between font-normal" />}>
+        <span className={cn("truncate", !values.length && "text-muted-foreground")}>
+          {values.length ? labels.join(", ") : `All ${filter.label.toLowerCase()}`}
+        </span>
+        <CaretDownIcon size={12} className="shrink-0 text-muted-foreground" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-(--anchor-width) min-w-64 p-0">
+        <Command>
+          {filter.options.length > 7 ? <CommandInput placeholder={`Search ${filter.label.toLowerCase()}...`} /> : null}
+          <CommandList>
+            <CommandEmpty>No matches</CommandEmpty>
+            <CommandGroup>
+              {filter.options.map((option) => {
+                const checked = values.includes(option.value);
+                return (
+                  <CommandItem key={option.value} value={`${option.label} ${option.value}`} onSelect={() => toggle(option.value)}>
+                    <span
+                      className={cn(
+                        "flex size-4 shrink-0 items-center justify-center rounded border",
+                        checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
+                      )}
+                    >
+                      {checked ? <CheckIcon size={11} weight="bold" /> : null}
+                    </span>
+                    <span className="break-words">{option.label}</span>
+                  </CommandItem>
+                );
+              })}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+        {values.length ? (
+          <div className="border-t border-border p-1">
+            <Button variant="ghost" size="sm" className="w-full" onClick={() => state.setFilter(filter.id, "")}>
+              Clear {filter.label.toLowerCase()}
+            </Button>
+          </div>
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function FiltersPanel({ filters, state, resultCount }: { filters: ListFilter[]; state: ListState; resultCount?: number }) {
   const [open, setOpen] = useState(false);
   const count = filters.filter((filter) => state.filters[filter.id] || (filter.type === "dateRange" && state.filters[filter.toId])).length;
@@ -108,7 +161,9 @@ function FiltersPanel({ filters, state, resultCount }: { filters: ListFilter[]; 
             {filters.map((filter) => (
               <section key={filter.id} className="flex flex-col gap-2">
                 <h3 className="text-[13px] font-semibold text-foreground">{filter.label}</h3>
-                {isSelect(filter) ? (
+                {isSelect(filter) && filter.multiple ? (
+                  <MultiFilterSelect filter={filter} state={state} />
+                ) : isSelect(filter) ? (
                   <SearchableSelect
                     value={state.filters[filter.id] ?? "all"}
                     onValueChange={(value) => state.setFilter(filter.id, value === "all" ? "" : value)}
@@ -188,7 +243,8 @@ export function FilterChips({ filters, state }: { filters: ListFilter[]; state: 
     if (isSelect(filter)) {
       const value = state.filters[filter.id];
       if (!value) continue;
-      const label = filter.options.find((option) => option.value === value)?.label ?? value;
+      const picked = filter.multiple ? splitFilterValue(value) : [value];
+      const label = picked.map((item) => filter.options.find((option) => option.value === item)?.label ?? item).join(", ");
       chips.push({ key: filter.id, label: `${filter.label}: ${label}`, onRemove: () => state.setFilter(filter.id, "") });
     } else {
       const from = state.filters[filter.id];
