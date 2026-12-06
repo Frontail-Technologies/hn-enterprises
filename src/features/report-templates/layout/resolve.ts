@@ -74,7 +74,13 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
   const connection = customer.customerConnection;
   const meter = customer.commissioningConversion;
   const drawing = customer.isometricDrawing ?? null;
-  const gi = withDrawing("giMeasurements", customer.giMeasurements, drawing);
+  const giTyped = customer.giMeasurements;
+  // As the client's MASTER SHEET: total 1/2" GI = TF to regulator + inlet + outlet.
+  const gi = withDrawing(
+    "giMeasurements",
+    { ...giTyped, totalGiPipeHalfInch: giTyped.totalGiPipeHalfInch || sum([giTyped.tfToRegulator, giTyped.inlet, giTyped.outlet]) },
+    drawing,
+  );
   const valves = withDrawing("valvesRegulators", customer.valvesRegulators, drawing);
   const fittings = withDrawing("fittingsAccessories", customer.fittingsAccessories, drawing);
   const billing = customer.billingCompletion;
@@ -156,6 +162,8 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
   // 1/2" elbows: plain and M/F together.
   values["fit.elbowHalfAll"] = sum([fittings.elbowHalfInch, fittings.mfElbowHalfInch]);
   values["valves.one"] = valves.isolationValveOneInch;
+  // The MASTER SHEET's "3/4''-3''" column is the 3/4" x 3" nipple.
+  values["fit.nippleThreeQuarterBy3Inch"] ||= fittings.threeQuarterInchTo3Inch ?? "";
 
   const signature = (meter as { customerSignature?: CustomerSignature | null }).customerSignature ?? null;
   return { values, lists: {}, images: base.images, drawing, signature };

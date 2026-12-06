@@ -214,7 +214,8 @@ function joints(steps: IsometricStep[]) {
       node = (step.from && nodeAfter.get(step.from)) || "start";
       part = (step.from && partAfter.get(step.from)) || "tf";
     } else if (step.kind === "pipe") {
-      stretch[part] += Number(step.length) || 0;
+      // The job card's TF / inlet / outlet rows are the 1/2" line (its 3/4" and 1" are counted on their own).
+      if (step.size === "1/2") stretch[part] += Number(step.length) || 0;
       add(node, { size: step.size, dir: step.dir, pipeId: step.id });
       node = `p:${step.id}`;
       add(node, { size: step.size, dir: OPPOSITE[step.dir], pipeId: step.id });

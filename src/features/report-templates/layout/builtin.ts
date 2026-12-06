@@ -191,7 +191,7 @@ const jobCard: ReportTemplateLayoutDefinition = {
                   all.stack("C:K", [
                     row([head.b("C:K", "CLIENT                    : {{project.client}}", { size: 9.5 })], 13.5),
                     row([head.b("C:K", "CONSULTANT      : {{project.consultant}}", { size: 9.5 })], 13.5),
-                    row([head.b("C:H", "PNG CONNECTION JOB CARD", { size: 9.5 }), head.b("I", "REPORT NO"), head.f("J:K", "customer.reportNoConversion", { hand: false, bold: true })], 21),
+                    row([head.b("C:H", "PNG CONNECTION JOB CARD", { size: 9.5 }), head.b("I", "REPORT NO"), head.f("J:K", "customer.reportNoGi", { hand: false, bold: true })], 21),
                   ]),
                   all.image("L:M", "clientLogo"),
                 ],
@@ -201,7 +201,7 @@ const jobCard: ReportTemplateLayoutDefinition = {
                 all.stack("A:H", [
                   row([left.b("A:B", "BP NO-:"), left.f("C:H", "customer.bpNo", { align: "left" })]),
                   row([left.b("A:B", "CUSTOMER NAME-:"), left.f("C:H", "customer.name", { align: "left" })]),
-                  row([left.b("A:B", "ADDRESS-:", { valign: "top" }), left.t("C:H", "{{customer.address}}\n{{customer.mobile}}", { hand: true, valign: "top" })], JC_ROW * 3),
+                  row([left.b("A:B", "ADDRESS-:", { valign: "top" }), left.f("C:H", "customer.address", { align: "left", valign: "top" })], JC_ROW * 3),
                   row([left.b("A:B", "CONTRACTOR-:"), left.f("C:H", "project.contractor", { hand: false, bold: true, align: "left" })]),
                 ]),
                 all.stack("I:M", [
