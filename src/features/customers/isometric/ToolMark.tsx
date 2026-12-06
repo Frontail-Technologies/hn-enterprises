@@ -1,8 +1,19 @@
-import type { IsometricItem } from "./isometric";
+import { FITTING_LETTER, type IsometricItem } from "./isometric";
 
 /** Small version of the symbol a tool draws on the sheet, for the tool buttons. Uses the text colour. */
 export function ToolMark({ kind, size = 18 }: { kind: IsometricItem | "pipe" | "select"; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", "aria-hidden": true } as const;
+  const letter = kind === "pipe" || kind === "select" ? undefined : FITTING_LETTER[kind];
+  if (letter) {
+    return (
+      <svg {...common} strokeWidth={1.5}>
+        <rect x="3" y="3" width="14" height="14" rx="2" />
+        <text x="10" y="14" textAnchor="middle" fontSize="10" fontWeight="700" fill="currentColor" stroke="none">
+          {letter}
+        </text>
+      </svg>
+    );
+  }
   switch (kind) {
     case "select":
       // The plain mouse pointer.

@@ -7,6 +7,7 @@ import {
   PIPE_SIZES,
   formatMetres,
   layoutSteps,
+  FITTING_LETTER,
   pipeColor,
   type IsometricDrawing,
   type LaidItem,
@@ -166,6 +167,19 @@ function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => 
         </G>
       );
     }
+    case "socket":
+    case "union":
+    case "plug":
+    case "clamp":
+    case "nipple":
+      return (
+        <G>
+          <Rect x={x - 4.2 * k} y={y - 4.2 * k} width={8.4 * k} height={8.4 * k} fill="#ffffff" stroke={INK} strokeWidth={0.8} />
+          <Text x={x} y={y + 2.2 * k} textAnchor="middle" style={{ fontSize: 6 * k, fontFamily: "Helvetica-Bold" }} fill={INK}>
+            {FITTING_LETTER[item.step.kind] ?? ""}
+          </Text>
+        </G>
+      );
     case "appliance":
       return (
         <G>

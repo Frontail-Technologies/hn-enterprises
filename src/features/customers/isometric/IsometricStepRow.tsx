@@ -10,6 +10,7 @@ import { IsoSelect } from "./IsoSelect";
 import {
   DIRECTIONS,
   PIPE_SIZES,
+  ITEM_VARIANTS,
   itemLabel,
   pipeColor,
   type IsometricDirection,
@@ -125,6 +126,16 @@ export function IsometricStepRow({
         <>
           <span className="h-6 w-1 shrink-0 rounded-full bg-primary/60" />
           <span className="w-[104px] shrink-0 truncate text-sm font-semibold">{itemLabel(step.kind)}</span>
+          {ITEM_VARIANTS[step.kind] ? (
+            <IsoSelect<string>
+              ariaLabel={`${itemLabel(step.kind)} type`}
+              className={step.kind === "regulator" ? "w-[140px] shrink-0" : "min-w-0 flex-1"}
+              value={step.variant ?? ""}
+              options={ITEM_VARIANTS[step.kind] ?? []}
+              onChange={(variant) => onUpdate({ variant })}
+            />
+          ) : null}
+          {step.kind === "clamp" || step.kind === "nipple" ? null : (
           <Input
             aria-label={`${itemLabel(step.kind)} label`}
             className="h-8 min-w-0 flex-1 px-2"
@@ -132,6 +143,7 @@ export function IsometricStepRow({
             value={step.label ?? ""}
             onChange={(event) => onUpdate({ label: event.target.value })}
           />
+          )}
         </>
       )}
 

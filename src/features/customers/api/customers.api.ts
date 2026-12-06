@@ -273,7 +273,7 @@ export const customersApi = {
             ? { id: step.id, kind: "pipe", dir: step.dir, length: Number(step.length) || 0, size: step.size }
             : step.kind === "branch"
               ? { id: step.id, kind: "branch", from: step.from ?? "" }
-              : { id: step.id, kind: step.kind, label: step.label?.trim() || undefined },
+              : { id: step.id, kind: step.kind, label: step.label?.trim() || undefined, variant: step.variant || undefined },
         ),
         plumber: plumber?.trim() || undefined,
         supervisor: supervisor?.trim() || undefined,

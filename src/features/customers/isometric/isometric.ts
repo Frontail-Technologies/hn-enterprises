@@ -6,10 +6,11 @@
 
 export type IsometricDirection = "up" | "down" | "left" | "right" | "front" | "back";
 export type IsometricPipeSize = "1/2" | "3/4" | "1";
-export type IsometricItem = "valve" | "regulator" | "meter" | "appliance";
+export type IsometricItem = "valve" | "regulator" | "meter" | "appliance" | "socket" | "union" | "plug" | "clamp" | "nipple";
 
 export type IsometricPipeStep = { id: string; kind: "pipe"; dir: IsometricDirection; length: number; size: IsometricPipeSize };
-export type IsometricItemStep = { id: string; kind: IsometricItem; label?: string };
+/** `variant`: the regulator's type, the nipple's length, the clamp's kind (see ITEM_VARIANTS). */
+export type IsometricItemStep = { id: string; kind: IsometricItem; label?: string; variant?: string };
 /**
  * A branch (tee): the steps after it start again from the point after step `from` (null: the
  * start point) instead of where the line has got to.
@@ -50,7 +51,36 @@ export const ITEMS: { value: IsometricItem; label: string }[] = [
   { value: "regulator", label: "Regulator" },
   { value: "meter", label: "Meter" },
   { value: "appliance", label: "Stove / Appliance" },
+  { value: "socket", label: "Socket" },
+  { value: "union", label: "Union" },
+  { value: "plug", label: "Plug" },
+  { value: "clamp", label: "Clamp" },
+  { value: "nipple", label: "Pipe nipple" },
 ];
+
+/** Small fittings: drawn as a lettered tag on the pipe; their size is the pipe's. */
+export const FITTING_ITEMS: IsometricItem[] = ["socket", "union", "plug", "clamp", "nipple"];
+export const FITTING_LETTER: Partial<Record<IsometricItem, string>> = { socket: "S", union: "U", plug: "P", clamp: "C", nipple: "N" };
+
+/** Choices an item has (first one is the default for a new one). */
+export const ITEM_VARIANTS: Partial<Record<IsometricItem, { value: string; label: string }[]>> = {
+  regulator: [
+    { value: "100to21", label: "100 → 21 mbar" },
+    { value: "6to21", label: "6 bar → 21 mbar" },
+    { value: "6to100", label: "6 bar → 100 mbar" },
+  ],
+  clamp: [
+    { value: "normal", label: "Clamp" },
+    { value: "h3", label: 'Height 1/2"x3"' },
+    { value: "h4", label: 'Height 1/2"x4"' },
+    { value: "h6", label: 'Height 1/2"x6"' },
+  ],
+  nipple: [
+    { value: "2", label: '2" long' },
+    { value: "3", label: '3" long' },
+    { value: "4", label: '4" long' },
+  ],
+};
 
 export const pipeColor = (size: IsometricPipeSize) => PIPE_SIZES.find((item) => item.value === size)?.color ?? "#111827";
 export const directionLabel = (dir: IsometricDirection) => DIRECTIONS.find((item) => item.value === dir)?.label ?? dir;
@@ -102,6 +132,8 @@ export function layoutSteps(steps: IsometricStep[]) {
   const after: Point[] = [];
   /** Where the line was after each step (and which way it ran), for branches. */
   const reached = new Map<string, { at: Point; along: IsometricDirection | null }>();
+  /** How many items sit on each point already. */
+  const crowd = new Map<string, number>();
   for (const step of steps) {
     if (step.kind === "branch") {
       const from = step.from ? reached.get(step.from) : undefined;
@@ -130,7 +162,17 @@ export function layoutSteps(steps: IsometricStep[]) {
       const out = METER_WIDTH - 2 * METER_OVERHANG;
       at = [at[0] + dx * out, at[1] + dy * out + (lift < 0 ? lift : 0)];
       along = axis;
+    } else if (FITTING_ITEMS.includes(step.kind)) {
+      // Small fittings sharing a point step back along the pipe, so they don't sit on each other.
+      const key = `${at[0].toFixed(2)},${at[1].toFixed(2)}`;
+      const shared = crowd.get(key) ?? 0;
+      crowd.set(key, shared + 1);
+      const [dx, dy] = AXIS[along ?? "left"];
+      const back = shared ? 0.45 * shared : 0;
+      items.push({ step, at: [at[0] - dx * back, at[1] - dy * back], along });
     } else {
+      const key = `${at[0].toFixed(2)},${at[1].toFixed(2)}`;
+      crowd.set(key, (crowd.get(key) ?? 0) + 1);
       items.push({ step, at, along });
     }
     after.push(at);
@@ -158,7 +200,11 @@ type JointEnd = { size: IsometricPipeSize; dir: IsometricDirection; pipeId: stri
  */
 function joints(steps: IsometricStep[]) {
   const ends = new Map<string, JointEnd[]>();
-  const itemsAt: { kind: IsometricItem; node: string }[] = [];
+  const itemsAt: { kind: IsometricItem; node: string; variant?: string }[] = [];
+  /** Pipe metres by stretch: service point to regulator, regulator to meter, after the meter. */
+  const stretch = { tf: 0, inlet: 0, outlet: 0 };
+  let part: keyof typeof stretch = "tf";
+  const partAfter = new Map<string, keyof typeof stretch>();
   const add = (node: string, end: JointEnd) => ends.set(node, [...(ends.get(node) ?? []), end]);
   let node = "start";
   /** The point the line is at after each step. */
@@ -166,18 +212,23 @@ function joints(steps: IsometricStep[]) {
   for (const step of steps) {
     if (step.kind === "branch") {
       node = (step.from && nodeAfter.get(step.from)) || "start";
+      part = (step.from && partAfter.get(step.from)) || "tf";
     } else if (step.kind === "pipe") {
+      stretch[part] += Number(step.length) || 0;
       add(node, { size: step.size, dir: step.dir, pipeId: step.id });
       node = `p:${step.id}`;
       add(node, { size: step.size, dir: OPPOSITE[step.dir], pipeId: step.id });
     } else {
-      itemsAt.push({ kind: step.kind, node });
+      itemsAt.push({ kind: step.kind, node, variant: step.variant });
+      if (step.kind === "regulator" && part === "tf") part = "inlet";
+      if (step.kind === "meter") part = "outlet";
       // The meter's outlet is a new point: the pipes in and out of it don't join each other.
       if (step.kind === "meter") node = `m:${step.id}`;
     }
     nodeAfter.set(step.id, node);
+    partAfter.set(step.id, part);
   }
-  return { ends, itemsAt, nodeAfter };
+  return { ends, itemsAt, nodeAfter, stretch };
 }
 
 const straight = (a: JointEnd, b: JointEnd) => a.dir === OPPOSITE[b.dir];
@@ -241,6 +292,7 @@ export function branchPointOptions(steps: IsometricStep[], index: number) {
   ];
 }
 
+const round = (value: number) => Math.round(value * 100) / 100;
 const SIZE_RANK: Record<IsometricPipeSize, number> = { "1/2": 0, "3/4": 1, "1": 2 };
 const SIZE_LABEL: Record<IsometricPipeSize, string> = { "1/2": '1/2"', "3/4": '3/4"', "1": '1"' };
 const SIZE_KEY: Record<IsometricPipeSize, string> = { "1/2": "HalfInch", "3/4": "ThreeQuarterInch", "1": "OneInch" };
@@ -281,7 +333,10 @@ export function drawingMaterials(steps: IsometricStep[]): DrawingMaterial[] {
     add(`GI pipe ${total.label}`, "MTR", total.metres, { "1/2": "giMeasurements.totalGiPipeHalfInch", "3/4": "giMeasurements.giPipeThreeQuarterInch", "1": "giMeasurements.giPipeOneInch" }[total.value]);
   }
 
-  const { ends, itemsAt } = joints(steps);
+  const { ends, itemsAt, stretch } = joints(steps);
+  if (stretch.tf) add('TF to regulator GI 1/2"', "MTR", round(stretch.tf), "giMeasurements.tfToRegulator");
+  if (stretch.inlet) add('Inlet GI 1/2"', "MTR", round(stretch.inlet), "giMeasurements.inlet");
+  if (stretch.outlet) add('Outlet GI 1/2"', "MTR", round(stretch.outlet), "giMeasurements.outlet");
   for (const meeting of ends.values()) {
     if (meeting.length === 2) {
       const [big, small] = bigFirst(meeting[0], meeting[1]);
@@ -294,28 +349,75 @@ export function drawingMaterials(steps: IsometricStep[]): DrawingMaterial[] {
         add(`Reducer elbow ${SIZE_LABEL[big.size]} x ${SIZE_LABEL[small.size]}`, "NOS", 1, REDUCER_ELBOW[reducer]);
       }
     } else if (meeting.length === 3) {
-      // The run is the straight pair (else the two biggest); the third end is the branch.
-      const pair = [[0, 1], [0, 2], [1, 2]].find(([a, b]) => straight(meeting[a], meeting[b]));
-      const sorted = [...meeting].sort((a, b) => SIZE_RANK[b.size] - SIZE_RANK[a.size]);
-      const run = pair ? meeting[pair[0]] : sorted[0];
-      const branch = pair ? meeting[3 - pair[0] - pair[1]] : sorted[2];
-      if (meeting.every((end) => end.size === run.size)) {
-        add(`Equal tee ${SIZE_LABEL[run.size]}`, "NOS", 1, `fittingsAccessories.tee${SIZE_KEY[run.size]}`);
+      // Equal tee when all three are one size; else "main x other": the size two ends share is
+      // the main one (3/4" x 1/2" = a 3/4" tee with a 1/2" outlet), as on the job card.
+      const sizes = meeting.map((end) => end.size);
+      if (sizes.every((size) => size === sizes[0])) {
+        add(`Equal tee ${SIZE_LABEL[sizes[0]]}`, "NOS", 1, `fittingsAccessories.tee${SIZE_KEY[sizes[0]]}`);
       } else {
-        add(`Reducer tee ${SIZE_LABEL[run.size]} x ${SIZE_LABEL[branch.size]}`, "NOS", 1, REDUCER_TEE[`${run.size}>${branch.size}`]);
+        const sorted = [...sizes].sort((x, y) => SIZE_RANK[y] - SIZE_RANK[x]);
+        const main = sizes.find((size, index) => sizes.indexOf(size) !== index) ?? sorted[1];
+        const other = sizes.find((size) => size !== main) ?? sorted[2];
+        add(`Reducer tee ${SIZE_LABEL[main]} x ${SIZE_LABEL[other]}`, "NOS", 1, REDUCER_TEE[`${main}>${other}`]);
       }
     } else if (meeting.length >= 4) {
       add("Cross", "NOS", 1);
     }
   }
 
+  const F = "fittingsAccessories";
+  const NIPPLE: Record<IsometricPipeSize, string> = { "1/2": "nipple", "3/4": "nippleThreeQuarterBy", "1": "nippleOneBy" };
+  const CLAMP: Record<string, [string, string]> = {
+    h3: ['Height clamp 1/2"x3"', `${F}.clamp3InchToHalfInch`],
+    h4: ['Height clamp 1/2"x4"', `${F}.heightClampHalfBy4Inch`],
+    h6: ['Height clamp 1/2"x6"', `${F}.heightClampHalfBy6Inch`],
+  };
+  const REGULATOR: Record<string, [string, string]> = {
+    "6to100": ["Regulator 6BAR-100MBAR", "valvesRegulators.regulator6BarTo100Mbar"],
+    "6to21": ["Regulator 6BAR-21MBAR", "valvesRegulators.regulator6BarTo21Mbar"],
+    "100to21": ["Regulator 100MBAR-21MBAR", "valvesRegulators.regulator100MbarTo21Mbar"],
+  };
   for (const item of itemsAt) {
-    if (item.kind === "valve") {
-      // By the pipe it sits on (the one arriving, else the one leaving).
-      const size = ends.get(item.node)?.[0]?.size ?? "1/2";
-      add(`Isolation valve ${SIZE_LABEL[size]}`, "NOS", 1, `valvesRegulators.isolationValve${SIZE_KEY[size]}`);
-    } else if (item.kind === "appliance") {
-      add('Appliance valve 1/2"', "NOS", 1, "valvesRegulators.applianceValveHalfInch");
+    // By the pipe it sits on (the one arriving, else the one leaving).
+    const size = ends.get(item.node)?.[0]?.size ?? "1/2";
+    const sized = SIZE_LABEL[size];
+    switch (item.kind) {
+      case "valve":
+        add(`Isolation valve ${sized}`, "NOS", 1, `valvesRegulators.isolationValve${SIZE_KEY[size]}`);
+        break;
+      case "appliance":
+        add('Appliance valve 1/2"', "NOS", 1, "valvesRegulators.applianceValveHalfInch");
+        break;
+      case "regulator": {
+        const [label, field] = REGULATOR[item.variant ?? ""] ?? ["Regulator (type not chosen)", undefined];
+        add(label, "NOS", 1, field);
+        break;
+      }
+      case "meter":
+        // Every meter goes in with an adapter set and a meter clamp, and the house gets a warning plate.
+        add('Meter adapter set 3/4"x1/2"', "NOS", 1, `${F}.meterAdapterSet`);
+        add("Meter clamp", "NOS", 1, `${F}.meterClamp`);
+        add("Warning plate 3MM", "NOS", 1, "valvesRegulators.warningPlate");
+        break;
+      case "socket":
+        add(`Socket ${sized}`, "NOS", 1, `${F}.socket${SIZE_KEY[size]}`);
+        break;
+      case "union":
+        add(`Union ${sized}`, "NOS", 1, `${F}.union${SIZE_KEY[size]}`);
+        break;
+      case "plug":
+        add(`Plug ${sized}`, "NOS", 1, `${F}.plug${SIZE_KEY[size]}`);
+        break;
+      case "clamp": {
+        const [label, field] = CLAMP[item.variant ?? ""] ?? [`Clamp ${sized}`, `${F}.clamp${SIZE_KEY[size]}`];
+        add(label, "NOS", 1, field);
+        break;
+      }
+      case "nipple": {
+        const length = ["2", "3", "4"].includes(item.variant ?? "") ? item.variant : "2";
+        add(`Pipe nipple ${sized} x ${length}"`, "NOS", 1, `${F}.${NIPPLE[size]}${length}Inch`);
+        break;
+      }
     }
   }
   return [...counts.values()];

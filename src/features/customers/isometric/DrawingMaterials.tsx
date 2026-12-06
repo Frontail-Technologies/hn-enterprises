@@ -49,7 +49,7 @@ export function DrawingMaterials({ steps, customer, className }: { steps: Isomet
         </tbody>
       </table>
       <p className="mt-1 text-[11px] text-muted-foreground">
-        Typed values win; blank ones print from the drawing. Clamps, nipples, plugs and the regulator are typed in Fittings / Valves.
+        Typed values win; blank ones print from the drawing. Each meter also counts its adapter set, meter clamp and warning plate.
       </p>
     </div>
   );

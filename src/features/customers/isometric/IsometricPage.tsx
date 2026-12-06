@@ -20,6 +20,7 @@ import { useSaveIsometricDrawing } from "../queries/useCustomerMutations";
 import { useCustomerQuery } from "../queries/useCustomersQuery";
 import type { Customer } from "../types/customer.types";
 import {
+  ITEM_VARIANTS,
   PIPE_SIZES,
   blockedDirections,
   newStepId,
@@ -169,7 +170,12 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
 
   const addItem = (kind: IsometricItem, afterIndex = insertIndex - 1) =>
     insert(
-      { id: newStepId(), kind, label: kind === "meter" ? info.meterNo : kind === "regulator" ? info.regulatorNo : "" },
+      {
+        id: newStepId(),
+        kind,
+        label: kind === "meter" ? info.meterNo : kind === "regulator" ? info.regulatorNo : "",
+        variant: ITEM_VARIANTS[kind]?.[0]?.value,
+      },
       afterIndex + 1,
     );
 
@@ -358,6 +364,11 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
                   {toolButton("regulator", "Regulator")}
                   {toolButton("meter", "Meter")}
                   {toolButton("appliance", "Stove")}
+                  {toolButton("socket", "Socket")}
+                  {toolButton("union", "Union")}
+                  {toolButton("plug", "Plug")}
+                  {toolButton("clamp", "Clamp")}
+                  {toolButton("nipple", "Nipple")}
                   <IsoSelect<IsometricPipeSize>
                     ariaLabel="Size of new pipes"
                     size="xs"

@@ -10,6 +10,7 @@ import {
   totalsBySize,
   type IsometricDirection,
   type IsometricDrawing,
+  FITTING_LETTER,
   type LaidBranch,
   type LaidItem,
   type LaidPipe,
@@ -186,6 +187,19 @@ function Item({ item, at, box }: { item: LaidItem; at: Point; box?: Point[] }) {
         </g>
       );
     }
+    case "socket":
+    case "union":
+    case "plug":
+    case "clamp":
+    case "nipple":
+      // A small lettered tag on the pipe (S socket, U union, P plug, C clamp, N nipple).
+      return (
+        <g fontFamily={FONT}>
+          <rect x={x - 6.5} y={y - 6.5} width={13} height={13} rx={2} fill="#fff" stroke={INK} strokeWidth={1.2} />
+          <text x={x} y={y + 3.5} textAnchor="middle" fontSize={9} fontWeight={700} fill={INK}>{FITTING_LETTER[item.step.kind]}</text>
+          {label ? <ItemLabel at={at} along={item.along} distance={14} text={label} /> : null}
+        </g>
+      );
     case "appliance":
       return (
         <g fontFamily={FONT}>
