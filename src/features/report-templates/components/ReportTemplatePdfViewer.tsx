@@ -1,6 +1,7 @@
 "use client";
 
-import { PDFDownloadLink, PDFViewer } from "@react-pdf/renderer";
+import { PdfFrame } from "@/features/report-templates/components/pdf/PdfFrame";
+import { PDFDownloadLink } from "@react-pdf/renderer";
 import { useSearchParams } from "next/navigation";
 import { DownloadSimpleIcon, PrinterIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -69,9 +70,7 @@ export function ReportTemplatePdfViewer({ template, fieldLabels }: { template: R
       </div>
 
       <div className="h-[calc(100vh-230px)] min-h-[620px] overflow-hidden rounded-sm border border-border bg-muted">
-        <PDFViewer width="100%" height="100%" showToolbar>
-          {document}
-        </PDFViewer>
+        <PdfFrame document={document} signature={JSON.stringify([template.id, data, fieldLabels])} />
       </div>
     </div>
   );

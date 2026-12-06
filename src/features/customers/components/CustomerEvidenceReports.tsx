@@ -1,7 +1,8 @@
 "use client";
 
+import { PdfFrame } from "@/features/report-templates/components/pdf/PdfFrame";
 import { useState } from "react";
-import { PDFDownloadLink, PDFViewer } from "@react-pdf/renderer";
+import { PDFDownloadLink } from "@react-pdf/renderer";
 import {
   DownloadSimpleIcon,
   EyeIcon,
@@ -518,9 +519,7 @@ function CustomerReportPreview({
         </SheetHeader>
         <div className="flex-1 bg-muted/40 p-4">
           <div className="h-full min-h-[620px] overflow-hidden rounded-sm border border-border bg-background">
-            <PDFViewer width="100%" height="100%" showToolbar>
-              {document}
-            </PDFViewer>
+            <PdfFrame document={document} signature={JSON.stringify([template.id, data])} />
           </div>
         </div>
       </SheetContent>

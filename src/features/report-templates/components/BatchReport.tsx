@@ -1,7 +1,8 @@
 "use client";
 
+import { PdfFrame } from "@/features/report-templates/components/pdf/PdfFrame";
 import { useEffect, useRef, useState } from "react";
-import { PDFDownloadLink, PDFViewer } from "@react-pdf/renderer";
+import { PDFDownloadLink } from "@react-pdf/renderer";
 import { DownloadSimpleIcon, ImageIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -327,9 +328,7 @@ export function BatchReportPreview({ batch, onClose }: { batch: ReportBatchRecor
             {failed ? (
               <p className="text-sm text-muted-foreground">Couldn&apos;t load the report&apos;s customers.</p>
             ) : document ? (
-              <PDFViewer width="100%" height="100%" showToolbar>
-                {document}
-              </PDFViewer>
+              <PdfFrame document={document} signature={JSON.stringify([batch.id, batch.updatedAt, data])} />
             ) : (
               <LoadingSpinner />
             )}
