@@ -17,6 +17,8 @@ export type LayoutCell = {
   w: number;
   text?: string;
   field?: string;
+  /** A smaller second line in the same cell (e.g. the client's sub-title under its name). */
+  sub?: string;
   /** Printed before the value in the same cell ("LABEL: value"). */
   label?: string;
   image?: ImageSlot;

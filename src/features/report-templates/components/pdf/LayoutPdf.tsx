@@ -73,6 +73,7 @@ function CellView({ cell, data, plain, height, renamed }: { cell: LayoutCell; da
         {label ? <Text style={{ fontFamily: "Helvetica-Bold", color: INK }}>{label} </Text> : null}
         {value}
       </Text>
+      {cell.sub ? <Text style={{ textAlign: cell.align ?? "left", fontSize: 7, marginTop: 2 }}>{fill(cell.sub, data)}</Text> : null}
     </View>
   );
 }

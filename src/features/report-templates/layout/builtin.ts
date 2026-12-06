@@ -124,8 +124,7 @@ const jmr: ReportTemplateLayoutDefinition = {
         rowH: 21,
         blocks: [
           grid(
-            row([b(100, "{{project.client}}", { align: "center", size: 14, upper: true })], 28),
-            row([t(100, "{{settings.subtitle}}", { align: "center", size: 7 })], 14),
+            row([b(100, "{{project.client}}", { align: "center", size: 14, upper: true, sub: "{{settings.subtitle}}" })], 44),
             row([b(100, "JMR SHEET/CUSTOMER CONSENT FORM", { align: "center", fill: true })]),
             row([b(22, "CONTRACTOR NAME"), f(38, "project.contractor", { align: "center", bold: true }), b(14, "REPORT NO"), f(26, "customer.reportNoConversion", { align: "center" })]),
             row([b(22, "CHARGE AREA"), f(20, "customer.area", { align: "center" }), b(18, "DATE OF VISIT RFC"), f(14, "dates.conversion", { align: "center" }), b(10, "BP NO"), f(16, "customer.bpNo", { hand: true })]),
