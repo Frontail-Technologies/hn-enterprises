@@ -21,9 +21,15 @@ import type { FieldDefinition } from "../../config/customer-fields";
 import type { LmcPipeEditableFields } from "../../model/lmc-pipeline.types";
 import type { LmcPipeSizeRecord } from "../../types/customer.types";
 
+type PipeFieldKey = keyof Omit<LmcPipeEditableFields, "evidence">;
 const pipeInputFields = lmcPipeRecordFields.filter(
   (field) => field.key !== "evidence",
 ) as FieldDefinition<Omit<LmcPipeEditableFields, "evidence">>[];
+const fieldsFor = (keys: PipeFieldKey[]) =>
+  keys.map((key) => pipeInputFields.find((field) => field.key === key)).filter((field) => field !== undefined);
+/** Each stage's date on the left, its status on the right. */
+const STAGE_FIELDS = fieldsFor(["layingDate", "layingStatus", "testingDate", "testingStatus", "purgingDate", "purgingStatus"]);
+const NOTE_FIELDS = fieldsFor(["jointFittingDetails", "remarks"]);
 
 /**
  * Common LMC pipe-record edit UI (§6/§7 of the Checkpoint B brief). Used by
@@ -69,12 +75,17 @@ export function LmcPipeEditorDialog({
               <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-              <SectionFields
-                fields={pipeInputFields}
-                values={pickPipeEditableFields(record)}
-                onChange={(next) => onFieldsChange(applyLmcStageDates(pickPipeEditableFields(record), next))}
-                gridClassName="grid gap-4"
-              />
+              <div className="space-y-4">
+                {[fieldsFor(["lengthMetres"]), STAGE_FIELDS, NOTE_FIELDS].map((fields, index) => (
+                  <SectionFields
+                    key={index}
+                    fields={fields}
+                    values={pickPipeEditableFields(record)}
+                    onChange={(next) => onFieldsChange(applyLmcStageDates(pickPipeEditableFields(record), next))}
+                    gridClassName={index === 2 ? "grid gap-4" : "grid grid-cols-2 gap-x-4 gap-y-4"}
+                  />
+                ))}
+              </div>
               {lmcStageProblem(record) ? (
                 <p className="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{lmcStageProblem(record)}</p>
               ) : null}
