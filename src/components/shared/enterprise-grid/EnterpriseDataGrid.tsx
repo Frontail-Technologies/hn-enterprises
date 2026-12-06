@@ -476,9 +476,8 @@ export function EnterpriseDataGrid<T extends { id: string }>({
   // row the header stays (with a message below it) so filters can be cleared.
   const showEmpty = !showLoading && !showError && data.length === 0;
   const filteredToNothing = !showLoading && !showError && data.length > 0 && rows.length === 0;
-  // An empty/error grid shrinks to its message instead of stretching a blank
-  // card down the page (Full View still fills the screen).
-  const stretch = effectiveFillHeight && (isFullViewActive || !(showEmpty || showError));
+  // On full-height pages the grid fills the card; an empty or error message sits in its middle.
+  const stretch = effectiveFillHeight;
 
   const gridBody = (
     <div
@@ -521,14 +520,19 @@ export function EnterpriseDataGrid<T extends { id: string }>({
             ))}
           </div>
         ) : showError ? (
-          <EmptyState
-            illustration="error"
-            title="Couldn't load records"
-            description="Check your connection and try again."
-            action={onRetry ? { label: "Retry", onClick: onRetry } : undefined}
-          />
+          // Centred in the space left (on full-height pages the table fills the page).
+          <div className="flex flex-1 flex-col items-center justify-center">
+            <EmptyState
+              illustration="error"
+              title="Couldn't load records"
+              description="Check your connection and try again."
+              action={onRetry ? { label: "Retry", onClick: onRetry } : undefined}
+            />
+          </div>
         ) : showEmpty ? (
-          (emptyState ?? <EmptyState title={emptyTitle} illustration={emptyIllustration} />)
+          <div className="flex flex-1 flex-col items-center justify-center">
+            {emptyState ?? <EmptyState title={emptyTitle} illustration={emptyIllustration} />}
+          </div>
         ) : (
           <>
             <div
