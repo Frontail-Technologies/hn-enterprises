@@ -8,6 +8,7 @@ interface EmptyStateProps {
   icon?: React.ReactNode
   illustration?: EmptyIllustrationName
   title: string
+  /** Not shown (design decision: empty states are title only); kept so callers keep compiling. */
   description?: string
   action?: {
     label: string
@@ -15,7 +16,7 @@ interface EmptyStateProps {
   }
 }
 
-export function EmptyState({ icon, illustration = 'records', title, description, action }: EmptyStateProps) {
+export function EmptyState({ icon, illustration = 'records', title, action }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
       {icon ? (
@@ -25,11 +26,8 @@ export function EmptyState({ icon, illustration = 'records', title, description,
       ) : (
         <EmptyIllustration name={illustration} className="mb-3" />
       )}
-      <h3 className="mb-1 text-[15px] font-semibold text-foreground">{title}</h3>
-      {description && (
-        <p className="mb-5 max-w-sm text-sm leading-relaxed text-muted-foreground">{description}</p>
-      )}
-      {action && <Button onClick={action.onClick}>{action.label}</Button>}
+      <h3 className="text-[15px] font-semibold text-foreground">{title}</h3>
+      {action && <Button className="mt-4" onClick={action.onClick}>{action.label}</Button>}
     </div>
   )
 }
