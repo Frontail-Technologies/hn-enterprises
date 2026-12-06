@@ -58,6 +58,22 @@ export const ITEMS: { value: IsometricItem; label: string }[] = [
   { value: "nipple", label: "Pipe nipple" },
 ];
 
+/**
+ * Item colours on the drawing (outline / light fill). Kept off the pipe colours (blue, black,
+ * green) so an item never reads as a pipe size.
+ */
+export const ITEM_COLORS: Record<IsometricItem, { stroke: string; fill: string }> = {
+  meter: { stroke: "#b45309", fill: "#fef3c7" },
+  regulator: { stroke: "#7c3aed", fill: "#ede9fe" },
+  valve: { stroke: "#dc2626", fill: "#fee2e2" },
+  appliance: { stroke: "#ea580c", fill: "#ffedd5" },
+  socket: { stroke: "#be185d", fill: "#fce7f3" },
+  union: { stroke: "#be185d", fill: "#fce7f3" },
+  plug: { stroke: "#be185d", fill: "#fce7f3" },
+  clamp: { stroke: "#475569", fill: "#e2e8f0" },
+  nipple: { stroke: "#be185d", fill: "#fce7f3" },
+};
+
 /** Small fittings: drawn as a lettered tag on the pipe; their size is the pipe's. */
 export const FITTING_ITEMS: IsometricItem[] = ["socket", "union", "plug", "clamp", "nipple"];
 export const FITTING_LETTER: Partial<Record<IsometricItem, string>> = { socket: "S", union: "U", plug: "P", clamp: "C", nipple: "N" };

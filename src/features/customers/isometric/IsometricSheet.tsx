@@ -11,6 +11,7 @@ import {
   type IsometricDirection,
   type IsometricDrawing,
   FITTING_LETTER,
+  ITEM_COLORS,
   labelNormal,
   type LaidBranch,
   type LaidItem,
@@ -136,6 +137,7 @@ function labelSpot([x, y]: Point, along: IsometricDirection | null, distance: nu
 }
 
 function Item({ item, at, box }: { item: LaidItem; at: Point; box?: Point[] }) {
+  const tint = ITEM_COLORS[item.step.kind];
   const [x, y] = at;
   const label = item.step.label?.trim();
   switch (item.step.kind) {
@@ -146,8 +148,8 @@ function Item({ item, at, box }: { item: LaidItem; at: Point; box?: Point[] }) {
         `${x},${y} ${x + dx * 9 * side + nx * 6},${y + dy * 9 * side + ny * 6} ${x + dx * 9 * side - nx * 6},${y + dy * 9 * side - ny * 6}`;
       return (
         <g>
-          <polygon points={tip(1)} fill="#fff" stroke={INK} strokeWidth={1.4} />
-          <polygon points={tip(-1)} fill="#fff" stroke={INK} strokeWidth={1.4} />
+          <polygon points={tip(1)} fill={tint.fill} stroke={tint.stroke} strokeWidth={1.4} />
+          <polygon points={tip(-1)} fill={tint.fill} stroke={tint.stroke} strokeWidth={1.4} />
           {label ? <ItemLabel at={at} along={item.along} distance={16} text={label} /> : null}
         </g>
       );
@@ -155,8 +157,8 @@ function Item({ item, at, box }: { item: LaidItem; at: Point; box?: Point[] }) {
     case "regulator":
       return (
         <g fontFamily={FONT}>
-          <circle cx={x} cy={y} r={10} fill="#fff" stroke={INK} strokeWidth={1.4} />
-          <text x={x} y={y + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill={INK}>R</text>
+          <circle cx={x} cy={y} r={10} fill={tint.fill} stroke={tint.stroke} strokeWidth={1.4} />
+          <text x={x} y={y + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill={tint.stroke}>R</text>
           {label ? <ItemLabel at={at} along={item.along} distance={20} text={label} /> : null}
         </g>
       );
@@ -170,7 +172,7 @@ function Item({ item, at, box }: { item: LaidItem; at: Point; box?: Point[] }) {
       const text = label || "METER";
       return (
         <g fontFamily={FONT}>
-          <polygon points={corners.map((point) => point.join(",")).join(" ")} fill="#fff" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" />
+          <polygon points={corners.map((point) => point.join(",")).join(" ")} fill={tint.fill} stroke={tint.stroke} strokeWidth={1.6} strokeLinejoin="round" />
           <text
             x={x}
             y={y}
@@ -178,7 +180,7 @@ function Item({ item, at, box }: { item: LaidItem; at: Point; box?: Point[] }) {
             dominantBaseline="middle"
             fontSize={text.length > 10 ? 10 : 12}
             fontWeight={700}
-            fill={INK}
+            fill={tint.stroke}
             transform={`rotate(${angle} ${x} ${y})`}
           >
             {text}
@@ -194,18 +196,18 @@ function Item({ item, at, box }: { item: LaidItem; at: Point; box?: Point[] }) {
       // A small lettered tag on the pipe (S socket, U union, P plug, C clamp, N nipple).
       return (
         <g fontFamily={FONT}>
-          <rect x={x - 6.5} y={y - 6.5} width={13} height={13} rx={2} fill="#fff" stroke={INK} strokeWidth={1.2} />
-          <text x={x} y={y + 3.5} textAnchor="middle" fontSize={9} fontWeight={700} fill={INK}>{FITTING_LETTER[item.step.kind]}</text>
+          <rect x={x - 6.5} y={y - 6.5} width={13} height={13} rx={2} fill={tint.fill} stroke={tint.stroke} strokeWidth={1.2} />
+          <text x={x} y={y + 3.5} textAnchor="middle" fontSize={9} fontWeight={700} fill={tint.stroke}>{FITTING_LETTER[item.step.kind]}</text>
           {label ? <ItemLabel at={at} along={item.along} distance={14} text={label} /> : null}
         </g>
       );
     case "appliance":
       return (
         <g fontFamily={FONT}>
-          <rect x={x - 17} y={y} width={34} height={20} rx={2} fill="#fff" stroke={INK} strokeWidth={1.4} />
-          <circle cx={x - 8} cy={y + 10} r={4} fill="none" stroke={INK} strokeWidth={1.2} />
-          <circle cx={x + 8} cy={y + 10} r={4} fill="none" stroke={INK} strokeWidth={1.2} />
-          <text x={x} y={y + 32} textAnchor="middle" fontSize={8} fontWeight={700} fill={INK}>
+          <rect x={x - 17} y={y} width={34} height={20} rx={2} fill={tint.fill} stroke={tint.stroke} strokeWidth={1.4} />
+          <circle cx={x - 8} cy={y + 10} r={4} fill="none" stroke={tint.stroke} strokeWidth={1.2} />
+          <circle cx={x + 8} cy={y + 10} r={4} fill="none" stroke={tint.stroke} strokeWidth={1.2} />
+          <text x={x} y={y + 32} textAnchor="middle" fontSize={8} fontWeight={700} fill={tint.stroke}>
             {(label || "STOVE").toUpperCase()}
           </text>
         </g>

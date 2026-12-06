@@ -8,6 +8,7 @@ import {
   formatMetres,
   layoutSteps,
   FITTING_LETTER,
+  ITEM_COLORS,
   labelNormal,
   pipeColor,
   type IsometricDrawing,
@@ -132,6 +133,7 @@ function angleOf(dir: keyof typeof AXIS) {
 }
 
 function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => Point; k: number }) {
+  const tint = ITEM_COLORS[item.step.kind];
   const [x, y] = place(item.at);
   const label = item.step.label?.trim();
   switch (item.step.kind) {
@@ -142,16 +144,16 @@ function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => 
         `${x},${y} ${x + (dx * 6 * side + nx * 4) * k},${y + (dy * 6 * side + ny * 4) * k} ${x + (dx * 6 * side - nx * 4) * k},${y + (dy * 6 * side - ny * 4) * k}`;
       return (
         <G>
-          <Polygon points={tip(1)} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
-          <Polygon points={tip(-1)} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
+          <Polygon points={tip(1)} fill={tint.fill} stroke={tint.stroke} strokeWidth={0.9} />
+          <Polygon points={tip(-1)} fill={tint.fill} stroke={tint.stroke} strokeWidth={0.9} />
         </G>
       );
     }
     case "regulator":
       return (
         <G>
-          <Circle cx={x} cy={y} r={6.5 * k} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
-          <Text x={x} y={y + 2.5 * k} textAnchor="middle" style={{ fontSize: 7 * k, fontFamily: "Helvetica-Bold" }} fill={INK}>R</Text>
+          <Circle cx={x} cy={y} r={6.5 * k} fill={tint.fill} stroke={tint.stroke} strokeWidth={0.9} />
+          <Text x={x} y={y + 2.5 * k} textAnchor="middle" style={{ fontSize: 7 * k, fontFamily: "Helvetica-Bold" }} fill={tint.stroke}>R</Text>
         </G>
       );
     case "meter": {
@@ -159,10 +161,10 @@ function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => 
       const text = label || "METER";
       return (
         <G>
-          <Polygon points={corners.map((point) => point.join(",")).join(" ")} fill="#ffffff" stroke={INK} strokeWidth={1} />
+          <Polygon points={corners.map((point) => point.join(",")).join(" ")} fill={tint.fill} stroke={tint.stroke} strokeWidth={1} />
           {/* Written along the box, like the meter number on the paper card. */}
           <G transform={`rotate(${angleOf(item.along ?? "right")}, ${x}, ${y})`}>
-            <Text x={x} y={y + 2.5} textAnchor="middle" style={{ fontSize: 7.5, fontFamily: "Helvetica-Bold" }} fill={INK}>{text}</Text>
+            <Text x={x} y={y + 2.5} textAnchor="middle" style={{ fontSize: 7.5, fontFamily: "Helvetica-Bold" }} fill={tint.stroke}>{text}</Text>
           </G>
         </G>
       );
@@ -174,8 +176,8 @@ function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => 
     case "nipple":
       return (
         <G>
-          <Rect x={x - 4.2 * k} y={y - 4.2 * k} width={8.4 * k} height={8.4 * k} fill="#ffffff" stroke={INK} strokeWidth={0.8} />
-          <Text x={x} y={y + 2.2 * k} textAnchor="middle" style={{ fontSize: 6 * k, fontFamily: "Helvetica-Bold" }} fill={INK}>
+          <Rect x={x - 4.2 * k} y={y - 4.2 * k} width={8.4 * k} height={8.4 * k} fill={tint.fill} stroke={tint.stroke} strokeWidth={0.8} />
+          <Text x={x} y={y + 2.2 * k} textAnchor="middle" style={{ fontSize: 6 * k, fontFamily: "Helvetica-Bold" }} fill={tint.stroke}>
             {FITTING_LETTER[item.step.kind] ?? ""}
           </Text>
         </G>
@@ -183,10 +185,10 @@ function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => 
     case "appliance":
       return (
         <G>
-          <Rect x={x - 11 * k} y={y} width={22 * k} height={13 * k} fill="#ffffff" stroke={INK} strokeWidth={0.9} />
-          <Circle cx={x - 5 * k} cy={y + 6.5 * k} r={2.6 * k} fill="none" stroke={INK} strokeWidth={0.8} />
-          <Circle cx={x + 5 * k} cy={y + 6.5 * k} r={2.6 * k} fill="none" stroke={INK} strokeWidth={0.8} />
-          <Text x={x} y={y + 13 * k + 6.5} textAnchor="middle" style={{ fontSize: 5.5, fontFamily: "Helvetica-Bold" }} fill={INK}>{(label || "STOVE").toUpperCase()}</Text>
+          <Rect x={x - 11 * k} y={y} width={22 * k} height={13 * k} fill={tint.fill} stroke={tint.stroke} strokeWidth={0.9} />
+          <Circle cx={x - 5 * k} cy={y + 6.5 * k} r={2.6 * k} fill="none" stroke={tint.stroke} strokeWidth={0.8} />
+          <Circle cx={x + 5 * k} cy={y + 6.5 * k} r={2.6 * k} fill="none" stroke={tint.stroke} strokeWidth={0.8} />
+          <Text x={x} y={y + 13 * k + 6.5} textAnchor="middle" style={{ fontSize: 5.5, fontFamily: "Helvetica-Bold" }} fill={tint.stroke}>{(label || "STOVE").toUpperCase()}</Text>
         </G>
       );
   }
