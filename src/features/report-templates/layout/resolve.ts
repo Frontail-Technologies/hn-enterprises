@@ -91,6 +91,27 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
     "dates.installation": paperDate(meter.installationDate),
     "dates.commissioning": paperDate(meter.commissioningDate),
     "dates.conversion": paperDate(meter.conversionDate),
+    "dates.giTesting": paperDate(gi.giTestingDate),
+    // RFC visit falls back to the conversion date (most visits convert the same day).
+    "dates.rfcVisit": paperDate(meter.rfcVisitDate || meter.conversionDate),
+    "gi.test1Time": gi.giTestTime1,
+    "gi.test1Pressure": gi.giTestPressure1,
+    "gi.test2Time": gi.giTestTime2,
+    "gi.test2Pressure": gi.giTestPressure2,
+    "gi.test3Time": gi.giTestTime3,
+    "gi.test3Pressure": gi.giTestPressure3,
+    "gi.test4Time": gi.giTestTime4,
+    "gi.test4Pressure": gi.giTestPressure4,
+    "gi.commonRiser": gi.commonRiserLength,
+    "gi.commonRiserHouses": gi.commonRiserHouses,
+    "gi.commonRiserPerHouse": gi.commonRiserPerHouse,
+    "check.leakTest": meter.checkLeakTest,
+    "check.meterFixed": meter.checkMeterFixed,
+    "check.applianceHose": meter.checkApplianceHose,
+    "check.flame": meter.checkFlame,
+    "check.briefed": meter.checkBriefed,
+    "check.emergencyNo": meter.checkEmergencyNo,
+    "check.warningPlate": meter.checkWarningPlate,
     "gi.tfToRegulator": gi.tfToRegulator,
     "gi.lateral": gi.inlet,
     "gi.outlet": gi.outlet,
@@ -145,6 +166,11 @@ export function resolveBatchReportData(batch: Pick<ReportBatchRecord, "name" | "
   }
 
   const pipes = customers.flatMap((customer) => customer.lmcPipelineWork.pipeRecords);
+  // Dates left blank come from the customers' LMC pipe records (latest one).
+  const latest = (pick: (pipe: (typeof pipes)[number]) => string) =>
+    pipes.map(pick).filter((date) => /^\d{4}-\d{2}-\d{2}/.test(date ?? "")).sort().at(-1) ?? "";
+  values["batch.purgingDate"] ||= paperDate(latest((pipe) => pipe.purgingDate));
+  values["batch.testingDate"] ||= paperDate(latest((pipe) => pipe.testingDate));
   let total = 0;
   for (const size of MDPE_SIZES) {
     const length = pipes.filter((pipe) => pipe.pipeSize === size.pipeSize).reduce((acc, pipe) => acc + num(pipe.lengthMetres), 0);

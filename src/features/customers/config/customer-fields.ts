@@ -36,6 +36,18 @@ export const giMeasurementFields: FieldDefinition<GiMeasurements>[] = [
     label: "2 inch GI Pipe Measurement",
     input: "number",
   },
+  { key: "giTestingDate", label: "GI Testing Date", input: "date" },
+  { key: "giTestTime1", label: "Test 1 - Time", input: "text" },
+  { key: "giTestPressure1", label: "Test 1 - Pressure", input: "text" },
+  { key: "giTestTime2", label: "Test 2 - Time", input: "text" },
+  { key: "giTestPressure2", label: "Test 2 - Pressure", input: "text" },
+  { key: "giTestTime3", label: "Test 3 - Time", input: "text" },
+  { key: "giTestPressure3", label: "Test 3 - Pressure", input: "text" },
+  { key: "giTestTime4", label: "Test 4 - Time", input: "text" },
+  { key: "giTestPressure4", label: "Test 4 - Pressure", input: "text" },
+  { key: "commonRiserLength", label: "Common Riser Length (regulator outlet to last point)", input: "number" },
+  { key: "commonRiserHouses", label: "Houses on Common Riser", input: "number" },
+  { key: "commonRiserPerHouse", label: "Common Riser Length per House", input: "number" },
 ];
 
 export const isolationValveFields: FieldDefinition<ValvesRegulators>[] = [

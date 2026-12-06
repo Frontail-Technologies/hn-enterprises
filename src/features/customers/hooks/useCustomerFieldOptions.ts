@@ -16,6 +16,9 @@ import type {
  * hooks (`useCustomerConnectionFields`, `useCommissioningConversionFields`,
  * `useCustomerDocumentCategories`) into a single call site.
  */
+/** Conversion checklist answers (printed on the conversion report). */
+const CHECK_ANSWERS = ["Yes", "No", "NA"] as const;
+
 export function useCustomerFieldOptions() {
   const { data: connectionTypes = [] } = useActiveMasterValuesQuery("Connection Types");
   const { data: houseTypes = [] } = useActiveMasterValuesQuery("House Types");
@@ -87,6 +90,14 @@ export function useCustomerFieldOptions() {
         label: "Non-Conversion Remark",
         input: "textarea",
       },
+      { key: "rfcVisitDate", label: "RFC Visit Date", input: "date" },
+      { key: "checkLeakTest", label: "Leak test with soap solution - no leakage", input: "select", options: CHECK_ANSWERS },
+      { key: "checkMeterFixed", label: "Meter & regulator fixed, isolation valve working", input: "select", options: CHECK_ANSWERS },
+      { key: "checkApplianceHose", label: "Appliance valve, rubber hose & clamps fitted", input: "select", options: CHECK_ANSWERS },
+      { key: "checkFlame", label: "Burner flame blue and steady", input: "select", options: CHECK_ANSWERS },
+      { key: "checkBriefed", label: "Customer briefed on safe use of PNG", input: "select", options: CHECK_ANSWERS },
+      { key: "checkEmergencyNo", label: "Emergency contact sticker given", input: "select", options: CHECK_ANSWERS },
+      { key: "checkWarningPlate", label: "Warning plate fixed", input: "select", options: CHECK_ANSWERS },
     ],
     [meterTypes, regulatorPressures],
   );

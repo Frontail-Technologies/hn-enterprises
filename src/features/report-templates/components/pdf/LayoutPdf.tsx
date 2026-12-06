@@ -10,9 +10,12 @@ const INK = "#111111";
 const HAND = "#1f3270";
 const FILL = "#eeeeee";
 
-/** `{{field}}` refs replaced by their values (missing ones print blank, like an unfilled form). */
+/**
+ * `{{field}}` refs replaced by their values (missing ones print blank, like an unfilled form).
+ * `{{field|text}}` prints `text` when the field is empty (e.g. "Yes / No" to tick by hand).
+ */
 function fill(text: string, data: ReportData) {
-  return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, key: string) => data.values[key] ?? "");
+  return text.replace(/\{\{\s*([\w.]+)\s*(?:\|([^}]*))?\}\}/g, (_match, key: string, fallback?: string) => data.values[key] || (fallback ?? ""));
 }
 
 function cellText(cell: LayoutCell, data: ReportData) {
@@ -148,7 +151,9 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
           block={{
             type: "grid",
             rows: block.items.map((item, index) => {
-              const [text, answer] = item.split("|");
+              // Item text, then its answer after the first "|" (the answer may hold a `{{field|fallback}}`).
+              const cut = item.indexOf("|");
+              const [text, answer] = cut < 0 ? [item, undefined] : [item.slice(0, cut), item.slice(cut + 1)];
               const number = block.numbering === "letter" ? `${String.fromCharCode(97 + index)})` : `${index + 1}.`;
               return {
                 h: block.rowH,
