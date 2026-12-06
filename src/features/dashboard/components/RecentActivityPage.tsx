@@ -43,7 +43,7 @@ export function RecentActivityPage() {
   const total = result?.pagination?.total ?? rows.length;
 
   return (
-    <PageShell title="Recent Activity" description="Field updates, DPRs, payments and admin changes across all projects." fillHeight>
+    <PageShell title="Recent Activity" description="Field updates, DPRs, payments and admin changes across all projects - last 30 days." fillHeight>
       <ListTable
         fillHeight
         itemLabel="activity"
