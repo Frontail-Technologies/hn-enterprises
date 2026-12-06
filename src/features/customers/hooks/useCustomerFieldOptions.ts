@@ -87,13 +87,6 @@ export function useCustomerFieldOptions() {
         label: "Non-Conversion Remark",
         input: "textarea",
       },
-      {
-        key: "approvalStatus",
-        label: "Approval Status",
-        input: "select",
-        options: ["draft", "submitted", "approved", "rejected"],
-      },
-      { key: "approvalComments", label: "Approval Comments", input: "textarea" },
     ],
     [meterTypes, regulatorPressures],
   );

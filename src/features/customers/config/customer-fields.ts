@@ -36,13 +36,6 @@ export const giMeasurementFields: FieldDefinition<GiMeasurements>[] = [
     label: "2 inch GI Pipe Measurement",
     input: "number",
   },
-  {
-    key: "approvalStatus",
-    label: "Approval Status",
-    input: "select",
-    options: ["draft", "submitted", "approved", "rejected"],
-  },
-  { key: "approvalComments", label: "Approval Comments", input: "textarea" },
 ];
 
 export const isolationValveFields: FieldDefinition<ValvesRegulators>[] = [

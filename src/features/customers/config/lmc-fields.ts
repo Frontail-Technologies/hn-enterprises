@@ -38,13 +38,6 @@ export const lmcPipelineFields: FieldDefinition<LmcCivilWork>[] = [
   { key: "paverBlocks", label: "Paver Blocks", input: "number" },
   { key: "malua", label: "Malua", input: "number" },
   { key: "hardRock", label: "Hard Rock", input: "number" },
-  {
-    key: "approvalStatus",
-    label: "Approval Status",
-    input: "select",
-    options: ["draft", "submitted", "approved", "rejected"],
-  },
-  { key: "approvalComments", label: "Approval Comments", input: "textarea" },
 ];
 
 export const lmcPipeRecordFields: FieldDefinition<LmcPipeEditableFields>[] = [
