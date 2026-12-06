@@ -11,6 +11,7 @@ import {
   type IsometricDirection,
   type IsometricDrawing,
   FITTING_LETTER,
+  labelNormal,
   type LaidBranch,
   type LaidItem,
   type LaidPipe,
@@ -305,8 +306,9 @@ export function DrawingLayer({
         const from = place(pipe.from);
         const to = place(pipe.to);
         const [dx, dy] = AXIS[pipe.step.dir];
-        const side = pipe.step.dir === "up" || pipe.step.dir === "down" ? -1 : 1;
-        const mid: Point = [(from[0] + to[0]) / 2 + -dy * 11 * side, (from[1] + to[1]) / 2 + dx * 11 * side * -1];
+        // Straight out from the pipe (above a sloping one, left of an upright one), clear of it.
+        const [nx, ny] = labelNormal(dx, dy);
+        const mid: Point = [(from[0] + to[0]) / 2 + nx * 13, (from[1] + to[1]) / 2 + ny * 13];
         return (
           <text
             key={`length-${pipe.step.id}`}

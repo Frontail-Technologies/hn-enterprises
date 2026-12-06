@@ -8,6 +8,7 @@ import {
   formatMetres,
   layoutSteps,
   FITTING_LETTER,
+  labelNormal,
   pipeColor,
   type IsometricDrawing,
   type LaidItem,
@@ -96,9 +97,10 @@ export function IsometricPdf({
         const [x1, y1] = place(pipe.from);
         const [x2, y2] = place(pipe.to);
         const [dx, dy] = AXIS[pipe.step.dir];
-        const side = dx === 0 ? -1 : 1;
-        const mx = (x1 + x2) / 2 - dy * 9 * side;
-        const my = (y1 + y2) / 2 - dx * 9 * side;
+        // Straight out from the pipe, clear of it (as on the sheet).
+        const [nx, ny] = labelNormal(dx, dy);
+        const mx = (x1 + x2) / 2 + nx * 8.5;
+        const my = (y1 + y2) / 2 + ny * 8.5;
         const text = formatMetres(Number(pipe.step.length) || 0);
         return (
           <G key={`length-${pipe.step.id}`} transform={`rotate(${angleOf(pipe.step.dir)}, ${mx}, ${my})`}>

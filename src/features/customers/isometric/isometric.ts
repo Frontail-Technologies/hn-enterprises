@@ -435,6 +435,13 @@ export function totalsBySize(steps: IsometricStep[]) {
   }));
 }
 
+/** Unit normal of a pipe for its length label: up for a sloping pipe, left for an upright one. */
+export function labelNormal(dx: number, dy: number): Point {
+  if (Math.abs(dx) < 1e-6) return [-1, 0];
+  const [nx, ny] = [-dy, dx];
+  return ny > 0 ? [-nx, -ny] : [nx, ny];
+}
+
 export const formatMetres = (value: number) => `${Number(value.toFixed(2))}`;
 
 export const newStepId = () => Math.random().toString(36).slice(2, 10);
