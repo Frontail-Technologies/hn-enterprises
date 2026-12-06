@@ -9,12 +9,13 @@ import { usePaymentsQuery } from "@/features/commercial/hooks/usePayments";
 import { getBillHref } from "@/features/commercial/utils/billing.utils";
 import { formatDate, money } from "@/features/commercial/utils/format";
 import { useCustomersQuery } from "@/features/customers/queries/useCustomersQuery";
+import { REVIEW_SECTIONS, type ReviewSectionKey } from "@/features/customers/review/section-review";
 import { getAdminSummaryStatDefinition } from "@/features/dashboard/services/dashboard-summary-stats.service";
 import { SummaryStatShell } from "../SummaryStatShell";
 
 type PendingApprovalRow = {
   id: string;
-  type: "Survey" | "Payment" | "Bill";
+  type: "Customer" | "Payment" | "Bill";
   reference: string;
   detail: string;
   amount: string;
@@ -76,16 +77,21 @@ export function PendingApprovalsSummaryDetail({ projectId, city }: { projectId: 
     const surveyRows: PendingApprovalRow[] = pendingSurveyCustomers.map((customer) => {
       const name = customer.customerConnection.customerName;
       const trBp = customer.customerConnection.trBpNo;
+      // Sections a supervisor submitted that wait for approval.
+      const waiting = Object.entries(customer.reviews ?? {}).filter(([, review]) => review.state === "submitted");
+      const latest = waiting.map(([, review]) => review.submittedAt ?? "").sort().pop() ?? "";
       return {
         id: `survey-${customer.id}`,
-        type: "Survey",
+        type: "Customer",
         reference: trBp ? `${name} (${trBp})` : name,
         detail: customer.projectName,
         amount: "-",
         amountValue: null,
-        status: customer.survey?.approvalStatus ?? "-",
-        date: customer.survey?.surveyDate ?? "",
-        actionHref: `/customers/${customer.id}/edit`,
+        status: waiting.length
+          ? `Waiting: ${waiting.map(([key]) => REVIEW_SECTIONS[key as ReviewSectionKey]).join(", ")}`
+          : "Submitted",
+        date: latest ? latest.slice(0, 10) : "",
+        actionHref: `/customers/${customer.id}`,
       };
     });
 

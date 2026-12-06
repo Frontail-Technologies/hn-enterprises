@@ -34,6 +34,8 @@ import { CustomerEvidencePanel, CustomerReportsPanel } from "./CustomerEvidenceR
 import { CustomerComplaintsPanel } from "./CustomerComplaintsPanel";
 import { CustomerNotesPanel } from "./CustomerNotesPanel";
 import { IsometricSection } from "../isometric/IsometricSection";
+import type { ReviewSectionKey } from "../review/section-review";
+import { SectionReviewBar } from "../review/SectionReviewBar";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 
 /**
@@ -187,7 +189,10 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         {sectionLinks.map((link) => {
           const id = link.href.slice(1);
           return (
-            <section key={id} id={id} className="scroll-mt-6">
+            <section key={id} id={id} className="scroll-mt-6 space-y-3">
+              {(REVIEW_KEYS_BY_SECTION[id] ?? []).map((key) => (
+                <SectionReviewBar key={key} customerId={customer.id} sectionKey={key} review={customer.reviews?.[key]} />
+              ))}
               {sections[id]}
             </section>
           );
@@ -196,6 +201,17 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
     </div>
   );
 }
+
+/** The approval bars shown above each section (Isolation & Fittings holds two sections). */
+const REVIEW_KEYS_BY_SECTION: Partial<Record<string, ReviewSectionKey[]>> = {
+  survey: ["survey"],
+  gi: ["giMeasurements"],
+  isolation: ["valvesRegulators", "fittingsAccessories"],
+  lmc: ["lmcPipelineWork"],
+  mdpe: ["mdpeFittings"],
+  commissioning: ["commissioningConversion"],
+  billing: ["billingCompletion"],
+};
 
 function KeyValueGridFor<T extends Record<string, string | boolean>>({
   fields,

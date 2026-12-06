@@ -1,0 +1,148 @@
+"use client";
+
+import { useState } from "react";
+import { ArrowUUpLeftIcon, CheckCircleIcon, ClockIcon } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { cn } from "@/lib/utils";
+import { useReviewSection } from "../queries/useCustomerMutations";
+import { REVIEW_SECTIONS, type ReviewSectionKey, type SectionReview } from "./section-review";
+
+const when = (value: string | null) =>
+  value ? new Date(value).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const byLine = (name: string | null, at: string | null) => [name, when(at)].filter(Boolean).join(" · ");
+
+/**
+ * Above a customer section: whether a supervisor's submission waits for approval, was
+ * approved or sent back - with Approve / Send back for admins. Nothing for a draft.
+ */
+export function SectionReviewBar({
+  customerId,
+  sectionKey,
+  review,
+}: {
+  customerId: string;
+  sectionKey: ReviewSectionKey;
+  review?: SectionReview;
+}) {
+  const { user } = useAuth();
+  const canReview = user?.role === "admin" || user?.role === "super_admin";
+  const mutation = useReviewSection(customerId);
+  const [sendBackOpen, setSendBackOpen] = useState(false);
+  if (!review || review.state === "draft") return null;
+
+  const label = REVIEW_SECTIONS[sectionKey];
+  const look = {
+    submitted: {
+      Icon: ClockIcon,
+      box: "bg-status-info/10 text-foreground",
+      icon: "text-status-info",
+      title: `${label}: waiting for approval`,
+      detail: byLine(review.submittedByName, review.submittedAt) ? `Submitted by ${byLine(review.submittedByName, review.submittedAt)}` : "Submitted from the mobile app",
+    },
+    approved: {
+      Icon: CheckCircleIcon,
+      box: "bg-success-soft text-foreground",
+      icon: "text-success",
+      title: `${label}: approved`,
+      detail: [byLine(review.reviewedByName, review.reviewedAt), review.comment].filter(Boolean).join(" - "),
+    },
+    sent_back: {
+      Icon: ArrowUUpLeftIcon,
+      box: "bg-destructive/10 text-foreground",
+      icon: "text-destructive",
+      title: `${label}: sent back`,
+      detail: [review.comment, byLine(review.reviewedByName, review.reviewedAt)].filter(Boolean).join(" · ") + " · waiting for the supervisor",
+    },
+  }[review.state];
+  const { Icon } = look;
+
+  return (
+    <div className={cn("flex flex-wrap items-center gap-3 rounded-card px-4 py-3 text-sm", look.box)}>
+      <Icon size={20} weight="fill" className={cn("shrink-0", look.icon)} />
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{look.title}</p>
+        {look.detail ? <p className="text-xs text-muted-foreground">{look.detail}</p> : null}
+      </div>
+      {canReview ? (
+        <div className="flex shrink-0 items-center gap-2">
+          {review.state !== "sent_back" ? (
+            <Button type="button" size="sm" variant="outline" disabled={mutation.isPending} onClick={() => setSendBackOpen(true)}>
+              <ArrowUUpLeftIcon /> Send back
+            </Button>
+          ) : null}
+          {review.state !== "approved" ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate({ sectionKey, decision: "approve" })}
+            >
+              <CheckCircleIcon /> Approve
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {sendBackOpen ? (
+        <SendBackDialog
+          label={label}
+          pending={mutation.isPending}
+          onClose={() => setSendBackOpen(false)}
+          onSend={(comment) =>
+            mutation.mutate({ sectionKey, decision: "send_back", comment }, { onSuccess: () => setSendBackOpen(false) })
+          }
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function SendBackDialog({
+  label,
+  pending,
+  onClose,
+  onSend,
+}: {
+  label: string;
+  pending: boolean;
+  onClose: () => void;
+  onSend: (comment: string) => void;
+}) {
+  const [comment, setComment] = useState("");
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Send back {label}</DialogTitle>
+          <DialogDescription>
+            The supervisor sees this reason in the mobile app, fixes the section and submits it again.
+          </DialogDescription>
+        </DialogHeader>
+        <Textarea
+          autoFocus
+          rows={4}
+          placeholder="What needs to be fixed?"
+          value={comment}
+          onChange={(event) => setComment(event.target.value)}
+        />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+            Cancel
+          </Button>
+          <Button type="button" onClick={() => onSend(comment)} disabled={pending || !comment.trim()}>
+            <ArrowUUpLeftIcon /> {pending ? "Sending..." : "Send back"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,3 +1,4 @@
+import type { ReviewSectionKey } from "../review/section-review";
 import type { IsometricDrawing } from "../isometric/isometric";
 import { apiRequest, apiRequestPaginated, type PaginationMeta } from "@/lib/api-client";
 import type { DeleteImpactResult } from "@/components/shared/delete-impact.types";
@@ -238,6 +239,15 @@ export const customersApi = {
             method: "PATCH",
             body: formData,
           });
+    return mapCustomer(raw);
+  },
+
+  /** Admin: approve a submitted section (it is then done) or send it back with a reason. */
+  async reviewSection(id: string, sectionKey: ReviewSectionKey, decision: "approve" | "send_back", comment?: string): Promise<Customer> {
+    const raw = await apiRequest<BackendCustomer>(`/customers/${id}/sections/${sectionKey}/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision, comment: comment?.trim() || undefined }),
+    });
     return mapCustomer(raw);
   },
 

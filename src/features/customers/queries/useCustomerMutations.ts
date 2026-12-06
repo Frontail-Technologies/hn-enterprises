@@ -1,3 +1,4 @@
+import { REVIEW_SECTIONS, type ReviewSectionKey } from "../review/section-review";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { customersApi } from "../api/customers.api";
@@ -62,6 +63,22 @@ export function useSaveIsometricDrawing(id: string) {
       toast.success("Isometric drawing saved");
     },
     onError: (error: Error) => toast.error(error.message || "Unable to save the drawing"),
+  });
+}
+
+export function useReviewSection(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ sectionKey, decision, comment }: { sectionKey: ReviewSectionKey; decision: "approve" | "send_back"; comment?: string }) =>
+      customersApi.reviewSection(id, sectionKey, decision, comment),
+    onSuccess: (updated: Customer, { sectionKey, decision }) => {
+      queryClient.setQueryData(customerKey(id), updated);
+      queryClient.invalidateQueries({ queryKey: customersKey });
+      queryClient.invalidateQueries({ queryKey: ["activity"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard", "overview"] });
+      toast.success(`${REVIEW_SECTIONS[sectionKey]} ${decision === "approve" ? "approved" : "sent back"}`);
+    },
+    onError: (error: Error) => toast.error(error.message || "Couldn't update the approval"),
   });
 }
 

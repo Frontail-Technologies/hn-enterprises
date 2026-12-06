@@ -1,3 +1,4 @@
+import type { ReviewSectionKey, SectionReview } from "../review/section-review";
 import type { IsometricDrawing } from "../isometric/isometric";
 import type { StatusValue } from "@/components/shared/StatusBadge";
 
@@ -347,6 +348,8 @@ export type Customer = {
   isometricDrawing?: IsometricDrawing | null;
   /** Admin lock (with a PIN for the mobile app): nobody edits it until unlocked. */
   isLocked?: boolean;
+  /** Approval of each section a supervisor submits (review/section-review.ts). */
+  reviews?: Record<ReviewSectionKey, SectionReview>;
   lockedByName?: string;
   media: UploadedImage[];
   documents: CustomerDocument[];

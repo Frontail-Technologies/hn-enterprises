@@ -1,3 +1,4 @@
+import { sectionReviewsOf } from "../review/section-review";
 import type { IsometricDrawing } from "../isometric/isometric";
 import { emptyCustomerConnection, emptyCustomerSurvey, emptyGiMeasurements, emptyValvesRegulators, emptyFittingsAccessories, emptyLmcPipelineWork, emptyMdpeFittings, emptyCommissioningConversion, emptyBillingCompletion, emptyPipeSizeRecord } from "../model/customer.defaults";
 import { lmcPipeSizeOptions } from "../config/lmc-fields";
@@ -311,6 +312,7 @@ export function mapCustomer(raw: BackendCustomer): Customer {
     isometricDrawing: raw.isometricDrawing ?? null,
     isLocked: Boolean(raw.lockedAt),
     lockedByName: raw.lockedByName ?? "",
+    reviews: sectionReviewsOf(raw as unknown as Record<string, unknown>),
     survey: raw.survey
       ? { ...emptyCustomerSurvey, ...(raw.survey as Partial<CustomerSurvey>) }
       : undefined,
