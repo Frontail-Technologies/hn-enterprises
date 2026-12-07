@@ -128,7 +128,7 @@ export function HddSheet({
           .join("     ")}
       </text>
 
-      <PlanView shot={shot} length={length} size={size} drilling={drilling} />
+      <PlanView shot={shot} length={length} pipeName={pipeName} drilling={drilling} />
       <ProfileView rows={rows} figures={figures} toX={toX} pipeName={pipeName} params={shot.params} drilling={drilling} />
       <RodTable rows={rows} toX={toX} />
       <text x={(AXIS_X.left + AXIS_X.right) / 2} y={928} textAnchor="middle" fontFamily={TYPE} fontSize={18} fill={INK}>
@@ -181,7 +181,7 @@ function NorthBox() {
   );
 }
 
-function PlanView({ shot, length, size, drilling }: { shot: HddSheetShot; length: number; size: string; drilling: string }) {
+function PlanView({ shot, length, pipeName, drilling }: { shot: HddSheetShot; length: number; pipeName: string; drilling: string }) {
   const placed = placeLandmarks(shot.plan.landmarks, length);
   const mid = (PLAN.roadTop + PLAN.roadBottom) / 2;
   const pipeY = mid + 14;
@@ -204,14 +204,14 @@ function PlanView({ shot, length, size, drilling }: { shot: HddSheetShot; length
       {/* The bore along the road, pit to pit. */}
       <line x1={AXIS_X.left} y1={pipeY} x2={AXIS_X.right} y2={pipeY} stroke={PIPE} strokeWidth={4} />
       <text x={(AXIS_X.left + AXIS_X.right) / 2} y={mid - 7} textAnchor="middle" fontSize={12} fontStyle="italic" fill={PIPE}>
-        {size ? `Ø${size}MM ` : ""}MDPE GAS PIPELINE (HDD {drilling} M)
+        {pipeName.replace(/ PIPE$/, " GAS PIPELINE")} (HDD {drilling} M)
       </text>
       <Pit x={AXIS_X.left} y={pipeY} />
       <Pit x={AXIS_X.right} y={pipeY} />
-      <text x={AXIS_X.left} y={PLAN.roadBottom + 14} textAnchor="middle" fontSize={10} fontWeight={700} fill={INK}>
+      <text x={AXIS_X.left - 14} y={pipeY + 4} textAnchor="end" fontSize={10} fontWeight={700} fill={INK}>
         ENTRY PIT
       </text>
-      <text x={AXIS_X.right} y={PLAN.roadBottom + 14} textAnchor="middle" fontSize={10} fontWeight={700} fill={INK}>
+      <text x={AXIS_X.right + 14} y={pipeY + 4} fontSize={10} fontWeight={700} fill={INK}>
         EXIT PIT
       </text>
 
@@ -391,12 +391,41 @@ function ProfileView({
   for (let depth = stepM; depth <= deepest + 1e-6; depth += stepM) ticks.push(Math.round(depth * 10) / 10);
   const last = rows.at(-1);
   const midRow = rows[Math.floor(rows.length / 2)];
+  // A typed horizontal crossing length shorter than the bore sits in the middle of it: the
+  // entry / exit legs are the rest, half each end (the drawing's "10.80" either side).
+  const boreLength = last?.cumulative ?? 0;
+  const horizontal = params.horizontalLength?.trim() ?? "";
+  // The entry / exit legs as typed (the drawing's "10.80" either side); not typed, the
+  // horizontal length is drawn in the middle with no numbers on the legs.
+  const drilled = Number(drilling) || boreLength;
+  const entryLeg = Number(params.entryLeg) || 0;
+  const exitLeg = Number(params.exitLeg) || 0;
+  const spare = Number(horizontal) > 0 && Number(horizontal) < drilled ? (drilled - Number(horizontal)) / 2 : 0;
+  const scaleLeg = (leg: number) => Math.min((leg / (drilled || 1)) * boreLength, boreLength / 3);
+  const startAt = scaleLeg(entryLeg || spare);
+  const endAt = boreLength - scaleLeg(exitLeg || spare);
 
   return (
     <g>
       <Dimension x1={AXIS_X.left} x2={AXIS_X.right} y={PROFILE.dim1} text={`DRILLING LENGTH = ${drilling}M`} />
-      {params.horizontalLength?.trim() ? (
-        <Dimension x1={AXIS_X.left} x2={AXIS_X.right} y={PROFILE.dim2} text={`HORIZONTAL CROSSING LENGTH = ${params.horizontalLength.trim()}M`} />
+      {horizontal ? (
+        <g>
+          <Dimension x1={toX(startAt)} x2={toX(endAt)} y={PROFILE.dim2} text={`HORIZONTAL CROSSING LENGTH = ${horizontal}M`} />
+          {startAt > 0 ? <line x1={toX(startAt)} y1={PROFILE.dim2 - 8} x2={toX(startAt)} y2={PROFILE.gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" /> : null}
+          {endAt < boreLength ? <line x1={toX(endAt)} y1={PROFILE.dim2 - 8} x2={toX(endAt)} y2={PROFILE.gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" /> : null}
+          <g fontSize={9} fill={INK} textAnchor="middle">
+            {params.entryLeg?.trim() ? (
+              <text x={(AXIS_X.left + toX(startAt)) / 2} y={PROFILE.dim2 + 4}>
+                {params.entryLeg.trim()}
+              </text>
+            ) : null}
+            {params.exitLeg?.trim() ? (
+              <text x={(toX(endAt) + toX(boreLength)) / 2} y={PROFILE.dim2 + 4}>
+                {params.exitLeg.trim()}
+              </text>
+            ) : null}
+          </g>
+        </g>
       ) : null}
       <line x1={AXIS_X.left} y1={PROFILE.dim1 - 8} x2={AXIS_X.left} y2={PROFILE.gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" />
       <line x1={AXIS_X.right} y1={PROFILE.dim1 - 8} x2={AXIS_X.right} y2={PROFILE.gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" />
@@ -632,7 +661,7 @@ function ParamsTable({ shot, figures, pipeName, drilling }: { shot: HddSheetShot
     ["Radius of Curvature", mtr(p.radiusOfCurvature)],
     ["Horizontal Length", mtr(p.horizontalLength)],
     ["Curved Length", mtr(p.curvedLength)],
-    ["Maximum Depth/Cover", mtr(metres(figures.maxDepth))],
+    ["Maximum Depth/Cover", mtr(p.maxDepth?.trim() || metres(figures.maxDepth))],
     ["HDD Rig Capacity", p.rigCapacity?.trim() || "-"],
   ];
   const x = RIGHT.x + 12;

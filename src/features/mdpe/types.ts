@@ -10,6 +10,11 @@ export type HddRod = { no: number; distance: number; angle: string; depth: numbe
 export type HddShotParams = {
   /** HDD length as written on the drill sheet (blank: where the last rod ends). */
   drillingLength?: string;
+  /** Maximum depth / cover as written (blank: the deepest reading). */
+  maxDepth?: string;
+  /** Entry / exit leg lengths outside the horizontal crossing (the drawing's "10.80"). */
+  entryLeg?: string;
+  exitLeg?: string;
   entryAngle?: string;
   exitAngle?: string;
   entryPitDepth?: string;
