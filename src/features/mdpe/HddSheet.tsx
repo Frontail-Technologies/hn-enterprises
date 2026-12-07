@@ -94,6 +94,10 @@ export function HddSheet({
   const size = shot.pipeSize || line?.pipeSize || "";
   const pipeName = shot.params.carrierPipe?.trim() || (size ? `Ø${size}MM MDPE PIPE` : "MDPE PIPE");
   const title = sheetTitle(shot, line);
+  const depthScale = profileRatio(shot.sheet.profileScale, rows, length).pxPerM;
+  const gl = groundLevel(figures.maxDepth, depthScale);
+  // Half the room between the plan's lowest things (about y 470) and the profile's top dimension.
+  const planShift = Math.round(Math.max(0, Math.min(120, (gl - 96 - 30 - 470) / 2)));
   const typedNotes = (shot.sheet.notes ?? []).map((note) => note.trim()).filter(Boolean);
   const notes = typedNotes.length ? typedNotes : defaultNotes(size);
 
@@ -131,8 +135,11 @@ export function HddSheet({
           .join("     ")}
       </text>
 
-      <PlanView shot={shot} length={length} pipeName={pipeName} drilling={drilling} />
-      <ProfileView rows={rows} figures={figures} toX={toX} pipeName={pipeName} params={shot.params} drilling={drilling} depthScale={profileRatio(shot.sheet.profileScale, rows, length).pxPerM} />
+      {/* The plan moves down into the room a shallow (to scale) profile leaves, so the sheet has no empty band. */}
+      <g transform={`translate(0 ${planShift})`}>
+        <PlanView shot={shot} length={length} pipeName={pipeName} drilling={drilling} />
+      </g>
+      <ProfileView rows={rows} figures={figures} toX={toX} pipeName={pipeName} params={shot.params} drilling={drilling} depthScale={depthScale} gl={gl} />
       <RodTable rows={rows} toX={toX} />
       <text x={(AXIS_X.left + AXIS_X.right) / 2} y={928} textAnchor="middle" fontFamily={TYPE} fontSize={18} fill={INK}>
         GROUND PROFILE
@@ -424,6 +431,11 @@ function Dimension({ x1, x2, y, text }: { x1: number; x2: number; y: number; tex
   );
 }
 
+/** The ground line: just above the rod table, as on the drawing (a shallow bore leaves no gap under it). */
+function groundLevel(maxDepth: number, depthScale: number) {
+  return Math.max(PROFILE.gl, Math.min(TABLE.top - 34 - Math.max(maxDepth, 0.5) * depthScale, 740));
+}
+
 function ProfileView({
   rows,
   figures,
@@ -432,6 +444,7 @@ function ProfileView({
   params,
   drilling,
   depthScale,
+  gl,
 }: {
   rows: ProfileRow[];
   figures: ReturnType<typeof shotFigures>;
@@ -440,11 +453,10 @@ function ProfileView({
   params: HddSheetShot["params"];
   drilling: string;
   depthScale: number;
+  gl: number;
 }) {
   const deepest = Math.max(figures.maxDepth, 0.5);
   const scale = depthScale;
-  // The ground sits just above the rod table, as on the drawing (a shallow bore doesn't leave a gap).
-  const gl = Math.max(PROFILE.gl, Math.min(TABLE.top - 34 - deepest * scale, 740));
   const dim1 = gl - 96;
   const dim2 = gl - 68;
   const y = (depth: number) => gl + depth * scale;
@@ -611,6 +623,26 @@ function smoothPath(points: (readonly [number, number])[]) {
 }
 
 /**
+ * The drilling rig at the entry point, as on the drawing: its frame set at the entry angle on
+ * tracks, standing on the ground, with "RIG LEVEL" under it.
+ */
+function RigMark({ x, gl, angle }: { x: number; gl: number; angle: number }) {
+  const foot = x - 112;
+  return (
+    <g stroke={INK} strokeWidth={0.9}>
+      <g transform={`rotate(${angle} ${foot + 22} ${gl - 6})`}>
+        <rect x={foot} y={gl - 10} width={44} height={6} fill="#facc15" />
+        <rect x={foot + 30} y={gl - 16} width={10} height={6} fill="#fff" />
+      </g>
+      <rect x={foot + 2} y={gl - 5} width={40} height={4} rx={2} fill={INK} />
+      <text x={foot + 22} y={gl + 13} textAnchor="middle" fontSize={7} fill={INK} stroke="none">
+        RIG LEVEL
+      </text>
+    </g>
+  );
+}
+
+/**
  * The bore's angle at a pit, drawn outside it as on the drawing: the rig's line rising away from the
  * entry / exit point at the angle, an arc from the ground to it, and the angle.
  */
@@ -629,6 +661,7 @@ function AngleMark({ x, gl, side, text }: { x: number; gl: number; side: -1 | 1;
       <text x={ex + side * 4} y={ey - 4} textAnchor={side < 0 ? "end" : "start"} fontSize={11} fill={INK} stroke="none">
         {text}
       </text>
+      {side < 0 ? <RigMark x={x} gl={gl} angle={degrees} /> : null}
     </g>
   );
 }
