@@ -3,6 +3,7 @@ export type SheetPaper = { width: number; height: number; page: string; css: { w
 
 export const A4_PORTRAIT: SheetPaper = { width: 794, height: 1123, page: "A4", css: { width: "210mm", height: "297mm" } };
 export const A3_LANDSCAPE: SheetPaper = { width: 1587, height: 1123, page: "A3 landscape", css: { width: "420mm", height: "297mm" } };
+export const A1_LANDSCAPE: SheetPaper = { width: 3179, height: 2245, page: "A1 landscape", css: { width: "841mm", height: "594mm" } };
 
 function svgMarkup(svg: SVGSVGElement, paper: SheetPaper) {
   const copy = svg.cloneNode(true) as SVGSVGElement;

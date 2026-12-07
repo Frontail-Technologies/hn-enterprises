@@ -30,6 +30,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   edit: "Edit",
   isometric: "Isometric Drawing",
   mdpe: "MDPE Lines",
+  "as-graph": "AS GRAPH",
   profile: "Profile",
 };
 

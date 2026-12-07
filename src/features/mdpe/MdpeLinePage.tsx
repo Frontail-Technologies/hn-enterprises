@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { FileArrowUpIcon, NotePencilIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { FileArrowUpIcon, NotePencilIcon, PathIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
@@ -84,6 +84,9 @@ function LineView({ line, projectName }: { line: MdpeLineWithShots; projectName?
         backHref={`/projects/${line.projectId}?tab=mdpe`}
         actions={
           <>
+            <Button type="button" onClick={() => router.push(`/projects/${line.projectId}/mdpe/${line.id}/as-graph`)}>
+              <PathIcon /> AS GRAPH
+            </Button>
             <Button type="button" variant="outline" onClick={() => setEditing(true)}>
               <NotePencilIcon /> Edit line
             </Button>

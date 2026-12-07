@@ -66,7 +66,75 @@ export const ROAD_KINDS: { value: HddRoadKind; label: string }[] = [
 /** A bend of the road: at `atMetres` from the entry pit the road is `offsetMetres` to the side (+ = up on the sheet). */
 export type HddRoadBend = { id: string; atMetres: number; offsetMetres: number };
 
-export type HddShotPlan = { roadName?: string; roadKind?: HddRoadKind; landmarks: HddLandmark[]; bends?: HddRoadBend[] };
+export type HddStationMark =
+  | "coupler"
+  | "reducer"
+  | "tee"
+  | "saddle"
+  | "elbow"
+  | "endcap"
+  | "valve"
+  | "transition"
+  | "ep"
+  | "transformer"
+  | "hardRock"
+  | "roadCrossing"
+  | "drain"
+  | "stoneMarker"
+  | "plateMarker"
+  | "poleMarker";
+
+export const STATION_MARKS: { value: HddStationMark; label: string; fitting?: boolean }[] = [
+  { value: "coupler", label: "Coupler (C)", fitting: true },
+  { value: "reducer", label: "Reducer (R)", fitting: true },
+  { value: "tee", label: "Tee (T)", fitting: true },
+  { value: "saddle", label: "Saddle (S)", fitting: true },
+  { value: "elbow", label: "Elbow (EL)", fitting: true },
+  { value: "endcap", label: "End cap (EC)", fitting: true },
+  { value: "valve", label: "Valve (VLV)", fitting: true },
+  { value: "transition", label: "Transition fitting (TF)", fitting: true },
+  { value: "ep", label: "Electric pole (EP)" },
+  { value: "transformer", label: "Transformer" },
+  { value: "hardRock", label: "Hard rock" },
+  { value: "roadCrossing", label: "Road crossing (R.C)" },
+  { value: "drain", label: "Drain" },
+  { value: "stoneMarker", label: "Stone marker" },
+  { value: "plateMarker", label: "Plate marker" },
+  { value: "poleMarker", label: "Pole marker" },
+];
+
+/** An as-built measurement along the shot (about every 10 m), printed as written. */
+export type HddStation = {
+  id: string;
+  atMetres: number;
+  /** Pipe from the road's centre line (m). */
+  centreOffset?: string;
+  depth?: string;
+  /** Pipe to the property line (m). */
+  propertyOffset?: string;
+  /** What is there (shop, house no...). */
+  label?: string;
+  mark?: HddStationMark;
+  /** A fitting's size ("125", "125x32"). */
+  markSize?: string;
+};
+
+export type HddShotPlan = { roadName?: string; roadKind?: HddRoadKind; landmarks: HddLandmark[]; bends?: HddRoadBend[]; stations?: HddStation[] };
+
+/** What the line's AS GRAPH prints besides its shots. */
+export type MdpeLineGraph = {
+  title?: string;
+  drawingNo?: string;
+  rev?: string;
+  sheetNo?: string;
+  scale?: string;
+  linePressure?: string;
+  warningMat250?: string;
+  warningMat1000?: string;
+  hdpe125?: string;
+  hdpe50?: string;
+  notes?: string[];
+};
 
 export type HddShotSheet = {
   title?: string;
@@ -96,6 +164,7 @@ export type MdpeLine = {
   poDate: string | null;
   status: "in_progress" | "completed" | "on_hold";
   notes: string | null;
+  graph?: MdpeLineGraph;
   createdByName: string | null;
   createdAt: string;
   updatedAt: string;
@@ -160,6 +229,7 @@ export type MdpeLineInput = {
   poDate?: string;
   status?: MdpeLine["status"];
   notes?: string;
+  graph?: MdpeLineGraph;
 };
 
 /** A shot read from the client's "HDD DRILL PATH" workbook (not saved yet). */

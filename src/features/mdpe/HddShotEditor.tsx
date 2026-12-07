@@ -31,14 +31,18 @@ import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { cn } from "@/lib/utils";
 import { SHEET, defaultNotes, metres, newLandmarkId, parseRodTable, profileRows, sheetTitle, shotFigures } from "./hdd";
 import { HddSheet, type HddSheetShot } from "./HddSheet";
+import { parseStations } from "./as-graph";
 import { mdpeApi } from "./mdpe.api";
 import { useHddShot, useSaveHddShot } from "./useMdpe";
 import {
   LANDMARK_KINDS,
   MDPE_PIPE_SIZES,
   ROAD_KINDS,
+  STATION_MARKS,
   type HddLandmark,
   type HddRod,
+  type HddStation,
+  type HddStationMark,
   type HddShotInput,
   type HddShotParams,
   type HddShotWithLine,
@@ -65,6 +69,7 @@ const SECTIONS = [
   { id: "rods", label: "Rods" },
   { id: "bore", label: "Bore" },
   { id: "plan", label: "Plan" },
+  { id: "stations", label: "Stations" },
   { id: "sheet", label: "Sheet" },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
@@ -206,6 +211,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
             {section === "rods" ? <RodsSection draft={draft} set={set} /> : null}
             {section === "bore" ? <BoreSection draft={draft} setParam={setParam} /> : null}
             {section === "plan" ? <PlanSection draft={draft} setDraft={setDraft} /> : null}
+            {section === "stations" ? <StationsSection draft={draft} setDraft={setDraft} /> : null}
             {section === "sheet" ? <SheetSection draft={draft} line={shot.line} set={set} /> : null}
           </div>
         </div>
@@ -610,6 +616,112 @@ function PlanSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
         </Button>
       </div>
     </div>
+  );
+}
+
+/** As-built stations (about every 10 m) for the line's AS GRAPH. */
+function StationsSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void }) {
+  const [pasting, setPasting] = useState(false);
+  const [text, setText] = useState("");
+  const stations = draft.plan.stations ?? [];
+  const length = shotFigures(profileRows(draft.rods, Number(draft.rodLengthMetres) || 3)).drillingLength;
+  const setStations = (next: HddStation[]) => setDraft((current) => ({ ...current, plan: { ...current.plan, stations: next } }));
+  const update = (id: string, patch: Partial<HddStation>) => setStations(stations.map((station) => (station.id === id ? { ...station, ...patch } : station)));
+  const parsed = parseStations(text, newLandmarkId);
+  const add = () => {
+    const last = stations.at(-1);
+    setStations([...stations, { id: newLandmarkId(), atMetres: Math.min(length || 1000, Math.round(((last?.atMetres ?? -10) + 10) * 10) / 10) }]);
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        The site&apos;s as-built readings along this shot (about every 10 m) for the line&apos;s AS GRAPH: pipe from the road centre, depth, pipe to the property line, what is there, and any fitting or mark. Printed as written.
+      </p>
+      <Button type="button" size="sm" variant="outline" onClick={() => setPasting(true)}>
+        <ClipboardTextIcon /> Paste from Excel
+      </Button>
+      <div className="space-y-2">
+        {stations.map((station) => (
+          <div key={station.id} className="space-y-1.5 rounded-lg border border-border p-2">
+            <div className="grid grid-cols-4 gap-1.5">
+              <MiniField label="At (m)">
+                <CellInput value={station.atMetres} onChange={(value) => update(station.id, { atMetres: Math.max(0, value) })} />
+              </MiniField>
+              <MiniField label="From centre">
+                <Input className="h-7 px-2" value={station.centreOffset ?? ""} onChange={(event) => update(station.id, { centreOffset: event.target.value })} />
+              </MiniField>
+              <MiniField label="Depth">
+                <Input className="h-7 px-2" value={station.depth ?? ""} onChange={(event) => update(station.id, { depth: event.target.value })} />
+              </MiniField>
+              <MiniField label="To property">
+                <Input className="h-7 px-2" value={station.propertyOffset ?? ""} onChange={(event) => update(station.id, { propertyOffset: event.target.value })} />
+              </MiniField>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Input className="h-8 min-w-0 flex-1" placeholder="What is there (shop, H.No...)" value={station.label ?? ""} onChange={(event) => update(station.id, { label: event.target.value })} />
+              <Select value={station.mark ?? "none"} onValueChange={(value) => update(station.id, { mark: !value || value === "none" ? undefined : (value as HddStationMark) })}>
+                <SelectTrigger size="sm" className="w-[132px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No mark</SelectItem>
+                  {STATION_MARKS.map((mark) => (
+                    <SelectItem key={mark.value} value={mark.value}>
+                      {mark.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {STATION_MARKS.find((mark) => mark.value === station.mark)?.fitting ? (
+                <Input className="h-8 w-20 px-2" placeholder="Size" value={station.markSize ?? ""} onChange={(event) => update(station.id, { markSize: event.target.value })} />
+              ) : null}
+              <Button type="button" size="icon-xs" variant="ghost" aria-label="Remove station" onClick={() => setStations(stations.filter((item) => item.id !== station.id))}>
+                <TrashIcon />
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <Button type="button" size="sm" variant="outline" onClick={add}>
+        <PlusIcon /> Add station
+      </Button>
+
+      <Dialog open={pasting} onOpenChange={setPasting}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Paste stations</DialogTitle>
+            <DialogDescription>One station per row: At (m), From centre, Depth, To property, Name. They replace the stations here.</DialogDescription>
+          </DialogHeader>
+          <Textarea rows={10} className="font-mono text-xs" placeholder={"0\t3.5\t1.2\t7.9\tH.NO-52\n10\t3.6\t1.2\t7.9\tParamount Green"} value={text} onChange={(event) => setText(event.target.value)} />
+          <p className="text-xs text-muted-foreground">{parsed.length ? `${parsed.length} stations read` : "Nothing read yet."}</p>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setPasting(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={!parsed.length}
+              onClick={() => {
+                setStations(parsed);
+                setText("");
+                setPasting(false);
+              }}
+            >
+              Use these {parsed.length || ""} stations
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function MiniField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block space-y-0.5">
+      <span className="block text-[10px] text-muted-foreground">{label}</span>
+      {children}
+    </label>
   );
 }
 
