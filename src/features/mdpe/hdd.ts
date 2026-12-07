@@ -8,7 +8,7 @@ import type { HddLandmark, HddRod, HddShot, MdpeLine } from "./types";
 export const SHEET = { width: 1587, height: 1123 } as const;
 
 /** The drawing columns: the plan view and the profile share one distance scale. */
-export const AXIS_X = { left: 236, right: 1128 } as const;
+export const AXIS_X = { left: 236, right: 1012 } as const;
 
 export type ProfileRow = { no: number; step: number; cumulative: number; depth: number; angle: string };
 
@@ -111,8 +111,9 @@ export function sheetTitle(shot: Pick<HddShot, "sheet" | "pipeSize" | "chainageF
   if (typed) return typed.split(/\r?\n/).filter(Boolean);
   const size = shot.pipeSize || line?.pipeSize;
   const where = line?.location || line?.name;
+  const crossing = shot.sheet.crossing === "across" ? "ROAD CROSSING" : "ROAD PARALLEL CROSSING";
   return [
-    "BORE PLAN OF ROAD CROSSING",
+    `${shot.sheet.stage === "as_built" ? "AS-BUILT " : "PROPOSED "}BORE PLAN OF ${crossing}`,
     "BY HDD METHOD",
     `DRAWING FOR ${size ? `Ø${size}MM ` : ""}MDPE GAS PIPELINE`,
     ...(shot.chainageFrom || shot.chainageTo ? [`(AT CH:-${shot.chainageFrom || "?"} TO ${shot.chainageTo || "?"})`] : where ? [`(${where.toUpperCase()})`] : []),

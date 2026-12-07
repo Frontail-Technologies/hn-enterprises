@@ -23,7 +23,7 @@ export type HddShotParams = {
   carrierPipe?: string;
 };
 
-export type HddLandmarkKind = "house" | "shop" | "wall" | "pole" | "drain" | "tree" | "culvert" | "gate" | "plot" | "other";
+export type HddLandmarkKind = "house" | "shop" | "wall" | "pole" | "drain" | "tree" | "culvert" | "gate" | "plot" | "worship" | "petrol" | "hospital" | "other";
 
 export const LANDMARK_KINDS: { value: HddLandmarkKind; label: string }[] = [
   { value: "house", label: "House / building" },
@@ -35,6 +35,9 @@ export const LANDMARK_KINDS: { value: HddLandmarkKind; label: string }[] = [
   { value: "culvert", label: "Culvert" },
   { value: "tree", label: "Tree" },
   { value: "plot", label: "Open plot / land" },
+  { value: "worship", label: "Temple / place of worship" },
+  { value: "petrol", label: "Petrol pump" },
+  { value: "hospital", label: "Hospital" },
   { value: "other", label: "Other" },
 ];
 
@@ -53,7 +56,18 @@ export const ROAD_KINDS: { value: HddRoadKind; label: string }[] = [
 
 export type HddShotPlan = { roadName?: string; roadKind?: HddRoadKind; landmarks: HddLandmark[] };
 
-export type HddShotSheet = { title?: string; drawingNo?: string; rev?: string; sheetNo?: string; scale?: string; notes?: string[] };
+export type HddShotSheet = {
+  title?: string;
+  drawingNo?: string;
+  rev?: string;
+  sheetNo?: string;
+  scale?: string;
+  notes?: string[];
+  /** "PROPOSED DRAWING" (default) or "AS-BUILT DRAWING". */
+  stage?: "proposed" | "as_built";
+  /** Bore along the road (default) or across it. */
+  crossing?: "parallel" | "across";
+};
 
 export type MdpeLine = {
   id: string;

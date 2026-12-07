@@ -583,6 +583,30 @@ function SheetSection({ draft, line, set }: { draft: HddSheetShot; line: HddShot
   const size = draft.pipeSize || line?.pipeSize;
   return (
     <div className="space-y-4">
+      <Grid>
+        <FormField label="Drawing">
+          <Select value={sheet.stage ?? "proposed"} onValueChange={(value) => value && setSheet({ stage: value as "proposed" | "as_built" })}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="proposed">Proposed drawing</SelectItem>
+              <SelectItem value="as_built">As-built drawing</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+        <FormField label="Crossing">
+          <Select value={sheet.crossing ?? "parallel"} onValueChange={(value) => value && setSheet({ crossing: value as "parallel" | "across" })}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="parallel">Along the road (parallel)</SelectItem>
+              <SelectItem value="across">Across the road</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+      </Grid>
       <FormField label="Title" helper="One line per row. Leave blank for the title made from the line and shot.">
         <Textarea rows={4} value={sheet.title ?? ""} placeholder={autoTitle} onChange={(event) => setSheet({ title: event.target.value })} />
       </FormField>

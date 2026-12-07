@@ -30,12 +30,14 @@ const PIPE = "#1d4ed8";
 const HOUSE = "#ea580c";
 const GROUND = "#15803d";
 const DRAIN = "#0e7490";
+/** Road surface colours on the plan (and in the symbols). */
+const ROAD_FILL = { bitumen: "#f3f4f6", rcc: "#e5e7eb", paver: "#fce7f3", highway: "#e5e7eb", earth: "#fef3c7" } as const;
 
 const M = 30;
 const RIGHT = { x: 1180, w: SHEET.width - M - 1180 };
 const PLAN = { roadTop: 300, roadBottom: 362 };
 const PROFILE = { dim1: 494, dim2: 522, gl: 590, deepest: 760 };
-const TABLE = { top: 790, rowH: 26, labelX: 60 };
+const TABLE = { top: 790, rowH: 26, labelX: 60, rightEnd: RIGHT.x - 18 };
 
 export type HddSheetShot = Pick<
   HddShot,
@@ -133,7 +135,7 @@ export function HddSheet({
         GROUND PROFILE
       </text>
       <PipeDetail pipeName={pipeName} />
-      <IssueRecord rev={shot.sheet.rev || "00"} date={paperDate(shot.date)} />
+      <IssueRecord rev={shot.sheet.rev || "00"} date={paperDate(shot.date)} stage={shot.sheet.stage === "as_built" ? "AS-BUILT" : "PROPOSED"} />
 
       <ParamsTable shot={shot} figures={figures} pipeName={pipeName} drilling={drilling} />
       <Notes notes={notes} />
@@ -145,18 +147,34 @@ export function HddSheet({
 }
 
 function NorthBox() {
+  // An eight-point compass rose (red main points, green between), as on the client's drawing.
+  const point = (angle: number, long: number, color: string) => {
+    const r = (angle * Math.PI) / 180;
+    const [dx, dy] = [Math.sin(r), -Math.cos(r)];
+    const [nx, ny] = [-dy, dx];
+    const w = long > 30 ? 7 : 5;
+    return (
+      <polygon
+        key={angle}
+        points={`${dx * long},${dy * long} ${nx * w},${ny * w} 0,0 ${-nx * w},${-ny * w}`}
+        fill={color}
+        stroke={INK}
+        strokeWidth={0.6}
+      />
+    );
+  };
   return (
     <g>
       <rect x={M} y={M} width={160} height={140} fill="none" stroke={INK} strokeWidth={1} />
-      <g transform="translate(110 92)">
-        <polygon points="0,-46 12,8 0,0 -12,8" fill={INK} />
-        <polygon points="0,-46 0,0 -12,8" fill="#fff" stroke={INK} strokeWidth={1} />
-        <circle r={30} fill="none" stroke={INK} strokeWidth={1} />
-        <text y={-52} textAnchor="middle" fontSize={16} fontWeight={700} fill={INK}>
+      <g transform="translate(110 96)">
+        {[45, 135, 225, 315].map((angle) => point(angle, 26, "#22c55e"))}
+        {[0, 90, 180, 270].map((angle) => point(angle, 40, angle === 0 ? ROAD : "#facc15"))}
+        <circle r={4} fill="#fff" stroke={INK} strokeWidth={0.8} />
+        <text y={-46} textAnchor="middle" fontSize={14} fontWeight={700} fill={ROAD}>
           N
         </text>
       </g>
-      <text x={M + 80} y={M + 132} textAnchor="middle" fontSize={9} fill={MUTED}>
+      <text x={M + 80} y={M + 134} textAnchor="middle" fontSize={9} fill={MUTED}>
         PROFILE NOT TO SCALE
       </text>
     </g>
@@ -170,7 +188,10 @@ function PlanView({ shot, length, size, drilling }: { shot: HddSheetShot; length
   const roadLabel = shot.plan.roadName?.trim();
   return (
     <g>
-      {/* Road edges and centre line. */}
+      {/* Road surface, edges and centre line. */}
+      {shot.plan.roadKind ? (
+        <rect x={60} y={PLAN.roadTop} width={RIGHT.x - 80} height={PLAN.roadBottom - PLAN.roadTop} fill={ROAD_FILL[shot.plan.roadKind]} />
+      ) : null}
       <line x1={60} y1={PLAN.roadTop} x2={RIGHT.x - 20} y2={PLAN.roadTop} stroke={ROAD} strokeWidth={1.4} />
       <line x1={60} y1={PLAN.roadBottom} x2={RIGHT.x - 20} y2={PLAN.roadBottom} stroke={ROAD} strokeWidth={1.4} />
       <line x1={60} y1={mid} x2={RIGHT.x - 20} y2={mid} stroke={INK} strokeWidth={1} strokeDasharray="22 10" />
@@ -266,19 +287,30 @@ function Landmark({ landmark }: { landmark: PlacedLandmark }) {
     case "gate":
       return (
         <g>
-          <line x1={x - 22} y1={near} x2={x - 8} y2={near} stroke={INK} strokeWidth={2.2} />
-          <line x1={x + 8} y1={near} x2={x + 22} y2={near} stroke={INK} strokeWidth={2.2} />
-          <path d={`M${x - 8} ${near} q8 ${out * 10} 16 0`} fill="none" stroke={INK} strokeWidth={1} />
+          <GateMark x={x} y={near} out={out} />
           <text x={x} y={labelY(16)} textAnchor="middle" fontSize={9} fontFamily={TYPE} fill={INK}>
             {label}
           </text>
         </g>
       );
+    case "worship":
+    case "petrol":
+    case "hospital": {
+      const cy = near + out * 12;
+      const Mark = landmark.kind === "worship" ? WorshipMark : landmark.kind === "petrol" ? PetrolMark : HospitalMark;
+      return (
+        <g>
+          <Mark x={x} y={cy} />
+          <text x={x} y={labelY(30)} textAnchor="middle" fontSize={9} fontFamily={TYPE} fill={landmark.kind === "hospital" ? ROAD : INK}>
+            {label}
+          </text>
+        </g>
+      );
+    }
     case "pole":
       return (
         <g>
-          <circle cx={x} cy={near + out * 6} r={6} fill="#fff" stroke={INK} strokeWidth={1.4} />
-          <line x1={x - 4} y1={near + out * 6 - 4} x2={x + 4} y2={near + out * 6 + 4} stroke={INK} strokeWidth={1} />
+          <PoleMark x={x} y={near + out * 6} />
           <text x={x} y={labelY(22)} textAnchor="middle" fontSize={9} fontFamily={TYPE} fill={INK}>
             {label}
           </text>
@@ -308,8 +340,7 @@ function Landmark({ landmark }: { landmark: PlacedLandmark }) {
     case "tree":
       return (
         <g>
-          <circle cx={x} cy={near + out * 10} r={9} fill="#dcfce7" stroke={GROUND} strokeWidth={1.4} />
-          <circle cx={x} cy={near + out * 10} r={2} fill={GROUND} />
+          <TreeMark x={x} y={near + out * 10} />
           <text x={x} y={labelY(26)} textAnchor="middle" fontSize={9} fontFamily={TYPE} fill={GROUND}>
             {label}
           </text>
@@ -400,28 +431,30 @@ function ProfileView({
       {rows.map((row) => (
         <circle key={`p${row.no}`} cx={toX(row.cumulative)} cy={y(row.depth)} r={1.8} fill={PIPE} />
       ))}
+      {/* The readings start at the first rod; the bore leaves the ground at the entry point (dashed, as the drill sheet has no reading there). */}
+      {rows[0] ? <line x1={toX(0)} y1={PROFILE.gl} x2={toX(rows[0].cumulative)} y2={y(rows[0].depth)} stroke={PIPE} strokeWidth={1.4} strokeDasharray="5 3" /> : null}
       {last ? (
-        <line x1={toX(last.cumulative)} y1={y(last.depth)} x2={toX(last.cumulative)} y2={PROFILE.gl} stroke={PIPE} strokeWidth={1.2} strokeDasharray="4 3" />
+        <line x1={toX(last.cumulative)} y1={y(last.depth)} x2={toX(last.cumulative)} y2={PROFILE.gl} stroke={PIPE} strokeWidth={1.4} strokeDasharray="5 3" />
       ) : null}
 
       {/* Entry / exit angles. */}
-      {params.entryAngle?.trim() ? (
-        <text x={AXIS_X.left + 8} y={PROFILE.gl - 8} fontSize={11} fill={INK}>
-          {params.entryAngle.trim()}
-        </text>
-      ) : null}
-      {params.exitAngle?.trim() && last ? (
-        <text x={toX(last.cumulative) - 8} y={PROFILE.gl - 8} textAnchor="end" fontSize={11} fill={INK}>
-          {params.exitAngle.trim()}
-        </text>
-      ) : null}
-      <text x={AXIS_X.left} y={PROFILE.gl - 26} textAnchor="middle" fontSize={9} fontWeight={700} fill={INK}>
+      {params.entryAngle?.trim() ? <AngleMark x={AXIS_X.left} side={-1} text={params.entryAngle.trim()} /> : null}
+      {params.exitAngle?.trim() && last ? <AngleMark x={toX(last.cumulative)} side={1} text={params.exitAngle.trim()} /> : null}
+      <text x={AXIS_X.left - 8} y={PROFILE.gl - 30} textAnchor="end" fontSize={9} fontWeight={700} fill={INK}>
         ENTRY POINT
       </text>
+      <text x={AXIS_X.left - 8} y={PROFILE.gl - 20} textAnchor="end" fontSize={9} fontWeight={700} fill={INK}>
+        OF ROAD
+      </text>
       {last ? (
-        <text x={toX(last.cumulative)} y={PROFILE.gl - 26} textAnchor="middle" fontSize={9} fontWeight={700} fill={INK}>
-          EXIT POINT
-        </text>
+        <g>
+          <text x={toX(last.cumulative) + 8} y={PROFILE.gl - 30} fontSize={9} fontWeight={700} fill={INK}>
+            EXIT POINT
+          </text>
+          <text x={toX(last.cumulative) + 8} y={PROFILE.gl - 20} fontSize={9} fontWeight={700} fill={INK}>
+            OF ROAD
+          </text>
+        </g>
       ) : null}
 
       {/* The pipe's name with a leader to the bore. */}
@@ -443,7 +476,23 @@ function ProfileView({
   );
 }
 
-/** Rod no / distance / depth / cumulative distance, one column per rod under its line on the profile. */
+/** The bore's angle with the ground at a pit: an arc between the ground and the bore, and the angle. */
+function AngleMark({ x, side, text }: { x: number; side: -1 | 1; text: string }) {
+  const r = 26;
+  const angle = (14 * Math.PI) / 180;
+  const ex = x - side * r * Math.cos(angle);
+  const ey = PROFILE.gl + r * Math.sin(angle);
+  return (
+    <g>
+      <path d={`M${x - side * r} ${PROFILE.gl} A${r} ${r} 0 0 ${side < 0 ? 1 : 0} ${ex} ${ey}`} fill="none" stroke={INK} strokeWidth={0.9} />
+      <text x={x - side * (r + 4)} y={PROFILE.gl + 14} textAnchor={side < 0 ? "start" : "end"} fontSize={11} fill={INK}>
+        {text}
+      </text>
+    </g>
+  );
+}
+
+/** Rod no / distance / depth / cumulative distance, one column per rod under its line on the profile (labels at both ends, as on the drawing). */
 function RodTable({ rows, toX }: { rows: ProfileRow[]; toX: (metres: number) => number }) {
   const labels = ["ROD NO", "DISTANCE", "DEPTH FROM RIG LEVEL", "CUMULATIVE DISTANCE IN MTR"];
   const bottom = TABLE.top + TABLE.rowH * labels.length;
@@ -454,18 +503,24 @@ function RodTable({ rows, toX }: { rows: ProfileRow[]; toX: (metres: number) => 
   const values = (row: ProfileRow) => [String(row.no), metres(row.step), metres(row.depth), metres(row.cumulative, row.cumulative % 1 ? 2 : 0)];
   return (
     <g>
-      <rect x={TABLE.labelX} y={TABLE.top} width={AXIS_X.right + 30 - TABLE.labelX} height={bottom - TABLE.top} fill="none" stroke={INK} strokeWidth={1} />
+      <rect x={TABLE.labelX} y={TABLE.top} width={TABLE.rightEnd - TABLE.labelX} height={bottom - TABLE.top} fill="none" stroke={INK} strokeWidth={1} />
       <line x1={AXIS_X.left - 10} y1={TABLE.top} x2={AXIS_X.left - 10} y2={bottom} stroke={INK} strokeWidth={1} />
+      <line x1={AXIS_X.right + 10} y1={TABLE.top} x2={AXIS_X.right + 10} y2={bottom} stroke={INK} strokeWidth={1} />
       {labels.map((label, index) => {
         const top = TABLE.top + index * TABLE.rowH;
         const lines = wrap(label, 22);
         return (
           <g key={label}>
-            {index ? <line x1={TABLE.labelX} y1={top} x2={AXIS_X.right + 30} y2={top} stroke={INK} strokeWidth={0.8} /> : null}
+            {index ? <line x1={TABLE.labelX} y1={top} x2={TABLE.rightEnd} y2={top} stroke={INK} strokeWidth={0.8} /> : null}
             {lines.map((text, line) => (
-              <text key={line} x={TABLE.labelX + 6} y={top + (lines.length > 1 ? 11 + line * 10 : 17)} fontSize={9} fill={INK}>
-                {text}
-              </text>
+              <g key={line}>
+                <text x={TABLE.labelX + 6} y={top + (lines.length > 1 ? 11 + line * 10 : 17)} fontSize={9} fill={INK}>
+                  {text}
+                </text>
+                <text x={AXIS_X.right + 16} y={top + (lines.length > 1 ? 11 + line * 10 : 17)} fontSize={9} fill={INK}>
+                  {text}
+                </text>
+              </g>
             ))}
           </g>
         );
@@ -521,7 +576,7 @@ function PipeDetail({ pipeName }: { pipeName: string }) {
   );
 }
 
-function IssueRecord({ rev, date }: { rev: string; date: string }) {
+function IssueRecord({ rev, date, stage }: { rev: string; date: string; stage: string }) {
   const x = 640;
   const y = 952;
   const w = RIGHT.x - 20 - x;
@@ -533,7 +588,7 @@ function IssueRecord({ rev, date }: { rev: string; date: string }) {
     <g>
       <rect x={x} y={y} width={w} height={rowH * 5} fill="none" stroke={INK} strokeWidth={1} />
       <text x={x + w / 2} y={y + 15} textAnchor="middle" fontSize={11} fontWeight={700} fill={INK}>
-        AS-BUILT DRAWING
+        {stage} DRAWING
       </text>
       {[1, 2, 3, 4].map((row) => (
         <line key={row} x1={x} y1={y + row * rowH} x2={x + w} y2={y + row * rowH} stroke={INK} strokeWidth={0.7} />
@@ -553,7 +608,7 @@ function IssueRecord({ rev, date }: { rev: string; date: string }) {
         {date}
       </text>
       <text x={(xs[2] + xs[3]) / 2} y={y + rowH * 3 + 15} textAnchor="middle" fontSize={9} fill={INK}>
-        AS-BUILT
+        {stage === "AS-BUILT" ? "AS-BUILT" : "FOR APPROVAL"}
       </text>
       <text x={x + w / 2} y={y + rowH * 5 + 14} textAnchor="middle" fontSize={10} fill={INK}>
         ISSUE RECORD
@@ -639,7 +694,7 @@ function Notes({ notes }: { notes: string[] }) {
       <text x={x} y={350} fontWeight={700} fontSize={10}>
         NOTES:-
       </text>
-      {lines.slice(0, 12).map((line, index) => (
+      {lines.slice(0, 7).map((line, index) => (
         <text key={index} x={x + 6} y={line.y}>
           {line.text}
         </text>
@@ -651,36 +706,36 @@ function Notes({ notes }: { notes: string[] }) {
 function BoreSection({ reaming, pipeName }: { reaming?: string; pipeName: string }) {
   const x = RIGHT.x + 40;
   const w = RIGHT.w - 80;
-  const top = 520;
+  const top = 440;
   const cx = x + w / 2 - 40;
-  const cy = top + 78;
+  const cy = top + 64;
   return (
     <g>
-      <rect x={x} y={top} width={w} height={150} fill="none" stroke={INK} strokeWidth={1} />
+      <rect x={x} y={top} width={w} height={122} fill="none" stroke={INK} strokeWidth={1} />
       <text x={x + w / 2} y={top + 14} textAnchor="middle" fontSize={9} fill={GROUND} textDecoration="underline">
         CROSS SECTION DETAIL OF BORE HOLE
       </text>
       <defs>
         <clipPath id="hdd-reaming">
-          <circle cx={cx} cy={cy} r={42} />
+          <circle cx={cx} cy={cy} r={36} />
         </clipPath>
       </defs>
-      <circle cx={cx} cy={cy} r={42} fill="#fff" stroke={INK} strokeWidth={1.2} />
+      <circle cx={cx} cy={cy} r={36} fill="#fff" stroke={INK} strokeWidth={1.2} />
       <g clipPath="url(#hdd-reaming)">
         {Array.from({ length: 16 }, (_, index) => cx - 60 + index * 8).map((hx) => (
           <line key={hx} x1={hx} y1={cy + 50} x2={hx + 50} y2={cy - 50} stroke={MUTED} strokeWidth={0.8} />
         ))}
       </g>
-      <circle cx={cx} cy={cy} r={22} fill="#fff" stroke={PIPE} strokeWidth={2} />
-      <line x1={cx + 30} y1={cy - 30} x2={cx + 70} y2={cy - 46} stroke={INK} strokeWidth={0.7} />
-      <text x={cx + 72} y={cy - 44} fontSize={9} fill={INK}>
+      <circle cx={cx} cy={cy} r={19} fill="#fff" stroke={PIPE} strokeWidth={2} />
+      <line x1={cx + 26} y1={cy - 22} x2={cx + 70} y2={cy - 30} stroke={INK} strokeWidth={0.7} />
+      <text x={cx + 72} y={cy - 27} fontSize={9} fill={INK}>
         Reaming Hole{reaming ? ` = ${reaming}` : ""}
       </text>
       <line x1={cx + 16} y1={cy + 14} x2={cx + 70} y2={cy + 34} stroke={INK} strokeWidth={0.7} />
       <text x={cx + 72} y={cy + 38} fontSize={9} fill={PIPE}>
         {pipeName}
       </text>
-      <text x={x + w / 2} y={top + 142} textAnchor="middle" fontSize={11} fill={GROUND}>
+      <text x={x + w / 2} y={top + 116} textAnchor="middle" fontSize={11} fill={GROUND}>
         AS PER SITE REQUIREMENT
       </text>
     </g>
@@ -690,62 +745,135 @@ function BoreSection({ reaming, pipeName }: { reaming?: string; pipeName: string
 function Legend() {
   const x = RIGHT.x + 12;
   const w = RIGHT.w - 24;
-  const top = 684;
-  const rowH = 24;
-  const items: { label: string; draw: (cx: number, cy: number) => ReactNode }[] = [
-    { label: "PROPOSED GAS PIPELINE", draw: (cx, cy) => <line x1={cx - 16} y1={cy} x2={cx + 16} y2={cy} stroke={PIPE} strokeWidth={3} /> },
-    {
-      label: "ROAD",
-      draw: (cx, cy) => (
+  const top = 572;
+  const rowH = 21;
+  const band = (fill: string, edge: string, width = 1) =>
+    function drawBand(cx: number, cy: number) {
+      return (
         <g>
-          <line x1={cx - 16} y1={cy - 4} x2={cx + 16} y2={cy - 4} stroke={ROAD} strokeWidth={1.2} />
-          <line x1={cx - 16} y1={cy + 4} x2={cx + 16} y2={cy + 4} stroke={ROAD} strokeWidth={1.2} />
+          <rect x={cx - 16} y={cy - 5} width={32} height={10} fill={fill} />
+          <line x1={cx - 16} y1={cy - 5} x2={cx + 16} y2={cy - 5} stroke={edge} strokeWidth={width} />
+          <line x1={cx - 16} y1={cy + 5} x2={cx + 16} y2={cy + 5} stroke={edge} strokeWidth={width} />
         </g>
-      ),
-    },
-    { label: "BOUNDARY WALL", draw: (cx, cy) => <line x1={cx - 16} y1={cy} x2={cx + 16} y2={cy} stroke={INK} strokeWidth={2.2} /> },
-    {
-      label: "DRAIN",
-      draw: (cx, cy) => (
-        <g>
-          <line x1={cx - 16} y1={cy - 3} x2={cx + 16} y2={cy - 3} stroke={DRAIN} strokeWidth={1.2} />
-          <line x1={cx - 16} y1={cy + 3} x2={cx + 16} y2={cy + 3} stroke={DRAIN} strokeWidth={1.2} />
-        </g>
-      ),
-    },
-    { label: "HOUSE / SHOP", draw: (cx, cy) => <rect x={cx - 12} y={cy - 7} width={24} height={14} fill="#fff" stroke={HOUSE} strokeWidth={1.2} /> },
-    { label: "ELECTRIC POLE", draw: (cx, cy) => <circle cx={cx} cy={cy} r={5} fill="#fff" stroke={INK} strokeWidth={1.2} /> },
-    { label: "TREE", draw: (cx, cy) => <circle cx={cx} cy={cy} r={6} fill="#dcfce7" stroke={GROUND} strokeWidth={1.2} /> },
-    {
-      label: "CULVERT",
-      draw: (cx, cy) => (
-        <text x={cx} y={cy + 5} textAnchor="middle" fontSize={14} fontWeight={700} fill={INK}>
-          ) (
-        </text>
-      ),
-    },
+      );
+    };
+  const columns: { label: string; draw: (cx: number, cy: number) => ReactNode }[][] = [
+    [
+      { label: "PROPOSED GAS PIPELINE", draw: (cx, cy) => <line x1={cx - 16} y1={cy} x2={cx + 16} y2={cy} stroke={PIPE} strokeWidth={3} /> },
+      { label: "ROAD", draw: band("#fff", ROAD) },
+      { label: "NATIONAL HIGHWAY", draw: band(ROAD_FILL.highway, INK, 2) },
+      { label: "RCC ROAD", draw: band(ROAD_FILL.rcc, MUTED) },
+      { label: "PAVER BLOCK ROAD", draw: band(ROAD_FILL.paver, "#be185d") },
+      { label: "KUTCHA ROAD", draw: band(ROAD_FILL.earth, "#a16207") },
+      {
+        label: "RAILWAY",
+        draw: (cx, cy) => (
+          <g>
+            <line x1={cx - 16} y1={cy} x2={cx + 16} y2={cy} stroke={INK} strokeWidth={3} />
+            {[-12, -4, 4, 12].map((dx) => (
+              <line key={dx} x1={cx + dx} y1={cy - 4} x2={cx + dx} y2={cy + 4} stroke="#fff" strokeWidth={2} />
+            ))}
+          </g>
+        ),
+      },
+      { label: "RIVER / NALA", draw: (cx, cy) => <path d={`M${cx - 16} ${cy} q8 -6 16 0 t16 0`} fill="none" stroke={DRAIN} strokeWidth={2} /> },
+      { label: "DRAIN / CANAL", draw: (cx, cy) => <g>{[-3, 3].map((dy) => <line key={dy} x1={cx - 16} y1={cy + dy} x2={cx + 16} y2={cy + dy} stroke={DRAIN} strokeWidth={1.2} />)}</g> },
+      {
+        label: "CULVERT",
+        draw: (cx, cy) => (
+          <text x={cx} y={cy + 5} textAnchor="middle" fontSize={14} fontWeight={700} fill={INK}>
+            ) (
+          </text>
+        ),
+      },
+    ],
+    [
+      { label: "HOUSE / SHOP", draw: (cx, cy) => <rect x={cx - 12} y={cy - 7} width={24} height={14} fill="#fff" stroke={HOUSE} strokeWidth={1.2} /> },
+      { label: "BOUNDARY WALL", draw: (cx, cy) => <line x1={cx - 16} y1={cy} x2={cx + 16} y2={cy} stroke={INK} strokeWidth={2.2} /> },
+      { label: "OPEN PLOT / LAND", draw: (cx, cy) => <rect x={cx - 12} y={cy - 7} width={24} height={14} fill="#fff" stroke={MUTED} strokeDasharray="4 3" /> },
+      { label: "ELECTRIC POLE", draw: (cx, cy) => <PoleMark x={cx} y={cy} /> },
+      { label: "TREE", draw: (cx, cy) => <TreeMark x={cx} y={cy} /> },
+      { label: "PLACES OF WORSHIP", draw: (cx, cy) => <WorshipMark x={cx} y={cy} /> },
+      { label: "PETROL PUMP", draw: (cx, cy) => <PetrolMark x={cx} y={cy} /> },
+      { label: "HOSPITAL", draw: (cx, cy) => <HospitalMark x={cx} y={cy} /> },
+      { label: "GATE", draw: (cx, cy) => <GateMark x={cx} y={cy} out={1} /> },
+      { label: "ENTRY / EXIT PIT", draw: (cx, cy) => <Pit x={cx} y={cy} /> },
+    ],
   ];
-  const half = Math.ceil(items.length / 2);
+  const rows = Math.max(...columns.map((column) => column.length));
   return (
     <g>
-      <rect x={x} y={top} width={w} height={rowH * (half + 1)} fill="none" stroke={INK} strokeWidth={1} />
+      <rect x={x} y={top} width={w} height={24 + rowH * rows} fill="none" stroke={INK} strokeWidth={1} />
       <text x={x + w / 2} y={top + 16} textAnchor="middle" fontSize={11} fontWeight={700} fill={ROAD} textDecoration="underline">
         TOPOGRAPHIC SYMBOLS
       </text>
-      {items.map((item, index) => {
-        const column = index < half ? 0 : 1;
-        const row = index % half;
-        const cx = x + 26 + column * (w / 2);
-        const cy = top + rowH * (row + 1) + rowH / 2;
-        return (
-          <g key={item.label}>
-            {item.draw(cx, cy)}
-            <text x={cx + 24} y={cy + 4} fontSize={9} fontWeight={700} fill={INK}>
-              {item.label}
-            </text>
-          </g>
-        );
-      })}
+      {columns.map((column, columnIndex) =>
+        column.map((item, row) => {
+          const cx = x + 24 + columnIndex * (w / 2);
+          const cy = top + 24 + rowH * row + rowH / 2;
+          return (
+            <g key={item.label}>
+              {item.draw(cx, cy)}
+              <text x={cx + 24} y={cy + 3.5} fontSize={8.5} fontWeight={700} fill={INK}>
+                {item.label}
+              </text>
+            </g>
+          );
+        }),
+      )}
+    </g>
+  );
+}
+
+/** Small symbols shared by the plan view and the legend. */
+function PoleMark({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <circle cx={x} cy={y} r={6} fill="#fff" stroke={INK} strokeWidth={1.4} />
+      <line x1={x - 4} y1={y - 4} x2={x + 4} y2={y + 4} stroke={INK} strokeWidth={1} />
+    </g>
+  );
+}
+function TreeMark({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <circle cx={x} cy={y} r={8} fill="#dcfce7" stroke={GROUND} strokeWidth={1.4} />
+      <circle cx={x} cy={y} r={2} fill={GROUND} />
+    </g>
+  );
+}
+function WorshipMark({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <rect x={x - 7} y={y - 1} width={14} height={9} fill="#fff7ed" stroke={HOUSE} strokeWidth={1.2} />
+      <polygon points={`${x - 9},${y - 1} ${x},${y - 10} ${x + 9},${y - 1}`} fill="#fff7ed" stroke={HOUSE} strokeWidth={1.2} />
+    </g>
+  );
+}
+function PetrolMark({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <rect x={x - 6} y={y - 8} width={12} height={16} rx={1.5} fill={INK} />
+      <rect x={x - 3.5} y={y - 5} width={7} height={5} fill="#fff" />
+      <path d={`M${x + 6} ${y - 3} h3 v8`} fill="none" stroke={INK} strokeWidth={1.4} />
+    </g>
+  );
+}
+function HospitalMark({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <circle cx={x} cy={y} r={8} fill={ROAD} />
+      <rect x={x - 1.6} y={y - 5} width={3.2} height={10} fill="#fff" />
+      <rect x={x - 5} y={y - 1.6} width={10} height={3.2} fill="#fff" />
+    </g>
+  );
+}
+function GateMark({ x, y, out }: { x: number; y: number; out: number }) {
+  return (
+    <g>
+      <line x1={x - 16} y1={y} x2={x - 6} y2={y} stroke={INK} strokeWidth={2.2} />
+      <line x1={x + 6} y1={y} x2={x + 16} y2={y} stroke={INK} strokeWidth={2.2} />
+      <path d={`M${x - 6} ${y} q6 ${out * 8} 12 0`} fill="none" stroke={INK} strokeWidth={1} />
     </g>
   );
 }
