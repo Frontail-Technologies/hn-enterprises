@@ -8,6 +8,8 @@ export const MDPE_PIPE_SIZES: MdpePipeSize[] = ["20", "32", "63", "90", "125"];
 export type HddRod = { no: number; distance: number; angle: string; depth: number };
 
 export type HddShotParams = {
+  /** HDD length as written on the drill sheet (blank: where the last rod ends). */
+  drillingLength?: string;
   entryAngle?: string;
   exitAngle?: string;
   entryPitDepth?: string;

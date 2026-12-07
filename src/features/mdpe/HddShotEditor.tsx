@@ -310,6 +310,7 @@ function RodsSection({ draft, set }: { draft: HddSheetShot; set: (patch: Partial
     set({
       rods: parsed.rods,
       ...(parsed.date && !draft.date ? { date: parsed.date } : {}),
+      ...(parsed.hddLengthMetres ? { params: { ...draft.params, drillingLength: parsed.hddLengthMetres } } : {}),
       ...(parsed.pipeSize && !draft.pipeSize ? { pipeSize: parsed.pipeSize } : {}),
     });
     setImporting(null);
@@ -466,13 +467,14 @@ function PasteRodsDialog({ open, onOpenChange, rodLength, onApply }: { open: boo
 }
 
 const BORE_FIELDS: { key: keyof HddShotParams; label: string; placeholder?: string }[] = [
-  { key: "entryAngle", label: "Entry angle", placeholder: "from the rods" },
-  { key: "exitAngle", label: "Exit angle", placeholder: "from the rods" },
+  { key: "drillingLength", label: "HDD / drilling length (m)", placeholder: "where the last rod ends" },
+  { key: "entryAngle", label: "Entry angle", placeholder: "e.g. 10°" },
+  { key: "exitAngle", label: "Exit angle", placeholder: "e.g. 10°" },
   { key: "entryPitDepth", label: "Entry pit depth (m)" },
   { key: "exitPitDepth", label: "Exit pit depth (m)" },
   { key: "radiusOfCurvature", label: "Radius of curvature (m)" },
-  { key: "horizontalLength", label: "Horizontal length (m)", placeholder: "from the rods" },
-  { key: "curvedLength", label: "Curved length (m)", placeholder: "= drilling length" },
+  { key: "horizontalLength", label: "Horizontal length (m)" },
+  { key: "curvedLength", label: "Curved length (m)" },
   { key: "rigCapacity", label: "HDD rig capacity", placeholder: "e.g. 32 Ton" },
   { key: "testPressure", label: "Pre & post test pressure", placeholder: "e.g. 6 kg/cm²" },
   { key: "reamingHole", label: "Reaming hole", placeholder: 'e.g. 6"' },
@@ -482,7 +484,7 @@ const BORE_FIELDS: { key: keyof HddShotParams; label: string; placeholder?: stri
 function BoreSection({ draft, setParam }: { draft: HddSheetShot; setParam: (key: keyof HddShotParams, value: string) => void }) {
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">Printed in the sheet&apos;s DESCRIPTION table. Leave a box blank and the sheet works it out from the rods (or shows &quot;-&quot;).</p>
+      <p className="text-xs text-muted-foreground">Printed in the sheet&apos;s DESCRIPTION table. As on the drill sheet: what is typed here is printed; a blank box prints &quot;-&quot; (drilling length: where the last rod ends).</p>
       <Grid>
         {BORE_FIELDS.map((field) => (
           <FormField key={field.key} label={field.label}>

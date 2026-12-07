@@ -193,7 +193,7 @@ function LineView({ line, projectName }: { line: MdpeLineWithShots; projectName?
               date: shot.date,
               pipeSize: shot.pipeSize,
               rods: shot.rods,
-              params: {},
+              params: shot.hddLengthMetres ? { drillingLength: shot.hddLengthMetres } : {},
               plan: { roadName: shot.location || undefined, landmarks: [] },
               sheet: {},
             })),

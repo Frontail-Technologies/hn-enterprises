@@ -28,34 +28,20 @@ export function profileRows(rods: HddRod[], rodLength: number): ProfileRow[] {
 }
 
 export type ShotFigures = {
+  /** Where the last rod ends (Excel: Distance = previous + rod length). */
   drillingLength: number;
-  horizontalLength: number;
+  /** The deepest reading. */
   maxDepth: number;
-  entryAngle: string;
-  exitAngle: string;
 };
 
-/** Angle (degrees, one place) of a bore leg that drops `rise` metres over `length` metres of rod. */
-const legAngle = (rise: number, length: number) => (length > 0 ? round((Math.asin(Math.min(1, Math.abs(rise) / length)) * 180) / Math.PI, 1) : 0);
-
-/** What the sheet prints when the shot doesn't give it: worked out from the rods (the bore leaves the ground at 0). */
+/**
+ * Only what the client's drill path sheet itself works out: the running distance and the
+ * readings. Angles and lengths that the sheet doesn't calculate are printed as typed.
+ */
 export function shotFigures(rows: ProfileRow[]): ShotFigures {
-  let horizontal = 0;
-  let depth = 0;
-  for (const row of rows) {
-    const rise = row.depth - depth;
-    horizontal += Math.sqrt(Math.max(0, row.step ** 2 - rise ** 2));
-    depth = row.depth;
-  }
-  const first = rows[0];
-  const last = rows.at(-1);
-  const beforeLast = rows.at(-2);
   return {
-    drillingLength: last?.cumulative ?? 0,
-    horizontalLength: round(horizontal),
+    drillingLength: rows.at(-1)?.cumulative ?? 0,
     maxDepth: rows.length ? Math.max(...rows.map((row) => row.depth)) : 0,
-    entryAngle: first ? `${legAngle(first.depth, first.step)}°` : "",
-    exitAngle: last && beforeLast ? `${legAngle(last.depth - beforeLast.depth, last.step)}°` : "",
   };
 }
 

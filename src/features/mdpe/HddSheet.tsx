@@ -83,6 +83,8 @@ export function HddSheet({
   const rows = profileRows(shot.rods, rodLength);
   const figures = shotFigures(rows);
   const length = Math.max(figures.drillingLength, rodLength);
+  // The HDD length written on the drill sheet, else where the last rod ends.
+  const drilling = shot.params.drillingLength?.trim() || metres(figures.drillingLength);
   const toX = distanceScale(length);
   const size = shot.pipeSize || line?.pipeSize || "";
   const pipeName = shot.params.carrierPipe?.trim() || (size ? `Ø${size}MM MDPE PIPE` : "MDPE PIPE");
@@ -124,8 +126,8 @@ export function HddSheet({
           .join("     ")}
       </text>
 
-      <PlanView shot={shot} length={length} size={size} />
-      <ProfileView rows={rows} figures={figures} toX={toX} pipeName={pipeName} entryPit={Number(shot.params.entryPitDepth) || 0} />
+      <PlanView shot={shot} length={length} size={size} drilling={drilling} />
+      <ProfileView rows={rows} figures={figures} toX={toX} pipeName={pipeName} params={shot.params} drilling={drilling} />
       <RodTable rows={rows} toX={toX} />
       <text x={(AXIS_X.left + AXIS_X.right) / 2} y={928} textAnchor="middle" fontFamily={TYPE} fontSize={18} fill={INK}>
         GROUND PROFILE
@@ -133,7 +135,7 @@ export function HddSheet({
       <PipeDetail pipeName={pipeName} />
       <IssueRecord rev={shot.sheet.rev || "00"} date={paperDate(shot.date)} />
 
-      <ParamsTable shot={shot} figures={figures} pipeName={pipeName} />
+      <ParamsTable shot={shot} figures={figures} pipeName={pipeName} drilling={drilling} />
       <Notes notes={notes} />
       <BoreSection reaming={shot.params.reamingHole} pipeName={pipeName} />
       <Legend />
@@ -161,7 +163,7 @@ function NorthBox() {
   );
 }
 
-function PlanView({ shot, length, size }: { shot: HddSheetShot; length: number; size: string }) {
+function PlanView({ shot, length, size, drilling }: { shot: HddSheetShot; length: number; size: string; drilling: string }) {
   const placed = placeLandmarks(shot.plan.landmarks, length);
   const mid = (PLAN.roadTop + PLAN.roadBottom) / 2;
   const pipeY = mid + 14;
@@ -181,7 +183,7 @@ function PlanView({ shot, length, size }: { shot: HddSheetShot; length: number; 
       {/* The bore along the road, pit to pit. */}
       <line x1={AXIS_X.left} y1={pipeY} x2={AXIS_X.right} y2={pipeY} stroke={PIPE} strokeWidth={4} />
       <text x={(AXIS_X.left + AXIS_X.right) / 2} y={mid - 7} textAnchor="middle" fontSize={12} fontStyle="italic" fill={PIPE}>
-        {size ? `Ø${size}MM ` : ""}MDPE GAS PIPELINE (HDD {metres(length)} M)
+        {size ? `Ø${size}MM ` : ""}MDPE GAS PIPELINE (HDD {drilling} M)
       </text>
       <Pit x={AXIS_X.left} y={pipeY} />
       <Pit x={AXIS_X.right} y={pipeY} />
@@ -338,19 +340,21 @@ function ProfileView({
   figures,
   toX,
   pipeName,
-  entryPit,
+  params,
+  drilling,
 }: {
   rows: ProfileRow[];
   figures: ReturnType<typeof shotFigures>;
   toX: (metres: number) => number;
   pipeName: string;
-  entryPit: number;
+  params: HddSheetShot["params"];
+  drilling: string;
 }) {
-  const deepest = Math.max(figures.maxDepth, entryPit, 0.5);
+  const deepest = Math.max(figures.maxDepth, 0.5);
   const scale = Math.min((PROFILE.deepest - PROFILE.gl) / deepest, 90);
   const y = (depth: number) => PROFILE.gl + depth * scale;
-  // The bore leaves the ground at the entry point (the pit depth is printed in the table).
-  const points = [[toX(0), y(0)] as const, ...rows.map((row) => [toX(row.cumulative), y(row.depth)] as const)];
+  // As the drill sheet's depth graph: one point per rod reading.
+  const points = [...rows.map((row) => [toX(row.cumulative), y(row.depth)] as const)];
   const ticks: number[] = [];
   const stepM = deepest > 4 ? 1 : 0.5;
   for (let depth = stepM; depth <= deepest + 1e-6; depth += stepM) ticks.push(Math.round(depth * 10) / 10);
@@ -359,8 +363,10 @@ function ProfileView({
 
   return (
     <g>
-      <Dimension x1={AXIS_X.left} x2={AXIS_X.right} y={PROFILE.dim1} text={`DRILLING LENGTH = ${metres(figures.drillingLength)}M`} />
-      <Dimension x1={AXIS_X.left} x2={AXIS_X.right} y={PROFILE.dim2} text={`HORIZONTAL CROSSING LENGTH = ${metres(figures.horizontalLength)}M`} />
+      <Dimension x1={AXIS_X.left} x2={AXIS_X.right} y={PROFILE.dim1} text={`DRILLING LENGTH = ${drilling}M`} />
+      {params.horizontalLength?.trim() ? (
+        <Dimension x1={AXIS_X.left} x2={AXIS_X.right} y={PROFILE.dim2} text={`HORIZONTAL CROSSING LENGTH = ${params.horizontalLength.trim()}M`} />
+      ) : null}
       <line x1={AXIS_X.left} y1={PROFILE.dim1 - 8} x2={AXIS_X.left} y2={PROFILE.gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" />
       <line x1={AXIS_X.right} y1={PROFILE.dim1 - 8} x2={AXIS_X.right} y2={PROFILE.gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" />
 
@@ -399,14 +405,14 @@ function ProfileView({
       ) : null}
 
       {/* Entry / exit angles. */}
-      {figures.entryAngle ? (
+      {params.entryAngle?.trim() ? (
         <text x={AXIS_X.left + 8} y={PROFILE.gl - 8} fontSize={11} fill={INK}>
-          {figures.entryAngle}
+          {params.entryAngle.trim()}
         </text>
       ) : null}
-      {figures.exitAngle && last ? (
+      {params.exitAngle?.trim() && last ? (
         <text x={toX(last.cumulative) - 8} y={PROFILE.gl - 8} textAnchor="end" fontSize={11} fill={INK}>
-          {figures.exitAngle}
+          {params.exitAngle.trim()}
         </text>
       ) : null}
       <text x={AXIS_X.left} y={PROFILE.gl - 26} textAnchor="middle" fontSize={9} fontWeight={700} fill={INK}>
@@ -556,21 +562,21 @@ function IssueRecord({ rev, date }: { rev: string; date: string }) {
   );
 }
 
-function ParamsTable({ shot, figures, pipeName }: { shot: HddSheetShot; figures: ReturnType<typeof shotFigures>; pipeName: string }) {
+function ParamsTable({ shot, figures, pipeName, drilling }: { shot: HddSheetShot; figures: ReturnType<typeof shotFigures>; pipeName: string; drilling: string }) {
   const p = shot.params;
   const mtr = (value: string | number | undefined) => {
     const text = String(value ?? "").trim();
     return text ? `${text}${/[a-z]/i.test(text) ? "" : " Mtr."}` : "-";
   };
   const rows: [string, string][] = [
-    ["Entry Angle", p.entryAngle?.trim() || figures.entryAngle || "-"],
-    ["Exit Angle", p.exitAngle?.trim() || figures.exitAngle || "-"],
+    ["Entry Angle", p.entryAngle?.trim() || "-"],
+    ["Exit Angle", p.exitAngle?.trim() || "-"],
     ["Entry Pit Depth", mtr(p.entryPitDepth)],
     ["Exit Pit Depth", mtr(p.exitPitDepth)],
-    ["Drilling Length", mtr(metres(figures.drillingLength))],
+    ["Drilling Length", mtr(drilling)],
     ["Radius of Curvature", mtr(p.radiusOfCurvature)],
-    ["Horizontal Length", mtr(p.horizontalLength?.trim() || metres(figures.horizontalLength))],
-    ["Curved Length", mtr(p.curvedLength?.trim() || metres(figures.drillingLength))],
+    ["Horizontal Length", mtr(p.horizontalLength)],
+    ["Curved Length", mtr(p.curvedLength)],
     ["Maximum Depth/Cover", mtr(metres(figures.maxDepth))],
     ["HDD Rig Capacity", p.rigCapacity?.trim() || "-"],
   ];
