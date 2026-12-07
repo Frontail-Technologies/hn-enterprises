@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowSquareInIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useFillMaterialFromDrawing } from "../queries/useCustomerMutations";
 import type { Customer } from "../types/customer.types";
@@ -27,19 +28,36 @@ const qtyText = (material: DrawingMaterial) => String(Math.round(material.qty * 
 export function DrawingMaterials({ steps, customer, className, canFill = false }: { steps: IsometricStep[]; customer: Customer; className?: string; canFill?: boolean }) {
   const materials = drawingMaterials(steps);
   const [confirming, setConfirming] = useState(false);
+  /** Typed fields the user ticked to replace with the drawing's number. */
+  const [replace, setReplace] = useState<Set<string>>(new Set());
   const fill = useFillMaterialFromDrawing(customer.id);
   if (!materials.length) return null;
   const fillable = materials.filter((material) => material.field && material.qty > 0 && !typedValue(customer, material.field));
+  // Typed, but not what the drawing counts: replaced only when ticked.
+  const differing = materials.filter((material) => {
+    const typed = typedValue(customer, material.field);
+    return material.field && material.qty > 0 && typed && typed !== qtyText(material);
+  });
+  const chosen = [...fillable, ...differing.filter((material) => replace.has(material.field ?? ""))];
 
   const submit = async () => {
-    const body: Record<string, Record<string, string>> = {};
-    for (const material of fillable) {
+    const body: Record<string, Record<string, string>> & { replace?: string[] } = {};
+    for (const material of chosen) {
       const [section, key] = (material.field ?? "").split(".");
       body[section] = { ...(body[section] ?? {}), [key]: qtyText(material) };
     }
+    body.replace = [...replace];
     await fill.mutateAsync(body);
+    setReplace(new Set());
     setConfirming(false);
   };
+  const toggle = (field: string) =>
+    setReplace((current) => {
+      const next = new Set(current);
+      if (next.has(field)) next.delete(field);
+      else next.add(field);
+      return next;
+    });
 
   return (
     <div className={className}>
@@ -74,9 +92,9 @@ export function DrawingMaterials({ steps, customer, className, canFill = false }
         Typed values win; blank ones print from the drawing. Each meter also counts its adapter set, meter clamp and warning plate.
       </p>
       {canFill ? (
-        <Button type="button" size="sm" variant="outline" className="mt-2 w-full" disabled={!fillable.length || fill.isPending} onClick={() => setConfirming(true)}>
+        <Button type="button" size="sm" variant="outline" className="mt-2 w-full" disabled={(!fillable.length && !differing.length) || fill.isPending} onClick={() => setConfirming(true)}>
           <ArrowSquareInIcon />
-          {fillable.length ? `Put ${fillable.length} into the customer's blank fields` : "Customer's fields already filled"}
+          {fillable.length || differing.length ? "Put the drawing's material into the customer" : "Customer already matches the drawing"}
         </Button>
       ) : null}
 
@@ -85,25 +103,47 @@ export function DrawingMaterials({ steps, customer, className, canFill = false }
           <DialogHeader>
             <DialogTitle>Fill the customer from the drawing?</DialogTitle>
             <DialogDescription>
-              These blank fields of {customer.customerConnection.customerName || "the customer"} get the drawing&apos;s numbers. Fields already filled are not changed.
+              Blank fields of {customer.customerConnection.customerName || "the customer"} get the drawing&apos;s numbers. A typed field changes only if you tick it.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-lg border border-border text-sm">
-            {fillable.map((material) => (
-              <div key={material.label} className="flex items-center justify-between px-3 py-1.5">
-                <span>{material.label}</span>
-                <span className="font-semibold tabular-nums">
-                  {qtyText(material)} {material.unit === "MTR" ? "m" : ""}
-                </span>
+          <div className="max-h-[55vh] space-y-3 overflow-y-auto text-sm">
+            {fillable.length ? (
+              <div>
+                <p className="mb-1 text-xs font-semibold text-muted-foreground">Blank now: will be filled</p>
+                <div className="divide-y divide-border rounded-lg border border-border">
+                  {fillable.map((material) => (
+                    <div key={material.label} className="flex items-center justify-between px-3 py-1.5">
+                      <span>{material.label}</span>
+                      <span className="font-semibold tabular-nums">
+                        {qtyText(material)} {material.unit === "MTR" ? "m" : ""}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
+            ) : null}
+            {differing.length ? (
+              <div>
+                <p className="mb-1 text-xs font-semibold text-muted-foreground">Typed, but the drawing counts something else: tick to replace</p>
+                <div className="divide-y divide-border rounded-lg border border-border">
+                  {differing.map((material) => (
+                    <label key={material.label} className="flex cursor-pointer items-center gap-2 px-3 py-1.5 hover:bg-muted/50">
+                      <Checkbox checked={replace.has(material.field ?? "")} onCheckedChange={() => toggle(material.field ?? "")} />
+                      <span className="min-w-0 flex-1">{material.label}</span>
+                      <span className="tabular-nums text-muted-foreground line-through">{typedValue(customer, material.field)}</span>
+                      <span className="font-semibold tabular-nums">→ {qtyText(material)}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" disabled={fill.isPending} onClick={() => setConfirming(false)}>
               Cancel
             </Button>
-            <Button type="button" disabled={fill.isPending} onClick={() => void submit().catch(() => undefined)}>
-              {fill.isPending ? "Filling..." : `Fill ${fillable.length} fields`}
+            <Button type="button" disabled={fill.isPending || !chosen.length} onClick={() => void submit().catch(() => undefined)}>
+              {fill.isPending ? "Saving..." : `Save ${chosen.length} field${chosen.length === 1 ? "" : "s"}`}
             </Button>
           </DialogFooter>
         </DialogContent>

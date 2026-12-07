@@ -74,7 +74,7 @@ export function useFillMaterialFromDrawing(id: string) {
       queryClient.invalidateQueries({ queryKey: customerKey(id) });
       queryClient.invalidateQueries({ queryKey: customersKey });
       queryClient.invalidateQueries({ queryKey: ["activity"] });
-      toast.success(filled.length ? `Filled ${filled.length} blank field${filled.length === 1 ? "" : "s"} from the drawing` : "Nothing to fill: those fields are already filled");
+      toast.success(filled.length ? `Put ${filled.length} field${filled.length === 1 ? "" : "s"} from the drawing into the customer` : "Nothing changed: those fields already match");
     },
     onError: (error: Error) => toast.error(error.message || "Unable to fill the material"),
   });

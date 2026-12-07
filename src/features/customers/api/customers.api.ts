@@ -264,8 +264,8 @@ export const customersApi = {
   },
 
   /** Fills the customer's blank GI / valves / fittings fields from the drawing's material (typed values are kept). */
-  fillMaterialFromDrawing(id: string, body: Partial<Record<"giMeasurements" | "valvesRegulators" | "fittingsAccessories", Record<string, string>>>) {
-    return apiRequest<{ filled: { section: string; field: string; value: string }[] }>(`/customers/${id}/material-from-drawing`, {
+  fillMaterialFromDrawing(id: string, body: Partial<Record<"giMeasurements" | "valvesRegulators" | "fittingsAccessories", Record<string, string>>> & { replace?: string[] }) {
+    return apiRequest<{ filled: { section: string; field: string; value: string; was?: string }[] }>(`/customers/${id}/material-from-drawing`, {
       method: "PATCH",
       body: JSON.stringify(body),
     });
