@@ -263,6 +263,14 @@ export const customersApi = {
     return mapCustomer(raw);
   },
 
+  /** Fills the customer's blank GI / valves / fittings fields from the drawing's material (typed values are kept). */
+  fillMaterialFromDrawing(id: string, body: Partial<Record<"giMeasurements" | "valvesRegulators" | "fittingsAccessories", Record<string, string>>>) {
+    return apiRequest<{ filled: { section: string; field: string; value: string }[] }>(`/customers/${id}/material-from-drawing`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+  },
+
   async saveIsometricDrawing(id: string, drawing: IsometricDrawing): Promise<IsometricDrawing> {
     const { steps, plumber, supervisor, elbow, clamp, nipple, notes } = drawing;
     return apiRequest<IsometricDrawing>(`/customers/${id}/isometric`, {

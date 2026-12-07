@@ -57,7 +57,7 @@ export function IsometricSection({ customer, canEdit }: { customer: Customer; ca
               </dd>
             </div>
           </dl>
-          <DrawingMaterials steps={drawing.steps} customer={customer} className="w-full max-w-xl" />
+          <DrawingMaterials steps={drawing.steps} customer={customer} className="w-full max-w-xl" canFill={canEdit} />
         </div>
       ) : (
         <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">

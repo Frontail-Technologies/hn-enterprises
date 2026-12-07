@@ -1,7 +1,12 @@
 "use client";
 
+import { useState } from "react";
+import { ArrowSquareInIcon } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useFillMaterialFromDrawing } from "../queries/useCustomerMutations";
 import type { Customer } from "../types/customer.types";
-import { drawingMaterials, formatMetres, type IsometricStep } from "./isometric";
+import { drawingMaterials, formatMetres, type DrawingMaterial, type IsometricStep } from "./isometric";
 
 /** What the customer's record already has for a material field ("section.field"), "" if blank. */
 function typedValue(customer: Customer, field: string | undefined) {
@@ -12,13 +17,30 @@ function typedValue(customer: Customer, field: string | undefined) {
   return values.map((value) => String(value ?? "").trim()).filter(Boolean).join(" + ");
 }
 
+const qtyText = (material: DrawingMaterial) => String(Math.round(material.qty * 100) / 100);
+
 /**
  * The material counted from the drawing, next to what is typed in the customer's record. The job
- * card prints the typed value; a blank one is filled from the drawing.
+ * card prints the typed value; a blank one is filled from the drawing. `canFill`: a button puts the
+ * drawing's numbers into the customer's blank fields (typed ones are kept).
  */
-export function DrawingMaterials({ steps, customer, className }: { steps: IsometricStep[]; customer: Customer; className?: string }) {
+export function DrawingMaterials({ steps, customer, className, canFill = false }: { steps: IsometricStep[]; customer: Customer; className?: string; canFill?: boolean }) {
   const materials = drawingMaterials(steps);
+  const [confirming, setConfirming] = useState(false);
+  const fill = useFillMaterialFromDrawing(customer.id);
   if (!materials.length) return null;
+  const fillable = materials.filter((material) => material.field && material.qty > 0 && !typedValue(customer, material.field));
+
+  const submit = async () => {
+    const body: Record<string, Record<string, string>> = {};
+    for (const material of fillable) {
+      const [section, key] = (material.field ?? "").split(".");
+      body[section] = { ...(body[section] ?? {}), [key]: qtyText(material) };
+    }
+    await fill.mutateAsync(body);
+    setConfirming(false);
+  };
+
   return (
     <div className={className}>
       <p className="mb-1 text-xs font-semibold text-muted-foreground">Material from the drawing</p>
@@ -51,6 +73,41 @@ export function DrawingMaterials({ steps, customer, className }: { steps: Isomet
       <p className="mt-1 text-[11px] text-muted-foreground">
         Typed values win; blank ones print from the drawing. Each meter also counts its adapter set, meter clamp and warning plate.
       </p>
+      {canFill ? (
+        <Button type="button" size="sm" variant="outline" className="mt-2 w-full" disabled={!fillable.length || fill.isPending} onClick={() => setConfirming(true)}>
+          <ArrowSquareInIcon />
+          {fillable.length ? `Put ${fillable.length} into the customer's blank fields` : "Customer's fields already filled"}
+        </Button>
+      ) : null}
+
+      <Dialog open={confirming} onOpenChange={(open) => !fill.isPending && setConfirming(open)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Fill the customer from the drawing?</DialogTitle>
+            <DialogDescription>
+              These blank fields of {customer.customerConnection.customerName || "the customer"} get the drawing&apos;s numbers. Fields already filled are not changed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-lg border border-border text-sm">
+            {fillable.map((material) => (
+              <div key={material.label} className="flex items-center justify-between px-3 py-1.5">
+                <span>{material.label}</span>
+                <span className="font-semibold tabular-nums">
+                  {qtyText(material)} {material.unit === "MTR" ? "m" : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={fill.isPending} onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={fill.isPending} onClick={() => void submit().catch(() => undefined)}>
+              {fill.isPending ? "Filling..." : `Fill ${fillable.length} fields`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

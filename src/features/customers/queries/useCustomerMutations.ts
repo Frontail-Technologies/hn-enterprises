@@ -66,6 +66,20 @@ export function useSaveIsometricDrawing(id: string) {
   });
 }
 
+export function useFillMaterialFromDrawing(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Parameters<typeof customersApi.fillMaterialFromDrawing>[1]) => customersApi.fillMaterialFromDrawing(id, body),
+    onSuccess: ({ filled }) => {
+      queryClient.invalidateQueries({ queryKey: customerKey(id) });
+      queryClient.invalidateQueries({ queryKey: customersKey });
+      queryClient.invalidateQueries({ queryKey: ["activity"] });
+      toast.success(filled.length ? `Filled ${filled.length} blank field${filled.length === 1 ? "" : "s"} from the drawing` : "Nothing to fill: those fields are already filled");
+    },
+    onError: (error: Error) => toast.error(error.message || "Unable to fill the material"),
+  });
+}
+
 export function useReviewSection(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
