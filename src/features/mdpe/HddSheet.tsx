@@ -6,6 +6,9 @@ import {
   defaultNotes,
   distanceScale,
   metres,
+  paperScale,
+  pxPerMetre,
+  roadShape,
   placeLandmarks,
   profileRows,
   sheetTitle,
@@ -109,7 +112,7 @@ export function HddSheet({
       <rect x={M} y={M} width={SHEET.width - 2 * M} height={SHEET.height - 2 * M} fill="none" stroke={INK} strokeWidth={1.6} />
       <line x1={RIGHT.x} y1={M} x2={RIGHT.x} y2={SHEET.height - M} stroke={INK} strokeWidth={1.2} />
 
-      <NorthBox />
+      <NorthBox planScale={paperScale(pxPerMetre(length))} profileScale={profileRatio(shot.sheet.profileScale, rows, length)} />
       <g fontFamily={TYPE} textAnchor="middle" fill={INK}>
         {title.map((text, index) => (
           <text key={index} x={(190 + RIGHT.x) / 2} y={78 + index * 32} fontSize={26}>
@@ -129,7 +132,7 @@ export function HddSheet({
       </text>
 
       <PlanView shot={shot} length={length} pipeName={pipeName} drilling={drilling} />
-      <ProfileView rows={rows} figures={figures} toX={toX} pipeName={pipeName} params={shot.params} drilling={drilling} />
+      <ProfileView rows={rows} figures={figures} toX={toX} pipeName={pipeName} params={shot.params} drilling={drilling} depthScale={profileRatio(shot.sheet.profileScale, rows, length).pxPerM} />
       <RodTable rows={rows} toX={toX} />
       <text x={(AXIS_X.left + AXIS_X.right) / 2} y={928} textAnchor="middle" fontFamily={TYPE} fontSize={18} fill={INK}>
         GROUND PROFILE
@@ -146,7 +149,22 @@ export function HddSheet({
   );
 }
 
-function NorthBox() {
+/**
+ * The profile's depth scale: px per metre down, and the ratio it prints. "2" (the drawing's
+ * VERTICAL 2 : HORIZONTAL 1) unless the bore would not fit; then as much as fits, printed as it is.
+ */
+function profileRatio(choice: string | undefined, rows: ProfileRow[], length: number) {
+  const horizontal = pxPerMetre(length);
+  const deepest = Math.max(rows.length ? Math.max(...rows.map((row) => row.depth)) : 0, 0.5);
+  const room = (PROFILE.deepest - PROFILE.gl) / deepest;
+  if (choice === "fit") return { pxPerM: Math.min(room, 90), label: "NOT TO SCALE" };
+  const wanted = horizontal * (Number(choice) || 2);
+  const pxPerM = Math.min(wanted, room);
+  const ratio = Math.round((pxPerM / horizontal) * 10) / 10;
+  return { pxPerM, label: `VERTICAL ${ratio} : HORIZONTAL 1` };
+}
+
+function NorthBox({ planScale, profileScale }: { planScale: string; profileScale: { label: string } }) {
   // An eight-point compass rose (red main points, green between), as on the client's drawing.
   const point = (angle: number, long: number, color: string) => {
     const r = (angle * Math.PI) / 180;
@@ -166,7 +184,7 @@ function NorthBox() {
   return (
     <g>
       <rect x={M} y={M} width={160} height={140} fill="none" stroke={INK} strokeWidth={1} />
-      <g transform="translate(110 96)">
+      <g transform="translate(110 78) scale(0.85)">
         {[45, 135, 225, 315].map((angle) => point(angle, 26, "#22c55e"))}
         {[0, 90, 180, 270].map((angle) => point(angle, 40, angle === 0 ? ROAD : "#facc15"))}
         <circle r={4} fill="#fff" stroke={INK} strokeWidth={0.8} />
@@ -174,52 +192,92 @@ function NorthBox() {
           N
         </text>
       </g>
-      <text x={M + 80} y={M + 134} textAnchor="middle" fontSize={9} fill={MUTED}>
-        PROFILE NOT TO SCALE
-      </text>
+      <g fontSize={8} fill={MUTED} textAnchor="middle">
+        <text x={M + 80} y={M + 118}>
+          PLAN {planScale} (A3)
+        </text>
+        <text x={M + 80} y={M + 130}>
+          PROFILE {profileScale.label}
+        </text>
+      </g>
     </g>
   );
 }
 
 function PlanView({ shot, length, pipeName, drilling }: { shot: HddSheetShot; length: number; pipeName: string; drilling: string }) {
   const placed = placeLandmarks(shot.plan.landmarks, length);
+  const road = roadShape(shot.plan.bends, length);
   const mid = (PLAN.roadTop + PLAN.roadBottom) / 2;
   const pipeY = mid + 14;
   const roadLabel = shot.plan.roadName?.trim();
+  const start = 60;
+  const end = RIGHT.x - 20;
+  /** A line along the road, `base` px from the top of the sheet where the road is level. */
+  const along = (base: number, from = start, to = end) => {
+    const xs: number[] = [];
+    for (let x = from; x < to; x += 6) xs.push(x);
+    xs.push(to);
+    return xs.map((x, index) => `${index ? "L" : "M"}${x.toFixed(1)} ${(base + road.at(x)).toFixed(1)}`).join(" ");
+  };
+  const pit = (x: number) => ({ x, y: pipeY + road.at(x), angle: road.angle(x) });
+  const entry = pit(AXIS_X.left);
+  const exit = pit(AXIS_X.right);
+  const labelX = (AXIS_X.left + AXIS_X.right) / 2;
   return (
     <g>
-      {/* Road surface, edges and centre line. */}
-      {shot.plan.roadKind ? (
-        <rect x={60} y={PLAN.roadTop} width={RIGHT.x - 80} height={PLAN.roadBottom - PLAN.roadTop} fill={ROAD_FILL[shot.plan.roadKind]} />
-      ) : null}
-      <line x1={60} y1={PLAN.roadTop} x2={RIGHT.x - 20} y2={PLAN.roadTop} stroke={ROAD} strokeWidth={1.4} />
-      <line x1={60} y1={PLAN.roadBottom} x2={RIGHT.x - 20} y2={PLAN.roadBottom} stroke={ROAD} strokeWidth={1.4} />
-      <line x1={60} y1={mid} x2={RIGHT.x - 20} y2={mid} stroke={INK} strokeWidth={1} strokeDasharray="22 10" />
+      {/* Road surface, edges and centre line, following the bends. */}
+      {shot.plan.roadKind ? <path d={roadSurface(along, PLAN.roadTop, PLAN.roadBottom, start, end)} fill={ROAD_FILL[shot.plan.roadKind]} /> : null}
+      <path d={along(PLAN.roadTop)} fill="none" stroke={ROAD} strokeWidth={1.4} />
+      <path d={along(PLAN.roadBottom)} fill="none" stroke={ROAD} strokeWidth={1.4} />
+      <path d={along(mid)} fill="none" stroke={INK} strokeWidth={1} strokeDasharray="22 10" />
       {roadLabel ? (
-        <text x={72} y={PLAN.roadTop + 15} fontSize={12} fontStyle="italic" fontWeight={700} fill={INK}>
+        <text x={72} y={PLAN.roadTop + 15 + road.at(72)} fontSize={12} fontStyle="italic" fontWeight={700} fill={INK} transform={`rotate(${road.angle(140)} 72 ${PLAN.roadTop + road.at(72)})`}>
           {roadLabel.toUpperCase()}
         </text>
       ) : null}
 
       {/* The bore along the road, pit to pit. */}
-      <line x1={AXIS_X.left} y1={pipeY} x2={AXIS_X.right} y2={pipeY} stroke={PIPE} strokeWidth={4} />
-      <text x={(AXIS_X.left + AXIS_X.right) / 2} y={mid - 7} textAnchor="middle" fontSize={12} fontStyle="italic" fill={PIPE}>
+      <path d={along(pipeY, AXIS_X.left, AXIS_X.right)} fill="none" stroke={PIPE} strokeWidth={4} />
+      <text x={labelX} y={mid - 7 + road.at(labelX)} textAnchor="middle" fontSize={12} fontStyle="italic" fill={PIPE} transform={`rotate(${road.angle(labelX)} ${labelX} ${mid - 7 + road.at(labelX)})`}>
         {pipeName.replace(/ PIPE$/, " GAS PIPELINE")} (HDD {drilling} M)
       </text>
-      <Pit x={AXIS_X.left} y={pipeY} />
-      <Pit x={AXIS_X.right} y={pipeY} />
-      <text x={AXIS_X.left - 14} y={pipeY + 4} textAnchor="end" fontSize={10} fontWeight={700} fill={INK}>
-        ENTRY PIT
-      </text>
-      <text x={AXIS_X.right + 14} y={pipeY + 4} fontSize={10} fontWeight={700} fill={INK}>
-        EXIT PIT
-      </text>
+      <g transform={`rotate(${entry.angle} ${entry.x} ${entry.y})`}>
+        <Pit x={entry.x} y={entry.y} />
+        <text x={entry.x - 14} y={entry.y + 4} textAnchor="end" fontSize={10} fontWeight={700} fill={INK}>
+          ENTRY PIT
+        </text>
+      </g>
+      <g transform={`rotate(${exit.angle} ${exit.x} ${exit.y})`}>
+        <Pit x={exit.x} y={exit.y} />
+        <text x={exit.x + 14} y={exit.y + 4} fontSize={10} fontWeight={700} fill={INK}>
+          EXIT PIT
+        </text>
+      </g>
 
-      {placed.map((landmark) => (
-        <Landmark key={landmark.id} landmark={landmark} />
-      ))}
+      {/* Things beside the road sit on its edge and turn with it. */}
+      {placed.map((landmark) => {
+        const edge = landmark.side === "above" ? PLAN.roadTop : PLAN.roadBottom;
+        const dy = road.at(landmark.x);
+        return (
+          <g key={landmark.id} transform={`rotate(${road.angle(landmark.x)} ${landmark.x} ${edge + dy}) translate(0 ${dy})`}>
+            <Landmark landmark={landmark} />
+          </g>
+        );
+      })}
     </g>
   );
+}
+
+/** The road's surface: along the top edge, back along the bottom edge. */
+function roadSurface(along: (base: number, from?: number, to?: number) => string, top: number, bottom: number, start: number, end: number) {
+  const upper = along(top, start, end);
+  const lower = along(bottom, start, end)
+    .split(/(?=[ML])/)
+    .map((part) => part.trim().replace(/^[ML]/, ""))
+    .reverse()
+    .map((point) => `L${point}`)
+    .join(" ");
+  return `${upper} ${lower} Z`;
 }
 
 function Pit({ x, y }: { x: number; y: number }) {
@@ -373,6 +431,7 @@ function ProfileView({
   pipeName,
   params,
   drilling,
+  depthScale,
 }: {
   rows: ProfileRow[];
   figures: ReturnType<typeof shotFigures>;
@@ -380,14 +439,16 @@ function ProfileView({
   pipeName: string;
   params: HddSheetShot["params"];
   drilling: string;
+  depthScale: number;
 }) {
   const deepest = Math.max(figures.maxDepth, 0.5);
-  const scale = Math.min((PROFILE.deepest - PROFILE.gl) / deepest, 90);
+  const scale = depthScale;
   const y = (depth: number) => PROFILE.gl + depth * scale;
   // As the drill sheet's depth graph: one point per rod reading.
   const points = [...rows.map((row) => [toX(row.cumulative), y(row.depth)] as const)];
   const ticks: number[] = [];
-  const stepM = deepest > 4 ? 1 : 0.5;
+  // Depth marks at least 14 px apart.
+  const stepM = [0.5, 1, 2, 5, 10].find((step) => step * scale >= 14) ?? 10;
   for (let depth = stepM; depth <= deepest + 1e-6; depth += stepM) ticks.push(Math.round(depth * 10) / 10);
   const last = rows.at(-1);
   const midRow = rows[Math.floor(rows.length / 2)];
@@ -448,21 +509,22 @@ function ProfileView({
           </text>
         </g>
       ))}
-      <text x={AXIS_X.left - 46} y={(PROFILE.gl + y(deepest)) / 2} fontSize={9} fill={MUTED} textAnchor="middle" transform={`rotate(-90 ${AXIS_X.left - 46} ${(PROFILE.gl + y(deepest)) / 2})`}>
+{y(deepest) - PROFILE.gl > 60 ? (
+              <text x={AXIS_X.left - 46} y={(PROFILE.gl + y(deepest)) / 2} fontSize={9} fill={MUTED} textAnchor="middle" transform={`rotate(-90 ${AXIS_X.left - 46} ${(PROFILE.gl + y(deepest)) / 2})`}>
         DEPTH (M)
       </text>
+      ) : null}
 
       {/* A line down from the ground to the bore at every rod. */}
       {rows.map((row) => (
         <line key={row.no} x1={toX(row.cumulative)} y1={PROFILE.gl} x2={toX(row.cumulative)} y2={y(row.depth)} stroke="#94a3b8" strokeWidth={0.6} />
       ))}
-      <polyline points={points.map((point) => point.join(",")).join(" ")} fill="none" stroke={PIPE} strokeWidth={2.6} strokeLinejoin="round" />
+      <path d={smoothPath([[toX(0), PROFILE.gl], ...points])} fill="none" stroke={PIPE} strokeWidth={2.6} strokeLinejoin="round" strokeLinecap="round" />
       {rows.map((row) => (
         <circle key={`p${row.no}`} cx={toX(row.cumulative)} cy={y(row.depth)} r={1.8} fill={PIPE} />
       ))}
-      {/* The readings start at the first rod; the bore leaves the ground at the entry point (dashed, as the drill sheet has no reading there). */}
-      {rows[0] ? <line x1={toX(0)} y1={PROFILE.gl} x2={toX(rows[0].cumulative)} y2={y(rows[0].depth)} stroke={PIPE} strokeWidth={1.4} strokeDasharray="5 3" /> : null}
-      {last ? (
+      {/* Up from the last reading to the exit point on the ground (no reading there: dashed). */}
+      {last && last.depth > 0.05 ? (
         <line x1={toX(last.cumulative)} y1={y(last.depth)} x2={toX(last.cumulative)} y2={PROFILE.gl} stroke={PIPE} strokeWidth={1.4} strokeDasharray="5 3" />
       ) : null}
 
@@ -503,6 +565,22 @@ function ProfileView({
       ) : null}
     </g>
   );
+}
+
+/**
+ * A smooth curve through every point (Catmull-Rom as cubic Béziers): the bore is drawn round,
+ * like the drawing, and still passes exactly through each rod's reading.
+ */
+function smoothPath(points: (readonly [number, number])[]) {
+  if (points.length < 2) return "";
+  let d = `M${points[0][0]} ${points[0][1]}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [p0, p1, p2, p3] = [points[i - 1] ?? points[i], points[i], points[i + 1], points[i + 2] ?? points[i + 1]];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
 }
 
 /** The bore's angle with the ground at a pit: an arc between the ground and the bore, and the angle. */

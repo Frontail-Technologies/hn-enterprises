@@ -59,7 +59,10 @@ export const ROAD_KINDS: { value: HddRoadKind; label: string }[] = [
   { value: "earth", label: "Kutcha / earth road" },
 ];
 
-export type HddShotPlan = { roadName?: string; roadKind?: HddRoadKind; landmarks: HddLandmark[] };
+/** A bend of the road: at `atMetres` from the entry pit the road is `offsetMetres` to the side (+ = up on the sheet). */
+export type HddRoadBend = { id: string; atMetres: number; offsetMetres: number };
+
+export type HddShotPlan = { roadName?: string; roadKind?: HddRoadKind; landmarks: HddLandmark[]; bends?: HddRoadBend[] };
 
 export type HddShotSheet = {
   title?: string;
@@ -72,6 +75,8 @@ export type HddShotSheet = {
   stage?: "proposed" | "as_built";
   /** Bore along the road (default) or across it. */
   crossing?: "parallel" | "across";
+  /** Profile depth exaggeration: "2" = vertical 2 : horizontal 1 (default, as the drawing), "fit" = fill the space (not to scale). */
+  profileScale?: "1" | "2" | "5" | "10" | "fit";
 };
 
 export type MdpeLine = {

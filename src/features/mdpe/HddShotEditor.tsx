@@ -575,6 +575,37 @@ function PlanSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
           <PlusIcon /> Add house / wall / pole...
         </Button>
       </div>
+      <div>
+        <p className="mb-1 text-xs font-semibold text-muted-foreground">Road bends (blank: a straight road)</p>
+        <p className="mb-2 text-[11px] text-muted-foreground">At a distance from the entry pit, how far the road is to the side (+ up on the sheet, - down), in metres.</p>
+        <div className="space-y-1.5">
+          {(plan.bends ?? []).map((bend) => (
+            <div key={bend.id} className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">at</span>
+              <CellInput value={bend.atMetres} onChange={(value) => setPlan({ bends: (plan.bends ?? []).map((item) => (item.id === bend.id ? { ...item, atMetres: Math.max(0, value) } : item)) })} />
+              <span className="text-xs text-muted-foreground">m, side</span>
+              <CellInput value={bend.offsetMetres} onChange={(value) => setPlan({ bends: (plan.bends ?? []).map((item) => (item.id === bend.id ? { ...item, offsetMetres: value } : item)) })} />
+              <span className="text-xs text-muted-foreground">m</span>
+              <Button type="button" size="icon-xs" variant="ghost" aria-label="Remove bend" onClick={() => setPlan({ bends: (plan.bends ?? []).filter((item) => item.id !== bend.id) })}>
+                <TrashIcon />
+              </Button>
+            </div>
+          ))}
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          onClick={() => {
+            const last = plan.bends?.at(-1);
+            const at = Math.min(length || 0, Math.round(((last?.atMetres ?? -length / 4) + length / 4) * 10) / 10);
+            setPlan({ bends: [...(plan.bends ?? []), { id: newLandmarkId(), atMetres: Math.max(0, at), offsetMetres: last ? 0 : 5 }] });
+          }}
+        >
+          <PlusIcon /> Add bend
+        </Button>
+      </div>
     </div>
   );
 }
@@ -595,6 +626,20 @@ function SheetSection({ draft, line, set }: { draft: HddSheetShot; line: HddShot
             <SelectContent>
               <SelectItem value="proposed">Proposed drawing</SelectItem>
               <SelectItem value="as_built">As-built drawing</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+        <FormField label="Profile scale">
+          <Select value={sheet.profileScale ?? "2"} onValueChange={(value) => value && setSheet({ profileScale: value as NonNullable<typeof sheet.profileScale> })}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="1">Vertical 1 : 1 (true)</SelectItem>
+              <SelectItem value="2">Vertical 2 : 1 (as the drawing)</SelectItem>
+              <SelectItem value="5">Vertical 5 : 1</SelectItem>
+              <SelectItem value="10">Vertical 10 : 1</SelectItem>
+              <SelectItem value="fit">Fill the space (not to scale)</SelectItem>
             </SelectContent>
           </Select>
         </FormField>

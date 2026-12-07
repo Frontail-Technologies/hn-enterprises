@@ -1,4 +1,4 @@
-import type { HddLandmark, HddRod, HddShot, MdpeLine } from "./types";
+import type { HddLandmark, HddRoadBend, HddRod, HddShot, MdpeLine } from "./types";
 
 /**
  * HDD bore plan sheet: numbers worked out from a shot's rods, a paste parser for rod tables, and
@@ -82,6 +82,51 @@ export const newLandmarkId = () => Math.random().toString(36).slice(2, 10);
 export function distanceScale(length: number) {
   const span = AXIS_X.right - AXIS_X.left;
   return (metres: number) => AXIS_X.left + (length > 0 ? (Math.min(Math.max(metres, 0), length) / length) * span : 0);
+}
+
+/** Paper size of a drawing px on A3 (420 mm over the sheet's width). */
+export const MM_PER_PX = 420 / SHEET.width;
+
+/** Sheet px per metre along the bore. */
+export const pxPerMetre = (length: number) => (length > 0 ? (AXIS_X.right - AXIS_X.left) / length : 1);
+
+/** "1 : 1100" for a drawing at `pxPerM` on A3 (rounded to a tidy number). */
+export function paperScale(pxPerM: number) {
+  const ratio = 1000 / (pxPerM * MM_PER_PX);
+  const step = ratio > 2000 ? 500 : ratio > 500 ? 100 : ratio > 100 ? 50 : 10;
+  return `1 : ${Math.max(step, Math.round(ratio / step) * step)}`;
+}
+
+/**
+ * The road's centre line on the plan as a sideways shift (px, + = down) at any x: a smooth curve
+ * through the typed bends (to the same scale as along the road), level beyond the first and last.
+ */
+export function roadShape(bends: HddRoadBend[] | undefined, length: number) {
+  const toX = distanceScale(length);
+  const perM = pxPerMetre(length);
+  const knots = [...(bends ?? [])]
+    .filter((bend) => Number.isFinite(bend.atMetres) && Number.isFinite(bend.offsetMetres))
+    .sort((a, b) => a.atMetres - b.atMetres)
+    .map((bend) => ({ x: toX(bend.atMetres), y: Math.max(-90, Math.min(90, -bend.offsetMetres * perM)) }));
+  const at = (x: number): number => {
+    if (!knots.length) return 0;
+    if (x <= knots[0].x) return knots[0].y;
+    const lastKnot = knots[knots.length - 1];
+    if (x >= lastKnot.x) return lastKnot.y;
+    const i = knots.findIndex((knot, index) => x >= knot.x && x <= (knots[index + 1]?.x ?? Infinity));
+    const [p0, p1, p2, p3] = [knots[i - 1] ?? knots[i], knots[i], knots[i + 1], knots[i + 2] ?? knots[i + 1]];
+    const span = p2.x - p1.x || 1;
+    const t = (x - p1.x) / span;
+    // Catmull-Rom slopes, as a cubic Hermite in x.
+    const m1 = ((p2.y - p0.y) / (p2.x - p0.x || 1)) * span;
+    const m2 = ((p3.y - p1.y) / (p3.x - p1.x || 1)) * span;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * p1.y + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * p2.y + (t3 - t2) * m2;
+  };
+  /** The road's direction at x, in degrees (for turning things beside it). */
+  const angle = (x: number) => (Math.atan2(at(x + 2) - at(x - 2), 4) * 180) / Math.PI;
+  return { at, angle, bent: knots.length > 0 };
 }
 
 export type PlacedLandmark = HddLandmark & { x: number; row: number };
