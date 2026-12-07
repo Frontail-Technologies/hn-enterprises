@@ -65,7 +65,13 @@ export function AsGraphSheet({
         const y = AREA.y + row * cellH + (cellH - PANEL.h * scale) / 2;
         return (
           <g key={shot.id} transform={`translate(${x} ${y}) scale(${scale})`}>
-            <JobPanel shot={shot} colour={PIPE_COLOURS[shotSize(shot, line) || "125"] ?? RED} />
+            <clipPath id={`job-${shot.id}`}>
+              <rect width={PANEL.w} height={PANEL.h} />
+            </clipPath>
+            {/* Clipped to its own box: nothing of one job runs into the next. */}
+            <g clipPath={`url(#job-${shot.id})`}>
+              <JobPanel shot={shot} colour={PIPE_COLOURS[shotSize(shot, line) || "125"] ?? RED} />
+            </g>
           </g>
         );
       })}
@@ -215,7 +221,7 @@ function EndBox({ x, y, label, lat, lng, anchor }: { x: number; y: number; label
     <g>
       <rect x={x - 8} y={y - 6} width={16} height={12} fill="#fff" stroke={INK} strokeWidth={1.2} />
       {gps.map((text, index) => (
-        <text key={text} x={tx} y={64 + index * 13} textAnchor={anchor} fontSize={11} fill={RED}>
+        <text key={text} x={tx} y={52 + index * 12} textAnchor={anchor} fontSize={11} fill={RED}>
           {text}
         </text>
       ))}
