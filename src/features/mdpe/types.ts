@@ -15,6 +15,10 @@ export type HddShotParams = {
   /** Entry / exit leg lengths outside the horizontal crossing (the drawing's "10.80"). */
   entryLeg?: string;
   exitLeg?: string;
+  /** Lengths along the bore: entry bend, straight middle, exit bend (the drawing's 31.26 / 148.80 / 30.57). */
+  entryCurveLength?: string;
+  middleLength?: string;
+  exitCurveLength?: string;
   entryAngle?: string;
   exitAngle?: string;
   entryPitDepth?: string;

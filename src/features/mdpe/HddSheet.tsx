@@ -443,7 +443,11 @@ function ProfileView({
 }) {
   const deepest = Math.max(figures.maxDepth, 0.5);
   const scale = depthScale;
-  const y = (depth: number) => PROFILE.gl + depth * scale;
+  // The ground sits just above the rod table, as on the drawing (a shallow bore doesn't leave a gap).
+  const gl = Math.max(PROFILE.gl, Math.min(TABLE.top - 34 - deepest * scale, 740));
+  const dim1 = gl - 96;
+  const dim2 = gl - 68;
+  const y = (depth: number) => gl + depth * scale;
   // As the drill sheet's depth graph: one point per rod reading.
   const points = [...rows.map((row) => [toX(row.cumulative), y(row.depth)] as const)];
   const ticks: number[] = [];
@@ -452,8 +456,6 @@ function ProfileView({
   for (let depth = stepM; depth <= deepest + 1e-6; depth += stepM) ticks.push(Math.round(depth * 10) / 10);
   const last = rows.at(-1);
   const midRow = rows[Math.floor(rows.length / 2)];
-  // A typed horizontal crossing length shorter than the bore sits in the middle of it: the
-  // entry / exit legs are the rest, half each end (the drawing's "10.80" either side).
   const boreLength = last?.cumulative ?? 0;
   const horizontal = params.horizontalLength?.trim() ?? "";
   // The entry / exit legs as typed (the drawing's "10.80" either side); not typed, the
@@ -462,41 +464,62 @@ function ProfileView({
   const entryLeg = Number(params.entryLeg) || 0;
   const exitLeg = Number(params.exitLeg) || 0;
   const spare = Number(horizontal) > 0 && Number(horizontal) < drilled ? (drilled - Number(horizontal)) / 2 : 0;
-  const scaleLeg = (leg: number) => Math.min((leg / (drilled || 1)) * boreLength, boreLength / 3);
+  const toBore = (metres: number) => (metres / (drilled || 1)) * boreLength;
+  const scaleLeg = (leg: number) => Math.min(toBore(leg), boreLength / 3);
   const startAt = scaleLeg(entryLeg || spare);
   const endAt = boreLength - scaleLeg(exitLeg || spare);
+  /** Where the bore is at distance `metres` (between the readings). */
+  const boreY = (metres: number) => {
+    const all = [{ cumulative: 0, depth: 0 }, ...rows];
+    const next = all.findIndex((row) => row.cumulative >= metres);
+    if (next <= 0) return y(next === 0 ? 0 : all.at(-1)?.depth ?? 0);
+    const [a, b] = [all[next - 1], all[next]];
+    const t = (metres - a.cumulative) / (b.cumulative - a.cumulative || 1);
+    return y(a.depth + (b.depth - a.depth) * t);
+  };
+  // Turning points: the bends end after the typed entry / exit curve lengths (the drawing's 31.26 / 30.57).
+  const entryCurve = Number(params.entryCurveLength) || 0;
+  const exitCurve = Number(params.exitCurveLength) || 0;
+  const turnIn = entryCurve ? Math.min(startAt + toBore(entryCurve), boreLength) : 0;
+  const turnOut = exitCurve ? Math.max(endAt - toBore(exitCurve), 0) : 0;
+  const segmentLabel = (from: number, to: number, text: string | undefined) =>
+    text?.trim() && to > from ? (
+      <text x={(toX(from) + toX(to)) / 2} y={Math.max(boreY(from), boreY(to)) + 14} textAnchor="middle" fontSize={9} fill={INK}>
+        {`\u2312${text.trim()}`}
+      </text>
+    ) : null;
 
   return (
     <g>
-      <Dimension x1={AXIS_X.left} x2={AXIS_X.right} y={PROFILE.dim1} text={`DRILLING LENGTH = ${drilling}M`} />
+      <Dimension x1={AXIS_X.left} x2={AXIS_X.right} y={dim1} text={`DRILLING LENGTH = ${drilling}M`} />
       {horizontal ? (
         <g>
-          <Dimension x1={toX(startAt)} x2={toX(endAt)} y={PROFILE.dim2} text={`HORIZONTAL CROSSING LENGTH = ${horizontal}M`} />
-          {startAt > 0 ? <line x1={toX(startAt)} y1={PROFILE.dim2 - 8} x2={toX(startAt)} y2={PROFILE.gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" /> : null}
-          {endAt < boreLength ? <line x1={toX(endAt)} y1={PROFILE.dim2 - 8} x2={toX(endAt)} y2={PROFILE.gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" /> : null}
+          <Dimension x1={toX(startAt)} x2={toX(endAt)} y={dim2} text={`HORIZONTAL CROSSING LENGTH = ${horizontal}M`} />
+          {startAt > 0 ? <line x1={toX(startAt)} y1={dim2 - 8} x2={toX(startAt)} y2={gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" /> : null}
+          {endAt < boreLength ? <line x1={toX(endAt)} y1={dim2 - 8} x2={toX(endAt)} y2={gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" /> : null}
           <g fontSize={9} fill={INK} textAnchor="middle">
             {params.entryLeg?.trim() ? (
-              <text x={(AXIS_X.left + toX(startAt)) / 2} y={PROFILE.dim2 + 4}>
+              <text x={(AXIS_X.left + toX(startAt)) / 2} y={dim2 + 4}>
                 {params.entryLeg.trim()}
               </text>
             ) : null}
             {params.exitLeg?.trim() ? (
-              <text x={(toX(endAt) + toX(boreLength)) / 2} y={PROFILE.dim2 + 4}>
+              <text x={(toX(endAt) + toX(boreLength)) / 2} y={dim2 + 4}>
                 {params.exitLeg.trim()}
               </text>
             ) : null}
           </g>
         </g>
       ) : null}
-      <line x1={AXIS_X.left} y1={PROFILE.dim1 - 8} x2={AXIS_X.left} y2={PROFILE.gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" />
-      <line x1={AXIS_X.right} y1={PROFILE.dim1 - 8} x2={AXIS_X.right} y2={PROFILE.gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" />
+      <line x1={AXIS_X.left} y1={dim1 - 8} x2={AXIS_X.left} y2={gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" />
+      <line x1={AXIS_X.right} y1={dim1 - 8} x2={AXIS_X.right} y2={gl} stroke={INK} strokeWidth={0.6} strokeDasharray="3 3" />
 
       {/* Ground level with its hatch. */}
-      <line x1={60} y1={PROFILE.gl} x2={RIGHT.x - 20} y2={PROFILE.gl} stroke={GROUND} strokeWidth={1.6} />
+      <line x1={60} y1={gl} x2={RIGHT.x - 20} y2={gl} stroke={GROUND} strokeWidth={1.6} />
       {Array.from({ length: Math.floor((RIGHT.x - 90) / 14) }, (_, index) => 66 + index * 14).map((hx) => (
-        <line key={hx} x1={hx} y1={PROFILE.gl} x2={hx + 6} y2={PROFILE.gl - 6} stroke={GROUND} strokeWidth={0.8} />
+        <line key={hx} x1={hx} y1={gl} x2={hx + 6} y2={gl - 6} stroke={GROUND} strokeWidth={0.8} />
       ))}
-      <text x={64} y={PROFILE.gl - 10} fontSize={11} fontWeight={700} fill={GROUND}>
+      <text x={64} y={gl - 10} fontSize={11} fontWeight={700} fill={GROUND}>
         GL
       </text>
 
@@ -509,40 +532,44 @@ function ProfileView({
           </text>
         </g>
       ))}
-{y(deepest) - PROFILE.gl > 60 ? (
-              <text x={AXIS_X.left - 46} y={(PROFILE.gl + y(deepest)) / 2} fontSize={9} fill={MUTED} textAnchor="middle" transform={`rotate(-90 ${AXIS_X.left - 46} ${(PROFILE.gl + y(deepest)) / 2})`}>
-        DEPTH (M)
-      </text>
+      {y(deepest) - gl > 60 ? (
+        <text x={AXIS_X.left - 46} y={(gl + y(deepest)) / 2} fontSize={9} fill={MUTED} textAnchor="middle" transform={`rotate(-90 ${AXIS_X.left - 46} ${(gl + y(deepest)) / 2})`}>
+          DEPTH (M)
+        </text>
       ) : null}
 
-      {/* A line down from the ground to the bore at every rod. */}
+      {/* Every rod's line from the ground down to its column in the table, as on the drawing. */}
       {rows.map((row) => (
-        <line key={row.no} x1={toX(row.cumulative)} y1={PROFILE.gl} x2={toX(row.cumulative)} y2={y(row.depth)} stroke="#94a3b8" strokeWidth={0.6} />
+        <line key={row.no} x1={toX(row.cumulative)} y1={gl} x2={toX(row.cumulative)} y2={TABLE.top} stroke="#94a3b8" strokeWidth={0.6} />
       ))}
-      <path d={smoothPath([[toX(0), PROFILE.gl], ...points])} fill="none" stroke={PIPE} strokeWidth={2.6} strokeLinejoin="round" strokeLinecap="round" />
-      {rows.map((row) => (
-        <circle key={`p${row.no}`} cx={toX(row.cumulative)} cy={y(row.depth)} r={1.8} fill={PIPE} />
-      ))}
+      <path d={smoothPath([[toX(0), gl], ...points])} fill="none" stroke={PIPE} strokeWidth={2.6} strokeLinejoin="round" strokeLinecap="round" />
       {/* Up from the last reading to the exit point on the ground (no reading there: dashed). */}
       {last && last.depth > 0.05 ? (
-        <line x1={toX(last.cumulative)} y1={y(last.depth)} x2={toX(last.cumulative)} y2={PROFILE.gl} stroke={PIPE} strokeWidth={1.4} strokeDasharray="5 3" />
+        <line x1={toX(last.cumulative)} y1={y(last.depth)} x2={toX(last.cumulative)} y2={gl} stroke={PIPE} strokeWidth={1.4} strokeDasharray="5 3" />
       ) : null}
 
+      {/* Turning points and the curve lengths between them (as typed). */}
+      {turnIn ? <circle cx={toX(turnIn)} cy={boreY(turnIn)} r={4} fill="#fff" stroke={INK} strokeWidth={1.2} /> : null}
+      {turnOut ? <circle cx={toX(turnOut)} cy={boreY(turnOut)} r={4} fill="#fff" stroke={INK} strokeWidth={1.2} /> : null}
+      {segmentLabel(startAt, turnIn, params.entryCurveLength)}
+      {segmentLabel(turnIn || startAt, turnOut || endAt, params.middleLength)}
+      {segmentLabel(turnOut, endAt, params.exitCurveLength)}
+
       {/* Entry / exit angles. */}
-      {params.entryAngle?.trim() ? <AngleMark x={AXIS_X.left} side={-1} text={params.entryAngle.trim()} /> : null}
-      {params.exitAngle?.trim() && last ? <AngleMark x={toX(last.cumulative)} side={1} text={params.exitAngle.trim()} /> : null}
-      <text x={AXIS_X.left - 8} y={PROFILE.gl - 30} textAnchor="end" fontSize={9} fontWeight={700} fill={INK}>
+      {params.entryAngle?.trim() ? <AngleMark x={AXIS_X.left} gl={gl} side={-1} text={params.entryAngle.trim()} /> : null}
+      {params.exitAngle?.trim() && last ? <AngleMark x={toX(last.cumulative)} gl={gl} side={1} text={params.exitAngle.trim()} /> : null}
+      <text x={AXIS_X.left - 8} y={gl - 36} textAnchor="end" fontSize={9} fontWeight={700} fill={INK}>
         ENTRY POINT
       </text>
-      <text x={AXIS_X.left - 8} y={PROFILE.gl - 20} textAnchor="end" fontSize={9} fontWeight={700} fill={INK}>
+      <text x={AXIS_X.left - 8} y={gl - 26} textAnchor="end" fontSize={9} fontWeight={700} fill={INK}>
         OF ROAD
       </text>
       {last ? (
         <g>
-          <text x={toX(last.cumulative) + 8} y={PROFILE.gl - 30} fontSize={9} fontWeight={700} fill={INK}>
+          <text x={toX(last.cumulative) + 8} y={gl - 36} fontSize={9} fontWeight={700} fill={INK}>
             EXIT POINT
           </text>
-          <text x={toX(last.cumulative) + 8} y={PROFILE.gl - 20} fontSize={9} fontWeight={700} fill={INK}>
+          <text x={toX(last.cumulative) + 8} y={gl - 26} fontSize={9} fontWeight={700} fill={INK}>
             OF ROAD
           </text>
         </g>
@@ -551,15 +578,15 @@ function ProfileView({
       {/* The pipe's name with a leader to the bore. */}
       {midRow ? (
         <g>
-          <line x1={toX(midRow.cumulative)} y1={y(midRow.depth)} x2={toX(midRow.cumulative) - 60} y2={PROFILE.gl - 40} stroke={PIPE} strokeWidth={1} />
-          <text x={toX(midRow.cumulative) - 64} y={PROFILE.gl - 44} textAnchor="end" fontSize={16} fontFamily={TYPE} fontWeight={700} fill={PIPE}>
+          <line x1={toX(midRow.cumulative)} y1={y(midRow.depth)} x2={toX(midRow.cumulative) - 60} y2={gl - 40} stroke={PIPE} strokeWidth={1} />
+          <text x={toX(midRow.cumulative) - 64} y={gl - 44} textAnchor="end" fontSize={16} fontFamily={TYPE} fontWeight={700} fill={PIPE}>
             {pipeName.replace(/ PIPE$/, " GAS PIPELINE")}
           </text>
         </g>
       ) : null}
 
       {!rows.length ? (
-        <text x={(AXIS_X.left + AXIS_X.right) / 2} y={PROFILE.gl + 70} textAnchor="middle" fontSize={14} fill={MUTED}>
+        <text x={(AXIS_X.left + AXIS_X.right) / 2} y={gl + 70} textAnchor="middle" fontSize={14} fill={MUTED}>
           Add the rods (distance / depth) to draw the bore profile
         </text>
       ) : null}
@@ -583,16 +610,23 @@ function smoothPath(points: (readonly [number, number])[]) {
   return d;
 }
 
-/** The bore's angle with the ground at a pit: an arc between the ground and the bore, and the angle. */
-function AngleMark({ x, side, text }: { x: number; side: -1 | 1; text: string }) {
-  const r = 26;
-  const angle = (14 * Math.PI) / 180;
-  const ex = x - side * r * Math.cos(angle);
-  const ey = PROFILE.gl + r * Math.sin(angle);
+/**
+ * The bore's angle at a pit, drawn outside it as on the drawing: the rig's line rising away from the
+ * entry / exit point at the angle, an arc from the ground to it, and the angle.
+ */
+function AngleMark({ x, gl, side, text }: { x: number; gl: number; side: -1 | 1; text: string }) {
+  const degrees = Math.min(Math.max(Number(text.replace(/[^0-9.]/g, "")) || 10, 3), 45);
+  const angle = (degrees * Math.PI) / 180;
+  const reach = 44;
+  const [ex, ey] = [x + side * reach * Math.cos(angle), gl - reach * Math.sin(angle)];
+  const r = 30;
+  const [ax, ay] = [x + side * r * Math.cos(angle), gl - r * Math.sin(angle)];
   return (
-    <g>
-      <path d={`M${x - side * r} ${PROFILE.gl} A${r} ${r} 0 0 ${side < 0 ? 1 : 0} ${ex} ${ey}`} fill="none" stroke={INK} strokeWidth={0.9} />
-      <text x={x - side * (r + 4)} y={PROFILE.gl + 14} textAnchor={side < 0 ? "start" : "end"} fontSize={11} fill={INK}>
+    <g stroke={INK} strokeWidth={0.9} fill="none">
+      <line x1={x} y1={gl} x2={ex} y2={ey} />
+      <polygon points={`${ex},${ey} ${ex - side * 7},${ey + 1} ${ex - side * 5},${ey + 5}`} fill={INK} stroke="none" />
+      <path d={`M${x + side * r} ${gl} A${r} ${r} 0 0 ${side < 0 ? 1 : 0} ${ax} ${ay}`} />
+      <text x={ex + side * 4} y={ey - 4} textAnchor={side < 0 ? "end" : "start"} fontSize={11} fill={INK} stroke="none">
         {text}
       </text>
     </g>
