@@ -1,0 +1,67 @@
+/** A sheet's paper: its size in px at 96 dpi and how the print dialog should set the page. */
+export type SheetPaper = { width: number; height: number; page: string; css: { width: string; height: string } };
+
+export const A4_PORTRAIT: SheetPaper = { width: 794, height: 1123, page: "A4", css: { width: "210mm", height: "297mm" } };
+export const A3_LANDSCAPE: SheetPaper = { width: 1587, height: 1123, page: "A3 landscape", css: { width: "420mm", height: "297mm" } };
+
+function svgMarkup(svg: SVGSVGElement, paper: SheetPaper) {
+  const copy = svg.cloneNode(true) as SVGSVGElement;
+  copy.removeAttribute("class");
+  copy.setAttribute("width", String(paper.width));
+  copy.setAttribute("height", String(paper.height));
+  return new XMLSerializer().serializeToString(copy);
+}
+
+/** The sheet as a PNG data URL (2x, sharp enough to print and to put in a report). */
+export async function sheetToPngDataUrl(svg: SVGSVGElement, paper: SheetPaper = A4_PORTRAIT, pixelRatio = 2) {
+  const blob = new Blob([svgMarkup(svg, paper)], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Couldn't draw the sheet"));
+      image.src = url;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = paper.width * pixelRatio;
+    canvas.height = paper.height * pixelRatio;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Couldn't draw the sheet");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/png");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function downloadSheetPng(svg: SVGSVGElement, fileName: string, paper: SheetPaper = A4_PORTRAIT) {
+  const link = document.createElement("a");
+  link.href = await sheetToPngDataUrl(svg, paper);
+  link.download = fileName;
+  link.click();
+}
+
+/** Prints the sheet alone on its page (Save as PDF works from the print dialog). */
+export function printSheet(svg: SVGSVGElement, title: string, paper: SheetPaper = A4_PORTRAIT) {
+  const frame = document.createElement("iframe");
+  frame.style.position = "fixed";
+  frame.style.width = "0";
+  frame.style.height = "0";
+  frame.style.border = "0";
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  if (!doc) return;
+  doc.open();
+  doc.write(
+    `<!doctype html><html><head><title>${title.replace(/</g, "")}</title><style>@page{size:${paper.page};margin:0}html,body{margin:0}svg{width:${paper.css.width};height:${paper.css.height};display:block}</style></head><body>${svgMarkup(svg, paper)}</body></html>`,
+  );
+  doc.close();
+  setTimeout(() => {
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+    setTimeout(() => frame.remove(), 1000);
+  }, 200);
+}

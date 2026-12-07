@@ -3,24 +3,31 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CornersOutIcon, MagnifyingGlassMinusIcon, MagnifyingGlassPlusIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { SHEET_HEIGHT, SHEET_WIDTH } from "./IsometricSheet";
 
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 4;
 const clampZoom = (value: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(value * 100) / 100));
 
+/** A4 portrait at 96 dpi (the isometric sheet). */
+const A4 = { width: 794, height: 1123 };
+
 /**
- * The A4 sheet with zoom: 100% fits the space (the whole page, or its width
+ * A drawing sheet with zoom: 100% fits the space (the whole page, or its width
  * with `fit="width"`); Ctrl + scroll or the buttons zoom in to read details.
+ * `sheetWidth` / `sheetHeight` give the page's shape (default A4 portrait).
  */
 export function SheetZoom({
   children,
   fit = "page",
-  maxWidth = SHEET_WIDTH,
+  sheetWidth = A4.width,
+  sheetHeight = A4.height,
+  maxWidth = sheetWidth,
   className,
 }: {
   children: ReactNode;
   fit?: "page" | "width";
+  sheetWidth?: number;
+  sheetHeight?: number;
   maxWidth?: number;
   className?: string;
 }) {
@@ -39,7 +46,7 @@ export function SheetZoom({
 
   const pad = 32;
   const byWidth = Math.min(box.w - pad, maxWidth);
-  const base = fit === "page" ? Math.min(byWidth, ((box.h - pad) * SHEET_WIDTH) / SHEET_HEIGHT) : byWidth;
+  const base = fit === "page" ? Math.min(byWidth, ((box.h - pad) * sheetWidth) / sheetHeight) : byWidth;
   const width = Math.max(base, 200) * zoom;
 
   const zoomTo = (next: number, screenX?: number, screenY?: number) => {

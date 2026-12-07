@@ -1,0 +1,606 @@
+"use client";
+
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import {
+  ArrowClockwiseIcon,
+  ArrowCounterClockwiseIcon,
+  ClipboardTextIcon,
+  DownloadSimpleIcon,
+  FileArrowUpIcon,
+  FilePdfIcon,
+  PlusIcon,
+  PrinterIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
+import { toast } from "sonner";
+import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
+import { DatePicker } from "@/components/shared/DatePicker";
+import { FormField } from "@/components/shared/FormField";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { PageLoading } from "@/components/shared/PageLoading";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { SheetZoom } from "@/features/drawing/SheetZoom";
+import { A3_LANDSCAPE, downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
+import { downloadSheetPdf } from "@/features/drawing/sheet-pdf";
+import { useDraftHistory } from "@/features/drawing/useDraftHistory";
+import { useProjectQuery } from "@/features/projects/hooks/useProjects";
+import { cn } from "@/lib/utils";
+import { SHEET, defaultNotes, metres, newLandmarkId, parseRodTable, profileRows, sheetTitle, shotFigures } from "./hdd";
+import { HddSheet, type HddSheetShot } from "./HddSheet";
+import { mdpeApi } from "./mdpe.api";
+import { useHddShot, useSaveHddShot } from "./useMdpe";
+import {
+  LANDMARK_KINDS,
+  MDPE_PIPE_SIZES,
+  ROAD_KINDS,
+  type HddLandmark,
+  type HddRod,
+  type HddShotInput,
+  type HddShotParams,
+  type HddShotWithLine,
+  type MdpePipeSize,
+  type ParsedHddShot,
+} from "./types";
+
+/** `/projects/[id]/mdpe/[lineId]/[shotId]`: an HDD shot's data on the left, its bore plan sheet on the right. */
+export function HddShotEditor({ projectId, shotId }: { projectId: string; shotId: string }) {
+  const { data: shot, isLoading, isError } = useHddShot(shotId);
+  const { data: project } = useProjectQuery(projectId);
+  useBreadcrumbLabel(projectId, project?.name);
+  useBreadcrumbLabel(shot?.lineId, shot?.line?.name);
+  useBreadcrumbLabel(shotId, shot ? `Shot ${shot.shotNo}` : null);
+
+  if (isLoading) return <PageLoading />;
+  if (isError || !shot) return <p className="p-4 text-sm text-destructive">Unable to load this HDD shot.</p>;
+  // Keyed by the saved shot, so a save starts the editor afresh.
+  return <ShotWorkspace key={shot.updatedAt} shot={shot} project={project} />;
+}
+
+const SECTIONS = [
+  { id: "shot", label: "Shot" },
+  { id: "rods", label: "Rods" },
+  { id: "bore", label: "Bore" },
+  { id: "plan", label: "Plan" },
+  { id: "sheet", label: "Sheet" },
+] as const;
+type SectionId = (typeof SECTIONS)[number]["id"];
+
+const toDraft = (shot: HddShotWithLine): HddSheetShot => ({
+  shotNo: shot.shotNo,
+  date: shot.date,
+  pipeSize: shot.pipeSize,
+  chainageFrom: shot.chainageFrom,
+  chainageTo: shot.chainageTo,
+  entryLat: shot.entryLat,
+  entryLng: shot.entryLng,
+  exitLat: shot.exitLat,
+  exitLng: shot.exitLng,
+  rodLengthMetres: shot.rodLengthMetres,
+  rods: shot.rods,
+  params: shot.params ?? {},
+  plan: { ...shot.plan, landmarks: shot.plan?.landmarks ?? [] },
+  sheet: shot.sheet ?? {},
+});
+
+const numberOrNull = (value: string | null) => {
+  const parsed = Number(String(value ?? "").trim());
+  return String(value ?? "").trim() && Number.isFinite(parsed) ? parsed : null;
+};
+
+function toInput(draft: HddSheetShot): HddShotInput {
+  return {
+    shotNo: draft.shotNo.trim() || "1",
+    date: draft.date ?? "",
+    pipeSize: draft.pipeSize ?? "",
+    chainageFrom: draft.chainageFrom ?? "",
+    chainageTo: draft.chainageTo ?? "",
+    entryLat: numberOrNull(draft.entryLat),
+    entryLng: numberOrNull(draft.entryLng),
+    exitLat: numberOrNull(draft.exitLat),
+    exitLng: numberOrNull(draft.exitLng),
+    rodLengthMetres: Number(draft.rodLengthMetres) || 3,
+    rods: draft.rods,
+    params: Object.fromEntries(Object.entries(draft.params).filter(([, value]) => String(value ?? "").trim())) as HddShotParams,
+    plan: draft.plan,
+    sheet: { ...draft.sheet, notes: draft.sheet.notes?.map((note) => note.trim()).filter(Boolean) },
+  };
+}
+
+function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: ReturnType<typeof useProjectQuery>["data"] }) {
+  const { draft, setDraft, undo, redo, reset, canUndo, canRedo } = useDraftHistory<HddSheetShot>(() => toDraft(shot));
+  const [section, setSection] = useState<SectionId>("rods");
+  const [busy, setBusy] = useState(false);
+  const save = useSaveHddShot(shot.id);
+  const sheetRef = useRef<SVGSVGElement>(null);
+  const dirty = JSON.stringify(toInput(draft)) !== JSON.stringify(toInput(toDraft(shot)));
+  const fileName = `HDD-${shot.line?.name ?? "line"}-shot-${draft.shotNo || shot.shotNo}`.replace(/[^\w.-]+/g, "_");
+  const set = (patch: Partial<HddSheetShot>) => setDraft((current) => ({ ...current, ...patch }));
+  const setParam = (key: keyof HddShotParams, value: string) => setDraft((current) => ({ ...current, params: { ...current.params, [key]: value } }));
+
+  // Ctrl+Z / Ctrl+Y outside the text boxes (inside them the browser undoes the typing).
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
+    if (!(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    if (key === "z") {
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+    } else if (key === "y") {
+      event.preventDefault();
+      redo();
+    }
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onKey(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
+  const withSheet = async (work: (svg: SVGSVGElement) => Promise<void> | void) => {
+    if (!sheetRef.current) return;
+    setBusy(true);
+    try {
+      await work(sheetRef.current);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't make the file");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const actions = (
+    <>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svg) => downloadSheetPng(svg, `${fileName}.png`, A3_LANDSCAPE))}>
+        <DownloadSimpleIcon /> PNG
+      </Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svg) => downloadSheetPdf(svg, fileName, A3_LANDSCAPE))}>
+        <FilePdfIcon /> PDF
+      </Button>
+      <Button type="button" variant="outline" onClick={() => sheetRef.current && printSheet(sheetRef.current, fileName, A3_LANDSCAPE)}>
+        <PrinterIcon /> Print
+      </Button>
+      {dirty ? (
+        <Button type="button" variant="outline" disabled={save.isPending} onClick={() => reset(toDraft(shot))}>
+          Discard
+        </Button>
+      ) : null}
+      <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate(toInput(draft))}>
+        {save.isPending ? "Saving..." : "Save"}
+      </Button>
+    </>
+  );
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title={`HDD Shot ${draft.shotNo || shot.shotNo}`} eyebrow={[project?.name, shot.line?.name].filter(Boolean).join(" · ")} backHref={`/projects/${shot.projectId}/mdpe/${shot.lineId}`} actions={actions} />
+      <div className="grid h-[calc(100vh-190px)] min-h-[560px] grid-cols-[460px_minmax(0,1fr)] overflow-hidden rounded-card border border-border bg-card shadow-card">
+        <div className="flex min-h-0 flex-col border-r border-border">
+          <div className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-2">
+            {SECTIONS.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => setSection(entry.id)}
+                className={cn("rounded-md px-3 py-1 text-xs font-semibold", section === entry.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+              >
+                {entry.label}
+              </button>
+            ))}
+            <div className="ml-auto flex items-center gap-0.5">
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
+                <ArrowCounterClockwiseIcon />
+              </Button>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!canRedo} onClick={redo}>
+                <ArrowClockwiseIcon />
+              </Button>
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            {section === "shot" ? <ShotSection draft={draft} set={set} /> : null}
+            {section === "rods" ? <RodsSection draft={draft} set={set} /> : null}
+            {section === "bore" ? <BoreSection draft={draft} setParam={setParam} /> : null}
+            {section === "plan" ? <PlanSection draft={draft} setDraft={setDraft} /> : null}
+            {section === "sheet" ? <SheetSection draft={draft} line={shot.line} set={set} /> : null}
+          </div>
+        </div>
+        <SheetZoom sheetWidth={SHEET.width} sheetHeight={SHEET.height} className="h-full bg-muted/40">
+          <HddSheet shot={draft} line={shot.line} project={project} svgRef={sheetRef} className="block h-auto w-full rounded-md bg-white shadow-card" />
+        </SheetZoom>
+      </div>
+    </div>
+  );
+}
+
+function Grid({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-2 gap-3">{children}</div>;
+}
+
+function ShotSection({ draft, set }: { draft: HddSheetShot; set: (patch: Partial<HddSheetShot>) => void }) {
+  return (
+    <div className="space-y-4">
+      <Grid>
+        <FormField label="Shot no." required>
+          <Input value={draft.shotNo} onChange={(event) => set({ shotNo: event.target.value })} />
+        </FormField>
+        <FormField label="Date">
+          <DatePicker value={draft.date ?? ""} onChange={(date) => set({ date })} />
+        </FormField>
+        <FormField label="Pipe size">
+          <Select value={draft.pipeSize ?? ""} onValueChange={(value) => set({ pipeSize: (value as MdpePipeSize) || null })}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Line's size" />
+            </SelectTrigger>
+            <SelectContent>
+              {MDPE_PIPE_SIZES.map((size) => (
+                <SelectItem key={size} value={size}>
+                  {size} mm
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+        <FormField label="Rod length (m)">
+          <Input type="number" inputMode="decimal" step="0.1" min="0.1" value={draft.rodLengthMetres} onChange={(event) => set({ rodLengthMetres: event.target.value })} />
+        </FormField>
+        <FormField label="Chainage from" helper='e.g. "12+671"'>
+          <Input value={draft.chainageFrom ?? ""} onChange={(event) => set({ chainageFrom: event.target.value })} />
+        </FormField>
+        <FormField label="Chainage to">
+          <Input value={draft.chainageTo ?? ""} onChange={(event) => set({ chainageTo: event.target.value })} />
+        </FormField>
+      </Grid>
+      <p className="text-xs font-semibold text-muted-foreground">Entry / exit GPS (printed under the title)</p>
+      <Grid>
+        <FormField label="Entry latitude">
+          <Input inputMode="decimal" value={draft.entryLat ?? ""} onChange={(event) => set({ entryLat: event.target.value })} />
+        </FormField>
+        <FormField label="Entry longitude">
+          <Input inputMode="decimal" value={draft.entryLng ?? ""} onChange={(event) => set({ entryLng: event.target.value })} />
+        </FormField>
+        <FormField label="Exit latitude">
+          <Input inputMode="decimal" value={draft.exitLat ?? ""} onChange={(event) => set({ exitLat: event.target.value })} />
+        </FormField>
+        <FormField label="Exit longitude">
+          <Input inputMode="decimal" value={draft.exitLng ?? ""} onChange={(event) => set({ exitLng: event.target.value })} />
+        </FormField>
+      </Grid>
+    </div>
+  );
+}
+
+function RodsSection({ draft, set }: { draft: HddSheetShot; set: (patch: Partial<HddSheetShot>) => void }) {
+  const [pasting, setPasting] = useState(false);
+  const [importing, setImporting] = useState<ParsedHddShot[] | null>(null);
+  const [reading, setReading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const rodLength = Number(draft.rodLengthMetres) || 3;
+  const figures = shotFigures(profileRows(draft.rods, rodLength));
+  const setRods = (rods: HddRod[]) => set({ rods });
+  const update = (index: number, patch: Partial<HddRod>) => setRods(draft.rods.map((rod, at) => (at === index ? { ...rod, ...patch } : rod)));
+  const addRod = () => {
+    const last = draft.rods.at(-1);
+    const no = (last?.no ?? 0) + 1;
+    setRods([...draft.rods, { no, distance: Math.round(((last?.distance ?? 0) + rodLength) * 100) / 100, angle: "", depth: last?.depth ?? 1 }]);
+  };
+
+  const readWorkbook = async (file: File) => {
+    setReading(true);
+    try {
+      const shots = await mdpeApi.importWorkbook(file);
+      if (shots.length === 1) {
+        applyImport(shots[0]);
+      } else {
+        setImporting(shots);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't read the workbook");
+    } finally {
+      setReading(false);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  };
+
+  const applyImport = (parsed: ParsedHddShot) => {
+    set({
+      rods: parsed.rods,
+      ...(parsed.date && !draft.date ? { date: parsed.date } : {}),
+      ...(parsed.pipeSize && !draft.pipeSize ? { pipeSize: parsed.pipeSize } : {}),
+    });
+    setImporting(null);
+    toast.success(`${parsed.rods.length} rods taken from ${parsed.sheetNames.join(" + ")}`);
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-muted/40 p-3 text-center">
+        <Figure label="Rods" value={String(draft.rods.length)} />
+        <Figure label="Drilling length" value={`${metres(figures.drillingLength)} m`} />
+        <Figure label="Max depth" value={`${metres(figures.maxDepth)} m`} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="outline" onClick={() => setPasting(true)}>
+          <ClipboardTextIcon /> Paste from Excel
+        </Button>
+        <Button type="button" size="sm" variant="outline" disabled={reading} onClick={() => fileInput.current?.click()}>
+          <FileArrowUpIcon /> {reading ? "Reading..." : "Import HDD workbook"}
+        </Button>
+        <input ref={fileInput} type="file" accept=".xlsx" className="hidden" onChange={(event) => event.target.files?.[0] && void readWorkbook(event.target.files[0])} />
+      </div>
+
+      <div className="overflow-hidden rounded-lg border border-border">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/60 text-xs text-muted-foreground">
+            <tr>
+              <th className="px-2 py-1.5 text-left font-medium">No</th>
+              <th className="px-2 py-1.5 text-left font-medium">Distance (m)</th>
+              <th className="px-2 py-1.5 text-left font-medium">Angle</th>
+              <th className="px-2 py-1.5 text-left font-medium">Depth (m)</th>
+              <th className="w-8" />
+            </tr>
+          </thead>
+          <tbody>
+            {draft.rods.map((rod, index) => (
+              <tr key={index} className="border-t border-border">
+                <td className="px-2 py-1 tabular-nums text-muted-foreground">{rod.no}</td>
+                <td className="px-1 py-1">
+                  <CellInput value={rod.distance} onChange={(value) => update(index, { distance: value })} />
+                </td>
+                <td className="px-1 py-1">
+                  <Input className="h-7 px-2 tabular-nums" value={rod.angle} onChange={(event) => update(index, { angle: event.target.value })} />
+                </td>
+                <td className="px-1 py-1">
+                  <CellInput value={rod.depth} onChange={(value) => update(index, { depth: value })} />
+                </td>
+                <td className="px-1 py-1">
+                  <Button type="button" size="icon-xs" variant="ghost" aria-label={`Remove rod ${rod.no}`} onClick={() => setRods(draft.rods.filter((_, at) => at !== index))}>
+                    <TrashIcon />
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!draft.rods.length ? <p className="p-4 text-center text-sm text-muted-foreground">No rods yet. Paste them from the drill sheet, or import the workbook.</p> : null}
+      </div>
+      <Button type="button" size="sm" variant="outline" onClick={addRod}>
+        <PlusIcon /> Add rod
+      </Button>
+
+      <PasteRodsDialog open={pasting} onOpenChange={setPasting} rodLength={rodLength} onApply={(rods) => setRods(rods)} />
+      <Dialog open={Boolean(importing)} onOpenChange={(open) => !open && setImporting(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Which shot?</DialogTitle>
+            <DialogDescription>The workbook has {importing?.length} shots. Pick the one for this shot; its rods replace the ones here.</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-lg border border-border">
+            {importing?.map((parsed, index) => (
+              <button key={index} type="button" className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => applyImport(parsed)}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{parsed.sheetNames.join(" + ")}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{[parsed.date, parsed.pipeSize && `${parsed.pipeSize} mm`, parsed.location].filter(Boolean).join(" · ")}</span>
+                </span>
+                <span className="text-xs tabular-nums text-muted-foreground">{parsed.rods.length} rods</span>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-sm font-semibold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+/** A number cell that lets the user type freely ("1." on the way to "1.5") and keeps the last good number. */
+function CellInput({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const [text, setText] = useState(String(value));
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setText(String(value));
+  }
+  return (
+    <Input
+      className="h-7 px-2 tabular-nums"
+      inputMode="decimal"
+      value={text}
+      onChange={(event) => {
+        setText(event.target.value);
+        const parsed = Number(event.target.value);
+        if (event.target.value.trim() && Number.isFinite(parsed)) {
+          setSeen(parsed);
+          onChange(parsed);
+        }
+      }}
+    />
+  );
+}
+
+function PasteRodsDialog({ open, onOpenChange, rodLength, onApply }: { open: boolean; onOpenChange: (open: boolean) => void; rodLength: number; onApply: (rods: HddRod[]) => void }) {
+  const [text, setText] = useState("");
+  const rods = parseRodTable(text, rodLength);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Paste rods</DialogTitle>
+          <DialogDescription>
+            Copy the rod rows from Excel (Sl.No, Distance, Angle, Depth) and paste them here. Three columns (Distance, Angle, Depth), two (Distance, Depth) or only the depths work too.
+          </DialogDescription>
+        </DialogHeader>
+        <Textarea rows={10} className="font-mono text-xs" placeholder={"1\t3\t-26\t1.00\n2\t6\t-14\t1.60\n..."} value={text} onChange={(event) => setText(event.target.value)} />
+        <p className="text-xs text-muted-foreground">{rods.length ? `${rods.length} rods read · last at ${rods.at(-1)?.distance} m, depth ${rods.at(-1)?.depth} m` : "Nothing read yet."}</p>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            disabled={!rods.length}
+            onClick={() => {
+              onApply(rods);
+              setText("");
+              onOpenChange(false);
+            }}
+          >
+            Use these {rods.length || ""} rods
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const BORE_FIELDS: { key: keyof HddShotParams; label: string; placeholder?: string }[] = [
+  { key: "entryAngle", label: "Entry angle", placeholder: "from the rods" },
+  { key: "exitAngle", label: "Exit angle", placeholder: "from the rods" },
+  { key: "entryPitDepth", label: "Entry pit depth (m)" },
+  { key: "exitPitDepth", label: "Exit pit depth (m)" },
+  { key: "radiusOfCurvature", label: "Radius of curvature (m)" },
+  { key: "horizontalLength", label: "Horizontal length (m)", placeholder: "from the rods" },
+  { key: "curvedLength", label: "Curved length (m)", placeholder: "= drilling length" },
+  { key: "rigCapacity", label: "HDD rig capacity", placeholder: "e.g. 32 Ton" },
+  { key: "testPressure", label: "Pre & post test pressure", placeholder: "e.g. 6 kg/cm²" },
+  { key: "reamingHole", label: "Reaming hole", placeholder: 'e.g. 6"' },
+  { key: "carrierPipe", label: "Carrier pipe", placeholder: "Ø..MM MDPE PIPE" },
+];
+
+function BoreSection({ draft, setParam }: { draft: HddSheetShot; setParam: (key: keyof HddShotParams, value: string) => void }) {
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">Printed in the sheet&apos;s DESCRIPTION table. Leave a box blank and the sheet works it out from the rods (or shows &quot;-&quot;).</p>
+      <Grid>
+        {BORE_FIELDS.map((field) => (
+          <FormField key={field.key} label={field.label}>
+            <Input value={draft.params[field.key] ?? ""} placeholder={field.placeholder} onChange={(event) => setParam(field.key, event.target.value)} />
+          </FormField>
+        ))}
+      </Grid>
+    </div>
+  );
+}
+
+function PlanSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void }) {
+  const plan = draft.plan;
+  const length = shotFigures(profileRows(draft.rods, Number(draft.rodLengthMetres) || 3)).drillingLength;
+  const setPlan = (patch: Partial<typeof plan>) => setDraft((current) => ({ ...current, plan: { ...current.plan, ...patch } }));
+  const setLandmark = (id: string, patch: Partial<HddLandmark>) => setPlan({ landmarks: plan.landmarks.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
+  const addLandmark = () => {
+    const last = plan.landmarks.at(-1);
+    const at = Math.min(length || 0, Math.round(((last?.atMetres ?? -10) + 10) * 10) / 10);
+    setPlan({ landmarks: [...plan.landmarks, { id: newLandmarkId(), label: "", kind: last?.kind ?? "house", side: last?.side ?? "above", atMetres: Math.max(0, at) }] });
+  };
+
+  return (
+    <div className="space-y-4">
+      <Grid>
+        <FormField label="Road name">
+          <Input value={plan.roadName ?? ""} placeholder="e.g. VIP Road" onChange={(event) => setPlan({ roadName: event.target.value })} />
+        </FormField>
+        <FormField label="Road type">
+          <Select value={plan.roadKind ?? ""} onValueChange={(value) => setPlan({ roadKind: (value || undefined) as typeof plan.roadKind })}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Pick" />
+            </SelectTrigger>
+            <SelectContent>
+              {ROAD_KINDS.map((kind) => (
+                <SelectItem key={kind.value} value={kind.value}>
+                  {kind.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+      </Grid>
+      <div>
+        <p className="mb-1 text-xs font-semibold text-muted-foreground">Beside the road (by distance from the entry pit{length ? `, 0 – ${metres(length)} m` : ""})</p>
+        <div className="space-y-2">
+          {plan.landmarks.map((landmark) => (
+            <div key={landmark.id} className="grid grid-cols-[minmax(0,1fr)_116px] gap-1.5 rounded-lg border border-border p-2">
+              <Input className="h-8" placeholder="Name (e.g. Mahaveer Medical)" value={landmark.label} onChange={(event) => setLandmark(landmark.id, { label: event.target.value })} />
+              <Select value={landmark.kind} onValueChange={(value) => value && setLandmark(landmark.id, { kind: value as HddLandmark["kind"] })}>
+                <SelectTrigger size="sm" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LANDMARK_KINDS.map((kind) => (
+                    <SelectItem key={kind.value} value={kind.value}>
+                      {kind.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">at</span>
+                <CellInput value={landmark.atMetres} onChange={(value) => setLandmark(landmark.id, { atMetres: Math.max(0, value) })} />
+                <span className="text-xs text-muted-foreground">m</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <Select value={landmark.side} onValueChange={(value) => value && setLandmark(landmark.id, { side: value as HddLandmark["side"] })}>
+                  <SelectTrigger size="sm" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="above">Above road</SelectItem>
+                    <SelectItem value="below">Below road</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button type="button" size="icon-xs" variant="ghost" aria-label="Remove" onClick={() => setPlan({ landmarks: plan.landmarks.filter((item) => item.id !== landmark.id) })}>
+                  <TrashIcon />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <Button type="button" size="sm" variant="outline" className="mt-2" onClick={addLandmark}>
+          <PlusIcon /> Add house / wall / pole...
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function SheetSection({ draft, line, set }: { draft: HddSheetShot; line: HddShotWithLine["line"]; set: (patch: Partial<HddSheetShot>) => void }) {
+  const sheet = draft.sheet;
+  const setSheet = (patch: Partial<typeof sheet>) => set({ sheet: { ...sheet, ...patch } });
+  const autoTitle = sheetTitle({ ...draft, sheet: {} }, line).join("\n");
+  const size = draft.pipeSize || line?.pipeSize;
+  return (
+    <div className="space-y-4">
+      <FormField label="Title" helper="One line per row. Leave blank for the title made from the line and shot.">
+        <Textarea rows={4} value={sheet.title ?? ""} placeholder={autoTitle} onChange={(event) => setSheet({ title: event.target.value })} />
+      </FormField>
+      <Grid>
+        <FormField label="Drawing no.">
+          <Input value={sheet.drawingNo ?? ""} onChange={(event) => setSheet({ drawingNo: event.target.value })} />
+        </FormField>
+        <FormField label="Rev">
+          <Input value={sheet.rev ?? ""} placeholder="00" onChange={(event) => setSheet({ rev: event.target.value })} />
+        </FormField>
+        <FormField label="Sheet">
+          <Input value={sheet.sheetNo ?? ""} placeholder="1 OF 1" onChange={(event) => setSheet({ sheetNo: event.target.value })} />
+        </FormField>
+        <FormField label="Scale">
+          <Input value={sheet.scale ?? ""} placeholder="NTS" onChange={(event) => setSheet({ scale: event.target.value })} />
+        </FormField>
+      </Grid>
+      <FormField label="Notes" helper="One note per line. Leave blank for the usual notes.">
+        <Textarea rows={6} value={(sheet.notes ?? []).join("\n")} placeholder={defaultNotes(size).join("\n")} onChange={(event) => setSheet({ notes: event.target.value.split("\n") })} />
+      </FormField>
+    </div>
+  );
+}

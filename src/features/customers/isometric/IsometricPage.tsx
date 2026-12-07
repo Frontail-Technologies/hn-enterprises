@@ -33,12 +33,13 @@ import {
 } from "./isometric";
 import { DrawingMaterials } from "./DrawingMaterials";
 import { IsometricCanvas, type CanvasTool } from "./IsometricCanvas";
-import { downloadSheetPng, printSheet } from "./isometric-export";
+import { downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
 import { ToolMark } from "./ToolMark";
 import { IsometricSheet, type IsometricSheetInfo } from "./IsometricSheet";
 import { IsometricStepsPanel } from "./IsometricStepsPanel";
 import { IsoSelect } from "./IsoSelect";
-import { SheetZoom } from "./SheetZoom";
+import { SheetZoom } from "@/features/drawing/SheetZoom";
+import { useDraftHistory } from "@/features/drawing/useDraftHistory";
 
 /** Sum of the counts filled in the customer's Fittings & Accessories ("" when none are filled). */
 function fittingCount(values: Array<string | undefined>) {
@@ -84,18 +85,13 @@ export function IsometricPage({ customerId }: { customerId: string }) {
   return <IsometricWorkspace key={customer.isometricDrawing?.updatedAt ?? "new"} customer={customer} canEdit={canEdit} />;
 }
 
-type History = { past: IsometricDrawing[]; future: IsometricDrawing[]; at: number };
-
 const KEY_DIRECTIONS: Record<string, IsometricDirection> = { u: "up", d: "down", r: "right", l: "left", f: "front", b: "back" };
 
 function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit: boolean }) {
   const saved = customer.isometricDrawing;
   const hasDrawing = Boolean(saved?.steps.length);
   const [editing, setEditing] = useState(canEdit && !hasDrawing);
-  const [draft, setDraftState] = useState<IsometricDrawing>(() => saved ?? { steps: [] });
-  const history = useRef<History>({ past: [], future: [], at: 0 });
-  const [canStep, setCanStep] = useState({ undo: false, redo: false });
-  const syncHistory = () => setCanStep({ undo: history.current.past.length > 0, redo: history.current.future.length > 0 });
+  const { draft, setDraft, undo: undoDraft, redo, reset, canUndo, canRedo } = useDraftHistory<IsometricDrawing>(() => saved ?? { steps: [] });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** The step under the mouse in the list, lit up on the grid. */
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -113,37 +109,8 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
   const info = isometricSheetInfo(customer);
   const fileName = `Isometric-${info.bpNo || info.customerName || customer.id}`.replace(/[^\w.-]+/g, "_");
 
-  /** Every change can be undone; quick changes in a row (typing) count as one. */
-  const setDraft = (update: (current: IsometricDrawing) => IsometricDrawing) => {
-    const next = update(draft);
-    if (next === draft) return;
-    const now = Date.now();
-    if (now - history.current.at > 700) history.current.past = [...history.current.past.slice(-99), draft];
-    history.current.at = now;
-    history.current.future = [];
-    setDraftState(next);
-    syncHistory();
-  };
-
   const undo = () => {
-    const previous = history.current.past.at(-1);
-    if (!previous) return;
-    history.current.past = history.current.past.slice(0, -1);
-    history.current.future = [draft, ...history.current.future];
-    history.current.at = 0;
-    setDraftState(previous);
-    setLengthEditId(null);
-    syncHistory();
-  };
-
-  const redo = () => {
-    const next = history.current.future[0];
-    if (!next) return;
-    history.current.future = history.current.future.slice(1);
-    history.current.past = [...history.current.past, draft];
-    history.current.at = 0;
-    setDraftState(next);
-    syncHistory();
+    if (undoDraft()) setLengthEditId(null);
   };
 
   const steps = draft.steps;
@@ -266,9 +233,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
   };
 
   const cancel = () => {
-    setDraftState(saved ?? { steps: [] });
-    history.current = { past: [], future: [], at: 0 };
-    syncHistory();
+    reset(saved ?? { steps: [] });
     setSelectedId(null);
     setLengthEditId(null);
     setEditing(false);
@@ -406,10 +371,10 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
                 </>
               ) : null}
               <div className="ml-auto flex items-center gap-1">
-                <Button type="button" variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canStep.undo} onClick={undo}>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
                   <ArrowCounterClockwiseIcon />
                 </Button>
-                <Button type="button" variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!canStep.redo} onClick={redo}>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!canRedo} onClick={redo}>
                   <ArrowClockwiseIcon />
                 </Button>
                 <Button type="button" variant="ghost" size="icon-sm" aria-label="Delete selected" title="Delete selected (Del)" disabled={selectedIndex < 0} onClick={removeSelected}>

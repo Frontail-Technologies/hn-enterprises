@@ -33,6 +33,7 @@ import { ProjectActivityTab } from "./ProjectActivityTab";
 import { ProjectTeamTab } from "./ProjectTeamTab";
 import { ProjectWorkTab } from "./ProjectWorkTab";
 import { ProjectReportsTab } from "@/features/report-templates/components/ProjectReportsTab";
+import { MdpeLinesTab } from "@/features/mdpe/MdpeLinesTab";
 import { formatDate } from "./project-detail.utils";
 
 const TABS = [
@@ -46,6 +47,7 @@ const TABS = [
   { value: "team", label: "Team" },
   { value: "activity", label: "Activity" },
   { value: "documents", label: "Documents" },
+  { value: "mdpe", label: "MDPE Lines" },
   { value: "reports", label: "Reports" },
 ] as const;
 type TabValue = (typeof TABS)[number]["value"];
@@ -276,6 +278,10 @@ export function ProjectTabs({ project }: { project: Project }) {
 
       <TabsContent value="documents">
         <ProjectDocumentsTab projectId={project.id} />
+      </TabsContent>
+
+      <TabsContent value="mdpe">
+        {tab === "mdpe" ? <MdpeLinesTab project={project} /> : null}
       </TabsContent>
 
       <TabsContent value="reports">

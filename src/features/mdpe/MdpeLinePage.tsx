@@ -1,0 +1,335 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { FileArrowUpIcon, NotePencilIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { toast } from "sonner";
+import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
+import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { FormField } from "@/components/shared/FormField";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { PageLoading } from "@/components/shared/PageLoading";
+import { SectionCard } from "@/components/shared/SectionCard";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { useProjectQuery } from "@/features/projects/hooks/useProjects";
+import { metres, profileRows, shotFigures } from "./hdd";
+import { mdpeApi } from "./mdpe.api";
+import { MdpeLineDialog } from "./MdpeLineDialog";
+import { useCreateHddShots, useDeleteHddShot, useDeleteMdpeLine, useMdpeLine } from "./useMdpe";
+import type { HddShot, MdpeLineWithShots, ParsedHddShot } from "./types";
+
+const paperDate = (value: string | null) => {
+  if (!value) return "";
+  const [year, month, day] = value.slice(0, 10).split("-");
+  return year && month && day ? `${day}.${month}.${year}` : value;
+};
+
+/** `/projects/[id]/mdpe/[lineId]`: a line's details and its HDD shots. */
+export function MdpeLinePage({ projectId, lineId }: { projectId: string; lineId: string }) {
+  const { data: line, isLoading, isError } = useMdpeLine(lineId);
+  const { data: project } = useProjectQuery(projectId);
+  useBreadcrumbLabel(projectId, project?.name);
+  useBreadcrumbLabel(lineId, line?.name);
+
+  if (isLoading) return <PageLoading />;
+  if (isError || !line) return <p className="p-4 text-sm text-destructive">Unable to load this MDPE line.</p>;
+  return <LineView line={line} projectName={project?.name} />;
+}
+
+function LineView({ line, projectName }: { line: MdpeLineWithShots; projectName?: string }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [deletingLine, setDeletingLine] = useState(false);
+  const [deleting, setDeleting] = useState<HddShot | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [parsed, setParsed] = useState<ParsedHddShot[] | null>(null);
+  const [reading, setReading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const create = useCreateHddShots(line.projectId, line.id);
+  const removeShot = useDeleteHddShot(line.projectId, line.id);
+  const removeLine = useDeleteMdpeLine(line.projectId);
+  const nextNo = String(line.shots.reduce((max, shot) => Math.max(max, Number(shot.shotNo) || 0), 0) + 1);
+  const shotHref = (shot: { id: string }) => `/projects/${line.projectId}/mdpe/${line.id}/${shot.id}`;
+
+  const readWorkbook = async (file: File) => {
+    setReading(true);
+    try {
+      setParsed(await mdpeApi.importWorkbook(file));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't read the workbook");
+    } finally {
+      setReading(false);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  };
+
+  const details = [
+    ["Pipe size", line.pipeSize ? `${line.pipeSize} mm` : ""],
+    ["Location", line.location],
+    ["Area", line.area],
+    ["Total length", line.totalLengthMetres ? `${Number(line.totalLengthMetres)} m` : ""],
+    ["HDD length", line.hddLengthMetres ? `${Number(line.hddLengthMetres)} m` : ""],
+    ["PO", [line.poNumber, paperDate(line.poDate)].filter(Boolean).join(" dated ")],
+  ] as const;
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={line.name}
+        eyebrow={[projectName, "MDPE line"].filter(Boolean).join(" · ")}
+        backHref={`/projects/${line.projectId}?tab=mdpe`}
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setEditing(true)}>
+              <NotePencilIcon /> Edit line
+            </Button>
+            <Button type="button" variant="outline" className="text-destructive" onClick={() => setDeletingLine(true)}>
+              <TrashIcon /> Delete
+            </Button>
+          </>
+        }
+      />
+
+      <SectionCard title="Line">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
+          {details.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="font-semibold">{value || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      </SectionCard>
+
+      <SectionCard
+        title="HDD shots"
+        action={
+          <div className="flex gap-2">
+            <Button type="button" size="sm" variant="outline" disabled={reading || create.isPending} onClick={() => fileInput.current?.click()}>
+              <FileArrowUpIcon /> {reading ? "Reading..." : "Import HDD workbook"}
+            </Button>
+            <Button type="button" size="sm" onClick={() => setAdding(true)}>
+              <PlusIcon /> Add shot
+            </Button>
+            <input ref={fileInput} type="file" accept=".xlsx" className="hidden" onChange={(event) => event.target.files?.[0] && void readWorkbook(event.target.files[0])} />
+          </div>
+        }
+      >
+        {line.shots.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            No shots yet. Add one, or import the drill path workbook (one sheet per shot).
+          </p>
+        ) : (
+          <div className="overflow-hidden rounded-lg border border-border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/60 text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium">Shot</th>
+                  <th className="px-3 py-2 text-left font-medium">Date</th>
+                  <th className="px-3 py-2 text-left font-medium">Size</th>
+                  <th className="px-3 py-2 text-right font-medium">Rods</th>
+                  <th className="px-3 py-2 text-right font-medium">Drilled</th>
+                  <th className="px-3 py-2 text-right font-medium">Max depth</th>
+                  <th className="w-28" />
+                </tr>
+              </thead>
+              <tbody>
+                {line.shots.map((shot) => {
+                  const figures = shotFigures(profileRows(shot.rods, Number(shot.rodLengthMetres) || 3));
+                  return (
+                    <tr key={shot.id} className="border-t border-border hover:bg-muted/40">
+                      <td className="px-3 py-2 font-semibold">
+                        <Link href={shotHref(shot)} className="hover:underline">
+                          {shot.shotNo}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2">{paperDate(shot.date) || "—"}</td>
+                      <td className="px-3 py-2">{shot.pipeSize || line.pipeSize ? `${shot.pipeSize || line.pipeSize} mm` : "—"}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{shot.rods.length}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{metres(figures.drillingLength)} m</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{metres(figures.maxDepth)} m</td>
+                      <td className="px-3 py-2 text-right">
+                        <Button type="button" size="sm" variant="outline" onClick={() => router.push(shotHref(shot))}>
+                          Open
+                        </Button>
+                        <Button type="button" size="icon-sm" variant="ghost" aria-label={`Delete shot ${shot.shotNo}`} onClick={() => setDeleting(shot)}>
+                          <TrashIcon />
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
+
+      <MdpeLineDialog projectId={line.projectId} line={line} open={editing} onOpenChange={setEditing} />
+      <AddShotDialog
+        open={adding}
+        onOpenChange={setAdding}
+        defaultNo={nextNo}
+        pending={create.isPending}
+        onAdd={async (shotNo) => {
+          const [shot] = await create.mutateAsync([{ shotNo, pipeSize: line.pipeSize ?? "" }]);
+          setAdding(false);
+          router.push(shotHref(shot));
+        }}
+      />
+      <ImportDialog
+        shots={parsed}
+        line={line}
+        pending={create.isPending}
+        onClose={() => setParsed(null)}
+        onImport={async (picked) => {
+          await create.mutateAsync(
+            picked.map((shot, index) => ({
+              shotNo: shot.shotNo && shot.shotNo !== "00" ? shot.shotNo : String(Number(nextNo) + index),
+              date: shot.date,
+              pipeSize: shot.pipeSize,
+              rods: shot.rods,
+              params: {},
+              plan: { roadName: shot.location || undefined, landmarks: [] },
+              sheet: {},
+            })),
+          );
+          setParsed(null);
+        }}
+      />
+      <DeleteConfirmDialog
+        itemName={deleting ? `shot ${deleting.shotNo}` : "shot"}
+        isOpen={Boolean(deleting)}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        isConfirming={removeShot.isPending}
+        onConfirm={() => deleting && removeShot.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
+      />
+      <DeleteConfirmDialog
+        itemName={line.name}
+        description={`This deletes the line and its ${line.shots.length} HDD shots.`}
+        isOpen={deletingLine}
+        onOpenChange={setDeletingLine}
+        isConfirming={removeLine.isPending}
+        onConfirm={() => removeLine.mutate(line.id, { onSuccess: () => router.push(`/projects/${line.projectId}?tab=mdpe`) })}
+      />
+    </div>
+  );
+}
+
+function AddShotDialog({
+  open,
+  onOpenChange,
+  defaultNo,
+  pending,
+  onAdd,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  defaultNo: string;
+  pending: boolean;
+  onAdd: (shotNo: string) => Promise<void>;
+}) {
+  const [shotNo, setShotNo] = useState("");
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Add HDD shot</DialogTitle>
+        </DialogHeader>
+        <FormField label="Shot no.">
+          <Input autoFocus value={shotNo} placeholder={defaultNo} onChange={(event) => setShotNo(event.target.value)} />
+        </FormField>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="button" disabled={pending} onClick={() => void onAdd(shotNo.trim() || defaultNo).catch(() => undefined)}>
+            {pending ? "Adding..." : "Add and open"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The shots read from a workbook: tick the ones to add to this line. */
+function ImportDialog({
+  shots,
+  line,
+  pending,
+  onClose,
+  onImport,
+}: {
+  shots: ParsedHddShot[] | null;
+  line: MdpeLineWithShots;
+  pending: boolean;
+  onClose: () => void;
+  onImport: (picked: ParsedHddShot[]) => Promise<void>;
+}) {
+  return (
+    <Dialog open={Boolean(shots)} onOpenChange={(open) => !open && !pending && onClose()}>
+      <DialogContent className="sm:max-w-xl">{shots ? <ImportList key={shots.length} shots={shots} line={line} pending={pending} onClose={onClose} onImport={onImport} /> : null}</DialogContent>
+    </Dialog>
+  );
+}
+
+function ImportList({
+  shots,
+  line,
+  pending,
+  onClose,
+  onImport,
+}: {
+  shots: ParsedHddShot[];
+  line: MdpeLineWithShots;
+  pending: boolean;
+  onClose: () => void;
+  onImport: (picked: ParsedHddShot[]) => Promise<void>;
+}) {
+  // Shots of another size than the line are left unticked.
+  const [picked, setPicked] = useState(() => new Set(shots.map((shot, index) => (!line.pipeSize || !shot.pipeSize || shot.pipeSize === line.pipeSize ? index : -1)).filter((index) => index >= 0)));
+  const toggle = (index: number) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Import HDD shots</DialogTitle>
+        <DialogDescription>
+          {shots.length} shots found. Tick the ones that belong to {line.name}; each becomes a shot with its rods.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="max-h-[55vh] divide-y divide-border overflow-y-auto rounded-lg border border-border">
+        {shots.map((shot, index) => (
+          <label key={index} className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50">
+            <Checkbox checked={picked.has(index)} onCheckedChange={() => toggle(index)} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">{shot.sheetNames.join(" + ")}</span>
+              <span className="block truncate text-xs text-muted-foreground">{[paperDate(shot.date), shot.pipeSize && `${shot.pipeSize} mm`, shot.location].filter(Boolean).join(" · ")}</span>
+            </span>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {shot.rods.length} rods · {metres(shot.rods.at(-1)?.distance ?? 0, 0)} m
+            </span>
+          </label>
+        ))}
+      </div>
+      <DialogFooter>
+        <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="button" disabled={!picked.size || pending} onClick={() => void onImport(shots.filter((_, index) => picked.has(index))).catch(() => undefined)}>
+          {pending ? "Adding..." : `Add ${picked.size} shots`}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+

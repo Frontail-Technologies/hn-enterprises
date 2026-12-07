@@ -1,0 +1,151 @@
+/** MDPE lines (roads / sections of the network) and their HDD shots, as the API returns them. */
+
+export type MdpePipeSize = "20" | "32" | "63" | "90" | "125";
+
+export const MDPE_PIPE_SIZES: MdpePipeSize[] = ["20", "32", "63", "90", "125"];
+
+/** One drill rod: where the bore is after it (cumulative metres), its angle as read on site ("-2", "+00") and depth. */
+export type HddRod = { no: number; distance: number; angle: string; depth: number };
+
+export type HddShotParams = {
+  entryAngle?: string;
+  exitAngle?: string;
+  entryPitDepth?: string;
+  exitPitDepth?: string;
+  radiusOfCurvature?: string;
+  horizontalLength?: string;
+  curvedLength?: string;
+  rigCapacity?: string;
+  testPressure?: string;
+  reamingHole?: string;
+  carrierPipe?: string;
+};
+
+export type HddLandmarkKind = "house" | "shop" | "wall" | "pole" | "drain" | "tree" | "culvert" | "gate" | "plot" | "other";
+
+export const LANDMARK_KINDS: { value: HddLandmarkKind; label: string }[] = [
+  { value: "house", label: "House / building" },
+  { value: "shop", label: "Shop" },
+  { value: "wall", label: "Boundary wall" },
+  { value: "gate", label: "Gate" },
+  { value: "pole", label: "Electric pole" },
+  { value: "drain", label: "Drain" },
+  { value: "culvert", label: "Culvert" },
+  { value: "tree", label: "Tree" },
+  { value: "plot", label: "Open plot / land" },
+  { value: "other", label: "Other" },
+];
+
+/** Something beside the road on the plan view, placed by its distance from the entry pit. */
+export type HddLandmark = { id: string; label: string; kind: HddLandmarkKind; side: "above" | "below"; atMetres: number };
+
+export type HddRoadKind = "rcc" | "paver" | "bitumen" | "earth" | "highway";
+
+export const ROAD_KINDS: { value: HddRoadKind; label: string }[] = [
+  { value: "bitumen", label: "Bitumen road" },
+  { value: "rcc", label: "RCC road" },
+  { value: "paver", label: "Paver block road" },
+  { value: "highway", label: "National highway" },
+  { value: "earth", label: "Kutcha / earth road" },
+];
+
+export type HddShotPlan = { roadName?: string; roadKind?: HddRoadKind; landmarks: HddLandmark[] };
+
+export type HddShotSheet = { title?: string; drawingNo?: string; rev?: string; sheetNo?: string; scale?: string; notes?: string[] };
+
+export type MdpeLine = {
+  id: string;
+  projectId: string;
+  name: string;
+  location: string | null;
+  area: string | null;
+  pipeSize: MdpePipeSize | null;
+  totalLengthMetres: string | null;
+  hddLengthMetres: string | null;
+  poNumber: string | null;
+  poDate: string | null;
+  status: "in_progress" | "completed" | "on_hold";
+  notes: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** In the list: how many shots and metres drilled. */
+  shotCount?: number;
+  drilledMetres?: number;
+};
+
+export type HddShot = {
+  id: string;
+  lineId: string;
+  projectId: string;
+  shotNo: string;
+  date: string | null;
+  pipeSize: MdpePipeSize | null;
+  chainageFrom: string | null;
+  chainageTo: string | null;
+  entryLat: string | null;
+  entryLng: string | null;
+  exitLat: string | null;
+  exitLng: string | null;
+  rodLengthMetres: string;
+  rods: HddRod[];
+  params: HddShotParams;
+  plan: HddShotPlan;
+  sheet: HddShotSheet;
+  createdByName: string | null;
+  updatedByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MdpeLineWithShots = MdpeLine & { shots: HddShot[] };
+export type HddShotWithLine = HddShot & { line: MdpeLine };
+
+/** What the editor saves (numbers as numbers, blanks as ""). */
+export type HddShotInput = {
+  shotNo: string;
+  date?: string;
+  pipeSize?: MdpePipeSize | "";
+  chainageFrom?: string;
+  chainageTo?: string;
+  entryLat?: number | null;
+  entryLng?: number | null;
+  exitLat?: number | null;
+  exitLng?: number | null;
+  rodLengthMetres?: number;
+  rods?: HddRod[];
+  params?: HddShotParams;
+  plan?: HddShotPlan;
+  sheet?: HddShotSheet;
+};
+
+export type MdpeLineInput = {
+  name: string;
+  location?: string;
+  area?: string;
+  pipeSize?: MdpePipeSize | "";
+  totalLengthMetres?: number | null;
+  hddLengthMetres?: number | null;
+  poNumber?: string;
+  poDate?: string;
+  status?: MdpeLine["status"];
+  notes?: string;
+};
+
+/** A shot read from the client's "HDD DRILL PATH" workbook (not saved yet). */
+export type ParsedHddShot = {
+  sheetNames: string[];
+  shotNo: string;
+  date: string;
+  pipeSize: MdpePipeSize | "";
+  location: string;
+  area: string;
+  totalLengthMetres: string;
+  hddLengthMetres: string;
+  poNumber: string;
+  poDate: string;
+  client: string;
+  tpia: string;
+  contractor: string;
+  rods: HddRod[];
+};
