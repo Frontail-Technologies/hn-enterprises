@@ -120,7 +120,7 @@ export function ItemPicker({
                   className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted"
                 >
                   <span className="grid size-6 shrink-0 place-items-center text-foreground">
-                    <ToolMark kind={item.kind} size={18} />
+                    <ToolMark kind={item.kind} code={item.code} size={18} />
                   </span>
                   <span className="min-w-0 flex-1 truncate">{item.name}</span>
                   {item.replaces ? <span className="text-[10px] text-muted-foreground">at a joint</span> : null}
