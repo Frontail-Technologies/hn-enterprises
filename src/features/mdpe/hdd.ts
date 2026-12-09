@@ -147,6 +147,44 @@ export function placeLandmarks(landmarks: HddLandmark[], length: number, minGap 
   return placed;
 }
 
+/**
+ * A smooth curve through every point (Catmull-Rom as cubic Béziers): the bore is drawn round,
+ * like the drawing, and still passes exactly through each rod's reading.
+ */
+export function smoothPath(points: (readonly [number, number])[]) {
+  if (points.length < 2) return "";
+  let d = `M${points[0][0]} ${points[0][1]}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [p0, p1, p2, p3] = [points[i - 1] ?? points[i], points[i], points[i + 1], points[i + 2] ?? points[i + 1]];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+/** The PBG sheet's pages: `rodsPerPage` rods (150 m at 3 m rods) each, as the Excel workbook. */
+export const PBG_RODS_PER_PAGE = 50;
+
+export type PbgPage = { index: number; rows: ProfileRow[]; firstNo: number; lastNo: number; fromMetres: number; toMetres: number };
+
+/** Rods split into the sheet's pages; a shot with no rods still has one (empty) page. */
+export function pbgPages(rows: ProfileRow[], rodLength: number, rodsPerPage = PBG_RODS_PER_PAGE): PbgPage[] {
+  const count = Math.max(1, Math.ceil(rows.length / rodsPerPage));
+  return Array.from({ length: count }, (_, index) => {
+    const pageRows = rows.slice(index * rodsPerPage, (index + 1) * rodsPerPage);
+    const firstNo = index * rodsPerPage + 1;
+    return {
+      index,
+      rows: pageRows,
+      firstNo,
+      lastNo: firstNo + rodsPerPage - 1,
+      fromMetres: index * rodsPerPage * rodLength,
+      toMetres: (index + 1) * rodsPerPage * rodLength,
+    };
+  });
+}
+
 /** Number as the sheet prints it ("231.12"). */
 export const metres = (value: number, places = 2) => (Number.isFinite(value) ? value.toFixed(places) : "");
 

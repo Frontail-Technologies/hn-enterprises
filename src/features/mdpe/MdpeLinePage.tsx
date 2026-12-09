@@ -195,10 +195,19 @@ function LineView({ line, projectName }: { line: MdpeLineWithShots; projectName?
               shotNo: shot.shotNo && shot.shotNo !== "00" ? shot.shotNo : String(Number(nextNo) + index),
               date: shot.date,
               pipeSize: shot.pipeSize,
+              entryLat: shot.entryLat,
+              entryLng: shot.entryLng,
+              exitLat: shot.exitLat,
+              exitLng: shot.exitLng,
               rods: shot.rods,
-              params: shot.hddLengthMetres ? { drillingLength: shot.hddLengthMetres } : {},
-              plan: { roadName: shot.location || undefined, landmarks: [] },
-              sheet: {},
+              params: { ...(shot.hddLengthMetres ? { drillingLength: shot.hddLengthMetres } : {}), ...(shot.machineName ? { machineName: shot.machineName } : {}) },
+              plan: {
+                roadName: shot.roadName || shot.location || undefined,
+                landmarks: shot.landmarks ?? [],
+                ...(shot.crossAtMetres != null ? { crossAtMetres: shot.crossAtMetres } : {}),
+              },
+              // PBG-format sheets print as the PBG sheet; the other layout as the A3 bore plan.
+              sheet: shot.reportNo ? { format: "pbg", reportNo: shot.reportNo } : { format: "bore_plan" },
             })),
           );
           setParsed(null);
@@ -293,8 +302,10 @@ function ImportList({
   onClose: () => void;
   onImport: (picked: ParsedHddShot[]) => Promise<void>;
 }) {
-  // Shots of another size than the line are left unticked.
-  const [picked, setPicked] = useState(() => new Set(shots.map((shot, index) => (!line.pipeSize || !shot.pipeSize || shot.pipeSize === line.pipeSize ? index : -1)).filter((index) => index >= 0)));
+  // Shots of another size than the line, older copies and copied rods are left unticked.
+  const [picked, setPicked] = useState(
+    () => new Set(shots.map((shot, index) => ((!line.pipeSize || !shot.pipeSize || shot.pipeSize === line.pipeSize) && !shot.warnings?.length ? index : -1)).filter((index) => index >= 0)),
+  );
   const toggle = (index: number) =>
     setPicked((current) => {
       const next = new Set(current);
@@ -315,11 +326,20 @@ function ImportList({
           <label key={index} className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50">
             <Checkbox checked={picked.has(index)} onCheckedChange={() => toggle(index)} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{shot.sheetNames.join(" + ")}</span>
-              <span className="block truncate text-xs text-muted-foreground">{[paperDate(shot.date), shot.pipeSize && `${shot.pipeSize} mm`, shot.location].filter(Boolean).join(" · ")}</span>
+              <span className="block truncate font-semibold">
+                {shot.sheetNames.join(" + ")}
+                {shot.reportNo ? <span className="ml-2 font-normal text-muted-foreground">{shot.reportNo}</span> : null}
+              </span>
+              <span className="block truncate text-xs text-muted-foreground">{[paperDate(shot.date), shot.pipeSize && `${shot.pipeSize} mm`, shot.roadName || shot.location].filter(Boolean).join(" · ")}</span>
+              {shot.warnings?.map((warning) => (
+                <span key={warning} className="block truncate text-xs text-amber-700">
+                  {warning}
+                </span>
+              ))}
             </span>
-            <span className="text-xs tabular-nums text-muted-foreground">
+            <span className="text-right text-xs tabular-nums text-muted-foreground">
               {shot.rods.length} rods · {metres(shot.rods.at(-1)?.distance ?? 0, 0)} m
+              {shot.landmarks?.length ? <span className="block">{shot.landmarks.length} landmarks</span> : null}
             </span>
           </label>
         ))}

@@ -21,7 +21,7 @@ const logoHeader = (middle: LayoutCell, h = 46): LayoutBlock =>
  * What Purba Bharati Gas / MECON's forms print when the project hasn't set its own
  * (Project → Reports overrides every one).
  */
-const PBG_DEFAULTS: Record<string, string> = {
+export const PBG_DEFAULTS: Record<string, string> = {
   "project.client": "PURBA BHARATI GAS PVT.LTD.",
   "project.consultant": "MECON LIMITED",
   "settings.subtitle": "(A JVC of AGCL, OIL & GAIL Gas)",

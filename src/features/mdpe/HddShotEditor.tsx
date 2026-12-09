@@ -24,13 +24,14 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { SheetZoom } from "@/features/drawing/SheetZoom";
-import { A3_LANDSCAPE, downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
+import { A3_LANDSCAPE, A4_LANDSCAPE, downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
 import { downloadSheetPdf } from "@/features/drawing/sheet-pdf";
 import { useDraftHistory } from "@/features/drawing/useDraftHistory";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { cn } from "@/lib/utils";
 import { SHEET, defaultNotes, metres, newLandmarkId, parseRodTable, profileRows, sheetTitle, shotFigures } from "./hdd";
 import { HddSheet, type HddSheetShot } from "./HddSheet";
+import { HddPbgSheet, PBG_SHEET, pbgSheetPages } from "./HddPbgSheet";
 import { parseStations } from "./as-graph";
 import { mdpeApi } from "./mdpe.api";
 import { useHddShot, useSaveHddShot } from "./useMdpe";
@@ -41,6 +42,7 @@ import {
   STATION_MARKS,
   type HddLandmark,
   type HddRod,
+  type HddSheetFormat,
   type HddStation,
   type HddStationMark,
   type HddShotInput,
@@ -121,6 +123,13 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   const [busy, setBusy] = useState(false);
   const save = useSaveHddShot(shot.id);
   const sheetRef = useRef<SVGSVGElement>(null);
+  /** The PBG sheet's pages (one SVG each). */
+  const pageRefs = useRef<(SVGSVGElement | null)[]>([]);
+  const pbg = draft.sheet.format !== "bore_plan";
+  const pageCount = pbg ? pbgSheetPages(draft).length : 1;
+  const paper = pbg ? A4_LANDSCAPE : A3_LANDSCAPE;
+  /** The sheet's SVGs: the PBG pages, or the one A3 sheet. */
+  const sheets = () => (pbg ? pageRefs.current.slice(0, pageCount).filter((svg): svg is SVGSVGElement => Boolean(svg)) : sheetRef.current ? [sheetRef.current] : []);
   const dirty = JSON.stringify(toInput(draft)) !== JSON.stringify(toInput(toDraft(shot)));
   const fileName = `HDD-${shot.line?.name ?? "line"}-shot-${draft.shotNo || shot.shotNo}`.replace(/[^\w.-]+/g, "_");
   const set = (patch: Partial<HddSheetShot>) => setDraft((current) => ({ ...current, ...patch }));
@@ -147,11 +156,12 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
-  const withSheet = async (work: (svg: SVGSVGElement) => Promise<void> | void) => {
-    if (!sheetRef.current) return;
+  const withSheet = async (work: (svgs: SVGSVGElement[]) => Promise<void> | void) => {
+    const svgs = sheets();
+    if (!svgs.length) return;
     setBusy(true);
     try {
-      await work(sheetRef.current);
+      await work(svgs);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't make the file");
     } finally {
@@ -161,13 +171,22 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
 
   const actions = (
     <>
-      <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svg) => downloadSheetPng(svg, `${fileName}.png`, A3_LANDSCAPE))}>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={busy}
+        onClick={() =>
+          void withSheet(async (svgs) => {
+            for (const [index, svg] of svgs.entries()) await downloadSheetPng(svg, `${fileName}${svgs.length > 1 ? `-page${index + 1}` : ""}.png`, paper);
+          })
+        }
+      >
         <DownloadSimpleIcon /> PNG
       </Button>
-      <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svg) => downloadSheetPdf(svg, fileName, A3_LANDSCAPE))}>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svgs) => downloadSheetPdf(svgs, fileName, paper))}>
         <FilePdfIcon /> PDF
       </Button>
-      <Button type="button" variant="outline" onClick={() => sheetRef.current && printSheet(sheetRef.current, fileName, A3_LANDSCAPE)}>
+      <Button type="button" variant="outline" onClick={() => sheets().length && printSheet(sheets(), fileName, paper)}>
         <PrinterIcon /> Print
       </Button>
       {dirty ? (
@@ -215,9 +234,29 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
             {section === "sheet" ? <SheetSection draft={draft} line={shot.line} set={set} /> : null}
           </div>
         </div>
-        <SheetZoom sheetWidth={SHEET.width} sheetHeight={SHEET.height} className="h-full bg-muted/40">
-          <HddSheet shot={draft} line={shot.line} project={project} svgRef={sheetRef} className="block h-auto w-full rounded-md bg-white shadow-card" />
-        </SheetZoom>
+        {pbg ? (
+          <SheetZoom sheetWidth={PBG_SHEET.width} sheetHeight={PBG_SHEET.height * pageCount + 24 * (pageCount - 1)} className="h-full bg-muted/40">
+            <div className="flex flex-col gap-6">
+              {Array.from({ length: pageCount }, (_, index) => (
+                <HddPbgSheet
+                  key={index}
+                  shot={draft}
+                  line={shot.line}
+                  project={project}
+                  page={index}
+                  svgRef={(svg) => {
+                    pageRefs.current[index] = svg;
+                  }}
+                  className="block h-auto w-full rounded-md bg-white shadow-card"
+                />
+              ))}
+            </div>
+          </SheetZoom>
+        ) : (
+          <SheetZoom sheetWidth={SHEET.width} sheetHeight={SHEET.height} className="h-full bg-muted/40">
+            <HddSheet shot={draft} line={shot.line} project={project} svgRef={sheetRef} className="block h-auto w-full rounded-md bg-white shadow-card" />
+          </SheetZoom>
+        )}
       </div>
     </div>
   );
@@ -413,6 +452,31 @@ function Figure({ label, value }: { label: string; value: string }) {
 }
 
 /** A number cell that lets the user type freely ("1." on the way to "1.5") and keeps the last good number. */
+/** A metres box that may be blank (blank = not set). */
+function OptionalNumberInput({ value, placeholder, className, onChange }: { value: number | undefined; placeholder?: string; className?: string; onChange: (value: number | undefined) => void }) {
+  const [text, setText] = useState(value == null ? "" : String(value));
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setText(value == null ? "" : String(value));
+  }
+  return (
+    <Input
+      className={cn("h-8 px-2 tabular-nums", className)}
+      inputMode="decimal"
+      placeholder={placeholder}
+      value={text}
+      onChange={(event) => {
+        setText(event.target.value);
+        const parsed = Number(event.target.value);
+        const next = event.target.value.trim() && Number.isFinite(parsed) ? Math.max(0, parsed) : undefined;
+        setSeen(next);
+        onChange(next);
+      }}
+    />
+  );
+}
+
 function CellInput({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   const [text, setText] = useState(String(value));
   const [seen, setSeen] = useState(value);
@@ -563,6 +627,19 @@ function PlanSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
                 <CellInput value={landmark.atMetres} onChange={(value) => setLandmark(landmark.id, { atMetres: Math.max(0, value) })} />
                 <span className="text-xs text-muted-foreground">m</span>
               </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground" title="How far it is from the pipe (printed with the name, e.g. WALL 1.1)">
+                  offset
+                </span>
+                <OptionalNumberInput value={landmark.offsetMetres} placeholder="1.1" onChange={(value) => setLandmark(landmark.id, { offsetMetres: value })} />
+                <span className="text-xs text-muted-foreground">m</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground" title="The pipe's depth noted here (printed on the pipe line)">
+                  depth
+                </span>
+                <Input className="h-8" inputMode="decimal" placeholder="1.40" value={landmark.depth ?? ""} onChange={(event) => setLandmark(landmark.id, { depth: event.target.value })} />
+              </div>
               <div className="flex items-center gap-1">
                 <Select value={landmark.side} onValueChange={(value) => value && setLandmark(landmark.id, { side: value as HddLandmark["side"] })}>
                   <SelectTrigger size="sm" className="w-full">
@@ -584,6 +661,9 @@ function PlanSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
           <PlusIcon /> Add house / wall / pole...
         </Button>
       </div>
+      <FormField label="Pipe moves to the other edge of the road at (m)" helper="PBG sheet: blank when the pipe stays along one edge from entry to exit.">
+        <OptionalNumberInput value={plan.crossAtMetres} className="h-9" onChange={(value) => setPlan({ crossAtMetres: value })} />
+      </FormField>
       <div>
         <p className="mb-1 text-xs font-semibold text-muted-foreground">Road bends (blank: a straight road)</p>
         <p className="mb-2 text-[11px] text-muted-foreground">At a distance from the entry pit, how far the road is to the side (+ up on the sheet, - down), in metres.</p>
@@ -732,6 +812,26 @@ function SheetSection({ draft, line, set }: { draft: HddSheetShot; line: HddShot
   const size = draft.pipeSize || line?.pipeSize;
   return (
     <div className="space-y-4">
+      <Grid>
+        <FormField label="Sheet format">
+          <Select value={sheet.format ?? "pbg"} onValueChange={(value) => value && setSheet({ format: value as HddSheetFormat })}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="pbg">PBG depth graph (A4, as the Excel sheet)</SelectItem>
+              <SelectItem value="bore_plan">A3 bore plan drawing</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+        <FormField label="Report no." helper="e.g. HDD/PKG/HN/09">
+          <Input value={sheet.reportNo ?? ""} onChange={(event) => setSheet({ reportNo: event.target.value })} />
+        </FormField>
+        <FormField label="Machine name">
+          <Input value={draft.params.machineName ?? ""} placeholder="DRILLTO" onChange={(event) => set({ params: { ...draft.params, machineName: event.target.value } })} />
+        </FormField>
+      </Grid>
+      {(sheet.format ?? "pbg") === "pbg" ? <p className="text-xs text-muted-foreground">The PBG sheet prints the client, consultant, contractor and logos from the project, the LOA no. and site from the line, and 50 rods per page.</p> : null}
       <Grid>
         <FormField label="Drawing">
           <Select value={sheet.stage ?? "proposed"} onValueChange={(value) => value && setSheet({ stage: value as "proposed" | "as_built" })}>

@@ -2,6 +2,7 @@
 export type SheetPaper = { width: number; height: number; page: string; css: { width: string; height: string } };
 
 export const A4_PORTRAIT: SheetPaper = { width: 794, height: 1123, page: "A4", css: { width: "210mm", height: "297mm" } };
+export const A4_LANDSCAPE: SheetPaper = { width: 1123, height: 794, page: "A4 landscape", css: { width: "297mm", height: "210mm" } };
 export const A3_LANDSCAPE: SheetPaper = { width: 1587, height: 1123, page: "A3 landscape", css: { width: "420mm", height: "297mm" } };
 export const A1_LANDSCAPE: SheetPaper = { width: 3179, height: 2245, page: "A1 landscape", css: { width: "841mm", height: "594mm" } };
 
@@ -45,8 +46,9 @@ export async function downloadSheetPng(svg: SVGSVGElement, fileName: string, pap
   link.click();
 }
 
-/** Prints the sheet alone on its page (Save as PDF works from the print dialog). */
-export function printSheet(svg: SVGSVGElement, title: string, paper: SheetPaper = A4_PORTRAIT) {
+/** Prints the sheet (or several, one page each) alone on its page (Save as PDF works from the print dialog). */
+export function printSheet(svg: SVGSVGElement | SVGSVGElement[], title: string, paper: SheetPaper = A4_PORTRAIT) {
+  const pages = (Array.isArray(svg) ? svg : [svg]).map((sheet) => svgMarkup(sheet, paper)).join("");
   const frame = document.createElement("iframe");
   frame.style.position = "fixed";
   frame.style.width = "0";
@@ -57,7 +59,7 @@ export function printSheet(svg: SVGSVGElement, title: string, paper: SheetPaper 
   if (!doc) return;
   doc.open();
   doc.write(
-    `<!doctype html><html><head><title>${title.replace(/</g, "")}</title><style>@page{size:${paper.page};margin:0}html,body{margin:0}svg{width:${paper.css.width};height:${paper.css.height};display:block}</style></head><body>${svgMarkup(svg, paper)}</body></html>`,
+    `<!doctype html><html><head><title>${title.replace(/</g, "")}</title><style>@page{size:${paper.page};margin:0}html,body{margin:0}svg{width:${paper.css.width};height:${paper.css.height};display:block;page-break-after:always}</style></head><body>${pages}</body></html>`,
   );
   doc.close();
   setTimeout(() => {

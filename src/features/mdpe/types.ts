@@ -30,9 +30,11 @@ export type HddShotParams = {
   testPressure?: string;
   reamingHole?: string;
   carrierPipe?: string;
+  /** The drilling machine (PBG sheet's MACHINE NAME, e.g. DRILLTO). */
+  machineName?: string;
 };
 
-export type HddLandmarkKind = "house" | "shop" | "wall" | "pole" | "drain" | "tree" | "culvert" | "gate" | "plot" | "worship" | "petrol" | "hospital" | "other";
+export type HddLandmarkKind = "house" | "shop" | "wall" | "pole" | "drain" | "tree" | "culvert" | "gate" | "plot" | "worship" | "petrol" | "hospital" | "road" | "other";
 
 export const LANDMARK_KINDS: { value: HddLandmarkKind; label: string }[] = [
   { value: "house", label: "House / building" },
@@ -47,11 +49,16 @@ export const LANDMARK_KINDS: { value: HddLandmarkKind; label: string }[] = [
   { value: "worship", label: "Temple / place of worship" },
   { value: "petrol", label: "Petrol pump" },
   { value: "hospital", label: "Hospital" },
+  { value: "road", label: "Side road / junction" },
   { value: "other", label: "Other" },
 ];
 
-/** Something beside the road on the plan view, placed by its distance from the entry pit. */
-export type HddLandmark = { id: string; label: string; kind: HddLandmarkKind; side: "above" | "below"; atMetres: number };
+/**
+ * Something beside the road on the plan view, placed by its distance from the entry pit.
+ * `offsetMetres`: how far it is from the pipe (the PBG sheet prints "WALL 1.1"); `depth`: the pipe's
+ * depth noted there, printed on the pipe line as typed.
+ */
+export type HddLandmark = { id: string; label: string; kind: HddLandmarkKind; side: "above" | "below"; atMetres: number; offsetMetres?: number; depth?: string };
 
 export type HddRoadKind = "rcc" | "paver" | "bitumen" | "earth" | "highway";
 
@@ -119,7 +126,15 @@ export type HddStation = {
   markSize?: string;
 };
 
-export type HddShotPlan = { roadName?: string; roadKind?: HddRoadKind; landmarks: HddLandmark[]; bends?: HddRoadBend[]; stations?: HddStation[] };
+export type HddShotPlan = {
+  roadName?: string;
+  roadKind?: HddRoadKind;
+  landmarks: HddLandmark[];
+  bends?: HddRoadBend[];
+  stations?: HddStation[];
+  /** PBG sheet: the pipe runs along the upper edge from the entry pit and moves to the lower edge here (m). */
+  crossAtMetres?: number;
+};
 
 /** What the line's AS GRAPH prints besides its shots. */
 export type MdpeLineGraph = {
@@ -136,7 +151,13 @@ export type MdpeLineGraph = {
   notes?: string[];
 };
 
+/** Which sheet a shot prints: PBG's A4 depth-graph sheet (default) or the A3 bore plan. */
+export type HddSheetFormat = "pbg" | "bore_plan";
+
 export type HddShotSheet = {
+  format?: HddSheetFormat;
+  /** PBG sheet's REPORT NO (e.g. HDD/PKG/HN/09). */
+  reportNo?: string;
   title?: string;
   drawingNo?: string;
   rev?: string;
@@ -248,4 +269,16 @@ export type ParsedHddShot = {
   tpia: string;
   contractor: string;
   rods: HddRod[];
+  /** PBG-format sheets: the plan and header fields the other layout doesn't have. */
+  roadName: string;
+  machineName: string;
+  reportNo: string;
+  entryLat: number | null;
+  entryLng: number | null;
+  exitLat: number | null;
+  exitLng: number | null;
+  landmarks: HddLandmark[];
+  crossAtMetres: number | null;
+  /** Revision copies, copied rods and such; the import list shows them and unticks the sheet. */
+  warnings: string[];
 };
