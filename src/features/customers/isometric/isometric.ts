@@ -214,6 +214,7 @@ function joints(steps: IsometricStep[]) {
   /** Pipe metres by stretch: service point to regulator, regulator to meter, after the meter. */
   const stretch = { tf: 0, inlet: 0, outlet: 0 };
   let part: keyof typeof stretch = "tf";
+  let hasRegulator = false;
   const partAfter = new Map<string, keyof typeof stretch>();
   const add = (node: string, end: JointEnd) => ends.set(node, [...(ends.get(node) ?? []), end]);
   let node = "start";
@@ -224,20 +225,28 @@ function joints(steps: IsometricStep[]) {
       node = (step.from && nodeAfter.get(step.from)) || "start";
       part = (step.from && partAfter.get(step.from)) || "tf";
     } else if (step.kind === "pipe") {
-      // The job card's TF / inlet / outlet rows are the 1/2" line (its 3/4" and 1" are counted on their own).
-      if (step.size === "1/2") stretch[part] += Number(step.length) || 0;
+      // Every size counts: the inlet is often 3/4" (the size totals are rows of their own).
+      stretch[part] += Number(step.length) || 0;
       add(node, { size: step.size, dir: step.dir, pipeId: step.id });
       node = `p:${step.id}`;
       add(node, { size: step.size, dir: OPPOSITE[step.dir], pipeId: step.id });
     } else {
       itemsAt.push({ kind: step.kind, node, variant: step.variant });
-      if (step.kind === "regulator" && part === "tf") part = "inlet";
+      if (step.kind === "regulator" && part === "tf") {
+        part = "inlet";
+        hasRegulator = true;
+      }
       if (step.kind === "meter") part = "outlet";
       // The meter's outlet is a new point: the pipes in and out of it don't join each other.
       if (step.kind === "meter") node = `m:${step.id}`;
     }
     nodeAfter.set(step.id, node);
     partAfter.set(step.id, part);
+  }
+  // No regulator drawn: the pipe up to the meter is its inlet, not "TF to regulator".
+  if (!hasRegulator) {
+    stretch.inlet += stretch.tf;
+    stretch.tf = 0;
   }
   return { ends, itemsAt, nodeAfter, stretch };
 }
@@ -365,9 +374,9 @@ export function drawingMaterials(steps: IsometricStep[]): DrawingMaterial[] {
   }
 
   const { ends, itemsAt, stretch } = joints(steps);
-  if (stretch.tf) add('TF to regulator GI 1/2"', "MTR", round(stretch.tf), "giMeasurements.tfToRegulator", false);
-  if (stretch.inlet) add('Inlet GI 1/2"', "MTR", round(stretch.inlet), "giMeasurements.inlet", false);
-  if (stretch.outlet) add('Outlet GI 1/2"', "MTR", round(stretch.outlet), "giMeasurements.outlet", false);
+  if (stretch.tf) add("TF to regulator GI", "MTR", round(stretch.tf), "giMeasurements.tfToRegulator", false);
+  if (stretch.inlet) add("Inlet GI (up to meter)", "MTR", round(stretch.inlet), "giMeasurements.inlet", false);
+  if (stretch.outlet) add("Outlet GI (after meter)", "MTR", round(stretch.outlet), "giMeasurements.outlet", false);
 
   // Joint fittings placed by hand, by the point they sit on.
   const placed = new Map<string, Set<CatalogueItem["replaces"]>>();
