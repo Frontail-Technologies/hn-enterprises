@@ -33,7 +33,6 @@ import { usePlumbersQuery } from "@/features/plumbers/hooks/usePlumbers";
 import { plumberLabel } from "@/features/plumbers/utils/plumber-label";
 import { useActiveMasterValuesQuery } from "@/features/management/hooks/useMasters";
 import { useRosterQuery } from "@/features/management/hooks/useAttendance";
-import { useCustomerSelectorOptions } from "@/features/customers/hooks/useCustomerSelectorOptions";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { paymentTabs } from "../data/payments.data";
 import { useCreatePayment, useUpdatePayment } from "../hooks/usePayments";
@@ -52,7 +51,6 @@ function emptyValues(defaultCategory: PaymentCategory, defaultProjectId = ""): P
     plumberId: "",
     paidTo: "",
     address: "",
-    customerId: "",
     projectId: defaultProjectId,
     supervisorId: "",
     amount: "",
@@ -71,7 +69,6 @@ function valuesFromPayment(payment: Payment): PaymentFormValues {
     plumberId: payment.plumberId,
     paidTo: payment.paidTo,
     address: payment.address,
-    customerId: payment.customerId,
     projectId: payment.projectId,
     supervisorId: payment.supervisorId,
     amount: String(payment.amount),
@@ -118,11 +115,6 @@ export function PaymentDialog({
   });
   const { control, register, handleSubmit, reset, formState } = form;
   const isPlumberCategory = useWatch({ control, name: "category" }) === "Plumber Payments";
-  // Project first: "" = General / office (no project, no customer); otherwise
-  // the customer list only shows that project's customers.
-  const selectedProjectId = useWatch({ control, name: "projectId" });
-  const { options: customerOptions, isLoading: customersLoading, onSearchChange: onCustomerSearchChange } =
-    useCustomerSelectorOptions(payment?.customerId, selectedProjectId || undefined);
   const validationMessage = Object.values(formState.errors)[0]?.message as string | undefined;
 
   function handleOpenChange(nextOpen: boolean) {
@@ -222,7 +214,6 @@ export function PaymentDialog({
                   value={field.value || (canUseOffice ? "none" : undefined)}
                   onValueChange={(projectId) => {
                     const next = !projectId || projectId === "none" ? "" : projectId;
-                    if (next !== field.value) form.setValue("customerId", "");
                     field.onChange(next);
                   }}
                   placeholder="Select project"
@@ -232,27 +223,6 @@ export function PaymentDialog({
               )}
             />
           </FormField>
-
-          {selectedProjectId ? (
-          <FormField label="Customer">
-            <Controller
-              control={control}
-              name="customerId"
-              render={({ field }) => (
-                <SearchableSelect
-                  value={field.value || undefined}
-                  onValueChange={(customerId) => field.onChange(customerId ?? "")}
-                  placeholder="Select customer"
-                  searchPlaceholder="Search by name, BR/TR or mobile..."
-                  options={customerOptions}
-                  isLoading={customersLoading}
-                  onSearchChange={onCustomerSearchChange}
-                  className="w-full"
-                />
-              )}
-            />
-          </FormField>
-          ) : null}
 
           {isAdmin ? (
             <FormField label="Supervisor (this expense belongs to)">

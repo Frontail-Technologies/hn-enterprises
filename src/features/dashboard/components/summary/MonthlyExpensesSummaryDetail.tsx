@@ -11,16 +11,8 @@ import { getPeriodRange, withinRange } from "@/features/dashboard/services/dashb
 import { getAdminSummaryStatDefinition } from "@/features/dashboard/services/dashboard-summary-stats.service";
 import { SummaryStatShell } from "../SummaryStatShell";
 
-const customerLabel = (row: Payment) =>
-  row.customerName
-    ? row.customerTrBpNumber
-      ? `${row.customerName} (${row.customerTrBpNumber})`
-      : row.customerName
-    : "-";
-
 const columns: ListColumn<Payment>[] = [
   { id: "paidTo", header: "Paid To", width: 190, isTitle: true, hideable: false, sortable: true, columnFilter: true, value: (row) => row.paidTo },
-  { id: "customerName", header: "Customer", width: 200, sortable: true, columnFilter: true, value: customerLabel },
   { id: "category", header: "Category", width: 180, sortable: true, columnFilter: true, value: (row) => row.category },
   { id: "purpose", header: "Purpose", width: 220, grow: true, columnFilter: true, value: (row) => row.purpose },
   { id: "amount", header: "Amount", width: 140, align: "end", sortable: true, columnFilter: true, value: (row) => row.amount, cell: (row) => money(row.amount) },
@@ -38,8 +30,7 @@ export function MonthlyExpensesSummaryDetail({
   city: string;
   period: DashboardMetricPeriod;
 }) {
-  // Payments are server-scoped by project + customer city and carry
-  // customerName/customerTrBpNumber - no full customer list needed.
+  // Payments are server-scoped by project (and city).
   const { data: payments = [], isLoading, isError, refetch } = usePaymentsQuery({
     projectId: projectId === "all" ? undefined : projectId,
     city: city === "all" ? undefined : city,
@@ -48,7 +39,7 @@ export function MonthlyExpensesSummaryDetail({
 
   const rows = useMemo(() => {
     const range = getPeriodRange(period);
-    return payments.filter((payment) => payment.customerId && withinRange(payment.paymentDate, range));
+    return payments.filter((payment) => withinRange(payment.paymentDate, range));
   }, [payments, period]);
 
   return (
@@ -57,7 +48,6 @@ export function MonthlyExpensesSummaryDetail({
       searchPlaceholder="Search expenses..."
       columns={columns}
       rows={rows}
-      getRowHref={(row) => (row.customerId ? `/customers/${row.customerId}` : undefined)}
       isLoading={isLoading}
       isError={isError}
       onRetry={() => void refetch()}

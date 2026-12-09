@@ -92,10 +92,6 @@ function mapPayment(raw: BackendPayment): Payment {
     plumberId: raw.plumberId ?? "",
     paidTo: raw.paidTo ?? "",
     address: raw.address ?? "",
-    customerId: raw.customerId ?? "",
-    customerName: raw.customerName ?? "",
-    customerTrBpNumber: raw.customerTrBpNumber ?? "",
-    customerDeleted: Boolean(raw.customerDeleted),
     projectId: raw.projectId ?? "",
     projectName: raw.projectName ?? "",
     amount: Number(raw.amount),
@@ -120,7 +116,6 @@ function buildPaymentFormData(values: PaymentFormValues): FormData {
   if (values.plumberId) formData.append("plumberId", values.plumberId);
   if (values.paidTo) formData.append("paidTo", values.paidTo);
   if (values.address) formData.append("address", values.address);
-  if (values.customerId) formData.append("customerId", values.customerId);
   // Always sent: "" means General / office (no project), which also clears it on edit.
   formData.append("projectId", values.projectId ?? "");
   if (values.supervisorId) formData.append("supervisorId", values.supervisorId);

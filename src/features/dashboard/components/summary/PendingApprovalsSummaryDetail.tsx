@@ -95,9 +95,7 @@ export function PendingApprovalsSummaryDetail({ projectId, city }: { projectId: 
       };
     });
 
-    const paymentRows: PendingApprovalRow[] = payments
-      .filter((payment) => payment.customerId)
-      .map((payment) => ({
+    const paymentRows: PendingApprovalRow[] = payments.map((payment) => ({
         id: `payment-${payment.id}`,
         type: "Payment",
         reference: payment.paidTo,

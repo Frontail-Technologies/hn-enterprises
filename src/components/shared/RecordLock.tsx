@@ -22,6 +22,9 @@ export type LockState = { isLocked: boolean; lockedByName: string };
 /** Records an admin can lock (backend: modules/locks). */
 export type LockableType = "customer" | "project" | "bill" | "expense";
 
+/** Records the mobile app can open with a PIN (customers, expenses); bills and projects aren't edited there. */
+const PIN_TYPES = new Set<LockableType>(["customer", "expense"]);
+
 const LABEL: Record<LockableType, string> = { customer: "customer", project: "project", bill: "bill", expense: "expense" };
 /** Query caches to refresh after a lock change. */
 const QUERY_ROOT: Record<LockableType, string> = { customer: "customers", project: "projects", bill: "bills", expense: "payments" };
@@ -96,7 +99,7 @@ export function LockToggle({
     </Button>
   );
 
-  const pinButton = record.isLocked ? (
+  const pinButton = record.isLocked && PIN_TYPES.has(type) ? (
     <Button
       type="button"
       variant={full ? "outline" : "ghost"}
@@ -159,11 +162,14 @@ function LockDialog({
         <DialogHeader>
           <DialogTitle>{count ? `Lock ${count} ${LABEL[type]}${count === 1 ? "" : "s"}` : `Lock this ${LABEL[type]}`}</DialogTitle>
           <DialogDescription>
-            {count
+            {!PIN_TYPES.has(type)
+              ? `Nobody can change ${count ? "them" : "it"} while ${count ? "they are" : "it is"} locked. Unlock to edit or delete.`
+              : count
               ? `Nobody can change them while they are locked. When a supervisor needs to edit one, make a one-time PIN on that ${LABEL[type]}'s page: it opens it in the mobile app for the time below.`
               : "Nobody can change it while it is locked. When a supervisor needs to edit it, make them a one-time PIN with the PIN button: it opens it in the mobile app for the time below. Deleting it needs an unlock."}
           </DialogDescription>
         </DialogHeader>
+        {PIN_TYPES.has(type) ? (
         <div className="space-y-1.5 text-sm font-medium">
           <span>A PIN opens it for</span>
           <Select value={minutes} onValueChange={(value) => value && setMinutes(String(value))}>
@@ -179,6 +185,7 @@ function LockDialog({
             </SelectContent>
           </Select>
         </div>
+        ) : null}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             Cancel

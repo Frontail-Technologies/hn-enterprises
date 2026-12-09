@@ -7,7 +7,6 @@ export const paymentFormSchema = z
     plumberId: z.string(),
     paidTo: z.string(),
     address: z.string(),
-    customerId: z.string(),
     projectId: z.string(),
     supervisorId: z.string(),
     amount: z.string(),

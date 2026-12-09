@@ -10,20 +10,21 @@ import { materialsApi } from "@/features/commercial/services/materials.service";
 import { apiRequest } from "@/lib/api-client";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { useRosterQuery } from "@/features/management/hooks/useAttendance";
+import { usePlumbersQuery } from "@/features/plumbers/hooks/usePlumbers";
+import { onlyPlumbers } from "@/features/plumbers/utils/plumber-label";
 import type { Customer } from "../types/customer.types";
 import { stockCategoryOf, stockUnitOf } from "./catalogue";
 import { drawingMaterials, type IsometricStep } from "./isometric";
 
 type StockRow = { name: string; unit: string; qty: number; materialId: string | null; held: number; short: number };
-type StockResult = { holder: Holder; holderName: string | null; earlierEntries: number; posted: number; rows: StockRow[] };
-/** Whose consumption: the customer's plumber, or a supervisor who took the material. */
-type Holder = "plumber" | "supervisor";
-type Target = { holder: Holder; supervisorId: string };
+type StockResult = { plumberName: string; supervisorName: string | null; earlierEntries: number; posted: number; rows: StockRow[] };
+/** The plumber who took the material (their balance), and the supervisor's name on the entry (optional). */
+type Target = { plumberId: string; supervisorId: string };
 
 const post = (customerId: string, items: { name: string; qty: number; unit: string }[], confirm: boolean, target: Target) =>
   apiRequest<StockResult>(`/customers/${customerId}/stock-from-drawing`, {
     method: "POST",
-    body: JSON.stringify({ items, confirm, holder: target.holder, ...(target.holder === "supervisor" ? { supervisorId: target.supervisorId } : {}) }),
+    body: JSON.stringify({ items, confirm, plumberId: target.plumberId, ...(target.supervisorId ? { supervisorId: target.supervisorId } : {}) }),
   });
 
 
@@ -37,10 +38,14 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<StockResult | null>(null);
   const [busy, setBusy] = useState(false);
-  const plumberName = customer.customerConnection.plumberName;
-  const hasPlumber = Boolean(customer.customerConnection.plumberId);
-  const [target, setTarget] = useState<Target>({ holder: hasPlumber ? "plumber" : "supervisor", supervisorId: "" });
+  const [target, setTarget] = useState<Target>({ plumberId: customer.customerConnection.plumberId ?? "", supervisorId: "" });
+  const { data: plumberRows = [] } = usePlumbersQuery();
   const { data: supervisors = [] } = useRosterQuery("supervisor");
+  const plumberOptions = onlyPlumbers(plumberRows).map((plumber) => ({
+    value: plumber.id,
+    label: plumber.name,
+    secondary: plumber.id === customer.customerConnection.plumberId ? "This customer's plumber" : undefined,
+  }));
   const items = drawingMaterials(steps)
     .filter((material) => material.stock !== false && material.qty > 0)
     .map((material) => ({ name: material.label, qty: material.qty, unit: material.unit }));
@@ -56,14 +61,13 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
     }
   };
 
-  /** The preview for a holder (none until a supervisor is picked). */
+  /** The preview for a plumber (none until one is picked). */
   const preview = (next: Target) => {
     setTarget(next);
     setResult(null);
-    if (next.holder === "supervisor" && !next.supervisorId) return;
+    if (!next.plumberId) return;
     void run(async () => setResult(await post(customer.id, items, false, next)));
   };
-  const who = (holder: Holder, name: string | null | undefined) => name ?? (holder === "supervisor" ? "the supervisor" : "the plumber");
   const missing = result?.rows.filter((row) => !row.materialId) ?? [];
   const short = result?.rows.filter((row) => row.materialId && row.short > 0) ?? [];
 
@@ -82,7 +86,7 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
       const done = await post(customer.id, items, true, target);
       setResult(done);
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
-      toast.success(`${done.posted} item${done.posted === 1 ? "" : "s"} entered as ${who(done.holder, done.holderName)}'s consumption`);
+      toast.success(`${done.posted} item${done.posted === 1 ? "" : "s"} entered as ${done.plumberName}'s consumption`);
     });
 
   if (!items.length) return null;
@@ -116,36 +120,40 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
             <DialogTitle>{result?.posted ? "Entered in the stock sheet" : "Enter the drawing's material in stock?"}</DialogTitle>
             <DialogDescription>
               {result?.posted
-                ? `${result.posted} items are now ${who(result.holder, result.holderName)}'s consumption for this customer (Inventory › Consumption). Where too little was held, the short quantity still has to be issued.`
-                : `Entered as consumption for this customer under the person chosen below.${result?.earlierEntries ? ` The ${result.earlierEntries} entries made from this drawing before are taken back first.` : ""}`}
+                ? `${result.posted} items are now ${result.plumberName}'s consumption for this customer (Inventory › Consumption). Where the plumber held too little, the short quantity still has to be issued to them.`
+                : `Entered as the plumber's consumption for this customer (their plumber balance).${result?.earlierEntries ? ` The ${result.earlierEntries} entries made from this drawing before are taken back first.` : ""}`}
             </DialogDescription>
           </DialogHeader>
           {!result?.posted ? (
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">Who took this material from the store?</p>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" variant={target.holder === "plumber" ? "default" : "outline"} disabled={busy || !hasPlumber} onClick={() => preview({ ...target, holder: "plumber" })}>
-                  Plumber{hasPlumber ? ` (${plumberName})` : ": none assigned"}
-                </Button>
-                <Button type="button" size="sm" variant={target.holder === "supervisor" ? "default" : "outline"} disabled={busy} onClick={() => preview({ ...target, holder: "supervisor" })}>
-                  Supervisor
-                </Button>
-              </div>
-              {target.holder === "supervisor" ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Plumber who took the material</p>
                 <SearchableSelect
-                  options={supervisors.map((user) => ({ value: user.id, label: user.name }))}
+                  options={plumberOptions}
+                  value={target.plumberId}
+                  disabled={busy}
+                  onValueChange={(plumberId) => preview({ ...target, plumberId })}
+                  placeholder="Pick the plumber"
+                  searchPlaceholder="Search plumber..."
+                  emptyMessage="No plumbers."
+                />
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Supervisor (optional, name on the entry)</p>
+                <SearchableSelect
+                  options={[{ value: "", label: "None" }, ...supervisors.map((user) => ({ value: user.id, label: user.name }))]}
                   value={target.supervisorId}
                   disabled={busy}
-                  onValueChange={(supervisorId) => preview({ holder: "supervisor", supervisorId })}
-                  placeholder="Pick the supervisor"
+                  onValueChange={(supervisorId) => preview({ ...target, supervisorId })}
+                  placeholder="None"
                   searchPlaceholder="Search supervisor..."
                   emptyMessage="No active supervisors."
                 />
-              ) : null}
+              </div>
             </div>
           ) : null}
           {!result ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">{busy ? "Working out the stock..." : target.holder === "supervisor" ? "Pick the supervisor to see what they hold." : ""}</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">{busy ? "Working out the stock..." : "Pick the plumber to see what they hold."}</p>
           ) : null}
           {result ? (
           <div className="max-h-[55vh] overflow-y-auto rounded-lg border border-border">
@@ -154,7 +162,7 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
                 <tr>
                   <th className="px-3 py-1.5 text-left font-medium">Item</th>
                   <th className="px-3 py-1.5 text-right font-medium">Qty</th>
-                  <th className="px-3 py-1.5 text-right font-medium">With {target.holder === "supervisor" ? "supervisor" : "plumber"}</th>
+                  <th className="px-3 py-1.5 text-right font-medium">With plumber</th>
                   <th className="px-3 py-1.5 text-right font-medium">Short (to issue)</th>
                 </tr>
               </thead>
@@ -178,7 +186,7 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
           ) : null}
           {short.length ? (
             <p className="flex items-center gap-1.5 text-xs text-destructive">
-              <WarningIcon /> {short.length} item{short.length === 1 ? "" : "s"} short with the {target.holder}: the entry is still made; issue the short quantity to them from the Store Issue Book.
+              <WarningIcon /> {short.length} item{short.length === 1 ? "" : "s"} short with the plumber: the entry is still made; issue the short quantity to them from the Store Issue Book.
             </p>
           ) : null}
           {missing.length && !result?.posted ? (

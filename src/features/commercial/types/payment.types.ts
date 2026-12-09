@@ -22,12 +22,6 @@ export type Payment = {
   plumberId: string;
   paidTo: string;
   address: string;
-  customerId: string;
-  customerName: string;
-  /** Server-joined - BR/TR keeps customer identity unambiguous without loading the full customer list. */
-  customerTrBpNumber: string;
-  /** The customer was deleted; customerName is the name saved on the expense. */
-  customerDeleted: boolean;
   projectId: string;
   /** "" = General / office expense (no project). */
   projectName: string;
@@ -53,7 +47,6 @@ export type PaymentFormValues = {
   plumberId: string;
   paidTo: string;
   address: string;
-  customerId: string;
   projectId: string;
   /** Admin-only "create on behalf of" selection - see PaymentDialog. */
   supervisorId: string;
