@@ -32,7 +32,7 @@ import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { cn } from "@/lib/utils";
 import { SHEET, defaultNotes, guessLandmarkKind, landmarkAtRod, metres, newLandmarkId, parseRodTable, profileRows, sheetTitle, shotFigures } from "./hdd";
 import { HddSheet, type HddSheetShot } from "./HddSheet";
-import { HddPbgSheet, PBG_SHEET, pbgSheetPages } from "./HddPbgSheet";
+import { HddPbgSheet, PBG_WORK_VIEW, pbgSheetPages } from "./HddPbgSheet";
 import { parseStations } from "./as-graph";
 import { mdpeApi } from "./mdpe.api";
 import { useHddShot, useSaveHddShot } from "./useMdpe";
@@ -245,8 +245,16 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
           </div>
         </div>
         {pbg ? (
-          <SheetZoom sheetWidth={PBG_SHEET.width} sheetHeight={PBG_SHEET.height * pageCount + 24 * (pageCount - 1)} className="h-full bg-muted/40">
-            <div className="flex flex-col gap-6">
+          <>
+            {/* The working view: the graph and the plan, big. The full pages are drawn out of sight for PNG / PDF / print. */}
+            <SheetZoom fit="width" sheetWidth={PBG_WORK_VIEW.width} sheetHeight={PBG_WORK_VIEW.height * pageCount + 24 * (pageCount - 1)} maxWidth={2000} className="h-full bg-muted/40">
+              <div className="flex flex-col gap-6">
+                {Array.from({ length: pageCount }, (_, index) => (
+                  <HddPbgSheet key={index} shot={draft} line={shot.line} project={project} page={index} workOnly className="block h-auto w-full rounded-md bg-white shadow-card" />
+                ))}
+              </div>
+            </SheetZoom>
+            <div className="pointer-events-none fixed -left-[20000px] top-0 w-[1123px]" aria-hidden>
               {Array.from({ length: pageCount }, (_, index) => (
                 <HddPbgSheet
                   key={index}
@@ -257,11 +265,11 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
                   svgRef={(svg) => {
                     pageRefs.current[index] = svg;
                   }}
-                  className="block h-auto w-full rounded-md bg-white shadow-card"
+                  className="block h-auto w-full"
                 />
               ))}
             </div>
-          </SheetZoom>
+          </>
         ) : (
           <SheetZoom sheetWidth={SHEET.width} sheetHeight={SHEET.height} className="h-full bg-muted/40">
             <HddSheet shot={draft} line={shot.line} project={project} svgRef={sheetRef} className="block h-auto w-full rounded-md bg-white shadow-card" />

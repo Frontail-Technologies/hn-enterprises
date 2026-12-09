@@ -15,6 +15,8 @@ import type { HddLandmark, MdpeLine } from "./types";
  */
 
 export const PBG_SHEET = { width: 1123, height: 794 } as const;
+/** The editor's working view: just the depth graph and the plan (the sheet's middle band). */
+export const PBG_WORK_VIEW = { left: 180, top: 164, width: 936, height: 544 } as const;
 
 const FONT = "Arial, Helvetica, sans-serif";
 const INK = "#000";
@@ -72,6 +74,8 @@ export type HddPbgSheetProps = {
   project?: Pick<Project, "name" | "client" | "consultant" | "contractor" | "reportSettings">;
   /** Which page (0-based); the pages come from `pbgSheetPages`. */
   page?: number;
+  /** Only the graph and the plan, cropped to them (the editor's working view). */
+  workOnly?: boolean;
   svgRef?: Ref<SVGSVGElement>;
   className?: string;
 };
@@ -82,7 +86,7 @@ export function pbgSheetPages(shot: Pick<HddSheetShot, "rods" | "rodLengthMetres
   return pbgPages(profileRows(shot.rods, rodLength), rodLength);
 }
 
-export function HddPbgSheet({ shot, line, project, page = 0, svgRef, className }: HddPbgSheetProps) {
+export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, svgRef, className }: HddPbgSheetProps) {
   const rodLength = Number(shot.rodLengthMetres) || 3;
   const rows = profileRows(shot.rods, rodLength);
   const figures = shotFigures(rows);
@@ -121,6 +125,29 @@ export function HddPbgSheet({ shot, line, project, page = 0, svgRef, className }
     ],
   ];
   const site = [line?.location, line?.area].filter(Boolean).join(", ").toUpperCase();
+
+  if (workOnly) {
+    return (
+      <svg
+        ref={svgRef}
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox={`${PBG_WORK_VIEW.left} ${PBG_WORK_VIEW.top} ${PBG_WORK_VIEW.width} ${PBG_WORK_VIEW.height}`}
+        className={className}
+        fontFamily={FONT}
+        role="img"
+        aria-label={`HDD graph and plan, shot ${shot.shotNo}${pages.length > 1 ? `, page ${current.index + 1} of ${pages.length}` : ""}`}
+      >
+        <rect x={PBG_WORK_VIEW.left} y={PBG_WORK_VIEW.top} width={PBG_WORK_VIEW.width} height={PBG_WORK_VIEW.height} fill="#fff" />
+        <DepthGraph page={current} rows={rows} pages={pages.length} />
+        <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} />
+        {pages.length > 1 ? (
+          <text x={PBG_SHEET.width - M - 6} y={PBG_WORK_VIEW.top + 12} textAnchor="end" fontSize={8} fill={GRID}>
+            PAGE {current.index + 1} OF {pages.length}
+          </text>
+        ) : null}
+      </svg>
+    );
+  }
 
   return (
     <svg
