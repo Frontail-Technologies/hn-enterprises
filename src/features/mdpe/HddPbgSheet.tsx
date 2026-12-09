@@ -22,7 +22,14 @@ const FONT = "Arial, Helvetica, sans-serif";
 const INK = "#000";
 const GRID = "#333";
 const GRAPH = "#ff0000";
-const PIPE = "#00b050";
+/** The graph's axis line (always green in the workbook's chart). */
+const AXIS = "#00b050";
+/**
+ * The pipe's colour on the plan by its size, as the contractor's workbook draws it:
+ * 32 mm purple, 63 mm green, 90 mm blue (20 and 125 mm don't occur there: light blue and orange).
+ */
+export const PBG_PIPE_COLOURS: Record<string, string> = { "20": "#00b0f0", "32": "#8064a2", "63": "#00b050", "90": "#0070c0", "125": "#ffc000" };
+const pipeColour = (size: string | null | undefined) => PBG_PIPE_COLOURS[String(size ?? "").replace(/\D/g, "")] ?? PBG_PIPE_COLOURS["63"];
 const GRIDLINE = "#9ccc65";
 const M = 16;
 
@@ -139,7 +146,7 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, s
       >
         <rect x={PBG_WORK_VIEW.left} y={PBG_WORK_VIEW.top} width={PBG_WORK_VIEW.width} height={PBG_WORK_VIEW.height} fill="#fff" />
         <DepthGraph page={current} rows={rows} pages={pages.length} />
-        <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} />
+        <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} size={size} />
         {pages.length > 1 ? (
           <text x={PBG_SHEET.width - M - 6} y={PBG_WORK_VIEW.top + 12} textAnchor="end" fontSize={8} fill={GRID}>
             PAGE {current.index + 1} OF {pages.length}
@@ -165,7 +172,7 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, s
       <Header rows={header} site={site} client={client.toUpperCase()} consultantLogo={consultantLogo} clientLogo={clientLogo} />
       <RodTable page={current} />
       <DepthGraph page={current} rows={rows} pages={pages.length} />
-      <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} />
+      <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} size={size} />
       <Signatures contractor={contractor} consultant={consultant} client={client} />
       {pages.length > 1 ? (
         <text x={PBG_SHEET.width - M - 6} y={PBG_SHEET.height - M - 4} textAnchor="end" fontSize={7} fill={GRID}>
@@ -312,7 +319,7 @@ function DepthGraph({ page, rows, pages }: { page: PbgPage; rows: ProfileRow[]; 
           </text>
         </g>
       ))}
-      <line x1={PLOT.left} y1={CHART.plotTop} x2={PLOT.left} y2={CHART.plotBottom} stroke={PIPE} strokeWidth={1.2} />
+      <line x1={PLOT.left} y1={CHART.plotTop} x2={PLOT.left} y2={CHART.plotBottom} stroke={AXIS} strokeWidth={1.2} />
       <line x1={PLOT.left} y1={CHART.plotTop} x2={PLOT.right} y2={CHART.plotTop} stroke={GRID} strokeWidth={0.8} />
 
       {/* The bore: a smooth red line through every reading, a square marker at each. */}
@@ -374,7 +381,8 @@ function twoLines(text: string, width: number) {
  * offset and an arrow across the pipe at its place, the depth noted on the pipe, side roads as
  * boxes across, the road's name underneath.
  */
-function PlanView({ shot, page, roadName, rows, rodLength }: { shot: HddSheetShot; page: PbgPage; roadName: string; rows: ProfileRow[]; rodLength: number }) {
+function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSheetShot; page: PbgPage; roadName: string; rows: ProfileRow[]; rodLength: number; size: string }) {
+  const colour = pipeColour(size);
   /** The depth printed on the pipe at a landmark: as noted, else the rod reading there. */
   const depthAt = (landmark: HddLandmark) => {
     const typed = landmark.depth?.trim();
@@ -418,14 +426,14 @@ function PlanView({ shot, page, roadName, rows, rodLength }: { shot: HddSheetSho
       {/* The pipe: along the upper edge, and (crossing) along the lower one from the crossing point. */}
       {crossing ? (
         // As the ABH sheets: the pipe runs on both edges, moving from the upper to the lower one at the crossing.
-        <g stroke={PIPE} strokeWidth={2.2}>
+        <g stroke={colour} strokeWidth={2.2}>
           <line x1={startX} y1={PLAN.pipe} x2={endX} y2={PLAN.pipe} />
           <line x1={startX} y1={PLAN.pipeBelow} x2={endX} y2={PLAN.pipeBelow} />
           <line x1={Math.min(Math.max(toX(cross), startX), endX) - 6} y1={PLAN.pipe} x2={Math.min(Math.max(toX(cross), startX), endX) + 6} y2={PLAN.pipeBelow} strokeWidth={1.4} />
         </g>
       ) : (
         <g>
-          <line x1={startX} y1={PLAN.pipe} x2={endX} y2={PLAN.pipe} stroke={PIPE} strokeWidth={2.2} />
+          <line x1={startX} y1={PLAN.pipe} x2={endX} y2={PLAN.pipe} stroke={colour} strokeWidth={2.2} />
           <line x1={PLOT.left - 20} y1={PLAN.pipeBelow} x2={PLOT.right + 10} y2={PLAN.pipeBelow} stroke={INK} strokeWidth={0.8} strokeDasharray="5 3" />
         </g>
       )}
