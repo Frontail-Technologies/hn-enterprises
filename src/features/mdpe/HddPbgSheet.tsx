@@ -277,10 +277,9 @@ function DepthGraph({ page, rows, pages }: { page: PbgPage; rows: ProfileRow[]; 
   const toX = (no: number) => PLOT.left + ((no - (page.firstNo - 1)) / rodsOnPage) * (PLOT.right - PLOT.left);
   const deepest = Math.max(4, Math.ceil(Math.max(0, ...page.rows.map((row) => row.depth))));
   const toY = (depth: number) => CHART.plotTop + (depth / deepest) * (CHART.plotBottom - CHART.plotTop);
-  // The line starts at the ground at the previous page's last rod (page 1: the entry pit at rod 0).
+  // As the Excel chart: the line starts at the first reading (page 2 carries on from the page before).
   const before = rows[page.firstNo - 2];
-  const start: readonly [number, number] = before ? [toX(before.no), toY(before.depth)] : [toX(0), toY(0)];
-  const points = [start, ...page.rows.map((row) => [toX(row.no), toY(row.depth)] as const)];
+  const points = [...(before ? [[toX(before.no), toY(before.depth)] as const] : []), ...page.rows.map((row) => [toX(row.no), toY(row.depth)] as const)];
   const last = page.rows.at(-1);
   const isLastPage = page.index === pages - 1;
   return (
@@ -317,7 +316,7 @@ function DepthGraph({ page, rows, pages }: { page: PbgPage; rows: ProfileRow[]; 
       <line x1={PLOT.left} y1={CHART.plotTop} x2={PLOT.right} y2={CHART.plotTop} stroke={GRID} strokeWidth={0.8} />
 
       {/* The bore: a smooth red line through every reading, a square marker at each. */}
-      {page.rows.length ? <path d={smoothPath(points)} fill="none" stroke={GRAPH} strokeWidth={1.4} strokeLinejoin="round" /> : null}
+      {points.length > 1 ? <path d={smoothPath(points)} fill="none" stroke={GRAPH} strokeWidth={1.4} strokeLinejoin="round" /> : null}
       {page.rows.map((row) => (
         <rect key={row.no} x={toX(row.no) - 2} y={toY(row.depth) - 2} width={4} height={4} fill={GRAPH} stroke="#7f0000" strokeWidth={0.4} />
       ))}
