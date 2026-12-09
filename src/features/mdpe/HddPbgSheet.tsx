@@ -34,7 +34,8 @@ const GRIDLINE = "#9ccc65";
 const M = 16;
 
 /** The plot's x range, shared by the depth graph and the plan (as the Excel columns under the chart). */
-const PLOT = { left: 252, right: 1086 };
+/** Room is left after the plot for the EXIT PIT box. */
+const PLOT = { left: 252, right: 1040 };
 const CHART = { top: 172, plotTop: 226, plotBottom: 436 };
 const PLAN = { frameTop: 452, aboveRow: 500, pipe: 568, pipeBelow: 584, belowRow: 628, roadName: 678, frameBottom: 696 };
 const SIGN = { top: 704, bottom: PBG_SHEET.height - M };
@@ -438,7 +439,7 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
         </g>
       )}
       {isFirst ? <PitBox x={startX - 58} y={PLAN.pipe - 8} label="Entry PIT" /> : null}
-      {isLast ? <PitBox x={Math.min(endX + 6, PBG_SHEET.width - M - 56)} y={(crossing ? PLAN.pipeBelow : PLAN.pipe) - 8} label="EXIT PIT" /> : null}
+      {isLast ? <PitBox x={Math.min(endX + 8, PBG_SHEET.width - M - 56)} y={(crossing ? PLAN.pipeBelow : PLAN.pipe) - 8} label="EXIT PIT" /> : null}
 
       {/* Arrows across the pipe at every landmark. */}
       {arrows.map((arrow, index) => (
@@ -457,7 +458,8 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
         return (
           <g key={landmark.id} fontSize={6.5} fontWeight={700} textAnchor="middle">
             {lines.map((text, index) => (
-              <text key={index} x={landmark.x} y={y - (lines.length - 1 - index) * 7 + (up ? 0 : 0)}>
+              // Above the pipe the lines stack upwards (the last one nearest the arrow), below it downwards.
+              <text key={index} x={landmark.x} y={up ? y - (lines.length - 1 - index) * 7 : y + index * 7}>
                 {text}
               </text>
             ))}

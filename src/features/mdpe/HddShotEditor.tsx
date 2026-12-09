@@ -348,6 +348,9 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
   const update = (index: number, patch: Partial<HddRod>) => setRods(draft.rods.map((rod, at) => (at === index ? { ...rod, ...patch } : rod)));
   /** What is beside the pipe at a rod, as the sheet's plan: typed here, it is a landmark at the rod's distance. */
   const beside = (rod: HddRod, side: HddLandmark["side"]) => landmarkAtRod(draft.plan.landmarks, side, rod.distance, rodLength);
+  /** More than one thing on a side at a rod: the rest are edited in the Plan tab. */
+  const besideCount = (rod: HddRod, side: HddLandmark["side"]) =>
+    draft.plan.landmarks.filter((item) => item.side === side && Math.abs(item.atMetres - rod.distance) <= rodLength / 2 + 1e-6).length;
   const setBeside = (rod: HddRod, side: HddLandmark["side"], patch: { label?: string; offsetMetres?: number | undefined }) =>
     setDraft((current) => {
       const landmarks = [...current.plan.landmarks];
@@ -415,13 +418,24 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
       </div>
 
       <div className="overflow-hidden rounded-lg border border-border">
-        <table className="w-full text-sm">
+        <table className="w-full table-fixed text-sm">
+          <colgroup>
+            <col className="w-8" />
+            <col className="w-16" />
+            <col className="w-14" />
+            <col className="w-16" />
+            <col />
+            <col className="w-14" />
+            <col />
+            <col className="w-14" />
+            <col className="w-8" />
+          </colgroup>
           <thead className="bg-muted/60 text-xs text-muted-foreground">
             <tr>
               <th className="px-2 py-1.5 text-left font-medium">No</th>
-              <th className="px-2 py-1.5 text-left font-medium">Distance (m)</th>
-              <th className="px-2 py-1.5 text-left font-medium">Angle</th>
-              <th className="px-2 py-1.5 text-left font-medium">Depth (m)</th>
+              <th className="px-1 py-1.5 text-left font-medium">Dist. (m)</th>
+              <th className="px-1 py-1.5 text-left font-medium">Angle</th>
+              <th className="px-1 py-1.5 text-left font-medium">Depth (m)</th>
               <th className="px-2 py-1.5 text-left font-medium" title="Beside the pipe on the left: printed above the pipe on the sheet">
                 Left
               </th>
@@ -455,9 +469,16 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
                   return (
                     <Fragment key={side}>
                       <td className="px-1 py-1">
-                        <Input className="h-7 px-2" value={landmark?.label ?? ""} placeholder="-" onChange={(event) => setBeside(rod, side, { label: event.target.value })} />
+                        <div className="relative">
+                          <Input className="h-7 px-2" title={landmark?.label} value={landmark?.label ?? ""} placeholder="-" onChange={(event) => setBeside(rod, side, { label: event.target.value })} />
+                          {besideCount(rod, side) > 1 ? (
+                            <span className="absolute -top-1.5 right-1 rounded bg-primary px-1 text-[9px] font-semibold leading-3 text-primary-foreground" title="More at this rod on this side: see the Plan tab">
+                              +{besideCount(rod, side) - 1}
+                            </span>
+                          ) : null}
+                        </div>
                       </td>
-                      <td className="w-16 px-1 py-1">
+                      <td className="px-1 py-1">
                         {landmark?.kind === "road" ? null : <OptionalNumberInput className="h-7" value={landmark?.offsetMetres} onChange={(value) => setBeside(rod, side, { offsetMetres: value })} />}
                       </td>
                     </Fragment>
