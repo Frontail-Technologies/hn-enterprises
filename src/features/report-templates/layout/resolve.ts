@@ -3,6 +3,7 @@ import { legacyFittingFields, materialQty, sortMaterials } from "@/features/cust
 import type { Project } from "@/features/projects/types/project.types";
 import { resolveFileUrl } from "@/lib/upload";
 import { countElbows, drawingMaterials, type IsometricDrawing } from "@/features/customers/isometric/isometric";
+import { PBG_DEFAULTS } from "./builtin";
 import { MDPE_SIZES } from "./fields";
 import type { ReportData, ReportTableRow } from "./types";
 
@@ -109,7 +110,8 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
   const audit = customer.completionAudit;
 
   const extraGi = num(fittings.extraGiAbove10Metres);
-  const rate = num(base.values["settings.extraGiRate"]);
+  // The project's rate, else the one the form prints by default (so the amount isn't blank under a printed rate).
+  const rate = num(base.values["settings.extraGiRate"] || PBG_DEFAULTS["settings.extraGiRate"]);
 
   const values: Record<string, string> = {
     ...base.values,
