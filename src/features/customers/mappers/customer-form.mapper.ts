@@ -2,7 +2,7 @@ import {
   appendEvidenceArray,
   type ImagePreviewItem,
 } from "@/components/shared/ImageUploadPreview";
-import { LEGACY_FITTING_NAMES } from "../fittings/fittings";
+import { LEGACY_FITTING_NAMES, LEGACY_MDPE_NAMES } from "../fittings/fittings";
 import { LMC_SIZE_TO_BACKEND, LMC_STATUS_TO_BACKEND, STATUS_TO_BACKEND } from "./customer.mapper";
 import type { CustomerDocument, CustomerFormValues, LmcPipeSizeRecord } from "../types/customer.types";
 
@@ -42,7 +42,7 @@ export function mapFormValuesToBody(values: CustomerFormValues) {
       approvalStatus: values.lmcPipelineWork.approvalStatus,
       approvalComments: values.lmcPipelineWork.approvalComments,
     },
-    mdpeFittings: values.mdpeFittings,
+    mdpeFittings: Object.fromEntries(Object.entries(values.mdpeFittings).filter(([key]) => !(key in LEGACY_MDPE_NAMES))),
     commissioningConversion: values.commissioningConversion,
     customFields: values.customFields,
     billingCompletion: {

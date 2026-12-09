@@ -5,17 +5,31 @@ import { TrashIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
-import { materialKey, sortMaterials } from "./fittings";
-import { useFittingMaterials } from "./useFittingMaterials";
+import { materialKey, sortMaterials, sortMdpeMaterials } from "./fittings";
+import { useFittingMaterials, useMdpeMaterials } from "./useFittingMaterials";
 
 /**
  * A customer's fittings & accessories as a list of stock-master materials: pick a material, type
  * how many. Names not in the stock master (old records) stay and are marked.
  */
-export function FittingsMaterialsEditor({ value, onChange, disabled = false }: { value: Record<string, string>; onChange: (next: Record<string, string>) => void; disabled?: boolean }) {
-  const { data: stock = [], isLoading } = useFittingMaterials();
+export function FittingsMaterialsEditor({
+  value,
+  onChange,
+  disabled = false,
+  kind = "gi",
+}: {
+  value: Record<string, string>;
+  onChange: (next: Record<string, string>) => void;
+  disabled?: boolean;
+  /** "mdpe": the MDPE fittings (saddles, couplers... in mm). */
+  kind?: "gi" | "mdpe";
+}) {
+  const gi = useFittingMaterials();
+  const mdpe = useMdpeMaterials();
+  const { data: stock = [], isLoading } = kind === "mdpe" ? mdpe : gi;
+  const sort = kind === "mdpe" ? sortMdpeMaterials : sortMaterials;
   const known = useMemo(() => new Map(stock.map((item) => [materialKey(item.name), item])), [stock]);
-  const rows = sortMaterials(Object.entries(value).map(([name, qty]) => ({ name, qty })));
+  const rows = sort(Object.entries(value).map(([name, qty]) => ({ name, qty })));
   const options = stock.filter((item) => !Object.keys(value).some((name) => materialKey(name) === materialKey(item.name))).map((item) => ({ value: item.name, label: item.name, secondary: item.category ?? undefined }));
 
   const setQty = (name: string, qty: string) => onChange({ ...value, [name]: qty });
@@ -61,7 +75,9 @@ export function FittingsMaterialsEditor({ value, onChange, disabled = false }: {
           </tbody>
         </table>
       ) : (
-        <p className="text-sm text-muted-foreground">No fittings yet. Add them from the stock list, or fill them from the isometric drawing.</p>
+        <p className="text-sm text-muted-foreground">
+          {kind === "mdpe" ? "No MDPE fittings yet. Add them from the stock list." : "No fittings yet. Add them from the stock list, or fill them from the isometric drawing."}
+        </p>
       )}
       <SearchableSelect
         options={options}
@@ -69,7 +85,7 @@ export function FittingsMaterialsEditor({ value, onChange, disabled = false }: {
         disabled={disabled || isLoading}
         onValueChange={(name) => name && onChange({ ...value, [name]: "1" })}
         placeholder={isLoading ? "Loading the stock list..." : "Add a material from the stock list..."}
-        searchPlaceholder="Search material (tee, nipple 3/4, gutka...)"
+        searchPlaceholder={kind === "mdpe" ? "Search material (saddle 63, coupler 32...)" : "Search material (tee, nipple 3/4, gutka...)"}
         emptyMessage="Not in the stock master. Add it under Inventory first."
       />
     </div>

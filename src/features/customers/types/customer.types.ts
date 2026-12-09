@@ -249,6 +249,8 @@ export type LmcPipeSizeRecord = {
 };
 
 export type MdpeFittings = {
+  /** Stock-master material name -> qty: the section's real data (see fittings/fittings.ts). The fixed fields below are worked out from it. */
+  materials: Record<string, string>;
   saddle90To32Mm: string;
   saddle90Mm: string;
   saddle63To32Mm: string;

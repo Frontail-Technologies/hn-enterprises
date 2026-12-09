@@ -189,6 +189,7 @@ export const emptyLmcPipelineWork: LmcPipelineWork = {
 };
 
 export const emptyMdpeFittings: MdpeFittings = {
+  materials: {},
   saddle90To32Mm: "",
   saddle90Mm: "",
   saddle63To32Mm: "",

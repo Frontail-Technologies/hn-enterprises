@@ -1,5 +1,5 @@
 import type { Customer, CustomerSignature, FittingsAccessories } from "@/features/customers/types/customer.types";
-import { legacyFittingFields, materialQty, sortMaterials } from "@/features/customers/fittings/fittings";
+import { legacyFittingFields, materialQty, mdpeQty, sortMaterials } from "@/features/customers/fittings/fittings";
 import type { Project } from "@/features/projects/types/project.types";
 import { resolveFileUrl } from "@/lib/upload";
 import { countElbows, drawingMaterials, type IsometricDrawing } from "@/features/customers/isometric/isometric";
@@ -242,9 +242,10 @@ export function resolveBatchReportData(batch: Pick<ReportBatchRecord, "name" | "
   values["totals.pipeAll"] = total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const lmc = customers.map((customer) => customer.lmcPipelineWork);
-  const mdpe = customers.map((customer) => customer.mdpeFittings);
+  // MDPE fittings by kind and size, whatever the stock master calls them.
+  const mdpe = customers.map((customer) => customer.mdpeFittings.materials ?? {});
   const total2 = (pick: (row: (typeof lmc)[number]) => unknown) => sum(lmc.map(pick)) || "0.00";
-  const totalM = (pick: (row: (typeof mdpe)[number]) => unknown) => sum(mdpe.map(pick)) || "0.00";
+  const totalM = (name: string) => sum(mdpe.map((materials) => mdpeQty(materials, name))) || "0.00";
   Object.assign(values, {
     "totals.tf": sum(lmc.flatMap((row) => [row.tfHalfInch, row.tfOneInch])) || "0.00",
     "totals.pcc": total2((row) => row.pcc),
@@ -252,11 +253,13 @@ export function resolveBatchReportData(batch: Pick<ReportBatchRecord, "name" | "
     "totals.paver": total2((row) => row.paverBlocks),
     "totals.hardRock": total2((row) => row.hardRock),
     "totals.malua": total2((row) => row.malua),
-    "totals.coupler32to20": totalM((row) => row.reducerCoupler32To20Mm),
-    "totals.saddle32to20": totalM((row) => row.saddle32To20Mm),
-    "totals.saddle63to32": totalM((row) => row.saddle63To32Mm),
-    "totals.tee32": totalM((row) => row.tee32Mm),
-    "totals.tee20": totalM((row) => row.tee20Mm),
+    "totals.coupler32to20": totalM("REDUCER COUPLER 32X20"),
+    "totals.saddle32to20": totalM("SADDLE 32X20"),
+    "totals.saddle63to32": totalM("SADDLE 63X32"),
+    "totals.saddle63to20": totalM("SADDLE 63X20"),
+    "totals.tee32": totalM("TEE 32"),
+    "totals.tee20": totalM("TEE 20"),
+    "totals.tee32to20": totalM("TEE 32X20"),
     "totals.customers": String(customers.length),
   });
 

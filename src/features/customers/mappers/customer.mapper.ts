@@ -1,4 +1,4 @@
-import { fittingMaterials, legacyFittingFields } from "../fittings/fittings";
+import { fittingMaterials, legacyFittingFields, legacyMdpeFields, mdpeMaterials } from "../fittings/fittings";
 import { sectionReviewsOf } from "../review/section-review";
 import type { IsometricDrawing } from "../isometric/isometric";
 import { emptyCustomerConnection, emptyCustomerSurvey, emptyGiMeasurements, emptyValvesRegulators, emptyFittingsAccessories, emptyLmcPipelineWork, emptyMdpeFittings, emptyCommissioningConversion, emptyBillingCompletion, emptyPipeSizeRecord } from "../model/customer.defaults";
@@ -323,10 +323,11 @@ export function mapCustomer(raw: BackendCustomer): Customer {
       ...(raw.lmcPipelineWork as Partial<LmcPipelineWork> | null),
       pipeRecords: mapPipeRecords(raw.lmcPipeRecords),
     },
-    mdpeFittings: {
-      ...emptyMdpeFittings,
-      ...(raw.mdpeFittings as Partial<MdpeFittings> | null),
-    },
+    mdpeFittings: (() => {
+      const section = raw.mdpeFittings as Record<string, unknown> | null;
+      const materials = mdpeMaterials(section);
+      return { ...emptyMdpeFittings, ...(section as Partial<MdpeFittings> | null), ...legacyMdpeFields(materials), materials };
+    })(),
     commissioningConversion: {
       ...emptyCommissioningConversion,
       ...(raw.commissioningConversion as Partial<CommissioningConversionDetails> | null),

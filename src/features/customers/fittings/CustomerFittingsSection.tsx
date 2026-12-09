@@ -27,3 +27,17 @@ export function CustomerFittingsSection({ fields }: { fields: FieldDefinition<Ex
     </SectionCard>
   );
 }
+
+/** MDPE Fittings in the customer form: the stock-material list (saddles, tees, couplers... in mm). */
+export function CustomerMdpeFittingsSection() {
+  const { control } = useFormContext<CustomerFormValues>();
+  return (
+    <SectionCard title="MDPE Fittings">
+      <Controller
+        control={control}
+        name="mdpeFittings"
+        render={({ field }) => <FittingsMaterialsEditor kind="mdpe" value={field.value.materials ?? {}} onChange={(materials) => field.onChange({ ...field.value, materials })} />}
+      />
+    </SectionCard>
+  );
+}

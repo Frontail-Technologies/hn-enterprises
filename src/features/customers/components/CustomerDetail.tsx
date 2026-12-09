@@ -14,7 +14,6 @@ import {
   fittingAccessoryFields,
   giMeasurementFields,
   isolationValveFields,
-  mdpeFittingFields,
 } from "../config/customer-fields";
 import { useCustomerFieldOptions } from "../hooks/useCustomerFieldOptions";
 import { groupVisibleDynamicFields } from "../mappers/customer.mapper";
@@ -135,7 +134,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         title="MDPE Fittings"
         action={<SectionCompletionActions customerId={customer.id} sectionKey="mdpeFittings" sectionLabel="MDPE Fittings" result={completion?.mdpeFittings} />}
       >
-        <KeyValueGridFor fields={mdpeFittingFields} values={customer.mdpeFittings} />
+        <FittingsMaterialsList kind="mdpe" materials={customer.mdpeFittings.materials} />
       </SectionCard>
     ),
     "commissioning": (
