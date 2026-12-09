@@ -85,8 +85,10 @@ export function fittingMaterials(section: Record<string, unknown> | null | undef
   const out: Record<string, string> = {};
   for (const [key, name] of Object.entries(LEGACY_FITTING_NAMES)) {
     const qty = text(section?.[key]);
-    if (!qty) continue;
-    out[name] = out[name] && Number.isFinite(Number(qty)) ? round(Number(out[name]) + Number(qty)) : qty;
+    // Blank and 0 are no fitting (older apps filled some fields with "0").
+    if (!qty || Number(qty) === 0) continue;
+    // Two old fields for one material (3/4" x 3" nipple) are the same count written twice: the larger.
+    out[name] = out[name] && Number.isFinite(Number(qty)) && Number.isFinite(Number(out[name])) ? round(Math.max(Number(out[name]), Number(qty))) : out[name] || qty;
   }
   return out;
 }

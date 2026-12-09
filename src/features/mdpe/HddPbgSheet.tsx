@@ -392,7 +392,9 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
     return depth != null ? metres(depth) : "";
   };
   const toX = (m: number) => PLOT.left + ((m - page.fromMetres) / (page.toMetres - page.fromMetres)) * (PLOT.right - PLOT.left);
-  const onPage = shot.plan.landmarks.filter((item) => item.atMetres >= page.fromMetres - 1e-6 && (item.atMetres < page.toMetres || (page.index === 0 && item.atMetres <= page.toMetres)));
+  // Each page takes [from, to); the last page also takes its end and anything beyond it.
+  const lastPage = page.index === pbgPages(rows, rodLength).length - 1;
+  const onPage = shot.plan.landmarks.filter((item) => (page.index === 0 || item.atMetres >= page.fromMetres - 1e-6) && (lastPage || item.atMetres < page.toMetres - 1e-6));
   const above = placeSide(onPage, "above", toX);
   const below = placeSide(onPage, "below", toX);
   const roads = onPage.filter((item) => item.kind === "road");

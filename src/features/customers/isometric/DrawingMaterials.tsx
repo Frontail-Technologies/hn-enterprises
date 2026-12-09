@@ -20,7 +20,12 @@ export const splitField = (field: string) => {
 function typedValue(customer: Customer, field: string | undefined) {
   if (!field) return "";
   const [section, key] = splitField(field);
-  if (section === "fittingsAccessories") return materialQty(customer.fittingsAccessories.materials, key);
+  if (section === "fittingsAccessories") {
+    const materials = customer.fittingsAccessories.materials;
+    // GI elbows typed as M/F elbows count as typed (as the server fills them).
+    const twin = key.replace(/GI\s*ELBOW/i, "M/F ELBOW");
+    return [materialQty(materials, key), twin !== key ? materialQty(materials, twin) : ""].filter(Boolean).join(" + ");
+  }
   const data = (customer as unknown as Record<string, Record<string, unknown> | undefined>)[section];
   return String(data?.[key] ?? "").trim();
 }
