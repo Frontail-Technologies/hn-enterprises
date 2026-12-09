@@ -139,3 +139,34 @@ export function stepCatalogueItem(kind: string, variant: string | undefined, siz
       return undefined;
   }
 }
+
+/** The stock master's category for a material of the drawing (by its slip name). */
+export function stockCategoryOf(name: string) {
+  if (/BALL VALVE|GAS TAP|REGULATOR/i.test(name)) return "Isolation Valves & Regulators";
+  if (/METER (ADAPTER|CLAMP)/i.test(name)) return "Meters & Accessories";
+  if (/WARNING PLATE|RCC GUARD|GUTKA/i.test(name)) return "Fittings & Accessories";
+  return "GI Pipes & Fittings";
+}
+
+/** The stock master's unit for a drawing unit ("MTR" -> "Meter"); a meter adapter comes as a set. */
+export function stockUnitOf(name: string, unit: "MTR" | "NOS" | string) {
+  if (unit === "MTR") return "Meter";
+  return /\(SET\)/i.test(name) ? "Set" : "Nos";
+}
+
+/**
+ * Every material name a drawing can produce (the catalogue's items and what the joints and the
+ * meter bring on their own), for putting them in the stock master. Not the meter itself (PBG's).
+ */
+export const STOCK_NAMES: { name: string; unit: "MTR" | "NOS" }[] = [
+  ...SIZES.map(([, label]) => ({ name: `${label} GI PIPE`, unit: "MTR" as const })),
+  ...SIZES.map(([, label]) => ({ name: `${label} GI ELBOW`, unit: "NOS" as const })),
+  ...SIZES.map(([, label]) => ({ name: `${label} GI TEE`, unit: "NOS" as const })),
+  ...['3/4" - 1/2" REDUCER COUPLER', '1" - 3/4" REDUCER SOCKET', '1" - 1/2" REDUCER SOCKET', '3/4" - 1/2" REDUCER ELBOW', '1" - 1/2" REDUCER ELBOW', '1" - 3/4" REDUCER ELBOW', '3/4" - 1/2" REDUCER TEE', '1X1/2" GI RED TEE', '1X3/4" GI RED TEE', '3/4" X 1" REDUCER TEE'].map(
+    (name) => ({ name, unit: "NOS" as const }),
+  ),
+  { name: "METER ADAPTER G 1.6 (SET)", unit: "NOS" as const },
+  { name: "METER CLAMP", unit: "NOS" as const },
+  { name: "WARNING PLATE 3MM", unit: "NOS" as const },
+  ...CATALOGUE.filter((item) => item.kind !== "meter").map((item) => ({ name: item.name, unit: "NOS" as const })),
+].filter((item, index, all) => all.findIndex((other) => other.name === item.name) === index);

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { materialsApi } from "@/features/commercial/services/materials.service";
 import { apiRequest } from "@/lib/api-client";
 import type { Customer } from "../types/customer.types";
+import { stockCategoryOf, stockUnitOf } from "./catalogue";
 import { drawingMaterials, type IsometricStep } from "./isometric";
 
 type StockRow = { name: string; unit: string; qty: number; materialId: string | null; held: number; short: number };
@@ -17,9 +18,6 @@ type StockResult = { plumberName: string | null; earlierEntries: number; posted:
 const post = (customerId: string, items: { name: string; qty: number; unit: string }[], confirm: boolean) =>
   apiRequest<StockResult>(`/customers/${customerId}/stock-from-drawing`, { method: "POST", body: JSON.stringify({ items, confirm }) });
 
-/** Stock category for an item the master doesn't have yet. */
-const categoryOf = (name: string) =>
-  /VALVE|REGULATOR|GAS TAP/i.test(name) ? "Isolation Valves & Regulators" : /METER/i.test(name) ? "Meters & Accessories" : "GI Pipes & Fittings";
 
 /**
  * The drawing's material into the stock sheet as the customer's plumber's consumption: a preview
@@ -53,7 +51,7 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
   const addMissing = () =>
     run(async () => {
       for (const row of missing) {
-        await materialsApi.create({ name: row.name, category: categoryOf(row.name), unit: row.unit, reorderLevel: "0" });
+        await materialsApi.create({ name: row.name, category: stockCategoryOf(row.name), unit: stockUnitOf(row.name, row.unit), reorderLevel: "0" });
       }
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
       toast.success(`${missing.length} item${missing.length === 1 ? "" : "s"} added to the stock master`);
