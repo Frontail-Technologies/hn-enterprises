@@ -3,7 +3,7 @@
   "productName": "HN Enterprises",
   "description": "Desktop admin panel for HN Enterprises - manage customers, projects, field operations, inventory, and workforce.",
   "author": "Frontail Technologies",
-  "version": "0.2.31",
+  "version": "0.2.32",
   "private": true,
   "main": "electron/main.js",
   "scripts": {
@@ -35,6 +35,9 @@
       }
     ],
     "afterPack": "scripts/after-pack.js",
+    "electronLanguages": [
+      "en-US"
+    ],
     "win": {
       "target": [
         "nsis"
