@@ -20,7 +20,8 @@ const columns: ListColumn<Material>[] = [
 export function StockAlertsSummaryDetail() {
   const { data: materials = [], isLoading, isError, refetch } = useMaterialsQuery();
   const rows = useMemo(
-    () => materials.filter((material) => ["Low Stock", "Out of Stock"].includes(material.status)),
+    // As the dashboard card: at or under a reorder level that was set, or below 0.
+    () => materials.filter((material) => (Number(material.reorderLevel) > 0 && Number(material.currentBalance) <= Number(material.reorderLevel)) || Number(material.currentBalance) < 0),
     [materials],
   );
 

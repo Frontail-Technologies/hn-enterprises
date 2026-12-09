@@ -38,7 +38,7 @@ export const adminSummaryStatDefinitions: AdminSummaryStatDefinition[] = [
   {
     key: "billing-pending",
     title: "Billing Pending",
-    helperText: "Bills in the selected period",
+    helperText: "Still to be received on all bills",
   },
   {
     key: "monthly-expenses",

@@ -7,7 +7,6 @@ import { useBillsQuery } from "@/features/commercial/hooks/useBills";
 import type { Bill } from "@/features/commercial/types/bill.types";
 import { formatDate, money } from "@/features/commercial/utils/format";
 import type { DashboardMetricPeriod } from "@/features/dashboard/data/dashboard.data";
-import { getPeriodRange, withinRange } from "@/features/dashboard/services/dashboard.selectors";
 import { getAdminSummaryStatDefinition } from "@/features/dashboard/services/dashboard-summary-stats.service";
 import { SummaryStatShell } from "../SummaryStatShell";
 
@@ -27,20 +26,17 @@ const columns: ListColumn<BillRow>[] = [
 
 export function BillingPendingSummaryDetail({
   projectId,
-  period,
 }: {
   projectId: string;
-  period: DashboardMetricPeriod;
+  /** Not used: the card shows everything pending, whatever the period. */
+  period?: DashboardMetricPeriod;
 }) {
   const { data: bills = [], isLoading: billsLoading, isError, refetch } = useBillsQuery({
     projectId: projectId === "all" ? undefined : projectId,
   });
 
-  const rows = useMemo(() => {
-    const range = getPeriodRange(period);
-    // Drafts are not billed yet, so the card leaves them out too.
-    return bills.filter((bill) => bill.status !== "Draft" && withinRange(bill.billDate, range));
-  }, [bills, period]);
+  // Every sent bill with money still to come, whatever its date (drafts aren't billed yet), as the card.
+  const rows = useMemo(() => bills.filter((bill) => bill.status !== "Draft" && Number(bill.pendingAmount) > 0), [bills]);
 
   return (
     <SummaryStatShell
@@ -53,7 +49,7 @@ export function BillingPendingSummaryDetail({
       isError={isError}
       onRetry={() => void refetch()}
       emptyIllustration="allClear"
-      emptyTitle="No bills found for the selected period"
+      emptyTitle="Nothing pending on the bills"
     />
   );
 }
