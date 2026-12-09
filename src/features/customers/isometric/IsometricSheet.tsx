@@ -142,14 +142,6 @@ function Item({ item, at, box }: { item: LaidItem; at: Point; box?: Point[] }) {
   const [x, y] = at;
   const label = item.step.label?.trim();
   switch (item.step.kind) {
-    case "regulator":
-      return (
-        <g fontFamily={FONT}>
-          <circle cx={x} cy={y} r={10} fill={tint.fill} stroke={tint.stroke} strokeWidth={1.4} />
-          <text x={x} y={y + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill={tint.stroke}>R</text>
-          {label ? <ItemLabel at={at} along={item.along} distance={20} text={label} /> : null}
-        </g>
-      );
     case "meter": {
       // A box on the grid (see METER_WIDTH); the number is written along it.
       const corners = box ?? [];

@@ -14,96 +14,115 @@ export type SymbolShape =
 
 export type ItemSymbol = { shapes: SymbolShape[]; turns: boolean };
 
+/** A screwed (threaded) joint: a short tick across the pipe, as ASME Y32.2.3 draws screwed fittings. */
+const tick = (x: number, half = 5, width = 1.4): SymbolShape => ({ type: "line", x1: x, y1: -half, x2: x, y2: half, width });
+
+/**
+ * Symbols as the piping standards draw them: valves as ISA-5.1 / P&ID valves (two triangles point
+ * to point, a circle for a ball valve, a filled block for a plug valve / gas cock, a diaphragm dome
+ * for a self-acting regulator), screwed fittings as ASME Y32.2.3's single-line screwed column
+ * (ticks at the joints: coupling, union, nipple, cap, bushing), a trapezoid for a reducer.
+ */
 export function itemSymbol(kind: CatalogueKind, code?: string): ItemSymbol {
   switch (kind) {
     case "valve":
-      // Ball valve: two triangles point to point, the ball, and its stem.
+      // Ball valve: two triangles point to point with the ball (a circle) between them.
       return {
         turns: true,
         shapes: [
           { type: "poly", points: [[-9, -6], [0, 0], [-9, 6]], fill: "tint", closed: true },
           { type: "poly", points: [[9, -6], [0, 0], [9, 6]], fill: "tint", closed: true },
-          { type: "circle", cx: 0, cy: 0, r: 2.4, fill: "ink" },
-          { type: "line", x1: 0, y1: 0, x2: 0, y2: -9 },
-          { type: "line", x1: -3.5, y1: -9, x2: 3.5, y2: -9, width: 1.6 },
+          { type: "circle", cx: 0, cy: 0, r: 3, fill: "tint" },
         ],
       };
     case "appliance":
-      // Appliance valve (gas tap): a small valve with a lever handle.
+      // Appliance valve (gas tap / cock): a plug valve, two triangles with a filled block between.
       return {
         turns: true,
         shapes: [
-          { type: "poly", points: [[-8, -5], [0, 0], [-8, 5]], fill: "tint", closed: true },
-          { type: "poly", points: [[8, -5], [0, 0], [8, 5]], fill: "tint", closed: true },
+          { type: "poly", points: [[-9, -6], [0, 0], [-9, 6]], fill: "tint", closed: true },
+          { type: "poly", points: [[9, -6], [0, 0], [9, 6]], fill: "tint", closed: true },
+          { type: "rect", x: -2, y: -4, w: 4, h: 8, fill: "ink" },
+        ],
+      };
+    case "regulator":
+      // Self-acting pressure regulator: a valve with a diaphragm (dome) on a stem, sensing downstream.
+      return {
+        turns: true,
+        shapes: [
+          { type: "poly", points: [[-9, -6], [0, 0], [-9, 6]], fill: "tint", closed: true },
+          { type: "poly", points: [[9, -6], [0, 0], [9, 6]], fill: "tint", closed: true },
           { type: "line", x1: 0, y1: 0, x2: 0, y2: -8 },
-          { type: "line", x1: 0, y1: -8, x2: 8, y2: -8, width: 1.8 },
+          { type: "poly", points: [[-6, -8], [-5, -11], [-2.5, -13], [0, -13.5], [2.5, -13], [5, -11], [6, -8]], fill: "tint", closed: true },
+          { type: "poly", points: [[3.5, -11.5], [12, -11.5], [12, 0]], fill: "none", width: 0.9 },
         ],
       };
     case "socket":
-      // Coupling: two short bars across the pipe.
+      // Coupling (screwed): the sleeve between two screwed joints.
       return {
         turns: true,
-        shapes: [
-          { type: "rect", x: -4, y: -4, w: 8, h: 8, fill: "tint" },
-          { type: "line", x1: -4, y1: -6, x2: -4, y2: 6, width: 1.6 },
-          { type: "line", x1: 4, y1: -6, x2: 4, y2: 6, width: 1.6 },
-        ],
+        shapes: [{ type: "rect", x: -4, y: -3.5, w: 8, h: 7, fill: "tint" }, tick(-4, 5.5), tick(4, 5.5)],
       };
     case "union":
-      // Union: two bars with the nut between them.
+      // Union (screwed): the screwed joints either side and the union's nut, a longer bar in the middle.
       return {
         turns: true,
-        shapes: [
-          { type: "line", x1: -5, y1: -5, x2: -5, y2: 5, width: 1.6 },
-          { type: "line", x1: 5, y1: -5, x2: 5, y2: 5, width: 1.6 },
-          { type: "rect", x: -2, y: -7, w: 4, h: 14, fill: "ink" },
-        ],
+        shapes: [tick(-5, 4.5), tick(5, 4.5), { type: "line", x1: 0, y1: -7.5, x2: 0, y2: 7.5, width: 2.6 }],
       };
     case "plug":
-      // Plug: the cap closing the pipe's end.
+      // Plug (screwed) closing the end: the pipe into the screwed joint, the plug as a closed end ("]").
       return {
         turns: true,
         shapes: [
-          { type: "line", x1: -6, y1: 0, x2: 0, y2: 0 },
-          { type: "poly", points: [[0, -6], [5, -6], [7, -3], [7, 3], [5, 6], [0, 6]], fill: "ink", closed: true },
+          { type: "line", x1: -7, y1: 0, x2: 0, y2: 0 },
+          { type: "poly", points: [[0, -5.5], [4, -5.5], [4, 5.5], [0, 5.5]], fill: "none", width: 2 },
+          { type: "rect", x: 4, y: -3, w: 2.5, h: 6, fill: "ink" },
         ],
       };
     case "clamp":
-      // Clamp: a U round the pipe, fixed to the wall.
+      // Pipe clamp / support: the strap round the pipe, screwed to the wall on both sides.
       return {
         turns: true,
         shapes: [
-          { type: "poly", points: [[-5, -3], [-5, 4], [5, 4], [5, -3]], fill: "none", width: 1.6 },
-          { type: "line", x1: -8, y1: -3, x2: -5, y2: -3, width: 1.6 },
-          { type: "line", x1: 5, y1: -3, x2: 8, y2: -3, width: 1.6 },
+          { type: "poly", points: [[-5, 5], [-5, -2], [-3, -5], [3, -5], [5, -2], [5, 5]], fill: "none", width: 1.6 },
+          { type: "line", x1: -9, y1: 5, x2: -5, y2: 5, width: 1.6 },
+          { type: "line", x1: 5, y1: 5, x2: 9, y2: 5, width: 1.6 },
+          { type: "line", x1: -9, y1: 7.5, x2: 9, y2: 7.5, width: 0.8 },
         ],
       };
     case "nipple":
-      // Nipple: a short thick length of pipe threaded both ends.
+      // Nipple: a short length of pipe threaded both ends, a screwed joint at each.
       return {
         turns: true,
-        shapes: [
-          { type: "rect", x: -7, y: -3.5, w: 14, h: 7, fill: "tint" },
-          { type: "line", x1: -5, y1: -3.5, x2: -5, y2: 3.5 },
-          { type: "line", x1: 5, y1: -3.5, x2: 5, y2: 3.5 },
-        ],
+        shapes: [{ type: "rect", x: -6, y: -2.5, w: 12, h: 5, fill: "tint" }, tick(-6, 5), tick(6, 5)],
       };
-    case "fitting":
-      // Joint fitting (M/F elbow, reducer...): a tag with its short name.
+    case "fitting": {
+      const tag = fittingTag(code);
+      if (tag === "RC" || tag === "RS") {
+        // Reducer coupler / socket: a concentric reducer (trapezoid) between screwed joints.
+        return {
+          turns: true,
+          shapes: [{ type: "poly", points: [[-5, -6], [5, -3], [5, 3], [-5, 6]], fill: "tint", closed: true }, tick(-5, 7), tick(5, 4.5)],
+        };
+      }
+      // M/F elbow, reducer elbow / tee at a joint: a tag with its short name.
       return {
         turns: false,
         shapes: [
           { type: "rect", x: -8, y: -6, w: 16, h: 12, fill: "tint" },
-          { type: "text", x: 0, y: 3, text: fittingTag(code), size: 7.5 },
+          { type: "text", x: 0, y: 3, text: tag, size: 7.5 },
         ],
       };
+    }
     case "gutka":
-      // Gutka: the wooden / PVC block the pipe rests on.
+      // Gutka: the block the pipe rests on (a support), hatched.
       return {
         turns: true,
         shapes: [
-          { type: "rect", x: -6, y: 2, w: 12, h: 7, fill: "tint" },
-          { type: "line", x1: -6, y1: 5.5, x2: 6, y2: 5.5 },
+          { type: "rect", x: -6, y: 2, w: 12, h: 6, fill: "tint" },
+          { type: "line", x1: -4, y1: 8, x2: -1, y2: 2, width: 0.8 },
+          { type: "line", x1: 0, y1: 8, x2: 3, y2: 2, width: 0.8 },
+          { type: "line", x1: 4, y1: 8, x2: 6, y2: 4, width: 0.8 },
         ],
       };
     case "rccGuard":
@@ -113,14 +132,12 @@ export function itemSymbol(kind: CatalogueKind, code?: string): ItemSymbol {
         shapes: [{ type: "poly", points: [[-11, 9], [-11, -8], [0, 2], [11, -8], [11, 9]], fill: "none", width: 2.2 }],
       };
     case "accessory":
-      // Bushing / adaptor: a small hexagon.
+      // Bushing / adaptor (screwed): a reducing piece, a small trapezoid with its screwed joint.
       return {
         turns: true,
-        shapes: [{ type: "poly", points: [[-6, 0], [-3, -5.2], [3, -5.2], [6, 0], [3, 5.2], [-3, 5.2]], fill: "tint", closed: true }],
+        shapes: [{ type: "poly", points: [[-4, -5], [4, -3], [4, 3], [-4, 5]], fill: "tint", closed: true }, tick(-4, 6.5), tick(4, 4)],
       };
-    case "regulator":
-      return { turns: false, shapes: [{ type: "circle", cx: 0, cy: 0, r: 9, fill: "tint" }, { type: "text", x: 0, y: 3.8, text: "R", size: 11 }] };
     case "meter":
-      return { turns: false, shapes: [{ type: "poly", points: [[-9, -1], [7, -9], [7, 1], [-9, 9]], fill: "tint", closed: true }] };
+      return { turns: false, shapes: [{ type: "poly", points: [[-9, -1], [7, -9], [7, 1], [-9, 9]], fill: "tint", closed: true }, { type: "text", x: -1, y: 3, text: "M", size: 8 }] };
   }
 }

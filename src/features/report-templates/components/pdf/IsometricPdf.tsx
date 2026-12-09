@@ -137,13 +137,6 @@ function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => 
   const [x, y] = place(item.at);
   const label = item.step.label?.trim();
   switch (item.step.kind) {
-    case "regulator":
-      return (
-        <G>
-          <Circle cx={x} cy={y} r={6.5 * k} fill={tint.fill} stroke={tint.stroke} strokeWidth={0.9} />
-          <Text x={x} y={y + 2.5 * k} textAnchor="middle" style={{ fontSize: 7 * k, fontFamily: "Helvetica-Bold" }} fill={tint.stroke}>R</Text>
-        </G>
-      );
     case "meter": {
       const corners = (item.box ?? []).map(place);
       const text = label || "METER";
