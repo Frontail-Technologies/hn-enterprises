@@ -85,6 +85,9 @@ export function billOfMaterials(line: MdpeLine, shots: HddShot[]) {
     ...SIZES.map((size) => ({ group: "ENDCAP", size: `Ø${size}`, value: count("endcap", size) })),
     { group: "TRANSITION FITTING", size: '1/2"xØ20', value: count("transition", "20") },
     { group: "TRANSITION FITTING", size: '1"xØ32', value: count("transition", "32") },
+    // Isolation valves on the service lines (a valve mark at 20 / 32 mm).
+    { group: "I.V.", size: '1/2"xØ20', value: count("valve", "20") },
+    { group: "I.V.", size: '1"xØ32', value: count("valve", "32") },
     { group: "BALL VALVE", size: "Ø125", value: count("valve", "125") },
     { group: "BALL VALVE", size: "Ø90", value: count("valve", "90") },
   ];
@@ -101,6 +104,7 @@ export function billOfMaterials(line: MdpeLine, shots: HddShot[]) {
       { group: "PLATE MARKER", size: "", value: markTotal("plateMarker") },
       { group: "STONE MARKER", size: "", value: markTotal("stoneMarker") },
       { group: "POLE MARKER", size: "", value: markTotal("poleMarker") },
+      { group: "S.R.", size: "", value: graph.sr || "-" },
       { group: "LINE PRESSURE", size: "", value: graph.linePressure || "-" },
     ] as BomRow[],
   };

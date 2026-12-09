@@ -4,6 +4,7 @@ export type SheetPaper = { width: number; height: number; page: string; css: { w
 export const A4_PORTRAIT: SheetPaper = { width: 794, height: 1123, page: "A4", css: { width: "210mm", height: "297mm" } };
 export const A4_LANDSCAPE: SheetPaper = { width: 1123, height: 794, page: "A4 landscape", css: { width: "297mm", height: "210mm" } };
 export const A3_LANDSCAPE: SheetPaper = { width: 1587, height: 1123, page: "A3 landscape", css: { width: "420mm", height: "297mm" } };
+export const A0_LANDSCAPE: SheetPaper = { width: 4494, height: 3179, page: "A0 landscape", css: { width: "1189mm", height: "841mm" } };
 export const A1_LANDSCAPE: SheetPaper = { width: 3179, height: 2245, page: "A1 landscape", css: { width: "841mm", height: "594mm" } };
 
 function svgMarkup(svg: SVGSVGElement, paper: SheetPaper) {

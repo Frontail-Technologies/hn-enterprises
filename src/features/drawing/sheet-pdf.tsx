@@ -12,7 +12,7 @@ export async function downloadSheetPdf(svg: SVGSVGElement | SVGSVGElement[], fil
   for (const sheet of svgs) images.push(await sheetToPngDataUrl(sheet, paper, 3));
   const { Document, Image, Page, pdf } = await import("@react-pdf/renderer");
   const landscape = paper.width > paper.height;
-  const size = paper.page.split(" ")[0] as "A1" | "A3" | "A4";
+  const size = paper.page.split(" ")[0] as "A0" | "A1" | "A3" | "A4";
   const blob = await pdf(
     <Document title={fileName}>
       {images.map((image, index) => (

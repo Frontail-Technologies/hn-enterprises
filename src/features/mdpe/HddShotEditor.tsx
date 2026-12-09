@@ -912,6 +912,17 @@ function SheetSection({ draft, line, set }: { draft: HddSheetShot; line: HddShot
         <FormField label="Report no." helper="e.g. HDD/PKG/HN/09">
           <Input value={sheet.reportNo ?? ""} onChange={(event) => setSheet({ reportNo: event.target.value })} />
         </FormField>
+        <FormField label="AS GRAPH length line">
+          <Select value={sheet.graphLabel ?? "ot"} onValueChange={(value) => value && setSheet({ graphLabel: value as "ot" | "job" })}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ot">O/T- 99.0M</SelectItem>
+              <SelectItem value="job">JOB LENGTH-96.0</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
         <FormField label="Machine name">
           <Input value={draft.params.machineName ?? ""} placeholder="DRILLTO" onChange={(event) => set({ params: { ...draft.params, machineName: event.target.value } })} />
         </FormField>

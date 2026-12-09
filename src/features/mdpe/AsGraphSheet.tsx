@@ -145,7 +145,7 @@ function JobPanel({ shot, colour }: { shot: HddShot; colour: string }) {
         JOB NO. - {shot.shotNo}
       </text>
       <text x={PANEL.w / 2} y={52} textAnchor="middle" fontSize={20} fill={RED}>
-        O/T- {metres(length, 1)}M
+        {shot.sheet?.graphLabel === "job" ? `JOB LENGTH-${metres(length, 1)}` : `O/T- ${metres(length, 1)}M`}
       </text>
 
       {/* Road centre line, the road edge and the pipe. */}
@@ -385,7 +385,7 @@ function Legend() {
   const x = RIGHT.x + 20;
   const w = RIGHT.w - 40;
   const top = 200;
-  const rowH = 34;
+  const rowH = 31;
   const cols = [x, x + 90, x + 210, x + w];
   const pipeRows = (Object.entries(PIPE_COLOURS) as [string, string][]).map(([size, colour]) => ({ size, colour }));
   const rows: { mark: string; name: string; symbol: (cx: number, cy: number) => ReactNode }[] = [
@@ -397,11 +397,64 @@ function Legend() {
     { mark: "EL", name: "ELBOW", symbol: () => null },
     { mark: "EC", name: "ENDCAP", symbol: () => null },
     { mark: "GT", name: "GATE", symbol: () => null },
-    { mark: "BW", name: "BOUNDARY WALL", symbol: (cx, cy) => <rect x={cx - 32} y={cy - 6} width={64} height={12} fill="#9ca3af" stroke={INK} /> },
-    { mark: "VLV", name: "VALVE", symbol: (cx, cy) => <path d={`M${cx - 16} ${cy - 8}l16 8l-16 8zM${cx + 16} ${cy - 8}l-16 8l16 8z`} fill="#fff" stroke={INK} strokeWidth={1.5} /> },
+    {
+      mark: "BW",
+      name: "BOUNDARY WALL",
+      symbol: (cx, cy) => (
+        <g>
+          <rect x={cx - 32} y={cy - 6} width={64} height={12} fill="#fff" stroke={INK} />
+          {Array.from({ length: 9 }, (_, index) => (
+            <line key={index} x1={cx - 32 + index * 8} y1={cy + 6} x2={cx - 24 + index * 8} y2={cy - 6} stroke={INK} strokeWidth={1} />
+          ))}
+        </g>
+      ),
+    },
+    {
+      mark: "VLV",
+      name: "VALVE",
+      symbol: (cx, cy) => (
+        <g>
+          <rect x={cx - 24} y={cy - 12} width={48} height={24} fill="#fff" stroke={INK} strokeWidth={1.5} />
+          <path d={`M${cx - 16} ${cy - 7}l16 7l-16 7zM${cx + 16} ${cy - 7}l-16 7l16 7z`} fill="#fff" stroke={INK} strokeWidth={1.5} />
+          <line x1={cx} y1={cy} x2={cx} y2={cy - 7} stroke={INK} strokeWidth={1.5} />
+          <circle cx={cx} cy={cy - 8} r={2} fill={INK} />
+        </g>
+      ),
+    },
     { mark: "OFF", name: "OFFSET", symbol: (cx, cy) => <path d={`M${cx - 30} ${cy}h22M${cx + 30} ${cy}h-22M${cx - 8} ${cy - 10}v20M${cx + 8} ${cy - 10}v20`} stroke={INK} strokeWidth={1.5} /> },
-    { mark: "SM", name: "STONE MARKER", symbol: (cx, cy) => <rect x={cx - 8} y={cy - 10} width={16} height={20} rx={7} fill="#fff" stroke={INK} strokeWidth={1.5} /> },
-    { mark: "PLT", name: "PLATE MARKER", symbol: (cx, cy) => <rect x={cx - 10} y={cy - 8} width={20} height={16} fill="#fff" stroke={INK} strokeWidth={1.5} /> },
+    {
+      mark: "SM",
+      name: "STONE MARKER",
+      symbol: (cx, cy) => (
+        <g>
+          <rect x={cx - 8} y={cy - 11} width={16} height={22} rx={7} fill="#fff" stroke={INK} strokeWidth={1.5} />
+          <text x={cx} y={cy + 5} textAnchor="middle" fontSize={11} fontWeight={700}>W</text>
+        </g>
+      ),
+    },
+    {
+      mark: "PLT",
+      name: "PLATE MARKER",
+      symbol: (cx, cy) => (
+        <g>
+          <rect x={cx - 10} y={cy - 9} width={20} height={18} fill="#fff" stroke={INK} strokeWidth={1.5} />
+          <text x={cx} y={cy + 5} textAnchor="middle" fontSize={11} fontWeight={700}>W</text>
+        </g>
+      ),
+    },
+    {
+      mark: "POLE",
+      name: "POLE MARKER",
+      symbol: (cx, cy) => (
+        <g stroke={INK} strokeWidth={1.4} fill="#fff">
+          <circle cx={cx} cy={cy - 9} r={5} />
+          <text x={cx} y={cy - 6} textAnchor="middle" fontSize={7} fontWeight={700} stroke="none" fill={INK}>W</text>
+          <line x1={cx} y1={cy - 4} x2={cx} y2={cy + 8} />
+          <circle cx={cx} cy={cy + 2} r={3} />
+          <line x1={cx - 8} y1={cy + 10} x2={cx + 8} y2={cy + 10} />
+        </g>
+      ),
+    },
     { mark: "RD", name: "ROAD", symbol: (cx, cy) => <path d={`M${cx - 30} ${cy - 6}h60M${cx - 30} ${cy}h60M${cx - 30} ${cy + 6}h60`} stroke={INK} strokeWidth={1.2} /> },
     { mark: "EP", name: "ELECTRIC POLE", symbol: (cx, cy) => <PoleCross x={cx} y={cy - 4} label="" /> },
     { mark: "HDPE", name: "HDPE PIPE", symbol: (cx, cy) => <rect x={cx - 30} y={cy - 6} width={60} height={12} fill="none" stroke={INK} strokeDasharray="5 3" /> },
@@ -518,7 +571,7 @@ function Bom({ line, shots }: { line: MdpeLine; shots: HddShot[] }) {
 function Notes({ notes }: { notes?: string[] }) {
   const lines = notes?.filter((note) => note.trim()).length ? notes.filter((note) => note.trim()) : ["PIPE SIZES ARE IN MILLIMETERS.", "ALL DIMENSIONS ARE IN METERS, UNLESS OTHERWISE SPECIFIED."];
   const x = RIGHT.x + 24;
-  const y = 1735;
+  const y = 1772;
   return (
     <g fill={INK}>
       <text x={x} y={y} fontSize={20} fontWeight={700}>
@@ -547,72 +600,180 @@ function TitleBlock({
   const graph = line.graph ?? {};
   const x = RIGHT.x;
   const w = RIGHT.w;
-  const top = GRAPH_SHEET.height - M - 330;
+  const top = GRAPH_SHEET.height - M - 360;
   const strip = 60;
   const inner = w - strip;
   const subject = `AS GRAPH DRAWING OF ${size ? `Ø${size}MM ` : ""}MDPE GAS PIPE LINE NETWORK LAYING AT ${(place || line.name).toUpperCase()}`;
+  // Revisions: REV | DATE | INI SIGN (DRAWN) | INI SIGN (CHECKED) | INI SIGN (APPROVED) | STATUS | SUBJECT OF REVISION.
+  const revCols = [0.06, 0.12, 0.05, 0.13, 0.05, 0.13, 0.05, 0.13, 0.1, 0.18];
+  const revX = revCols.reduce<number[]>((acc, part) => [...acc, acc.at(-1)! + part * inner], [x]);
+  const revRowH = 18;
+  const revisions = [...(graph.revisions ?? []).slice(0, 3)];
+  while (revisions.length < 3) revisions.unshift({});
+  const revTop = top;
+  const headTop = revTop + revRowH * 3;
+  const groupTop = headTop + revRowH;
+  const rowsTop = groupTop + revRowH;
   const rows: { label: string; value: string; h: number }[] = [
-    { label: "", value: subject, h: 56 },
-    { label: "CLIENT:-", value: project?.client ?? "", h: 44 },
-    { label: "PMC:-", value: project?.consultant ?? "", h: 44 },
-    { label: "VENDOR:-", value: project?.contractor ?? "", h: 44 },
-    { label: "PROJECT:-", value: "CITY GAS DISTRIBUTION PROJECT.", h: 44 },
+    { label: "", value: subject, h: 50 },
+    { label: "CLIENT:-", value: project?.client ?? "", h: 40 },
+    { label: "PMC:-", value: project?.consultant ?? "", h: 40 },
+    { label: "VENDOR:-", value: project?.contractor ?? "", h: 40 },
+    { label: "PROJECT:-", value: "CITY GAS DISTRIBUTION PROJECT.", h: 40 },
   ];
-  let y = top + 60;
-  const cells = [
-    ["SIZE", "A1"],
-    ["SHEET", graph.sheetNo || "01 OF 01"],
-    ["SCALE", graph.scale || "NTS"],
-    ["DRAWING NO", graph.drawingNo || ""],
-    ["REV", graph.rev || "00"],
+  let y = rowsTop;
+  const revValue = (revision: NonNullable<typeof graph.revisions>[number]) => [
+    revision.rev,
+    revision.date,
+    revision.drawnIni,
+    revision.drawnSign,
+    revision.checkedIni,
+    revision.checkedSign,
+    revision.approvedIni,
+    revision.approvedSign,
+    revision.status,
+    revision.subject,
   ];
-  const widths = [0.12, 0.18, 0.14, 0.44, 0.12];
+  const bottom = GRAPH_SHEET.height - M;
   return (
     <g fill={INK}>
-      <rect x={x} y={top} width={w} height={GRAPH_SHEET.height - M - top} fill="none" stroke={INK} strokeWidth={2} />
-      <line x1={x + inner} y1={top} x2={x + inner} y2={GRAPH_SHEET.height - M} stroke={INK} strokeWidth={1.5} />
-      <text x={x + inner + strip / 2} y={top + 165} textAnchor="middle" fontSize={40} fontWeight={700} transform={`rotate(-90 ${x + inner + strip / 2} ${top + 165})`}>
+      <rect x={x} y={top} width={w} height={bottom - top} fill="none" stroke={INK} strokeWidth={2} />
+      <line x1={x + inner} y1={top} x2={x + inner} y2={bottom} stroke={INK} strokeWidth={1.5} />
+      <text x={x + inner + strip / 2} y={top + 180} textAnchor="middle" fontSize={40} fontWeight={700} transform={`rotate(-90 ${x + inner + strip / 2} ${top + 180})`}>
         AS GRAPH
       </text>
-      {/* Revisions. */}
-      {["REV", "DATE", "DESCRIPTION", "DRAWN", "CHECKED", "APPROVED"].map((head, index, all) => (
-        <text key={head} x={x + (inner / all.length) * (index + 0.5)} y={top + 50} textAnchor="middle" fontSize={11}>
+
+      {/* Revision rows, their heads, and the DRAWN / CHECKED / APPROVED groups. */}
+      {revX.slice(1, -1).map((cx) => (
+        <line key={cx} x1={cx} y1={revTop} x2={cx} y2={groupTop} stroke={INK} strokeWidth={0.7} />
+      ))}
+      {[1, 2, 3, 4].map((row) => (
+        <line key={row} x1={x} y1={revTop + row * revRowH} x2={x + inner} y2={revTop + row * revRowH} stroke={INK} strokeWidth={0.7} />
+      ))}
+      {revisions.map((revision, row) =>
+        revValue(revision).map((value, col) =>
+          value ? (
+            <text key={`${row}-${col}`} x={(revX[col] + revX[col + 1]) / 2} y={revTop + row * revRowH + 13} textAnchor="middle" fontSize={value.length > 14 ? 8 : 10}>
+              {value}
+            </text>
+          ) : null,
+        ),
+      )}
+      {["REV.", "DATE", "INI.", "SIGN.", "INI.", "SIGN.", "INI.", "SIGN.", "STATUS", "SUBJECT OF"].map((head, col) => (
+        <text key={col} x={(revX[col] + revX[col + 1]) / 2} y={headTop + 13} textAnchor="middle" fontSize={10}>
           {head}
         </text>
       ))}
-      <line x1={x} y1={top + 30} x2={x + inner} y2={top + 30} stroke={INK} strokeWidth={0.7} />
-      <line x1={x} y1={top + 60} x2={x + inner} y2={top + 60} stroke={INK} />
+      {[
+        ["REVISION", 0, 2],
+        ["DRAWN", 2, 4],
+        ["CHECKED", 4, 6],
+        ["APPROVED", 6, 8],
+        ["", 8, 9],
+        ["REVISION", 9, 10],
+      ].map(([label, from, to]) => (
+        <g key={`${label}-${from}`}>
+          <line x1={revX[from as number]} y1={groupTop} x2={revX[from as number]} y2={rowsTop} stroke={INK} strokeWidth={0.7} />
+          {label ? (
+            <text x={(revX[from as number] + revX[to as number]) / 2} y={groupTop + 13} textAnchor="middle" fontSize={10}>
+              {label}
+            </text>
+          ) : null}
+        </g>
+      ))}
+      <line x1={x} y1={rowsTop} x2={x + inner} y2={rowsTop} stroke={INK} />
+
       {rows.map((row) => {
         const rowTop = y;
         y += row.h;
-        const lines = wrap(row.value, row.label ? 34 : 46);
+        const lines = wrap(row.value, row.label ? 34 : 60);
         return (
           <g key={row.label || "subject"}>
             <line x1={x} y1={y} x2={x + inner} y2={y} stroke={INK} />
             {row.label ? (
-              <text x={x + 8} y={rowTop + 26} fontSize={12}>
+              <text x={x + 8} y={rowTop + 22} fontSize={12}>
                 {row.label}
               </text>
             ) : null}
             {lines.slice(0, 2).map((text, index) => (
-              <text key={index} x={row.label ? x + inner / 2 + 40 : x + inner / 2} y={rowTop + (lines.length > 1 ? 20 : 28) + index * 18} textAnchor="middle" fontSize={row.label ? 15 : 13}>
+              <text key={index} x={row.label ? x + inner / 2 + 40 : x + inner / 2} y={rowTop + (lines.length > 1 ? 19 : 26) + index * 17} textAnchor="middle" fontSize={row.label ? 15 : 12}>
                 {text}
               </text>
             ))}
           </g>
         );
       })}
-      {cells.map(([label, value], index) => {
-        const cx = x + widths.slice(0, index).reduce((acc, part) => acc + part * inner, 0);
-        const cw = widths[index] * inner;
+
+      {/* SIZE | SHEET NO | SCALE, then DWG. NO. | AG/AB | P.O.NO. | CONTRACT NO. | AREA | SUB-AREA | SOCIETY/MAIN. */}
+      <BottomCells
+        x={x}
+        y={y}
+        width={inner}
+        cells={[
+          [`SIZE - ${graph.paperSize || "A1"}`, 0.24],
+          [`SHEET NO. - ${graph.sheetNo || "01 OF 01"}`, 0.38],
+          [`SCALE - ${graph.scale || "NTS"}`, 0.38],
+        ]}
+      />
+      <BottomTable
+        x={x}
+        y={y + 20}
+        width={inner}
+        cells={[
+          ["DWG. NO.", graph.drawingNo || "", 0.12],
+          ["AG/AB", graph.agAb || "", 0.1],
+          ["P.O.NO.", line.poNumber || "", 0.16],
+          ["CONTRACT NO.", graph.contractNo || "", 0.16],
+          ["AREA", (line.area || "").toUpperCase(), 0.16],
+          ["SUB-AREA", (graph.subArea || "").toUpperCase(), 0.14],
+          ["SOCIETY/MAIN", (graph.societyMain || line.name || "").toUpperCase(), 0.16],
+        ]}
+        bottom={bottom}
+      />
+    </g>
+  );
+}
+
+/** Left edge of each cell from the cells' parts of the width. */
+const edges = (x: number, width: number, parts: number[]) => parts.reduce<number[]>((acc, part) => [...acc, acc.at(-1)! + part * width], [x]);
+
+function BottomCells({ x, y, width, cells }: { x: number; y: number; width: number; cells: [string, number][] }) {
+  const lefts = edges(x, width, cells.map(([, part]) => part));
+  return (
+    <g>
+      <line x1={x} y1={y + 20} x2={x + width} y2={y + 20} stroke={INK} strokeWidth={0.8} />
+      {cells.map(([text], index) => {
+        const left = lefts[index];
+        return (
+          <g key={index}>
+            {index ? <line x1={left} y1={y} x2={left} y2={y + 20} stroke={INK} strokeWidth={0.8} /> : null}
+            <text x={left + 8} y={y + 14} fontSize={11}>
+              {text}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+function BottomTable({ x, y, width, cells, bottom }: { x: number; y: number; width: number; cells: [string, string, number][]; bottom: number }) {
+  const lefts = edges(x, width, cells.map(([, , part]) => part));
+  const mid = y + (bottom - y) / 2;
+  return (
+    <g>
+      <line x1={x} y1={mid} x2={x + width} y2={mid} stroke={INK} strokeWidth={0.6} />
+      {cells.map(([label, value, part], index) => {
+        const left = lefts[index];
+        const centre = left + (part * width) / 2;
         return (
           <g key={label}>
-            {index ? <line x1={cx} y1={y} x2={cx} y2={GRAPH_SHEET.height - M} stroke={INK} /> : null}
-            <text x={cx + cw / 2} y={y + 16} textAnchor="middle" fontSize={11}>
+            {index ? <line x1={left} y1={y} x2={left} y2={bottom} stroke={INK} strokeWidth={0.8} /> : null}
+            <text x={centre} y={y + (mid - y) / 2 + 4} textAnchor="middle" fontSize={10}>
               {label}
             </text>
-            <text x={cx + cw / 2} y={y + 36} textAnchor="middle" fontSize={value.length > 20 ? 10 : 13} fontWeight={700}>
-              {value}
+            <text x={centre} y={mid + (bottom - mid) / 2 + 4} textAnchor="middle" fontSize={value.length > 14 ? 9 : 11} fontWeight={700}>
+              {value || "-"}
             </text>
           </g>
         );

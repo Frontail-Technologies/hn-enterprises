@@ -148,7 +148,30 @@ export type MdpeLineGraph = {
   warningMat1000?: string;
   hdpe125?: string;
   hdpe50?: string;
+  /** S.R. (service regulators) count, as typed. */
+  sr?: string;
+  /** Paper the sheet is printed on (the drawing is the same, scaled). */
+  paperSize?: "A0" | "A1";
+  agAb?: string;
+  contractNo?: string;
+  subArea?: string;
+  societyMain?: string;
+  /** The title block's revision rows (up to 3). */
+  revisions?: GraphRevision[];
   notes?: string[];
+};
+
+export type GraphRevision = {
+  rev?: string;
+  date?: string;
+  drawnIni?: string;
+  drawnSign?: string;
+  checkedIni?: string;
+  checkedSign?: string;
+  approvedIni?: string;
+  approvedSign?: string;
+  status?: string;
+  subject?: string;
 };
 
 /** Which sheet a shot prints: PBG's A4 depth-graph sheet (default) or the A3 bore plan. */
@@ -156,6 +179,8 @@ export type HddSheetFormat = "pbg" | "bore_plan";
 
 export type HddShotSheet = {
   format?: HddSheetFormat;
+  /** The AS GRAPH's length line for this job: "O/T- 99.0M" (default) or "JOB LENGTH-96.0". */
+  graphLabel?: "ot" | "job";
   /** PBG sheet's REPORT NO (e.g. HDD/PKG/HN/09). */
   reportNo?: string;
   title?: string;

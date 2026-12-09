@@ -9,16 +9,17 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { SheetZoom } from "@/features/drawing/SheetZoom";
-import { A1_LANDSCAPE, downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
+import { A0_LANDSCAPE, A1_LANDSCAPE, downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
 import { downloadSheetPdf } from "@/features/drawing/sheet-pdf";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { GRAPH_SHEET, orderShots, shotLength } from "./as-graph";
 import { AsGraphSheet } from "./AsGraphSheet";
 import { metres } from "./hdd";
 import { useMdpeLine, useSaveMdpeLine } from "./useMdpe";
-import type { MdpeLineGraph, MdpeLineWithShots } from "./types";
+import type { GraphRevision, MdpeLineGraph, MdpeLineWithShots } from "./types";
 
 /** `/projects/[id]/mdpe/[lineId]/as-graph`: the line's AS GRAPH, with what it prints besides the shots. */
 export function AsGraphPage({ projectId, lineId }: { projectId: string; lineId: string }) {
@@ -32,8 +33,14 @@ export function AsGraphPage({ projectId, lineId }: { projectId: string; lineId: 
   return <Workspace key={line.updatedAt} line={line} project={project} />;
 }
 
-const FIELDS: { key: keyof Omit<MdpeLineGraph, "notes">; label: string; placeholder?: string }[] = [
-  { key: "drawingNo", label: "Drawing no." },
+type TextKey = { [K in keyof MdpeLineGraph]-?: NonNullable<MdpeLineGraph[K]> extends string ? K : never }[keyof MdpeLineGraph];
+
+const FIELDS: { key: Exclude<TextKey, "title" | "paperSize">; label: string; placeholder?: string }[] = [
+  { key: "drawingNo", label: "Dwg. no." },
+  { key: "agAb", label: "AG / AB", placeholder: "AG" },
+  { key: "contractNo", label: "Contract no." },
+  { key: "subArea", label: "Sub-area" },
+  { key: "societyMain", label: "Society / main", placeholder: "Line name" },
   { key: "rev", label: "Rev", placeholder: "00" },
   { key: "sheetNo", label: "Sheet", placeholder: "01 OF 01" },
   { key: "scale", label: "Scale", placeholder: "NTS" },
@@ -42,6 +49,20 @@ const FIELDS: { key: keyof Omit<MdpeLineGraph, "notes">; label: string; placehol
   { key: "warningMat1000", label: "Warning mat 300x1.00 (m)" },
   { key: "hdpe125", label: "HDPE pipe Ø125 (m)" },
   { key: "hdpe50", label: "HDPE pipe Ø50 (m)" },
+  { key: "sr", label: "S.R. (nos)" },
+];
+
+const REVISION_FIELDS: { key: keyof GraphRevision; label: string }[] = [
+  { key: "rev", label: "Rev" },
+  { key: "date", label: "Date" },
+  { key: "drawnIni", label: "Drawn ini." },
+  { key: "drawnSign", label: "Drawn sign" },
+  { key: "checkedIni", label: "Checked ini." },
+  { key: "checkedSign", label: "Checked sign" },
+  { key: "approvedIni", label: "Approved ini." },
+  { key: "approvedSign", label: "Approved sign" },
+  { key: "status", label: "Status" },
+  { key: "subject", label: "Subject of revision" },
 ];
 
 function Workspace({ line, project }: { line: MdpeLineWithShots; project?: ReturnType<typeof useProjectQuery>["data"] }) {
@@ -55,6 +76,10 @@ function Workspace({ line, project }: { line: MdpeLineWithShots; project?: Retur
   const total = shots.reduce((acc, shot) => acc + shotLength(shot), 0);
   const stationCount = shots.reduce((acc, shot) => acc + (shot.plan?.stations?.length ?? 0), 0);
   const fileName = `AS-GRAPH-${line.name}`.replace(/[^\w.-]+/g, "_");
+  const paper = graph.paperSize === "A0" ? A0_LANDSCAPE : A1_LANDSCAPE;
+  const revisions = graph.revisions ?? [];
+  const setRevision = (index: number, patch: Partial<GraphRevision>) =>
+    setGraph({ ...graph, revisions: [0, 1, 2].map((at) => ({ ...(revisions[at] ?? {}), ...(at === index ? patch : {}) })).filter((row, at) => at <= Math.max(index, revisions.length - 1)) });
 
   const withSheet = async (work: (svg: SVGSVGElement) => Promise<void> | void) => {
     if (!sheetRef.current) return;
@@ -76,13 +101,13 @@ function Workspace({ line, project }: { line: MdpeLineWithShots; project?: Retur
         backHref={`/projects/${line.projectId}/mdpe/${line.id}`}
         actions={
           <>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svg) => downloadSheetPng(svg, `${fileName}.png`, A1_LANDSCAPE))}>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svg) => downloadSheetPng(svg, `${fileName}.png`, paper))}>
               <DownloadSimpleIcon /> PNG
             </Button>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svg) => downloadSheetPdf(svg, fileName, A1_LANDSCAPE))}>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svg) => downloadSheetPdf(svg, fileName, paper))}>
               <FilePdfIcon /> PDF
             </Button>
-            <Button type="button" variant="outline" onClick={() => sheetRef.current && printSheet(sheetRef.current, fileName, A1_LANDSCAPE)}>
+            <Button type="button" variant="outline" onClick={() => sheetRef.current && printSheet(sheetRef.current, fileName, paper)}>
               <PrinterIcon /> Print
             </Button>
             <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate({ id: line.id, name: line.name, graph })}>
@@ -109,6 +134,33 @@ function Workspace({ line, project }: { line: MdpeLineWithShots; project?: Retur
               <FormField key={field.key} label={field.label}>
                 <Input value={graph[field.key] ?? ""} placeholder={field.placeholder} onChange={(event) => setGraph({ ...graph, [field.key]: event.target.value })} />
               </FormField>
+            ))}
+          </div>
+          <FormField label="Paper">
+            <Select value={graph.paperSize ?? "A1"} onValueChange={(value) => value && setGraph({ ...graph, paperSize: value as "A0" | "A1" })}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="A1">A1</SelectItem>
+                <SelectItem value="A0">A0</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-muted-foreground">Revisions (title block, up to 3)</p>
+            {[0, 1, 2].slice(0, Math.min(3, revisions.length + 1)).map((index) => (
+              <div key={index} className="grid grid-cols-2 gap-1.5 rounded-lg border border-border p-2">
+                {REVISION_FIELDS.map((field) => (
+                  <Input
+                    key={field.key}
+                    className={field.key === "subject" ? "col-span-2 h-8" : "h-8"}
+                    placeholder={field.label}
+                    value={revisions[index]?.[field.key] ?? ""}
+                    onChange={(event) => setRevision(index, { [field.key]: event.target.value })}
+                  />
+                ))}
+              </div>
             ))}
           </div>
           <FormField label="General notes" helper="One per line. Blank: the usual two notes.">
