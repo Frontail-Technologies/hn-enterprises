@@ -608,49 +608,53 @@ function PlanSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
         <p className="mb-1 text-xs font-semibold text-muted-foreground">Beside the road (by distance from the entry pit{length ? `, 0 – ${metres(length)} m` : ""})</p>
         <div className="space-y-2">
           {plan.landmarks.map((landmark) => (
-            <div key={landmark.id} className="grid grid-cols-[minmax(0,1fr)_116px] gap-1.5 rounded-lg border border-border p-2">
-              <Input className="h-8" placeholder="Name (e.g. Mahaveer Medical)" value={landmark.label} onChange={(event) => setLandmark(landmark.id, { label: event.target.value })} />
-              <Select value={landmark.kind} onValueChange={(value) => value && setLandmark(landmark.id, { kind: value as HddLandmark["kind"] })}>
-                <SelectTrigger size="sm" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LANDMARK_KINDS.map((kind) => (
-                    <SelectItem key={kind.value} value={kind.value}>
-                      {kind.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">at</span>
-                <CellInput value={landmark.atMetres} onChange={(value) => setLandmark(landmark.id, { atMetres: Math.max(0, value) })} />
-                <span className="text-xs text-muted-foreground">m</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground" title="How far it is from the pipe (printed with the name, e.g. WALL 1.1)">
-                  offset
-                </span>
-                <OptionalNumberInput value={landmark.offsetMetres} placeholder="1.1" onChange={(value) => setLandmark(landmark.id, { offsetMetres: value })} />
-                <span className="text-xs text-muted-foreground">m</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground" title="The pipe's depth noted here (printed on the pipe line)">
-                  depth
-                </span>
-                <Input className="h-8" inputMode="decimal" placeholder="1.40" value={landmark.depth ?? ""} onChange={(event) => setLandmark(landmark.id, { depth: event.target.value })} />
-              </div>
-              <div className="flex items-center gap-1">
-                <Select value={landmark.side} onValueChange={(value) => value && setLandmark(landmark.id, { side: value as HddLandmark["side"] })}>
+            <div key={landmark.id} className="space-y-1.5 rounded-lg border border-border p-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_150px] gap-1.5">
+                <Input className="h-8" placeholder="Name (e.g. Mahaveer Medical)" value={landmark.label} onChange={(event) => setLandmark(landmark.id, { label: event.target.value })} />
+                <Select value={landmark.kind} onValueChange={(value) => value && setLandmark(landmark.id, { kind: value as HddLandmark["kind"] })}>
                   <SelectTrigger size="sm" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="above">Above road</SelectItem>
-                    <SelectItem value="below">Below road</SelectItem>
+                    {LANDMARK_KINDS.map((kind) => (
+                      <SelectItem key={kind.value} value={kind.value}>
+                        {kind.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
-                <Button type="button" size="icon-xs" variant="ghost" aria-label="Remove" onClick={() => setPlan({ landmarks: plan.landmarks.filter((item) => item.id !== landmark.id) })}>
+              </div>
+              <div className="grid grid-cols-[1fr_1fr_1fr] gap-1.5">
+                <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                  at
+                  <CellInput value={landmark.atMetres} onChange={(value) => setLandmark(landmark.id, { atMetres: Math.max(0, value) })} />m
+                </label>
+                {landmark.kind === "road" ? (
+                  <span className="col-span-2 self-center text-[11px] text-muted-foreground">Crosses the pipe (a side road has no offset or depth)</span>
+                ) : (
+                  <>
+                    <label className="flex items-center gap-1 text-xs text-muted-foreground" title="How far it is from the pipe; printed with the name, e.g. WALL 1.1">
+                      offset
+                      <OptionalNumberInput value={landmark.offsetMetres} onChange={(value) => setLandmark(landmark.id, { offsetMetres: value })} />m
+                    </label>
+                    <label className="flex items-center gap-1 text-xs text-muted-foreground" title="The pipe's depth noted here; printed on the pipe line">
+                      depth
+                      <Input className="h-8 px-2 tabular-nums" inputMode="decimal" value={landmark.depth ?? ""} onChange={(event) => setLandmark(landmark.id, { depth: event.target.value })} />m
+                    </label>
+                  </>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Select value={landmark.side} onValueChange={(value) => value && setLandmark(landmark.id, { side: value as HddLandmark["side"] })}>
+                  <SelectTrigger size="sm" className="w-[150px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="above">Above the pipe (sheet top)</SelectItem>
+                    <SelectItem value="below">Below the pipe (sheet bottom)</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button type="button" size="icon-xs" variant="ghost" className="ml-auto" aria-label="Remove" onClick={() => setPlan({ landmarks: plan.landmarks.filter((item) => item.id !== landmark.id) })}>
                   <TrashIcon />
                 </Button>
               </div>
