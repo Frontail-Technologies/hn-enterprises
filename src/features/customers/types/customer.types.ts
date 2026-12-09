@@ -131,6 +131,8 @@ export type ValvesRegulators = {
 };
 
 export type FittingsAccessories = {
+  /** Stock-master material name -> qty: the section's real data (see fittings/fittings.ts). The fixed fields below are worked out from it. */
+  materials: Record<string, string>;
   clampHalfInch: string;
   clamp3InchToHalfInch: string;
   elbowHalfInch: string;

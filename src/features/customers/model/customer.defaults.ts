@@ -53,6 +53,7 @@ export const emptyValvesRegulators: ValvesRegulators = {
 };
 
 export const emptyFittingsAccessories: FittingsAccessories = {
+  materials: {},
   clampHalfInch: "",
   clamp3InchToHalfInch: "",
   elbowHalfInch: "",

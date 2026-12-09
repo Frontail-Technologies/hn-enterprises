@@ -40,9 +40,12 @@ import { IsoSelect } from "./IsoSelect";
 import { SheetZoom } from "@/features/drawing/SheetZoom";
 import { useDraftHistory } from "@/features/drawing/useDraftHistory";
 
-/** Sum of the counts filled in the customer's Fittings & Accessories ("" when none are filled). */
-function fittingCount(values: Array<string | undefined>) {
-  const numbers = values.map((value) => Number(value)).filter((value) => Number.isFinite(value) && value > 0);
+/** Sum of the customer's fittings whose name matches (e.g. every clamp), "" when none are filled. */
+function fittingCount(materials: Record<string, string>, match: RegExp, except?: RegExp) {
+  const numbers = Object.entries(materials)
+    .filter(([name]) => match.test(name.toUpperCase()) && !except?.test(name.toUpperCase()))
+    .map(([, value]) => Number(value))
+    .filter((value) => Number.isFinite(value) && value > 0);
   return numbers.length ? String(numbers.reduce((sum, value) => sum + value, 0)) : "";
 }
 
@@ -64,9 +67,9 @@ export function isometricSheetInfo(customer: Customer): IsometricSheetInfo {
     commissioningDate: meter.commissioningDate,
     conversionDate: meter.conversionDate,
     supervisorName: audit?.giCompletedBy || audit?.fittingsCompletedBy || "",
-    clampCount: fittingCount([fittings?.clampHalfInch, fittings?.clamp3InchToHalfInch]),
-    nippleCount: fittingCount([fittings?.nipple2Inch, fittings?.nipple3Inch, fittings?.nipple4Inch]),
-    elbowCount: fittingCount([fittings?.elbowHalfInch, fittings?.mfElbowHalfInch, fittings?.reducerElbowThreeQuarterToHalfInch]),
+    clampCount: fittingCount(fittings?.materials ?? {}, /CLAMP/, /METER CLAMP/),
+    nippleCount: fittingCount(fittings?.materials ?? {}, /NIPPLE/),
+    elbowCount: fittingCount(fittings?.materials ?? {}, /ELBOW/),
   };
 }
 

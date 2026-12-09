@@ -306,6 +306,11 @@ export const customersApi = {
     return apiRequest<DeleteImpactResult>(`/customers/${id}/delete-impact`);
   },
 
+  /** The stock master's materials, to pick a customer's fittings from. */
+  fittingMaterials() {
+    return apiRequest<{ id: string; name: string; unit: string; category: string | null }[]>("/customers/fitting-materials");
+  },
+
   async getColumns(): Promise<ResolvedCustomerColumn[]> {
     return apiRequest<ResolvedCustomerColumn[]>("/customers/columns");
   },

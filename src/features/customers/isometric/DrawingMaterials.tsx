@@ -7,15 +7,22 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useFillMaterialFromDrawing } from "../queries/useCustomerMutations";
 import type { Customer } from "../types/customer.types";
+import { materialQty } from "../fittings/fittings";
 import { drawingMaterials, formatMetres, type DrawingMaterial, type IsometricStep } from "./isometric";
+
+/** "section.field" -> [section, field] (a fitting's field is its material name, which can hold dots). */
+export const splitField = (field: string) => {
+  const at = field.indexOf(".");
+  return [field.slice(0, at), field.slice(at + 1)] as const;
+};
 
 /** What the customer's record already has for a material field ("section.field"), "" if blank. */
 function typedValue(customer: Customer, field: string | undefined) {
   if (!field) return "";
-  const [section, key] = field.split(".");
+  const [section, key] = splitField(field);
+  if (section === "fittingsAccessories") return materialQty(customer.fittingsAccessories.materials, key);
   const data = (customer as unknown as Record<string, Record<string, unknown> | undefined>)[section];
-  const values = [data?.[key], ...(key === "elbowHalfInch" ? [data?.mfElbowHalfInch] : [])];
-  return values.map((value) => String(value ?? "").trim()).filter(Boolean).join(" + ");
+  return String(data?.[key] ?? "").trim();
 }
 
 const qtyText = (material: DrawingMaterial) => String(Math.round(material.qty * 100) / 100);
@@ -43,7 +50,7 @@ export function DrawingMaterials({ steps, customer, className, canFill = false }
   const submit = async () => {
     const body: Record<string, Record<string, string>> & { replace?: string[] } = {};
     for (const material of chosen) {
-      const [section, key] = (material.field ?? "").split(".");
+      const [section, key] = splitField(material.field ?? "");
       body[section] = { ...(body[section] ?? {}), [key]: qtyText(material) };
     }
     body.replace = [...replace];

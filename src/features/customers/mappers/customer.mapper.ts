@@ -1,3 +1,4 @@
+import { fittingMaterials, legacyFittingFields } from "../fittings/fittings";
 import { sectionReviewsOf } from "../review/section-review";
 import type { IsometricDrawing } from "../isometric/isometric";
 import { emptyCustomerConnection, emptyCustomerSurvey, emptyGiMeasurements, emptyValvesRegulators, emptyFittingsAccessories, emptyLmcPipelineWork, emptyMdpeFittings, emptyCommissioningConversion, emptyBillingCompletion, emptyPipeSizeRecord } from "../model/customer.defaults";
@@ -312,10 +313,11 @@ export function mapCustomer(raw: BackendCustomer): Customer {
       ...emptyValvesRegulators,
       ...(raw.valvesRegulators as Partial<ValvesRegulators> | null),
     },
-    fittingsAccessories: {
-      ...emptyFittingsAccessories,
-      ...(raw.fittingsAccessories as Partial<FittingsAccessories> | null),
-    },
+    fittingsAccessories: (() => {
+      const section = raw.fittingsAccessories as Record<string, unknown> | null;
+      const materials = fittingMaterials(section);
+      return { ...emptyFittingsAccessories, ...(section as Partial<FittingsAccessories> | null), ...legacyFittingFields(materials), materials };
+    })(),
     lmcPipelineWork: {
       ...emptyLmcPipelineWork,
       ...(raw.lmcPipelineWork as Partial<LmcPipelineWork> | null),

@@ -35,6 +35,7 @@ import { customersApi } from "../api/customers.api";
 import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
 import { CustomerBasicSection } from "./form/CustomerBasicSection";
 import { CustomerFieldGroupSection } from "./form/CustomerFieldGroupSection";
+import { CustomerFittingsSection } from "../fittings/CustomerFittingsSection";
 import { CustomerSurveySection } from "./form/CustomerSurveySection";
 import { LmcPipelineForm } from "./lmc/LmcPipelineForm";
 import { CustomerEvidencePanel, CustomerReportsPanel } from "./CustomerEvidenceReports";
@@ -320,7 +321,7 @@ function CustomerFormFields({
               </TabsContent>
 
               <TabsContent value="fittings">
-                <CustomerFieldGroupSection title="Fittings & Accessories" name="fittingsAccessories" fields={fittingAccessoryFields} />
+                <CustomerFittingsSection fields={fittingAccessoryFields} />
               </TabsContent>
 
               <TabsContent value="lmc">

@@ -4,6 +4,7 @@
  * isometric sheet. Lengths are written as entered; the drawing is not to scale.
  */
 
+import { isFittingMaterial } from "../fittings/fittings";
 import { CATALOGUE, KIND_LETTER, stepCatalogueItem, type CatalogueItem, type IsometricPipeSize } from "./catalogue";
 
 export type { IsometricPipeSize } from "./catalogue";
@@ -351,8 +352,10 @@ const REDUCER_TEE: Record<string, [string, string?]> = {
  */
 export function drawingMaterials(steps: IsometricStep[]): DrawingMaterial[] {
   const counts = new Map<string, DrawingMaterial>();
-  const add = (label: string, unit: DrawingMaterial["unit"], qty: number, field?: string, stock = true) => {
+  const add = (label: string, unit: DrawingMaterial["unit"], qty: number, fixedField?: string, stock = true) => {
     const current = counts.get(label);
+    // GI and valves have fixed fields; every other material is a fitting, kept by its name.
+    const field = fixedField?.startsWith("giMeasurements.") || fixedField?.startsWith("valvesRegulators.") ? fixedField : stock && isFittingMaterial(label) ? `${F}.${label}` : undefined;
     counts.set(label, { label, unit, field, stock, qty: round((current?.qty ?? 0) + qty) });
   };
   const bigFirst = (a: JointEnd, b: JointEnd) => (SIZE_RANK[a.size] >= SIZE_RANK[b.size] ? [a, b] : [b, a]);

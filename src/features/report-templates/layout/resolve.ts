@@ -1,4 +1,5 @@
-import type { Customer, CustomerSignature } from "@/features/customers/types/customer.types";
+import type { Customer, CustomerSignature, FittingsAccessories } from "@/features/customers/types/customer.types";
+import { legacyFittingFields, materialQty, sortMaterials } from "@/features/customers/fittings/fittings";
 import type { Project } from "@/features/projects/types/project.types";
 import { resolveFileUrl } from "@/lib/upload";
 import { countElbows, drawingMaterials, type IsometricDrawing } from "@/features/customers/isometric/isometric";
@@ -68,6 +69,27 @@ function withDrawing<T extends object>(section: string, data: T, drawing: Isomet
   return out as T;
 }
 
+/** Fitting slots on the job card (two columns). */
+export const FITTING_SLOTS = 50;
+
+/** How many of the materials whose name matches `match` (and not `except`), "" when none. */
+function countOf(materials: Record<string, string>, match: RegExp, except?: RegExp) {
+  return sum(Object.entries(materials).filter(([name]) => match.test(name.toUpperCase()) && !except?.test(name.toUpperCase())).map(([, qty]) => qty));
+}
+
+/** The fittings list with the drawing's fittings added where the list has none of that material. */
+function fittingsWithDrawing(fittings: FittingsAccessories, drawing: IsometricDrawing | null): FittingsAccessories {
+  const materials = { ...fittings.materials };
+  if (drawing?.steps.length) {
+    for (const material of drawingMaterials(drawing.steps)) {
+      if (!material.field?.startsWith("fittingsAccessories.") || !material.qty) continue;
+      const name = material.field.slice("fittingsAccessories.".length);
+      if (!materialQty(materials, name)) materials[name] = String(Math.round(material.qty * 100) / 100);
+    }
+  }
+  return { ...fittings, ...legacyFittingFields(materials), materials };
+}
+
 /** One customer's report data. */
 export function resolveCustomerReportData(customer: Customer, project?: Project): ReportData {
   const base = projectValues(project);
@@ -82,7 +104,7 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
     drawing,
   );
   const valves = withDrawing("valvesRegulators", customer.valvesRegulators, drawing);
-  const fittings = withDrawing("fittingsAccessories", customer.fittingsAccessories, drawing);
+  const fittings = fittingsWithDrawing(customer.fittingsAccessories, drawing);
   const billing = customer.billingCompletion;
   const audit = customer.completionAudit;
 
@@ -152,9 +174,9 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
     "valves.regulator100to21": valves.regulator100MbarTo21Mbar,
     "valves.regulator6to100": valves.regulator6BarTo100Mbar,
     "valves.warningPlate": valves.warningPlate,
-    "iso.elbow": drawing?.elbow || (drawing?.steps.length ? String(countElbows(drawing.steps)) : "") || sum([fittings.elbowHalfInch, fittings.mfElbowHalfInch, fittings.reducerElbowThreeQuarterToHalfInch]),
-    "iso.clamp": drawing?.clamp || sum([fittings.clampHalfInch, fittings.clamp3InchToHalfInch]),
-    "iso.nipple": drawing?.nipple || sum([fittings.nipple2Inch, fittings.nipple3Inch, fittings.nipple4Inch]),
+    "iso.elbow": drawing?.elbow || (drawing?.steps.length ? String(countElbows(drawing.steps)) : "") || countOf(fittings.materials, /ELBOW/),
+    "iso.clamp": drawing?.clamp || countOf(fittings.materials, /CLAMP/, /METER CLAMP/),
+    "iso.nipple": drawing?.nipple || countOf(fittings.materials, /NIPPLE/),
   };
 
   // Every fitting by its own key (fit.elbowOneInch, fit.nipple2Inch, ...) for the full material table.
@@ -162,6 +184,13 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
   // 1/2" elbows: plain and M/F together.
   values["fit.elbowHalfAll"] = sum([fittings.elbowHalfInch, fittings.mfElbowHalfInch]);
   values["valves.one"] = valves.isolationValveOneInch;
+  // The job card's fittings: every material of the list, in issue-slip order, one per slot.
+  const list = sortMaterials(Object.entries(fittings.materials).map(([name, qty]) => ({ name, qty })));
+  const shown = list.length > FITTING_SLOTS ? [...list.slice(0, FITTING_SLOTS - 1), { name: `+ ${list.length - FITTING_SLOTS + 1} MORE`, qty: "" }] : list;
+  shown.forEach((item, index) => {
+    values[`fitlist.${index + 1}.name`] = item.name;
+    values[`fitlist.${index + 1}.qty`] = item.qty;
+  });
   // The MASTER SHEET's "3/4''-3''" column is the 3/4" x 3" nipple.
   values["fit.nippleThreeQuarterBy3Inch"] ||= fittings.threeQuarterInchTo3Inch ?? "";
 

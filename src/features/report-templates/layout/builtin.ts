@@ -69,26 +69,6 @@ const xl = (parent: string) => {
 };
 const JC_ROW = 10.4;
 
-/** Description spanning its size rows: "ELBOW" | 1/2" qty / 3/4" qty / 1" qty. */
-const fittingGroup = (label: string, sizes: [string, string][]) => {
-  const g = xl("G:I");
-  const inner = xl("H:I");
-  return row([g.b("G", label), g.stack("H:I", sizes.map(([size, field]) => row([inner.b("H", size), field ? inner.f("I", field) : inner.t("I", "")])))]);
-};
-/** "PIPE NIPPLE": size | length | qty, the size spanning its lengths. */
-const sizedGroup = (label: string, groups: [string, [string, string][]][]) => {
-  const p = xl("J:M");
-  const k = xl("K:M");
-  const l = xl("L:M");
-  return row([
-    p.b("J", label),
-    p.stack(
-      "K:M",
-      groups.map(([size, items]) => row([k.b("K", size), k.stack("L:M", items.map(([length, field]) => row([l.b("L", length), field ? l.f("M", field) : l.t("M", "")])))])),
-    ),
-  ]);
-};
-
 const jcLeft = (() => {
   const p = xl("A:F");
   const d = xl("D:F");
@@ -118,8 +98,11 @@ const jcLeft = (() => {
     ]),
     single("14", "WARNING PLATE", "3MM", "NOS", "valves.warningPlate"),
     row([p.b("A:F", "TESTING DETAILS", { align: "center", size: 7.5 })]),
+    row([p.b("A:C", "TESTING DATE", { align: "center" }), p.f("D:F", "dates.giTesting")]),
     row([p.b("A:C", "GAUGE CALIBRATION NO", { align: "center" }), p.f("D:F", "settings.gaugeCalibrationNo", { hand: false, bold: true })]),
     row([p.b("A:C", "GAUGE CALIBRATION DATE UP TO", { align: "center" }), p.f("D:F", "settings.gaugeCalibrationValidity", { hand: false, bold: true })]),
+    row([p.b("A:C", "HOLDING TIME", { align: "center" }), p.f("D:F", "settings.giHoldingTime", { hand: false, bold: true })]),
+    row([p.b("A:F", "PRESSURE OBSERVATION CHART", { align: "center" })]),
     row([p.t("A", "1"), p.f("B:C", "gi.test1Time"), p.f("D", "gi.test1Pressure"), p.f("E", "gi.test2Time"), p.f("F", "gi.test2Pressure")]),
     row([p.t("A", "2"), p.f("B:C", "gi.test3Time"), p.f("D", "gi.test3Pressure"), p.f("E", "gi.test4Time"), p.f("F", "gi.test4Pressure")], 16),
     row(
@@ -135,32 +118,24 @@ const jcLeft = (() => {
   ];
 })();
 
-const jcMiddle = [
-  fittingGroup("ELBOW", [['1/2"', "fit.elbowHalfAll"], ['3/4"', "fit.elbowThreeQuarterInch"], ['1"', "fit.elbowOneInch"]]),
-  fittingGroup("EQUAL TEE", [['1/2"', "fit.teeHalfInch"], ['3/4"', "fit.teeThreeQuarterInch"], ['1"', "fit.teeOneInch"]]),
-  fittingGroup("SOCKET", [['1/2"', "fit.socketHalfInch"], ['3/4"', "fit.socketThreeQuarterInch"], ['1"', "fit.socketOneInch"]]),
-  fittingGroup("PLUG", [['1/2"', "fit.plugHalfInch"], ['3/4"', "fit.plugThreeQuarterInch"], ['1"', "fit.plugOneInch"]]),
-  fittingGroup("CLAMP", [['1/2"', "fit.clampHalfInch"], ['3/4"', "fit.clampThreeQuarterInch"], ['1"', "fit.clampOneInch"]]),
-  fittingGroup("HEIGHT CLAMP", [['1/2"x3"', "fit.clamp3InchToHalfInch"], ['1/2"x4"', "fit.heightClampHalfBy4Inch"], ['1/2"x6"', "fit.heightClampHalfBy6Inch"]]),
-  { ...fittingGroup("METER ADAPTER SET", [['3/4"x1/2"', "fit.meterAdapterSet"]]), h: 16 },
-  fittingGroup("UNION", [['1/2"', "fit.unionHalfInch"], ['3/4"', "fit.unionThreeQuarterInch"], ['1"', "fit.unionOneInch"]]),
-];
-
-const jcRight = (() => {
-  const p = xl("J:M");
-  return [
-    sizedGroup("PIPE NIPPLE", [
-      ['1/2"', [['2"', "fit.nipple2Inch"], ['3"', "fit.nipple3Inch"], ['4"', "fit.nipple4Inch"]]],
-      ['3/4"', [['2"', "fit.nippleThreeQuarterBy2Inch"], ['3"', "fit.nippleThreeQuarterBy3Inch"], ['4"', "fit.nippleThreeQuarterBy4Inch"]]],
-      ['1"', [['2"', "fit.nippleOneBy2Inch"], ['3"', "fit.nippleOneBy3Inch"], ['4"', "fit.nippleOneBy4Inch"]]],
-    ]),
-    sizedGroup("R ELBOW", [['1/2"', [['1"', "fit.reducerElbowOneToHalfInch"], ['3/4"', "fit.reducerElbowThreeQuarterToHalfInch"], ["", ""]]]]),
-    sizedGroup("R TEE", [['3/4"', [['1"', "fit.reducerTeeThreeQuarterToOneInch"], ['1/2"', "fit.reducerTeeThreeQuarterToHalfInch"], ["", ""]]]]),
-    sizedGroup("R SOCKET", [['1"', [['3/4"', "fit.reducerSocketOneToThreeQuarterInch"], ['1/2"', "fit.reducerSocketOneToHalfInch"], ["", ""]]]]),
-    row([p.b("J:L", "METER CLAMP"), p.f("M", "fit.meterClamp")], 16),
-    ...[0, 1, 2].map(() => row([p.t("J", ""), p.t("K", ""), p.t("L", ""), p.t("M", "")])),
-  ];
-})();
+/**
+ * Fittings & accessories: not fixed rows but the customer's own list (stock materials, issue-slip
+ * order), as many slots as the testing side is tall: `fitlist.N.name` / `fitlist.N.qty`.
+ */
+const JC_FIT_ROWS = 25;
+const fitSlots = (range: "G:I" | "J:M", from: number) => {
+  const p = xl(range);
+  const [name, qty] = range === "G:I" ? ["G:H", "I"] : ["J:L", "M"];
+  return Array.from({ length: JC_FIT_ROWS }, (_, index) =>
+    row(
+      [p.f(name, `fitlist.${from + index}.name`, { hand: false, bold: true, align: "left", size: 5.6 }), p.f(qty, `fitlist.${from + index}.qty`)],
+      // The last row takes up the rest of the testing side's height.
+      index === JC_FIT_ROWS - 1 ? 16 : undefined,
+    ),
+  );
+};
+const jcMiddle = fitSlots("G:I", 1);
+const jcRight = fitSlots("J:M", JC_FIT_ROWS + 1);
 
 const jobCard: ReportTemplateLayoutDefinition = {
   id: "png-connection-job-card",
@@ -218,14 +193,14 @@ const jobCard: ReportTemplateLayoutDefinition = {
           {
             type: "drawing",
             source: "isometric",
-            h: 350,
+            h: 318,
             grid: true,
             compass: true,
             legend: "left",
             caption: "ISOMETRIC",
             notesAt: "bottom",
             notesLeft: ["Plumber - {{customer.plumber}}", "Supervisor - {{customer.supervisor}}"],
-            notesRight: ["R.No = {{customer.regulatorNo}}"],
+            notesRight: ["Elbow = {{iso.elbow}}", "Clamp = {{iso.clamp}}", "Nipple = {{iso.nipple}}", "R.No = {{customer.regulatorNo}}"],
           },
           (() => {
             const all = xl("A:M");
@@ -238,11 +213,9 @@ const jobCard: ReportTemplateLayoutDefinition = {
                 head("D", "SIZE"),
                 head("E", "UNIT"),
                 head("F", "QUANTITY"),
-                head("G", "DESCRIPTION"),
-                head("H", "SIZE"),
+                head("G:H", "FITTINGS & ACCESSORIES"),
                 head("I", "QUANTITY"),
-                head("J", "DESCRIPTION"),
-                head("K:L", "SIZE"),
+                head("J:L", "FITTINGS & ACCESSORIES"),
                 head("M", "QUANTITY"),
               ]),
               row([all.stack("A:F", jcLeft), all.stack("G:I", jcMiddle), all.stack("J:M", jcRight)]),

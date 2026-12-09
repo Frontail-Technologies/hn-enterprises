@@ -2,6 +2,7 @@ import {
   appendEvidenceArray,
   type ImagePreviewItem,
 } from "@/components/shared/ImageUploadPreview";
+import { LEGACY_FITTING_NAMES } from "../fittings/fittings";
 import { LMC_SIZE_TO_BACKEND, LMC_STATUS_TO_BACKEND, STATUS_TO_BACKEND } from "./customer.mapper";
 import type { CustomerDocument, CustomerFormValues, LmcPipeSizeRecord } from "../types/customer.types";
 
@@ -26,7 +27,8 @@ export function mapFormValuesToBody(values: CustomerFormValues) {
     survey: values.survey,
     giMeasurements: values.giMeasurements,
     valvesRegulators: values.valvesRegulators,
-    fittingsAccessories: values.fittingsAccessories,
+    // Only the list and the non-material fields: the old fixed fields are worked out from the list.
+    fittingsAccessories: Object.fromEntries(Object.entries(values.fittingsAccessories).filter(([key]) => !(key in LEGACY_FITTING_NAMES))),
     lmcPipelineWork: {
       fourMetresUnderGc: values.lmcPipelineWork.fourMetresUnderGc,
       fourMetresAboveGc: values.lmcPipelineWork.fourMetresAboveGc,

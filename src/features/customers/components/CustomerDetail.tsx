@@ -1,5 +1,6 @@
 "use client";
 
+import { FittingsMaterialsList } from "../fittings/FittingsMaterialsList";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
@@ -114,7 +115,10 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
           title="Fittings & Accessories"
           action={<SectionCompletionActions customerId={customer.id} sectionKey="fittingsAccessories" sectionLabel="Fittings & Accessories" result={completion?.fittingsAccessories} />}
         >
-          <KeyValueGridFor fields={fittingAccessoryFields} values={customer.fittingsAccessories} />
+          <FittingsMaterialsList materials={customer.fittingsAccessories.materials} />
+          <div className="mt-4">
+            <KeyValueGridFor fields={fittingAccessoryFields} values={customer.fittingsAccessories as unknown as Omit<typeof customer.fittingsAccessories, "materials">} />
+          </div>
         </SectionCard>
       </div>
     ),
