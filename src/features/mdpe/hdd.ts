@@ -78,6 +78,36 @@ export function parseRodTable(text: string, rodLength: number): HddRod[] {
 
 export const newLandmarkId = () => Math.random().toString(36).slice(2, 10);
 
+/** What a landmark is, from its name (WALL, GATE, ELECTRIC POLL, SHOP, H.NO..., NALA, OPEN AREA, ...PATH). */
+export function guessLandmarkKind(label: string): HddLandmark["kind"] {
+  const upper = label.toUpperCase();
+  if (/MANDIR|TEMPLE|MASJID|CHURCH|NAMGHAR/.test(upper)) return "worship";
+  if (/\b(PATH|ROAD|NAGAR|LANE|BYLANE|MARG|STREET)\b/.test(upper) && !/WALL|GATE|SHOP|H\.?\s*NO/.test(upper)) return "road";
+  if (/\bWALL\b|B WALL/.test(upper)) return "wall";
+  if (/\bGATE\b/.test(upper)) return "gate";
+  if (/POLL|POLE|\bEP\b/.test(upper)) return "pole";
+  if (/NALA|DRAIN/.test(upper)) return "drain";
+  if (/OPEN\s*AREA|OPEN PLOT|PLOT/.test(upper)) return "plot";
+  if (/HOSPITAL|CLINIC/.test(upper)) return "hospital";
+  if (/PETROL/.test(upper)) return "petrol";
+  if (/SHOP|STORE|SALOON|SALON|HOTEL|OFFICE/.test(upper)) return "shop";
+  if (/H\.?\s*NO|HOME|HOUSE|RESIDEN|MENSION|MANSION|GMC\b|QUARTER/.test(upper)) return "house";
+  if (/\bTREE\b/.test(upper)) return "tree";
+  if (/CULVERT/.test(upper)) return "culvert";
+  return "other";
+}
+
+/** The landmark on `side` at a rod (within half a rod of its distance), as the rod table shows it. */
+export function landmarkAtRod(landmarks: HddLandmark[], side: HddLandmark["side"], distance: number, rodLength: number) {
+  return landmarks.find((item) => item.side === side && Math.abs(item.atMetres - distance) <= rodLength / 2 + 1e-6);
+}
+
+/** The rod reading at (or nearest to, within half a rod of) a distance along the bore. */
+export function rodDepthAt(rows: ProfileRow[], metres: number, rodLength: number) {
+  const nearest = rows.filter((row) => Math.abs(row.cumulative - metres) <= rodLength / 2 + 1e-6).sort((a, b) => Math.abs(a.cumulative - metres) - Math.abs(b.cumulative - metres))[0];
+  return nearest?.depth;
+}
+
 /** Distance along the bore (m) to x on the sheet. */
 export function distanceScale(length: number) {
   const span = AXIS_X.right - AXIS_X.left;

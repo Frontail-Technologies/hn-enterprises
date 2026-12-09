@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
@@ -23,13 +23,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useSidebar } from "@/components/ui/sidebar";
 import { SheetZoom } from "@/features/drawing/SheetZoom";
 import { A3_LANDSCAPE, A4_LANDSCAPE, downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
 import { downloadSheetPdf } from "@/features/drawing/sheet-pdf";
 import { useDraftHistory } from "@/features/drawing/useDraftHistory";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { cn } from "@/lib/utils";
-import { SHEET, defaultNotes, metres, newLandmarkId, parseRodTable, profileRows, sheetTitle, shotFigures } from "./hdd";
+import { SHEET, defaultNotes, guessLandmarkKind, landmarkAtRod, metres, newLandmarkId, parseRodTable, profileRows, sheetTitle, shotFigures } from "./hdd";
 import { HddSheet, type HddSheetShot } from "./HddSheet";
 import { HddPbgSheet, PBG_SHEET, pbgSheetPages } from "./HddPbgSheet";
 import { parseStations } from "./as-graph";
@@ -123,6 +124,15 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   const [busy, setBusy] = useState(false);
   const save = useSaveHddShot(shot.id);
   const sheetRef = useRef<SVGSVGElement>(null);
+  // The sheet needs the width: the sidebar folds while the editor is open and comes back after.
+  const sidebar = useSidebar();
+  const sidebarWasOpen = useRef(sidebar.open);
+  const setSidebarOpen = useEffectEvent((open: boolean) => sidebar.setOpen(open));
+  useEffect(() => {
+    const wasOpen = sidebarWasOpen.current;
+    setSidebarOpen(false);
+    return () => setSidebarOpen(wasOpen);
+  }, []);
   /** The PBG sheet's pages (one SVG each). */
   const pageRefs = useRef<(SVGSVGElement | null)[]>([]);
   const pbg = draft.sheet.format !== "bore_plan";
@@ -203,7 +213,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   return (
     <div className="space-y-4">
       <PageHeader title={`HDD Shot ${draft.shotNo || shot.shotNo}`} eyebrow={[project?.name, shot.line?.name].filter(Boolean).join(" · ")} backHref={`/projects/${shot.projectId}/mdpe/${shot.lineId}`} actions={actions} />
-      <div className="grid h-[calc(100vh-190px)] min-h-[560px] grid-cols-[460px_minmax(0,1fr)] overflow-hidden rounded-card border border-border bg-card shadow-card">
+      <div className={cn("grid h-[calc(100vh-190px)] min-h-[560px] overflow-hidden rounded-card border border-border bg-card shadow-card", section === "rods" ? "grid-cols-[640px_minmax(0,1fr)]" : "grid-cols-[460px_minmax(0,1fr)]")}>
         <div className="flex min-h-0 flex-col border-r border-border">
           <div className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-2">
             {SECTIONS.map((entry) => (
@@ -227,7 +237,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             {section === "shot" ? <ShotSection draft={draft} set={set} /> : null}
-            {section === "rods" ? <RodsSection draft={draft} set={set} /> : null}
+            {section === "rods" ? <RodsSection draft={draft} set={set} setDraft={setDraft} /> : null}
             {section === "bore" ? <BoreSection draft={draft} setParam={setParam} /> : null}
             {section === "plan" ? <PlanSection draft={draft} setDraft={setDraft} /> : null}
             {section === "stations" ? <StationsSection draft={draft} setDraft={setDraft} /> : null}
@@ -319,7 +329,7 @@ function ShotSection({ draft, set }: { draft: HddSheetShot; set: (patch: Partial
   );
 }
 
-function RodsSection({ draft, set }: { draft: HddSheetShot; set: (patch: Partial<HddSheetShot>) => void }) {
+function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patch: Partial<HddSheetShot>) => void; setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void }) {
   const [pasting, setPasting] = useState(false);
   const [importing, setImporting] = useState<ParsedHddShot[] | null>(null);
   const [reading, setReading] = useState(false);
@@ -328,6 +338,23 @@ function RodsSection({ draft, set }: { draft: HddSheetShot; set: (patch: Partial
   const figures = shotFigures(profileRows(draft.rods, rodLength));
   const setRods = (rods: HddRod[]) => set({ rods });
   const update = (index: number, patch: Partial<HddRod>) => setRods(draft.rods.map((rod, at) => (at === index ? { ...rod, ...patch } : rod)));
+  /** What is beside the pipe at a rod, as the sheet's plan: typed here, it is a landmark at the rod's distance. */
+  const beside = (rod: HddRod, side: HddLandmark["side"]) => landmarkAtRod(draft.plan.landmarks, side, rod.distance, rodLength);
+  const setBeside = (rod: HddRod, side: HddLandmark["side"], patch: { label?: string; offsetMetres?: number | undefined }) =>
+    setDraft((current) => {
+      const landmarks = [...current.plan.landmarks];
+      const existing = landmarkAtRod(landmarks, side, rod.distance, rodLength);
+      if (existing) {
+        const label = patch.label ?? existing.label;
+        if (!label.trim() && patch.label !== undefined) return { ...current, plan: { ...current.plan, landmarks: landmarks.filter((item) => item !== existing) } };
+        const next: HddLandmark = { ...existing, ...patch, label, kind: patch.label !== undefined ? guessLandmarkKind(label) : existing.kind };
+        return { ...current, plan: { ...current.plan, landmarks: landmarks.map((item) => (item === existing ? next : item)) } };
+      }
+      const label = patch.label ?? "";
+      if (!label.trim() && patch.offsetMetres == null) return current;
+      landmarks.push({ id: newLandmarkId(), label, kind: guessLandmarkKind(label), side, atMetres: rod.distance, ...(patch.offsetMetres != null ? { offsetMetres: patch.offsetMetres } : {}) });
+      return { ...current, plan: { ...current.plan, landmarks } };
+    });
   const addRod = () => {
     const last = draft.rods.at(-1);
     const no = (last?.no ?? 0) + 1;
@@ -387,6 +414,18 @@ function RodsSection({ draft, set }: { draft: HddSheetShot; set: (patch: Partial
               <th className="px-2 py-1.5 text-left font-medium">Distance (m)</th>
               <th className="px-2 py-1.5 text-left font-medium">Angle</th>
               <th className="px-2 py-1.5 text-left font-medium">Depth (m)</th>
+              <th className="px-2 py-1.5 text-left font-medium" title="Beside the pipe on the left: printed above the pipe on the sheet">
+                Left
+              </th>
+              <th className="px-2 py-1.5 text-left font-medium" title="Its distance from the pipe (m)">
+                Offset
+              </th>
+              <th className="px-2 py-1.5 text-left font-medium" title="Beside the pipe on the right: printed below the pipe on the sheet">
+                Right
+              </th>
+              <th className="px-2 py-1.5 text-left font-medium" title="Its distance from the pipe (m)">
+                Offset
+              </th>
               <th className="w-8" />
             </tr>
           </thead>
@@ -403,6 +442,19 @@ function RodsSection({ draft, set }: { draft: HddSheetShot; set: (patch: Partial
                 <td className="px-1 py-1">
                   <CellInput value={rod.depth} onChange={(value) => update(index, { depth: value })} />
                 </td>
+                {(["above", "below"] as const).map((side) => {
+                  const landmark = beside(rod, side);
+                  return (
+                    <Fragment key={side}>
+                      <td className="px-1 py-1">
+                        <Input className="h-7 px-2" value={landmark?.label ?? ""} placeholder="-" onChange={(event) => setBeside(rod, side, { label: event.target.value })} />
+                      </td>
+                      <td className="w-16 px-1 py-1">
+                        {landmark?.kind === "road" ? null : <OptionalNumberInput className="h-7" value={landmark?.offsetMetres} onChange={(value) => setBeside(rod, side, { offsetMetres: value })} />}
+                      </td>
+                    </Fragment>
+                  );
+                })}
                 <td className="px-1 py-1">
                   <Button type="button" size="icon-xs" variant="ghost" aria-label={`Remove rod ${rod.no}`} onClick={() => setRods(draft.rods.filter((_, at) => at !== index))}>
                     <TrashIcon />

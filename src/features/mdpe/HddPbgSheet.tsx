@@ -4,7 +4,7 @@ import { useEffect, useState, type Ref } from "react";
 import type { Project } from "@/features/projects/types/project.types";
 import { PBG_DEFAULTS } from "@/features/report-templates/layout/builtin";
 import { resolveFileUrl } from "@/lib/upload";
-import { metres, pbgPages, profileRows, shotFigures, smoothPath, type PbgPage, type ProfileRow } from "./hdd";
+import { metres, pbgPages, profileRows, rodDepthAt, shotFigures, smoothPath, type PbgPage, type ProfileRow } from "./hdd";
 import type { HddSheetShot } from "./HddSheet";
 import type { HddLandmark, MdpeLine } from "./types";
 
@@ -138,7 +138,7 @@ export function HddPbgSheet({ shot, line, project, page = 0, svgRef, className }
       <Header rows={header} site={site} client={client.toUpperCase()} consultantLogo={consultantLogo} clientLogo={clientLogo} />
       <RodTable page={current} />
       <DepthGraph page={current} rows={rows} pages={pages.length} />
-      <PlanView shot={shot} page={current} roadName={roadName} />
+      <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} />
       <Signatures contractor={contractor} consultant={consultant} client={client} />
       {pages.length > 1 ? (
         <text x={PBG_SHEET.width - M - 6} y={PBG_SHEET.height - M - 4} textAnchor="end" fontSize={7} fill={GRID}>
@@ -348,7 +348,14 @@ function twoLines(text: string, width: number) {
  * offset and an arrow across the pipe at its place, the depth noted on the pipe, side roads as
  * boxes across, the road's name underneath.
  */
-function PlanView({ shot, page, roadName }: { shot: HddSheetShot; page: PbgPage; roadName: string }) {
+function PlanView({ shot, page, roadName, rows, rodLength }: { shot: HddSheetShot; page: PbgPage; roadName: string; rows: ProfileRow[]; rodLength: number }) {
+  /** The depth printed on the pipe at a landmark: as noted, else the rod reading there. */
+  const depthAt = (landmark: HddLandmark) => {
+    const typed = landmark.depth?.trim();
+    if (typed) return typed;
+    const depth = rodDepthAt(rows, landmark.atMetres, rodLength);
+    return depth != null ? metres(depth) : "";
+  };
   const toX = (m: number) => PLOT.left + ((m - page.fromMetres) / (page.toMetres - page.fromMetres)) * (PLOT.right - PLOT.left);
   const onPage = shot.plan.landmarks.filter((item) => item.atMetres >= page.fromMetres - 1e-6 && (item.atMetres < page.toMetres || (page.index === 0 && item.atMetres <= page.toMetres)));
   const above = placeSide(onPage, "above", toX);
@@ -420,9 +427,9 @@ function PlanView({ shot, page, roadName }: { shot: HddSheetShot; page: PbgPage;
                 {text}
               </text>
             ))}
-            {landmark.depth?.trim() ? (
+            {up && depthAt(landmark) ? (
               <text x={landmark.x + 4} y={PLAN.pipe + 12} fontSize={6.5} textAnchor="start">
-                {landmark.depth.trim()}
+                {depthAt(landmark)}
               </text>
             ) : null}
           </g>
