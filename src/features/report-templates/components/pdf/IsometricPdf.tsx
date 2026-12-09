@@ -7,7 +7,6 @@ import {
   PIPE_SIZES,
   formatMetres,
   layoutSteps,
-  FITTING_LETTER,
   ITEM_COLORS,
   labelNormal,
   pipeColor,
@@ -16,6 +15,7 @@ import {
   type Point,
 } from "@/features/customers/isometric/isometric";
 import type { CustomerSignature } from "@/features/customers/types/customer.types";
+import { itemSymbol, type SymbolShape } from "@/features/customers/isometric/symbols";
 
 const INK = "#111827";
 const GRID = "#c9d3df";
@@ -137,18 +137,6 @@ function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => 
   const [x, y] = place(item.at);
   const label = item.step.label?.trim();
   switch (item.step.kind) {
-    case "valve": {
-      const [dx, dy] = AXIS[item.along ?? "right"];
-      const [nx, ny] = [-dy, dx];
-      const tip = (side: number) =>
-        `${x},${y} ${x + (dx * 6 * side + nx * 4) * k},${y + (dy * 6 * side + ny * 4) * k} ${x + (dx * 6 * side - nx * 4) * k},${y + (dy * 6 * side - ny * 4) * k}`;
-      return (
-        <G>
-          <Polygon points={tip(1)} fill={tint.fill} stroke={tint.stroke} strokeWidth={0.9} />
-          <Polygon points={tip(-1)} fill={tint.fill} stroke={tint.stroke} strokeWidth={0.9} />
-        </G>
-      );
-    }
     case "regulator":
       return (
         <G>
@@ -169,28 +157,16 @@ function PdfItem({ item, place, k }: { item: LaidItem; place: (point: Point) => 
         </G>
       );
     }
-    case "socket":
-    case "union":
-    case "plug":
-    case "clamp":
-    case "nipple":
+    default: {
+      // Valves, fittings, guard...: the item's symbol, turned along the pipe where it sits on one.
+      const symbol = itemSymbol(item.step.kind, item.step.variant);
+      const angle = symbol.turns ? angleOf(item.along ?? "right") : 0;
       return (
-        <G>
-          <Rect x={x - 4.2 * k} y={y - 4.2 * k} width={8.4 * k} height={8.4 * k} fill={tint.fill} stroke={tint.stroke} strokeWidth={0.8} />
-          <Text x={x} y={y + 2.2 * k} textAnchor="middle" style={{ fontSize: 6 * k, fontFamily: "Helvetica-Bold" }} fill={tint.stroke}>
-            {FITTING_LETTER[item.step.kind] ?? ""}
-          </Text>
+        <G transform={`translate(${x}, ${y}) rotate(${angle}) scale(${0.72 * k})`}>
+          <PdfSymbolShapes shapes={symbol.shapes} stroke={tint.stroke} fill={tint.fill} />
         </G>
       );
-    case "appliance":
-      return (
-        <G>
-          <Rect x={x - 11 * k} y={y} width={22 * k} height={13 * k} fill={tint.fill} stroke={tint.stroke} strokeWidth={0.9} />
-          <Circle cx={x - 5 * k} cy={y + 6.5 * k} r={2.6 * k} fill="none" stroke={tint.stroke} strokeWidth={0.8} />
-          <Circle cx={x + 5 * k} cy={y + 6.5 * k} r={2.6 * k} fill="none" stroke={tint.stroke} strokeWidth={0.8} />
-          <Text x={x} y={y + 13 * k + 6.5} textAnchor="middle" style={{ fontSize: 5.5, fontFamily: "Helvetica-Bold" }} fill={tint.stroke}>{(label || "STOVE").toUpperCase()}</Text>
-        </G>
-      );
+    }
   }
 }
 
@@ -270,5 +246,34 @@ export function SignaturePdf({ signature, width, height }: { signature: Customer
         <Path key={index} d={d} stroke="#1f3270" strokeWidth={Math.max(1.5, signature.width / 160)} fill="none" strokeLinecap="round" strokeLinejoin="round" />
       ))}
     </Svg>
+  );
+}
+
+/** A symbol's shapes (see symbols.ts) as react-pdf primitives. */
+function PdfSymbolShapes({ shapes, stroke, fill }: { shapes: SymbolShape[]; stroke: string; fill: string }) {
+  const paint = (kind: "tint" | "ink" | "none") => (kind === "tint" ? fill : kind === "ink" ? stroke : "none");
+  return (
+    <>
+      {shapes.map((shape, index) => {
+        switch (shape.type) {
+          case "line":
+            return <Line key={index} x1={shape.x1} y1={shape.y1} x2={shape.x2} y2={shape.y2} stroke={stroke} strokeWidth={shape.width ?? 1.3} />;
+          case "poly": {
+            const d = shape.points.map(([px, py], at) => `${at ? "L" : "M"}${px} ${py}`).join(" ") + (shape.closed ? " Z" : "");
+            return <Path key={index} d={d} fill={paint(shape.fill)} stroke={stroke} strokeWidth={shape.width ?? 1.3} />;
+          }
+          case "circle":
+            return <Circle key={index} cx={shape.cx} cy={shape.cy} r={shape.r} fill={paint(shape.fill)} stroke={stroke} strokeWidth={1.3} />;
+          case "rect":
+            return <Rect key={index} x={shape.x} y={shape.y} width={shape.w} height={shape.h} fill={paint(shape.fill)} stroke={stroke} strokeWidth={1.3} />;
+          case "text":
+            return (
+              <Text key={index} x={shape.x} y={shape.y} textAnchor="middle" style={{ fontSize: shape.size, fontFamily: "Helvetica-Bold" }} fill={stroke}>
+                {shape.text}
+              </Text>
+            );
+        }
+      })}
+    </>
   );
 }

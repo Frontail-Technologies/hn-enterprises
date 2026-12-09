@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { DotsSixVerticalIcon, XIcon } from "@phosphor-icons/react";
@@ -7,10 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { IsoSelect } from "./IsoSelect";
+import { ItemPicker } from "./ItemPicker";
+import { ToolMark } from "./ToolMark";
 import {
   DIRECTIONS,
   PIPE_SIZES,
-  ITEM_VARIANTS,
+  itemName,
   itemLabel,
   pipeColor,
   type IsometricDirection,
@@ -30,7 +33,10 @@ export function IsometricStepRow({
   onUpdate,
   onRemove,
   branchOptions = [],
+  pipeSize,
 }: {
+  /** Item rows: the size of the pipe it sits on (the picker shows that size first). */
+  pipeSize?: IsometricPipeSize;
   step: IsometricStep;
   /** Branch rows: the points it can start from. */
   branchOptions?: { value: string; label: string }[];
@@ -44,6 +50,7 @@ export function IsometricStepRow({
   onUpdate: (patch: Partial<IsometricStep>) => void;
   onRemove: () => void;
 }) {
+  const [picking, setPicking] = useState(false);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
 
   return (
@@ -125,25 +132,40 @@ export function IsometricStepRow({
       ) : (
         <>
           <span className="h-6 w-1 shrink-0 rounded-full bg-primary/60" />
-          <span className="w-[104px] shrink-0 truncate text-sm font-semibold">{itemLabel(step.kind)}</span>
-          {ITEM_VARIANTS[step.kind] ? (
-            <IsoSelect<string>
-              ariaLabel={`${itemLabel(step.kind)} type`}
-              className={step.kind === "regulator" ? "w-[140px] shrink-0" : "min-w-0 flex-1"}
-              value={step.variant ?? ""}
-              options={ITEM_VARIANTS[step.kind] ?? []}
-              onChange={(variant) => onUpdate({ variant })}
+          <div className="relative min-w-0 flex-1">
+            <button
+              type="button"
+              title="Change the material"
+              className="flex h-8 w-full min-w-0 items-center gap-1.5 rounded-md border border-input px-2 text-left text-sm hover:border-primary/50"
+              onClick={(event) => {
+                event.stopPropagation();
+                setPicking(true);
+              }}
+            >
+              <ToolMark kind={step.kind} code={step.variant} size={16} />
+              <span className="min-w-0 flex-1 truncate font-semibold">{itemName(step, pipeSize)}</span>
+            </button>
+            {picking ? (
+              <ItemPicker
+                className="absolute top-full left-0 mt-1"
+                size={pipeSize}
+                onClose={() => setPicking(false)}
+                onPick={(item) => {
+                  onUpdate({ kind: item.kind, variant: item.code } as Partial<IsometricStep>);
+                  setPicking(false);
+                }}
+              />
+            ) : null}
+          </div>
+          {step.kind === "meter" || step.kind === "regulator" ? (
+            <Input
+              aria-label={`${itemLabel(step.kind)} number`}
+              className="h-8 w-[110px] shrink-0 px-2"
+              placeholder={step.kind === "meter" ? "Meter no." : "R. no."}
+              value={step.label ?? ""}
+              onChange={(event) => onUpdate({ label: event.target.value })}
             />
           ) : null}
-          {step.kind === "clamp" || step.kind === "nipple" ? null : (
-          <Input
-            aria-label={`${itemLabel(step.kind)} label`}
-            className="h-8 min-w-0 flex-1 px-2"
-            placeholder={step.kind === "meter" ? "Meter no." : step.kind === "regulator" ? "R. no." : "Label (optional)"}
-            value={step.label ?? ""}
-            onChange={(event) => onUpdate({ label: event.target.value })}
-          />
-          )}
         </>
       )}
 

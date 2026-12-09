@@ -1,19 +1,42 @@
-import { FITTING_LETTER, type IsometricItem } from "./isometric";
+import type { CatalogueKind } from "./catalogue";
+import { itemSymbol, type SymbolShape } from "./symbols";
 
-/** Small version of the symbol a tool draws on the sheet, for the tool buttons. Uses the text colour. */
-export function ToolMark({ kind, size = 18 }: { kind: IsometricItem | "pipe" | "select"; size?: number }) {
+/** Draws a symbol's shapes (SVG, in the symbol's own units) with the given colours. */
+export function SymbolShapes({ shapes, stroke, fill, ink = stroke }: { shapes: SymbolShape[]; stroke: string; fill: string; ink?: string }) {
+  const paint = (kind: "tint" | "ink" | "none") => (kind === "tint" ? fill : kind === "ink" ? ink : "none");
+  return (
+    <>
+      {shapes.map((shape, index) => {
+        switch (shape.type) {
+          case "line":
+            return <line key={index} x1={shape.x1} y1={shape.y1} x2={shape.x2} y2={shape.y2} stroke={stroke} strokeWidth={shape.width ?? 1.3} strokeLinecap="round" />;
+          case "poly": {
+            const points = shape.points.map((point) => point.join(",")).join(" ");
+            return shape.closed ? (
+              <polygon key={index} points={points} fill={paint(shape.fill)} stroke={stroke} strokeWidth={shape.width ?? 1.3} strokeLinejoin="round" />
+            ) : (
+              <polyline key={index} points={points} fill={paint(shape.fill)} stroke={stroke} strokeWidth={shape.width ?? 1.3} strokeLinejoin="round" strokeLinecap="round" />
+            );
+          }
+          case "circle":
+            return <circle key={index} cx={shape.cx} cy={shape.cy} r={shape.r} fill={paint(shape.fill)} stroke={stroke} strokeWidth={1.3} />;
+          case "rect":
+            return <rect key={index} x={shape.x} y={shape.y} width={shape.w} height={shape.h} fill={paint(shape.fill)} stroke={stroke} strokeWidth={1.3} />;
+          case "text":
+            return (
+              <text key={index} x={shape.x} y={shape.y} textAnchor="middle" fontSize={shape.size} fontWeight={700} fill={stroke} stroke="none">
+                {shape.text}
+              </text>
+            );
+        }
+      })}
+    </>
+  );
+}
+
+/** Small version of the symbol a tool draws on the sheet, for the tool buttons and the picker. Uses the text colour. */
+export function ToolMark({ kind, code, size = 18 }: { kind: CatalogueKind | "pipe" | "select" | "item"; code?: string; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", "aria-hidden": true } as const;
-  const letter = kind === "pipe" || kind === "select" ? undefined : FITTING_LETTER[kind];
-  if (letter) {
-    return (
-      <svg {...common} strokeWidth={1.5}>
-        <rect x="3" y="3" width="14" height="14" rx="2" />
-        <text x="10" y="14" textAnchor="middle" fontSize="10" fontWeight="700" fill="currentColor" stroke="none">
-          {letter}
-        </text>
-      </svg>
-    );
-  }
   switch (kind) {
     case "select":
       // The plain mouse pointer.
@@ -29,39 +52,26 @@ export function ToolMark({ kind, size = 18 }: { kind: IsometricItem | "pipe" | "
           <polyline points="2,16 11,11 11,3 18,0" transform="translate(0 2)" />
         </svg>
       );
-    case "valve":
+    case "item":
+      // The item tool: a valve with a "+".
       return (
         <svg {...common} strokeWidth={1.5} strokeLinejoin="round">
-          <line x1="1" y1="10" x2="4" y2="10" />
-          <line x1="16" y1="10" x2="19" y2="10" />
-          <polygon points="10,10 4,5 4,15" />
-          <polygon points="10,10 16,5 16,15" />
+          <polygon points="9,11 3,7 3,15" />
+          <polygon points="9,11 15,7 15,15" />
+          <path d="M15 1v6M12 4h6" strokeLinecap="round" />
         </svg>
       );
-    case "regulator":
+    default: {
+      const symbol = itemSymbol(kind, code);
       return (
-        <svg {...common} strokeWidth={1.5}>
-          <circle cx="10" cy="10" r="7.5" />
-          <text x="10" y="13.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="currentColor" stroke="none">
-            R
-          </text>
+        <svg {...common}>
+          {/* Symbols are drawn about ±11 units; scaled into the 20 px box. */}
+          <g transform="translate(10 10) scale(0.8)">
+            {symbol.turns ? <line x1={-11} y1={0} x2={11} y2={0} stroke="currentColor" strokeWidth={1.4} /> : null}
+            <SymbolShapes shapes={symbol.shapes} stroke="currentColor" fill="var(--background, #fff)" />
+          </g>
         </svg>
       );
-    case "meter":
-      // The tilted box the meter is drawn as.
-      return (
-        <svg {...common} strokeWidth={1.5} strokeLinejoin="round">
-          <polygon points="1,9 17,1 17,11 1,19" />
-          <line x1="5" y1="11" x2="13" y2="7" strokeWidth={1.2} />
-        </svg>
-      );
-    case "appliance":
-      return (
-        <svg {...common} strokeWidth={1.5}>
-          <rect x="1.5" y="5" width="17" height="10" rx="1.5" />
-          <circle cx="6.5" cy="10" r="2.3" />
-          <circle cx="13.5" cy="10" r="2.3" />
-        </svg>
-      );
+    }
   }
 }

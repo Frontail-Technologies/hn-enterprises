@@ -7,7 +7,7 @@ import { PlusIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import {
   DIRECTIONS,
-  ITEMS,
+  sizeBefore,
   branchPointOptions,
   type IsometricDirection,
   type IsometricDrawing,
@@ -16,7 +16,7 @@ import {
   type IsometricStep,
 } from "./isometric";
 import { IsometricStepRow } from "./IsometricStepRow";
-import { IsoSelect } from "./IsoSelect";
+import { ItemPicker } from "./ItemPicker";
 
 /** Rows only move up and down. */
 const restrictToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -40,7 +40,7 @@ export function IsometricStepsPanel({
   onSelect: (stepId: string | null) => void;
   /** Both insert after the selected step, or at the end. */
   onAddPipe: (dir: IsometricDirection) => void;
-  onAddItem: (kind: IsometricItem) => void;
+  onAddItem: (kind: IsometricItem, code: string) => void;
   /** A tee at the end of the selected step (or the start); the next pipes go from there. */
   onAddBranch: () => void;
   /** The step under the mouse, lit up on the grid as well. */
@@ -49,11 +49,14 @@ export function IsometricStepsPanel({
   footer?: ReactNode;
 }) {
   const rows = useRef(new Map<string, HTMLDivElement>());
-  const [itemToAdd, setItemToAdd] = useState<IsometricItem>("valve");
+  const [picking, setPicking] = useState(false);
   useEffect(() => {
     if (selectedId) rows.current.get(selectedId)?.scrollIntoView({ block: "nearest" });
   }, [selectedId]);
   const steps = draft.steps;
+  /** New steps go in after the selected one, or at the end. */
+  const selectedIndex = selectedId ? steps.findIndex((step) => step.id === selectedId) : -1;
+  const insertAt = selectedIndex >= 0 ? selectedIndex + 1 : steps.length;
   const reversed = reversedPipes(steps);
   const setSteps = (next: IsometricStep[]) => setDraft((current) => ({ ...current, steps: next }));
 
@@ -88,20 +91,22 @@ export function IsometricStepsPanel({
                   ))}
                 </div>
               </div>
-              <div>
-                <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Add item at this point</p>
-                <div className="flex gap-1.5">
-                  <IsoSelect<IsometricItem>
-                    ariaLabel="Item to add"
-                    className="min-w-0 flex-1"
-                    value={itemToAdd}
-                    options={ITEMS.map((item) => ({ value: item.value, label: item.label }))}
-                    onChange={setItemToAdd}
+              <div className="relative">
+                <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Add material at this point</p>
+                <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setPicking(true)}>
+                  <PlusIcon /> Pick material and size…
+                </Button>
+                {picking ? (
+                  <ItemPicker
+                    className="absolute top-full left-0 mt-1"
+                    size={sizeBefore(steps, insertAt)}
+                    onClose={() => setPicking(false)}
+                    onPick={(item) => {
+                      onAddItem(item.kind, item.code);
+                      setPicking(false);
+                    }}
                   />
-                  <Button type="button" size="sm" className="h-8" onClick={() => onAddItem(itemToAdd)}>
-                    <PlusIcon /> Add
-                  </Button>
-                </div>
+                ) : null}
               </div>
               <div>
                 <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Second line (tee)</p>
@@ -137,6 +142,7 @@ export function IsometricStepsPanel({
                       onUpdate={(patch) => update(step.id, patch)}
                       onRemove={() => remove(step.id)}
                       branchOptions={step.kind === "branch" ? branchPointOptions(steps, index) : undefined}
+                      pipeSize={step.kind !== "pipe" && step.kind !== "branch" ? sizeBefore(steps, index) : undefined}
                     />
                   ))}
                 </SortableContext>

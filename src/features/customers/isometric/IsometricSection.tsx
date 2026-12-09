@@ -8,6 +8,7 @@ import type { Customer } from "../types/customer.types";
 import { countElbows, formatMetres, totalsBySize } from "./isometric";
 import { isometricSheetInfo } from "./IsometricPage";
 import { DrawingMaterials } from "./DrawingMaterials";
+import { StockFromDrawing } from "./StockFromDrawing";
 import { IsometricSheet } from "./IsometricSheet";
 
 /** Customer page: a small preview; the drawing itself lives on its own page. */
@@ -57,7 +58,10 @@ export function IsometricSection({ customer, canEdit }: { customer: Customer; ca
               </dd>
             </div>
           </dl>
-          <DrawingMaterials steps={drawing.steps} customer={customer} className="w-full max-w-xl" canFill={canEdit} />
+          <div className="w-full max-w-xl">
+            <DrawingMaterials steps={drawing.steps} customer={customer} canFill={canEdit} />
+            {canEdit ? <StockFromDrawing steps={drawing.steps} customer={customer} /> : null}
+          </div>
         </div>
       ) : (
         <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">

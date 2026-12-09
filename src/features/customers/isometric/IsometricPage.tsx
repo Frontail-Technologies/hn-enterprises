@@ -21,7 +21,6 @@ import { useSaveIsometricDrawing } from "../queries/useCustomerMutations";
 import { useCustomerQuery } from "../queries/useCustomersQuery";
 import type { Customer } from "../types/customer.types";
 import {
-  ITEM_VARIANTS,
   PIPE_SIZES,
   blockedDirections,
   newStepId,
@@ -139,15 +138,16 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
     setStopped(false);
   };
 
-  const addItem = (kind: IsometricItem, afterIndex = insertIndex - 1) => {
-    // A stove or a plug is the end of a line: stop, so the next click picks where the next one starts.
+  /** `code`: the material's catalogue code (what the picker chose). */
+  const addItem = (kind: IsometricItem, afterIndex: number, code: string) => {
+    // An appliance valve or a plug is the end of a line: stop, so the next click picks where the next one starts.
     if (kind === "appliance" || kind === "plug") setStopped(true);
     insert(
       {
         id: newStepId(),
         kind,
         label: kind === "meter" ? info.meterNo : kind === "regulator" ? info.regulatorNo : "",
-        variant: ITEM_VARIANTS[kind]?.[0]?.value,
+        variant: code,
       },
       afterIndex + 1,
     );
@@ -314,7 +314,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
                 setLengthEditId(null);
               }}
               onAddPipe={(dir) => addPipe(dir)}
-              onAddItem={(kind) => addItem(kind)}
+              onAddItem={(kind, code) => addItem(kind, insertIndex - 1, code)}
               onAddBranch={() => addBranch(selectedId)}
               footer={<DrawingMaterials steps={steps} customer={customer} className="pt-4" />}
               onHover={setHoveredId}
@@ -351,15 +351,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
                     <StopCircleIcon />
                     {stopped ? "Line stopped" : "Stop line"}
                   </Button>
-                  {toolButton("valve", "Valve")}
-                  {toolButton("regulator", "Regulator")}
-                  {toolButton("meter", "Meter")}
-                  {toolButton("appliance", "Stove")}
-                  {toolButton("socket", "Socket")}
-                  {toolButton("union", "Union")}
-                  {toolButton("plug", "Plug")}
-                  {toolButton("clamp", "Clamp")}
-                  {toolButton("nipple", "Nipple")}
+                  {toolButton("item", "Material")}
                   <IsoSelect<IsometricPipeSize>
                     ariaLabel="Size of new pipes"
                     size="xs"
@@ -397,7 +389,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
                   }}
                   onClearSelection={() => setSelectedId(null)}
                   onPlacePipe={(dir, units) => addPipe(dir, units)}
-                  onPlaceItem={(kind, afterIndex) => addItem(kind, afterIndex)}
+                  onPlaceItem={(kind, afterIndex, code) => addItem(kind, afterIndex, code)}
                   onBranch={addBranch}
                   stopped={stopped}
                   onResume={() => setStopped(false)}
@@ -442,7 +434,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
                   ? "Line stopped: click any joint to start a new line from there (or the end point to carry on). Nothing follows the mouse now. Key . or S toggles."
                   : tool === "pipe"
                   ? "Move from the orange point and click to add a pipe, then type its length. Click a joint on the line to start a second line (tee) from there. Keys: U D R L F B add a pipe · V select mode · Del removes · Esc deselects."
-                  : "Click a joint on the line (or anywhere for the orange point) to put the item there."}
+                  : "Click a joint on the line (or anywhere for the orange point) and pick the material: valves, regulator, meter, fittings, nipples, gutka, RCC guard... with their sizes."}
                 {selectedIndex >= 0 ? " New steps go in after the selected one." : ""}
               </p>
             ) : null}

@@ -5,9 +5,9 @@ import { CheckIcon, CornersOutIcon, MagnifyingGlassMinusIcon, MagnifyingGlassPlu
 import {
   AXIS,
   DIRECTIONS,
-  ITEMS,
   PIPE_SIZES,
-  itemLabel,
+  itemName,
+  sizeBefore,
   formatMetres,
   layoutSteps,
   type IsometricDirection,
@@ -17,6 +17,7 @@ import {
   type Point,
 } from "./isometric";
 import { Compass, DrawingLayer } from "./IsometricSheet";
+import { ItemPicker } from "./ItemPicker";
 
 /** Pixels per grid unit while drawing (fixed, so the grid never jumps under the mouse). */
 const U = 56;
@@ -29,7 +30,7 @@ const ZOOM_MAX = 2.5;
 const clampZoom = (value: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(value * 100) / 100));
 
 /** "select": the plain cursor - click a pipe or item to select it, empty grid to let go; nothing is added. */
-export type CanvasTool = "select" | "pipe" | IsometricItem;
+export type CanvasTool = "select" | "pipe" | "item";
 
 type Ghost = { dir: IsometricDirection; units: number };
 
@@ -69,7 +70,7 @@ export function IsometricCanvas({
   onClearSelection: () => void;
   onPlacePipe: (dir: IsometricDirection, units: number) => void;
   /** `afterIndex`: insert after this step (-1 = at the start). */
-  onPlaceItem: (kind: IsometricItem, afterIndex: number) => void;
+  onPlaceItem: (kind: IsometricItem, afterIndex: number, code: string) => void;
   onLengthDone: (stepId: string, metres: number | null) => void;
   /** Right-click menu actions. */
   onStepChange: (stepId: string, patch: Partial<IsometricPipeStep>) => void;
@@ -93,6 +94,8 @@ export function IsometricCanvas({
   /** The grid triangle under the mouse (lit up, like the tile cursor of isometric editors). */
   const [hoverCell, setHoverCell] = useState<Point[] | null>(null);
   /** Right-click menu: the step and where it opens (in the canvas box). */
+  /** The material list, open for a new item after steps[afterIndex] (at a spot in the canvas box). */
+  const [picker, setPicker] = useState<{ afterIndex: number; x: number; y: number; boxWidth: number; boxHeight: number } | null>(null);
   const [menu, setMenu] = useState<{ stepId: string; x: number; y: number; boxWidth: number; boxHeight: number } | null>(null);
   const frame = useRef<HTMLDivElement>(null);
 
@@ -315,7 +318,7 @@ export function IsometricCanvas({
       setGhost(null);
       return;
     }
-    setGhost({ dir: best.dir, units: Math.min(Math.max(Math.round((best.along / U) * 2) / 2, 0.5), 4) });
+    setGhost({ dir: best.dir, units: Math.min(Math.max(Math.round((best.along / U) * 2) / 2, 0.5), 6) });
   };
 
   /** A joint is at the orange point when it is where the line is now. */
@@ -347,8 +350,17 @@ export function IsometricCanvas({
       else onClearSelection();
       return;
     }
+    // Item tool: pick what to put there from the material list, at the click.
     const node = nearestNode(local(event));
-    onPlaceItem(tool, node === null ? activeIndex - 1 : node - 1);
+    const afterIndex = node === null ? activeIndex - 1 : node - 1;
+    const rect = frame.current?.getBoundingClientRect();
+    if (rect) setPicker({ afterIndex, x: event.clientX - rect.left, y: event.clientY - rect.top, boxWidth: rect.width, boxHeight: rect.height });
+  };
+
+  /** Opens the material list for a new item after steps[afterIndex], at a spot in the canvas box. */
+  const openPicker = (afterIndex: number, x: number, y: number) => {
+    const rect = frame.current?.getBoundingClientRect();
+    if (rect) setPicker({ afterIndex, x, y, boxWidth: rect.width, boxHeight: rect.height });
   };
 
   const editing = lengthEditId ? pipes.find((pipe) => pipe.step.id === lengthEditId) : undefined;
@@ -514,8 +526,21 @@ export function IsometricCanvas({
           onLength={(id) => onLengthEdit(id)}
           onChange={onStepChange}
           onRemove={onStepRemove}
-          onAddItem={(kind, afterIndex) => onPlaceItem(kind, afterIndex)}
+          onAddItem={(afterIndex) => openPicker(afterIndex, menu.x, menu.y)}
           onBranch={onBranch}
+        />
+      ) : null}
+
+      {picker ? (
+        <ItemPicker
+          className="absolute"
+          style={{ left: Math.max(8, Math.min(picker.x, picker.boxWidth - 338)), top: Math.max(8, Math.min(picker.y, picker.boxHeight - 428)) }}
+          size={sizeBefore(steps, picker.afterIndex + 1)}
+          onClose={() => setPicker(null)}
+          onPick={(item) => {
+            onPlaceItem(item.kind, picker.afterIndex, item.code);
+            setPicker(null);
+          }}
         />
       ) : null}
 
@@ -625,11 +650,11 @@ function StepMenuBody({
   onLength: (stepId: string) => void;
   onChange: (stepId: string, patch: Partial<IsometricPipeStep>) => void;
   onRemove: (stepId: string) => void;
-  onAddItem: (kind: IsometricItem, afterIndex: number) => void;
+  onAddItem: (afterIndex: number) => void;
   onBranch: (fromStepId: string | null) => void;
 }) {
   const isPipe = step.kind === "pipe";
-  const name = step.kind === "pipe" ? "pipe" : step.kind === "branch" ? "branch" : itemLabel(step.kind).toLowerCase();
+  const name = step.kind === "pipe" ? "pipe" : step.kind === "branch" ? "branch" : itemName(step);
   // Kept inside the canvas box (its real height is measured once it is drawn).
   const left = Math.max(8, Math.min(at[0], box[0] - MENU_WIDTH - 8));
   const top = Math.max(8, Math.min(at[1], box[1] - height - 8));
@@ -653,7 +678,7 @@ function StepMenuBody({
       onContextMenu={(event) => event.preventDefault()}
     >
       <p className="px-1 text-xs font-semibold text-muted-foreground">
-        Step {index + 1} · {step.kind === "pipe" ? `${formatMetres(Number(step.length) || 0)} m pipe` : step.kind === "branch" ? "Branch (tee)" : itemLabel(step.kind)}
+        Step {index + 1} · {step.kind === "pipe" ? `${formatMetres(Number(step.length) || 0)} m pipe` : step.kind === "branch" ? "Branch (tee)" : itemName(step)}
       </p>
       {isPipe ? (
         <>
@@ -694,16 +719,9 @@ function StepMenuBody({
               ))}
             </div>
           </div>
-          <div className="space-y-1 px-1">
-            <p className="text-[11px] text-muted-foreground">Add after this pipe</p>
-            <div className="grid grid-cols-2 gap-1">
-              {ITEMS.map((item) => (
-                <button key={item.value} type="button" role="menuitem" className={chip} onClick={run(() => onAddItem(item.value, index))}>
-                  {item.value === "appliance" ? "Stove" : item.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <button type="button" role="menuitem" className="w-full rounded-md px-2 py-1.5 text-left hover:bg-muted" onClick={run(() => onAddItem(index))}>
+            Add material after this pipe…
+          </button>
         </>
       ) : null}
       {step.kind !== "branch" ? (

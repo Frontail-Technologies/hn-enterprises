@@ -1,4 +1,6 @@
 import { useId, type Ref } from "react";
+import { itemSymbol } from "./symbols";
+import { SymbolShapes } from "./ToolMark";
 import {
   AXIS,
   DIRECTIONS,
@@ -10,7 +12,6 @@ import {
   totalsBySize,
   type IsometricDirection,
   type IsometricDrawing,
-  FITTING_LETTER,
   ITEM_COLORS,
   labelNormal,
   type LaidBranch,
@@ -141,19 +142,6 @@ function Item({ item, at, box }: { item: LaidItem; at: Point; box?: Point[] }) {
   const [x, y] = at;
   const label = item.step.label?.trim();
   switch (item.step.kind) {
-    case "valve": {
-      const [dx, dy] = AXIS[item.along ?? "right"];
-      const [nx, ny] = [-dy, dx];
-      const tip = (side: number) =>
-        `${x},${y} ${x + dx * 9 * side + nx * 6},${y + dy * 9 * side + ny * 6} ${x + dx * 9 * side - nx * 6},${y + dy * 9 * side - ny * 6}`;
-      return (
-        <g>
-          <polygon points={tip(1)} fill={tint.fill} stroke={tint.stroke} strokeWidth={1.4} />
-          <polygon points={tip(-1)} fill={tint.fill} stroke={tint.stroke} strokeWidth={1.4} />
-          {label ? <ItemLabel at={at} along={item.along} distance={16} text={label} /> : null}
-        </g>
-      );
-    }
     case "regulator":
       return (
         <g fontFamily={FONT}>
@@ -188,30 +176,22 @@ function Item({ item, at, box }: { item: LaidItem; at: Point; box?: Point[] }) {
         </g>
       );
     }
-    case "socket":
-    case "union":
-    case "plug":
-    case "clamp":
-    case "nipple":
-      // A small lettered tag on the pipe (S socket, U union, P plug, C clamp, N nipple).
+    default: {
+      // Valves, fittings, guard...: the item's symbol, turned along the pipe where it sits on one.
+      const symbol = itemSymbol(item.step.kind, item.step.variant);
+      const [ax, ay] = AXIS[item.along ?? "right"];
+      let angle = symbol.turns ? (Math.atan2(ay, ax) * 180) / Math.PI : 0;
+      if (angle > 90) angle -= 180;
+      if (angle <= -90) angle += 180;
       return (
         <g fontFamily={FONT}>
-          <rect x={x - 6.5} y={y - 6.5} width={13} height={13} rx={2} fill={tint.fill} stroke={tint.stroke} strokeWidth={1.2} />
-          <text x={x} y={y + 3.5} textAnchor="middle" fontSize={9} fontWeight={700} fill={tint.stroke}>{FITTING_LETTER[item.step.kind]}</text>
-          {label ? <ItemLabel at={at} along={item.along} distance={14} text={label} /> : null}
+          <g transform={`translate(${x} ${y}) rotate(${angle}) scale(1.1)`}>
+            <SymbolShapes shapes={symbol.shapes} stroke={tint.stroke} fill={tint.fill} />
+          </g>
+          {label ? <ItemLabel at={at} along={item.along} distance={18} text={label} /> : null}
         </g>
       );
-    case "appliance":
-      return (
-        <g fontFamily={FONT}>
-          <rect x={x - 17} y={y} width={34} height={20} rx={2} fill={tint.fill} stroke={tint.stroke} strokeWidth={1.4} />
-          <circle cx={x - 8} cy={y + 10} r={4} fill="none" stroke={tint.stroke} strokeWidth={1.2} />
-          <circle cx={x + 8} cy={y + 10} r={4} fill="none" stroke={tint.stroke} strokeWidth={1.2} />
-          <text x={x} y={y + 32} textAnchor="middle" fontSize={8} fontWeight={700} fill={tint.stroke}>
-            {(label || "STOVE").toUpperCase()}
-          </text>
-        </g>
-      );
+    }
   }
 }
 
