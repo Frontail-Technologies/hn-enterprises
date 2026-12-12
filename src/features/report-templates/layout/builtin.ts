@@ -137,13 +137,12 @@ const jcTesting = (() => {
 
 /**
  * The customer's fittings are more rows of the same material list (S.No 15 on), not a table of
- * their own: under the fixed rows on the left, and carried on under the testing details on the
- * right. `fitlist.N.no / name / unit / qty`.
+ * their own, under the fixed rows on the left; the right side stays blank under the testing
+ * details. `fitlist.N.no / name / unit / qty`.
  */
 export const JC_FIXED_ROWS = 14;
-const JC_FIT_LEFT = 12;
-const JC_FIT_RIGHT = 11;
-export const JC_FIT_SLOTS = JC_FIT_LEFT + JC_FIT_RIGHT;
+const JC_FIT_LEFT = 13;
+export const JC_FIT_SLOTS = JC_FIT_LEFT;
 const fitRowsLeft = (() => {
   const p = xl("A:F");
   return Array.from({ length: JC_FIT_LEFT }, (_, index) =>
@@ -154,22 +153,6 @@ const fitRowsLeft = (() => {
       p.f("F", `fitlist.${index + 1}.qty`),
     ]),
   );
-})();
-const fitRowsRight = (() => {
-  const p = xl("G:M");
-  const head = (range: string, text: string) => p.b(range, text, { size: 5.8, align: "center" });
-  return [
-    row([head("G", "S.NO."), head("H:K", "DESCRIPTION (CONTD.)"), head("L", "UNIT"), head("M", "QUANTITY")]),
-    ...Array.from({ length: JC_FIT_RIGHT }, (_, index) => {
-      const n = JC_FIT_LEFT + index + 1;
-      return row([
-        p.f("G", `fitlist.${n}.no`, { hand: false }),
-        p.f("H:K", `fitlist.${n}.name`, { hand: false, bold: true, align: "left", size: 5.6 }),
-        p.f("L", `fitlist.${n}.unit`, { hand: false, bold: true }),
-        p.f("M", `fitlist.${n}.qty`),
-      ]);
-    }),
-  ];
 })();
 
 const jobCard: ReportTemplateLayoutDefinition = {
@@ -241,7 +224,7 @@ const jobCard: ReportTemplateLayoutDefinition = {
             const all = xl("A:M");
             return grid(
               row([all.b("A:F", "MATERIAL DETAILS", { align: "center", size: 8 }), all.b("G:M", "TESTING DETAILS", { align: "center", size: 8 })], 13),
-              row([all.stack("A:F", [...jcMaterials, ...fitRowsLeft]), all.stack("G:M", [...jcTesting, ...fitRowsRight])]),
+              row([all.stack("A:F", [...jcMaterials, ...fitRowsLeft]), all.stack("G:M", [...jcTesting, row([xl("G:M").t("G:M", "")], JC_ROW * JC_FIT_LEFT * 0.9)])]),
               row(
                 [
                   all.b("A:E", "CONTRACTOR", { valign: "top", size: 8 }),
