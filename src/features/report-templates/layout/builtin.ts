@@ -69,15 +69,18 @@ const xl = (parent: string) => {
 };
 const JC_ROW = 10.4;
 
-const jcLeft = (() => {
+/** Material details (left), as the client's card: S.No / description / size / unit / quantity. */
+const jcMaterials = (() => {
   const p = xl("A:F");
   const d = xl("D:F");
   const c = xl("C:F");
+  const head = (range: string, text: string) => p.b(range, text, { size: 5.8, align: "center" });
   const serials = (from: number) => p.stack("A", [0, 1, 2].map((n) => row([t(100, String(from + n))])));
   const sized = (items: [string, string, string][]) => p.stack("D:F", items.map(([size, unit, field]) => row([d.b("D", size), d.b("E", unit), d.f("F", field)])));
   const single = (no: string, label: string, size: string, unit: string, field: string) =>
     row([p.t("A", no), p.b("B:C", label), p.b("D", size), p.b("E", unit), p.f("F", field)]);
   return [
+    row([head("A", "S.NO."), head("B:C", "DESCRIPTION"), head("D", "SIZE"), head("E", "UNIT"), head("F", "QUANTITY")]),
     single("1", "TF TO REG GI PIPE", '1/2"', "MTR", "gi.tfToRegulator"),
     // The inlet (up to the meter) is often 3/4" (drawing materials count every size).
     single("2", "INLET GI PIPE", '1/2" / 3/4"', "MTR", "gi.lateral"),
@@ -98,45 +101,57 @@ const jcLeft = (() => {
       ),
     ]),
     single("14", "WARNING PLATE", "3MM", "NOS", "valves.warningPlate"),
-    row([p.b("A:F", "TESTING DETAILS", { align: "center", size: 7.5 })]),
-    row([p.b("A:C", "TESTING DATE", { align: "center" }), p.f("D:F", "dates.giTesting")]),
-    row([p.b("A:C", "GAUGE CALIBRATION NO", { align: "center" }), p.f("D:F", "settings.gaugeCalibrationNo", { hand: false, bold: true })]),
-    row([p.b("A:C", "GAUGE CALIBRATION DATE UP TO", { align: "center" }), p.f("D:F", "settings.gaugeCalibrationValidity", { hand: false, bold: true })]),
-    row([p.b("A:C", "HOLDING TIME", { align: "center" }), p.f("D:F", "settings.giHoldingTime", { hand: false, bold: true })]),
-    row([p.b("A:F", "PRESSURE OBSERVATION CHART", { align: "center" })]),
-    row([p.t("A", "1"), p.f("B:C", "gi.test1Time"), p.f("D", "gi.test1Pressure"), p.f("E", "gi.test2Time"), p.f("F", "gi.test2Pressure")]),
-    row([p.t("A", "2"), p.f("B:C", "gi.test3Time"), p.f("D", "gi.test3Pressure"), p.f("E", "gi.test4Time"), p.f("F", "gi.test4Pressure")], 16),
+  ];
+})();
+
+/**
+ * Testing details (right, beside the materials as on the client's card): dates and gauge, then the
+ * pressure chart with two readings (time + pressure) a line, then the remark. Heights add up to the
+ * materials side (15 rows).
+ */
+const jcTesting = (() => {
+  const p = xl("G:M");
+  const info = (label: string, field: string, extra: CellExtra = {}) => row([p.b("G:I", label), p.f("J:M", field, extra)], JC_ROW * 1.25);
+  const reading = (no: string, a: number, b: number) =>
+    row([p.t("G", no), p.f("H", `gi.test${a}Time`), p.f("I:J", `gi.test${a}Pressure`), p.f("K", `gi.test${b}Time`), p.f("L:M", `gi.test${b}Pressure`)], JC_ROW * 2);
+  return [
+    info("TESTING DATE", "dates.giTesting"),
+    info("GAUGE CALIBRATION NO", "settings.gaugeCalibrationNo", { hand: false, bold: true }),
+    info("GAUGE CALIBRATION DATE UP TO", "settings.gaugeCalibrationValidity", { hand: false, bold: true }),
+    info("HOLDING TIME", "settings.giHoldingTime", { hand: false, bold: true }),
+    row([p.b("G:M", "PRESSURE OBSERVATION CHART", { align: "center" })]),
+    reading("1", 1, 2),
+    reading("2", 3, 4),
     row(
       [
         p.b(
-          "A:F",
+          "G:M",
           "REMARK-: I HERE BY CONFIRM THAT METER INSTALLATION AND ROUTING OF GI AND COPPER PIPES WERE CARRIED OUT BY {{settings.clientShort}} IN MY HOUSE HAS BEEN DONE TO THE BEST OF MY SATISFACTION.",
           { valign: "top", size: 6 },
         ),
       ],
-      JC_ROW * 3,
+      JC_ROW * 5,
     ),
   ];
 })();
 
 /**
- * Fittings & accessories: not fixed rows but the customer's own list (stock materials, issue-slip
- * order), as many slots as the testing side is tall: `fitlist.N.name` / `fitlist.N.qty`.
+ * Fittings & accessories under both: not fixed rows but the customer's own list (stock materials,
+ * issue-slip order) in three columns, `fitlist.N.name` / `fitlist.N.qty`.
  */
-const JC_FIT_ROWS = 25;
-const fitSlots = (range: "G:I" | "J:M", from: number) => {
+const JC_FIT_ROWS = 10;
+export const JC_FIT_SLOTS = JC_FIT_ROWS * 3;
+const fitColumn = (range: "A:D" | "E:I" | "J:M", from: number) => {
   const p = xl(range);
-  const [name, qty] = range === "G:I" ? ["G:H", "I"] : ["J:L", "M"];
-  return Array.from({ length: JC_FIT_ROWS }, (_, index) =>
-    row(
-      [p.f(name, `fitlist.${from + index}.name`, { hand: false, bold: true, align: "left", size: 5.6 }), p.f(qty, `fitlist.${from + index}.qty`)],
-      // The last row takes up the rest of the testing side's height.
-      index === JC_FIT_ROWS - 1 ? 16 : undefined,
+  const [name, qty] = range === "A:D" ? ["A:C", "D"] : range === "E:I" ? ["E:H", "I"] : ["J:L", "M"];
+  // Width as a share of the whole card (A:M); its cells as shares of the column.
+  return xl("A:M").stack(
+    range,
+    Array.from({ length: JC_FIT_ROWS }, (_, index) =>
+      row([p.f(name, `fitlist.${from + index}.name`, { hand: false, bold: true, align: "left", size: 5.6 }), p.f(qty, `fitlist.${from + index}.qty`)]),
     ),
   );
 };
-const jcMiddle = fitSlots("G:I", 1);
-const jcRight = fitSlots("J:M", JC_FIT_ROWS + 1);
 
 const jobCard: ReportTemplateLayoutDefinition = {
   id: "png-connection-job-card",
@@ -144,7 +159,7 @@ const jobCard: ReportTemplateLayoutDefinition = {
   level: "customer",
   title: "PNG Connection Job Card",
   category: "Job Card",
-  description: "Connection job card as the client's Excel: customer, dates, isometric, full material list (GI, valves, fittings), testing and signatures.",
+  description: "Connection job card as the client's card: customer, dates, isometric, material details with the testing details beside them, the fittings list and signatures.",
   layout: {
     defaults: PBG_DEFAULTS,
     defaultImages: PBG_IMAGES,
@@ -207,19 +222,10 @@ const jobCard: ReportTemplateLayoutDefinition = {
             const all = xl("A:M");
             const head = (range: string, text: string) => all.b(range, text, { size: 5.8 });
             return grid(
-              row([all.b("A:M", "MATERIAL DETAILS", { align: "center", size: 8 })], 13),
-              row([
-                head("A", "S.NO."),
-                head("B:C", "DESCRIPTION"),
-                head("D", "SIZE"),
-                head("E", "UNIT"),
-                head("F", "QUANTITY"),
-                head("G:H", "FITTINGS & ACCESSORIES"),
-                head("I", "QUANTITY"),
-                head("J:L", "FITTINGS & ACCESSORIES"),
-                head("M", "QUANTITY"),
-              ]),
-              row([all.stack("A:F", jcLeft), all.stack("G:I", jcMiddle), all.stack("J:M", jcRight)]),
+              row([all.b("A:F", "MATERIAL DETAILS", { align: "center", size: 8 }), all.b("G:M", "TESTING DETAILS", { align: "center", size: 8 })], 13),
+              row([all.stack("A:F", jcMaterials), all.stack("G:M", jcTesting)]),
+              row([head("A:C", "FITTINGS & ACCESSORIES"), head("D", "QUANTITY"), head("E:H", "FITTINGS & ACCESSORIES"), head("I", "QUANTITY"), head("J:L", "FITTINGS & ACCESSORIES"), head("M", "QUANTITY")]),
+              row([fitColumn("A:D", 1), fitColumn("E:I", JC_FIT_ROWS + 1), fitColumn("J:M", JC_FIT_ROWS * 2 + 1)]),
               row(
                 [
                   all.b("A:E", "CONTRACTOR", { valign: "top", size: 8 }),

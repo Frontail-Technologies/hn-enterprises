@@ -3,7 +3,7 @@ import { legacyFittingFields, materialQty, mdpeQty, sortMaterials } from "@/feat
 import type { Project } from "@/features/projects/types/project.types";
 import { resolveFileUrl } from "@/lib/upload";
 import { countElbows, drawingMaterials, type IsometricDrawing } from "@/features/customers/isometric/isometric";
-import { PBG_DEFAULTS } from "./builtin";
+import { JC_FIT_SLOTS, PBG_DEFAULTS } from "./builtin";
 import { MDPE_SIZES } from "./fields";
 import type { ReportData, ReportTableRow } from "./types";
 
@@ -71,7 +71,8 @@ function withDrawing<T extends object>(section: string, data: T, drawing: Isomet
 }
 
 /** Fitting slots on the job card (two columns). */
-export const FITTING_SLOTS = 50;
+/** Fittings slots on the job card (builtin.ts); the last shows "+ N MORE" when the list is longer. */
+export const FITTING_SLOTS = JC_FIT_SLOTS;
 
 /** How many of the materials whose name matches `match` (and not `except`), "" when none. */
 function countOf(materials: Record<string, string>, match: RegExp, except?: RegExp) {
