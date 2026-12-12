@@ -59,7 +59,6 @@ const RELATED_LABELS: Record<string, string> = {
   project_members: "team member",
   project_documents: "project document",
   hdd_shots: "HDD shot",
-  project_members: "project membership",
   user_column_preferences: "column setting",
   notifications: "notification",
 };
