@@ -94,7 +94,7 @@ function ReadingsEditor({ value, onChange }: { value: PressureReading[]; onChang
  * A picture kept inside the report data (logo, lane sketch), shrunk in the browser so it
  * stays small: no file storage and no cross-site image fetch when the PDF is made.
  */
-async function pictureToDataUrl(file: File, maxSide: number) {
+export async function pictureToDataUrl(file: File, maxSide: number) {
   const url = URL.createObjectURL(file);
   try {
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {

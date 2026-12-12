@@ -1,0 +1,29 @@
+import { layoutLaneSketch, type LaneSketchView } from "./lane-sketch";
+
+/** The lane sketch on screen (same shapes as the PDF). */
+export function LaneSketchSvg({ view, width, height, className }: { view: LaneSketchView; width: number; height: number; className?: string }) {
+  const shapes = layoutLaneSketch(view, width, height);
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className={className} role="img" aria-label="Lane sketch" fontFamily="Helvetica, Arial, sans-serif">
+      <rect width={width} height={height} fill="#ffffff" />
+      {shapes.map((shape, index) => {
+        switch (shape.type) {
+          case "line":
+            return <line key={index} x1={shape.x1} y1={shape.y1} x2={shape.x2} y2={shape.y2} stroke={shape.stroke} strokeWidth={shape.width} strokeDasharray={shape.dash} />;
+          case "rect":
+            return <rect key={index} x={shape.x} y={shape.y} width={shape.w} height={shape.h} fill={shape.fill} stroke={shape.stroke} strokeWidth={shape.width} />;
+          case "polygon":
+            return <polygon key={index} points={shape.points.map((point) => point.join(",")).join(" ")} fill={shape.fill} stroke={shape.stroke} strokeWidth={shape.width} />;
+          case "circle":
+            return <circle key={index} cx={shape.cx} cy={shape.cy} r={shape.r} fill={shape.fill} />;
+          case "text":
+            return (
+              <text key={index} x={shape.x} y={shape.y} fontSize={shape.size} fill={shape.fill} textAnchor={shape.anchor} fontWeight={shape.bold ? 700 : 400}>
+                {shape.text}
+              </text>
+            );
+        }
+      })}
+    </svg>
+  );
+}

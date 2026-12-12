@@ -53,12 +53,18 @@ export const reportBatchesApi = {
 
 const FETCH_CHUNK = 200;
 
+/** A batch report's customers, fetched in chunks. */
+export async function fetchBatchCustomers(ids: string[]) {
+  const customers: Customer[] = [];
+  for (let index = 0; index < ids.length; index += FETCH_CHUNK) {
+    customers.push(...(await customersApi.getByIds(ids.slice(index, index + FETCH_CHUNK))));
+  }
+  return customers;
+}
+
 /** A saved batch report's data: its customers and project fetched, totals worked out. */
 export async function resolveBatchData(batch: ReportBatchRecord): Promise<ReportTemplateData> {
-  const customers: Customer[] = [];
-  for (let index = 0; index < batch.customerIds.length; index += FETCH_CHUNK) {
-    customers.push(...(await customersApi.getByIds(batch.customerIds.slice(index, index + FETCH_CHUNK))));
-  }
+  const customers = await fetchBatchCustomers(batch.customerIds);
   const project = await projectsApi.get(batch.projectId).catch(() => undefined);
   return resolveBatchReportData(batch, customers, project);
 }

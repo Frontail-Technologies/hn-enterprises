@@ -558,14 +558,13 @@ const gcPe: ReportTemplateLayoutDefinition = {
   level: "batch",
   title: "GCD PE Report",
   category: "GC",
-  description: "PE laying of one lane: pipe lengths, fittings and civil work of its customers, with the lane sketch.",
+  description: "PE laying of one lane: pipe lengths, fittings and civil work of its customers, with the lane sketch (drawn from the customers; Reports → Lane sketch).",
   inputs: [
     { key: "reportNo", label: "Report no.", type: "text", hint: "e.g. PKG-63-19" },
     { key: "location", label: "Address / lane", type: "text" },
     { key: "date", label: "Date", type: "date" },
     { key: "layingType", label: "Laying type", type: "text", hint: "OPEN CUT LAYING / HDD" },
     { key: "meterNo", label: "Meter no.", type: "text" },
-    { key: "sketch", label: "Lane sketch (photo / scan)", type: "image" },
   ],
   layout: {
     defaults: PBG_DEFAULTS,

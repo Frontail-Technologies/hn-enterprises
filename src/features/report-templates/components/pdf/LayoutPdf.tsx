@@ -1,5 +1,6 @@
 "use client";
 
+import { LaneSketchPdf } from "../../lane-sketch/LaneSketchPdf";
 import { Document, Font, Image, Page, Text, View } from "@react-pdf/renderer";
 import type { Style } from "@react-pdf/types";
 import type { ImageSlot, LayoutBlock, LayoutCell, LayoutPage, ReportData, ReportLayout } from "../../layout/types";
@@ -267,6 +268,8 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
               legend={block.legend}
               caption={block.caption}
             />
+          ) : block.source === "sketch" && data.laneSketch ? (
+            <LaneSketchPdf view={data.laneSketch} width={width - 2} height={block.h - 2} />
           ) : block.source === "sketch" && data.images.sketch ? (
             // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt.
             <Image src={data.images.sketch} style={{ width: "100%", height: "100%", objectFit: "contain" }} />

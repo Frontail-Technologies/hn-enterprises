@@ -5,6 +5,7 @@ import { resolveFileUrl } from "@/lib/upload";
 import { countElbows, drawingMaterials, type IsometricDrawing } from "@/features/customers/isometric/isometric";
 import { JC_FIT_SLOTS, JC_FIXED_ROWS, PBG_DEFAULTS } from "./builtin";
 import { MDPE_SIZES } from "./fields";
+import { drawsLaneSketch, laneSketchView, type LaneSketch } from "../lane-sketch/lane-sketch";
 import type { ReportData, ReportTableRow } from "./types";
 
 /** Paper dates: 2026-05-16 -> 16.05.2026 (anything else as it is). */
@@ -280,7 +281,10 @@ export function resolveBatchReportData(batch: Pick<ReportBatchRecord, "name" | "
 
   const raw = typeof batch.inputs?.sketch === "string" ? batch.inputs.sketch : "";
   const sketch = !raw ? undefined : raw.startsWith("data:") ? raw : resolveFileUrl(raw);
-  return { values, lists: { readings: readingRows, customers: customerRows }, images: { ...base.images, sketch } };
+  // The lane sketch: drawn from the customers unless the report uses an uploaded picture.
+  const biggestPipe = MDPE_SIZES.find((size) => values[`totals.pipe${size.key}`] !== "0.00")?.key ?? "";
+  const laneSketch = drawsLaneSketch(batch.inputs) ? laneSketchView(batch.inputs?.laneSketch as LaneSketch | undefined, customers, { laneName: batch.name, pipeSize: biggestPipe }) : undefined;
+  return { values, lists: { readings: readingRows, customers: customerRows }, images: { ...base.images, sketch: laneSketch ? undefined : sketch }, laneSketch };
 }
 
 /** Blank paper form: same layout, every value empty. */

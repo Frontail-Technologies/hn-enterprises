@@ -1,3 +1,4 @@
+import type { LaneSketchView } from "../lane-sketch/lane-sketch";
 import type { IsometricDrawing } from "@/features/customers/isometric/isometric";
 import type { CustomerSignature } from "@/features/customers/types/customer.types";
 
@@ -144,6 +145,8 @@ export type ReportData = {
   images: Partial<Record<ImageSlot | "sketch", string>>;
   drawing?: IsometricDrawing | null;
   signature?: CustomerSignature | null;
+  /** GCD PE: the lane sketch the system draws (absent when the report uses an uploaded picture). */
+  laneSketch?: LaneSketchView;
   /** Admin label edits by field ref. */
   fieldLabels?: Record<string, string>;
 };
