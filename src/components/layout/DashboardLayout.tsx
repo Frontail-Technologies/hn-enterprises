@@ -9,7 +9,7 @@ import { MobileNestedHeader } from "./MobileNestedHeader";
 import { MobileNavbar } from "./MobileNavbar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { UpdateBanner } from '@/features/updates/UpdateBanner'
-import { DrawingRegistryLoader } from '@/features/customers/isometric/drawing-registry'
+import { DrawingRegistryLoader } from '@/features/customers/isometric/drawing-registry-hooks'
 
 interface DashboardLayoutProps {
   children: React.ReactNode;

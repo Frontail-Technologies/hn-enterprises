@@ -1,6 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useSyncExternalStore } from "react";
-import { apiRequest } from "@/lib/api-client";
 import type { CatalogueItem, CatalogueKind, IsometricPipeSize } from "./catalogue";
 
 /**
@@ -34,6 +31,8 @@ let uploads = new Map<string, UploadedSymbol>();
 let version = 0;
 const listeners = new Set<() => void>();
 
+export const drawingRegistryVersion = () => version;
+
 export function setDrawingRegistry(materials: StockMaterialRow[], symbols: UploadedSymbol[]) {
   rows = materials;
   byId = new Map(materials.map((row) => [row.id, row]));
@@ -42,20 +41,11 @@ export function setDrawingRegistry(materials: StockMaterialRow[], symbols: Uploa
   for (const listener of listeners) listener();
 }
 
-const subscribe = (listener: () => void) => {
+/** For useDrawingRegistry (drawing-registry-hooks.tsx): re-render when the registry changes. */
+export const subscribeDrawingRegistry = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
-
-/** Loads the stock materials and uploaded symbols; re-renders the caller when they change. */
-export function useDrawingRegistry() {
-  const materials = useQuery({ queryKey: ["customers", "fitting-materials"], queryFn: () => apiRequest<StockMaterialRow[]>("/customers/fitting-materials?includeArchived=1"), staleTime: 5 * 60_000 });
-  const symbols = useQuery({ queryKey: ["drawing-symbols"], queryFn: () => apiRequest<UploadedSymbol[]>("/drawing-symbols"), staleTime: 5 * 60_000 });
-  useEffect(() => {
-    if (materials.data && symbols.data) setDrawingRegistry(materials.data, symbols.data);
-  }, [materials.data, symbols.data]);
-  return useSyncExternalStore(subscribe, () => version, () => 0);
-}
 
 /** The material behind a "m:<id>" code. */
 export const registryMaterial = (code: string | undefined) => (code?.startsWith(MATERIAL_CODE) ? byId.get(code.slice(MATERIAL_CODE.length)) : undefined);
@@ -93,10 +83,4 @@ export const pickableMaterials = () => rows.filter((row) => row.drawing && !row.
 export function autoMaterialName(auto: NonNullable<MaterialDrawing["auto"]>, size?: string, toSize?: string) {
   const match = rows.find((row) => row.drawing?.auto === auto && (!size || row.drawing.size === size) && (!toSize || row.drawing.toSize === toSize) && !row.archivedAt);
   return match?.name;
-}
-
-/** Loads the drawing registry once for the whole app (reports and sheets drawn anywhere use it). */
-export function DrawingRegistryLoader() {
-  useDrawingRegistry();
-  return null;
 }

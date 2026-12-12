@@ -39,7 +39,7 @@ import { IsometricStepsPanel } from "./IsometricStepsPanel";
 import { IsoSelect } from "./IsoSelect";
 import { SheetZoom } from "@/features/drawing/SheetZoom";
 import { useDraftHistory } from "@/features/drawing/useDraftHistory";
-import { useDrawingRegistry } from "./drawing-registry";
+import { useDrawingRegistry } from "./drawing-registry-hooks";
 
 /** Sum of the customer's fittings whose name matches (e.g. every clamp), "" when none are filled. */
 function fittingCount(materials: Record<string, string>, match: RegExp, except?: RegExp) {

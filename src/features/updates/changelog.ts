@@ -6,6 +6,18 @@ export type ChangelogEntry = { version: string; date: string; items: { title: st
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.38",
+    date: "2026-12-12",
+    items: [
+      { title: "Each material sets how it is drawn", detail: "Inventory > a material's menu > Isometric drawing: its symbol, size and group in the isometric picker. A renamed material keeps its drawings and customers." },
+      { title: "Your own drawing symbols", detail: "Inventory > Drawing symbols: upload a picture (the background is taken off) and use it for any material." },
+      { title: "Archive materials", detail: "A material that is used can be archived instead of deleted: it leaves the pickers but old drawings and reports keep it. \"Show archived\" in Inventory brings it back." },
+      { title: "AS GRAPH fittings from stock", detail: "A station's fitting is picked from the MDPE stock list (its size comes with it), and the bill of materials lists every size marked." },
+      { title: "GCD PE lane sketch", detail: "The report draws the lane by itself: the pipe, one house per customer in order along the lane and the gas flow. A photo / scan can still be used instead." },
+      { title: "Fittings showing \"true\"", detail: "Fittings saved as true by old app versions now count as 1." },
+    ],
+  },
+  {
     version: "0.2.37",
     date: "2026-12-12",
     items: [
