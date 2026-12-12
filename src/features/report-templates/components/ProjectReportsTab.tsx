@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FilePdfIcon, FloppyDiskIcon, HouseLineIcon, NotePencilIcon, TrashIcon } from "@phosphor-icons/react";
+import { FilePdfIcon, FloppyDiskIcon, NotePencilIcon, TrashIcon } from "@phosphor-icons/react";
 import { FormField } from "@/components/shared/FormField";
 import { SectionCard } from "@/components/shared/SectionCard";
 import {
@@ -23,7 +23,6 @@ import { REPORT_SETTING_FIELDS } from "../layout/fields";
 import type { ReportBatchRecord } from "../layout/resolve";
 import type { ReportKind } from "../layout/types";
 import { getReportTemplateById, reportTemplates } from "../services/report-templates.service";
-import { LaneSketchEditor } from "../lane-sketch/LaneSketchEditor";
 import { BatchReportDialog, BatchReportPreview, ImagePick } from "./BatchReport";
 
 const KINDS: { kind: ReportKind; label: string }[] = [
@@ -111,7 +110,6 @@ function GroupReportsCard({ project }: { project: Project }) {
   const [open, setOpen] = useState<ReportBatchRecord | null>(null);
   const [editing, setEditing] = useState<ReportBatchRecord | null>(null);
   const [deleting, setDeleting] = useState<ReportBatchRecord | null>(null);
-  const [sketching, setSketching] = useState<ReportBatchRecord | null>(null);
 
   return (
     <SectionCard title="Group reports">
@@ -135,11 +133,6 @@ function GroupReportsCard({ project }: { project: Project }) {
                   {batch.createdByName ? ` · ${batch.createdByName}` : ""}
                 </p>
               </div>
-              {batch.kind === "gc_pe" ? (
-                <Button type="button" size="sm" variant="outline" onClick={() => setSketching(batch)}>
-                  <HouseLineIcon size={14} /> Lane sketch
-                </Button>
-              ) : null}
               <Button type="button" size="sm" onClick={() => setOpen(batch)}>
                 Open PDF
               </Button>
@@ -161,7 +154,6 @@ function GroupReportsCard({ project }: { project: Project }) {
         </div>
       )}
       <BatchReportPreview batch={open} onClose={() => setOpen(null)} />
-      {sketching ? <LaneSketchEditor key={sketching.id} batch={sketching} onClose={() => setSketching(null)} /> : null}
       <AlertDialog open={Boolean(deleting)} onOpenChange={(next) => !next && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
