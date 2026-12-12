@@ -29,6 +29,7 @@ import {
   TrashIcon as Trash,
   MapTrifoldIcon as MapTrifold,
   PathIcon as Path,
+  SparkleIcon as Sparkle,
   SignOutIcon as SignOut,
   LockIcon as Lock,
   CaretUpDownIcon as CaretUpDown,
@@ -369,6 +370,9 @@ export function Sidebar() {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuItem render={<Link href="/updates" />}>
+              <Sparkle size={14} /> What&apos;s New
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setPasswordDialogOpen(true)}>
               <Lock size={14} /> Change Password
             </DropdownMenuItem>

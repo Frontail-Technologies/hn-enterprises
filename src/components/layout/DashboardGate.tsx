@@ -6,6 +6,7 @@ import { canOpenPath } from '@/constants/navigation'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { DashboardLayout } from './DashboardLayout'
 import { AppShellSkeleton } from './AppShellSkeleton'
+import { WhatsNewDialog } from '@/features/updates/WhatsNewDialog'
 
 const isAdmin = (role: string | undefined) => role === 'super_admin' || role === 'admin'
 
@@ -41,5 +42,10 @@ export function DashboardGate({ sidebarOpen, children }: { sidebarOpen: boolean;
     return <AppShellSkeleton sidebarOpen={sidebarOpen} />
   }
 
-  return <DashboardLayout sidebarDefaultOpen={sidebarOpen}>{children}</DashboardLayout>
+  return (
+    <DashboardLayout sidebarDefaultOpen={sidebarOpen}>
+      {children}
+      <WhatsNewDialog />
+    </DashboardLayout>
+  )
 }

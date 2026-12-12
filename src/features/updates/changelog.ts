@@ -1,0 +1,49 @@
+/**
+ * What changed in each desktop version, newest first: shown on the "What's New" page and once
+ * after an update. Add an entry with every release (same version as package.json).
+ */
+export type ChangelogEntry = { version: string; date: string; items: { title: string; detail?: string }[] };
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "0.2.35",
+    date: "2026-12-12",
+    items: [
+      { title: "What's New", detail: "This page, from the user menu (click your name in the sidebar): what changed in each version. After an update the app shows what is new once." },
+    ],
+  },
+  {
+    version: "0.2.34",
+    date: "2026-12-12",
+    items: [
+      { title: "MDPE / HDD page", detail: "Its own page in the sidebar: pick the project, then add lines, HDD shots, the PBG depth graph sheet and the AS GRAPH." },
+      { title: "App version in the sidebar", detail: "The version you are on shows under your name, and in the user menu." },
+      { title: "Updates show their progress", detail: "\"Restart now\" on an update shows the installer's progress and opens the app when it is done." },
+      { title: "More MDPE materials", detail: "MDPE pipe 125 / 32 / 20 mm, transition fittings, isolation and ball valves are in the stock list." },
+    ],
+  },
+  {
+    version: "0.2.33",
+    date: "2026-12-12",
+    items: [
+      { title: "Inventory: Edit and Delete entries", detail: "Editing an entry updates it in place and Delete removes it from the registers; the old values stay in Transaction History." },
+      { title: "MDPE fittings from the stock list", detail: "A customer's MDPE fittings (saddles, tees, couplers...) are picked from the stock materials, like the GI fittings." },
+      { title: "GC PE report", detail: "Totals for SAD 63/20 mm and TEE 32/20 mm, as on the client's sheet." },
+      { title: "Isometric: inlet and outlet GI", detail: "The pipe up to the meter is the inlet and after the meter the outlet, in every size." },
+      { title: "Billing messages in rupees", detail: "Amounts in warnings show as ₹1,15,000." },
+      { title: "One-click installer", detail: "Installing no longer asks for a folder; the app opens when it is done." },
+    ],
+  },
+  {
+    version: "0.2.31",
+    date: "2026-12-09",
+    items: [
+      { title: "Dashboard", detail: "Stock Alerts count only materials at or under a reorder level that is set (or below zero); Billing Pending shows everything still to be received." },
+      { title: "HDD sheet as the client's Excel", detail: "A4 PBG depth graph sheet with the rod table, plan with landmarks and offsets, and an importer for the old Excel files." },
+      { title: "Job card like the paper card", detail: "Fittings from the customer's list, testing date, holding time and the pressure chart." },
+      { title: "Expenses without customers", detail: "Expenses are booked against the project only." },
+    ],
+  },
+];
+
+export const changelogFor = (version: string) => CHANGELOG.find((entry) => entry.version === version);

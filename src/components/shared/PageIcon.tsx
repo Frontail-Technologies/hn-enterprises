@@ -224,6 +224,7 @@ const SECTION_ICONS: Record<string, PageIconName> = {
   activity: "activity",
   users: "users",
   announcements: "announcements",
+  updates: "announcements",
   masters: "masters",
   "dynamic-fields": "dynamic-fields",
   "audit-logs": "audit-logs",
