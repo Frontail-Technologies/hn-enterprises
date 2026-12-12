@@ -173,9 +173,10 @@ export function StaffResourcesPage() {
         selectedCount={list.selection.size}
         entityLabel="Staff member"
         entityLabelPlural="Staff members"
+        recoverable
         isSubmitting={bulkDelete.isPending || bulkDeleteStaff.isPending}
         onConfirm={handleBulkDelete}
-        note="Staff without a login go to the Recycle Bin (restorable for 30 days). Supervisors are deleted for good and lose their login account too, and their active site assignments are cleared. Historical activity, audit records and payroll history are kept."
+        note="They go to the Recycle Bin: Undo right after, or restore within 30 days. Supervisors lose their login until restored, and their active site assignments are cleared. Historical activity, audit records and payroll history are kept."
       />
     </PageShell>
   );
@@ -214,8 +215,8 @@ function StaffDeleteAction({ staff }: { staff: Staff }) {
 
   const activeAssignments = deleteImpact.data?.dependencies.find((d) => d.key === "activeSiteAssignments");
   const note = activeAssignments && activeAssignments.count > 0
-    ? `This will remove the user account, remove the current staff profile, and release the email/mobile/login identifiers for reuse. Historical activity, audit records and payroll/business history will be preserved. This supervisor's ${activeAssignments.count} active site assignment${activeAssignments.count === 1 ? "" : "s"} will become Unassigned.`
-    : "This will remove the user account, remove the current staff profile, and release the email/mobile/login identifiers for reuse. Historical activity, audit records and payroll/business history will be preserved.";
+    ? `This will remove the user account, remove the current staff profile, and release the email/mobile/login identifiers for reuse. Historical activity, audit records and payroll/business history will be preserved. It goes to the Recycle Bin: Undo right after, or an admin restores it within 30 days (they sign in again after a restore). This supervisor's ${activeAssignments.count} active site assignment${activeAssignments.count === 1 ? "" : "s"} will become Unassigned.`
+    : "This will remove the user account, remove the current staff profile, and release the email/mobile/login identifiers for reuse. Historical activity, audit records and payroll/business history will be preserved. It goes to the Recycle Bin: Undo right after, or an admin restores it within 30 days (they sign in again after a restore).";
 
   return (
     <DeleteImpactAction
@@ -224,7 +225,7 @@ function StaffDeleteAction({ staff }: { staff: Staff }) {
       itemName={staff.name}
       entityTypeLabel="Supervisor"
       note={note}
-      confirmLabel="Delete Permanently"
+      confirmLabel="Delete"
       impact={deleteImpact.data}
       isImpactLoading={deleteImpact.isLoading}
       isImpactError={deleteImpact.isError}

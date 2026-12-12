@@ -59,6 +59,9 @@ const RELATED_LABELS: Record<string, string> = {
   project_members: "team member",
   project_documents: "project document",
   hdd_shots: "HDD shot",
+  project_members: "project membership",
+  user_column_preferences: "column setting",
+  notifications: "notification",
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -81,6 +84,7 @@ const TYPE_LABELS: Record<string, string> = {
   announcement: "Announcement",
   project_plan: "Project plan",
   project_dpr: "Project DPR",
+  user: "User / supervisor",
 };
 
 function typeLabel(item: RecycleBinItem) {

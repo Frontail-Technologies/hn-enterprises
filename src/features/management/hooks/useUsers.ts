@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { usersApi, type CreateUserFormValues, type UpdateUserFormValues } from "../services/users.service";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const usersKey = ["users", "full"] as const;
 const userKey = (id: string) => ["users", id] as const;
@@ -48,6 +49,13 @@ export function useResetUserPassword(id: string) {
   });
 }
 
+/** Lists a user shows up in (users, supervisors, project teams, staff). */
+function refreshAfterUserChange(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ["users"] });
+  queryClient.invalidateQueries({ queryKey: ["projects"] });
+  queryClient.invalidateQueries({ queryKey: ["staff"] });
+}
+
 export function useDeleteUser() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -70,7 +78,7 @@ export function useDeleteUser() {
       // A staff-linked user's staff profile is cascade-deleted with them
       // (remove-staff-block brief) - refresh Staff Resources too.
       queryClient.invalidateQueries({ queryKey: ["staff"] });
-      toast.success("User deleted successfully");
+      showUndoToast({ message: "User deleted", undo: () => undoDelete([id]), onUndone: () => refreshAfterUserChange(queryClient) });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete user"),
   });
@@ -96,7 +104,7 @@ export function useBulkDeleteUsers() {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
       queryClient.invalidateQueries({ queryKey: ["staff"] });
       const suffix = result.skippedSelf ? " (your own account was skipped)" : "";
-      toast.success(`${result.count} user${result.count === 1 ? "" : "s"} deleted${suffix}`);
+      showUndoToast({ message: `${result.count} user${result.count === 1 ? "" : "s"} deleted${suffix}`, undo: () => undoDelete(ids), onUndone: () => refreshAfterUserChange(queryClient) });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete users"),
   });

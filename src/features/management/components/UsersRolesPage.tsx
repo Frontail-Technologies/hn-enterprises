@@ -138,6 +138,7 @@ export function UsersRolesPage() {
         onOpenChange={setDeleteOpen}
         selectedCount={list.selection.size}
         entityLabel="User"
+        recoverable
         isSubmitting={bulkDelete.isPending}
         onConfirm={handleBulkDelete}
         note="Users with associated records will be skipped with an error instead of partially deleted. Your own account is never deleted even if selected."
@@ -156,8 +157,8 @@ function UserDeleteAction({ user }: { user: User }) {
   // deactivate-instead-of-delete path no longer applies to any user.
   const activeAssignments = deleteImpact.data?.dependencies.find((d) => d.key === "activeSiteAssignments");
   const note = activeAssignments && activeAssignments.count > 0
-    ? `This will remove the user account, remove the current staff profile (if any), and release the email/mobile/login identifiers for reuse. Historical activity, audit records and payroll/business history will be preserved. This user's ${activeAssignments.count} active site assignment${activeAssignments.count === 1 ? "" : "s"} will become Unassigned.`
-    : "This will remove the user account, remove the current staff profile (if any), and release the email/mobile/login identifiers for reuse. Historical activity, audit records and payroll/business history will be preserved.";
+    ? `This will remove the user account, remove the current staff profile (if any), and release the email/mobile/login identifiers for reuse. Historical activity, audit records and payroll/business history will be preserved. It goes to the Recycle Bin: Undo right after, or an admin restores it within 30 days (they sign in again after a restore). This user's ${activeAssignments.count} active site assignment${activeAssignments.count === 1 ? "" : "s"} will become Unassigned.`
+    : "This will remove the user account, remove the current staff profile (if any), and release the email/mobile/login identifiers for reuse. Historical activity, audit records and payroll/business history will be preserved. It goes to the Recycle Bin: Undo right after, or an admin restores it within 30 days (they sign in again after a restore).";
 
   return (
     <DeleteImpactAction
@@ -167,7 +168,7 @@ function UserDeleteAction({ user }: { user: User }) {
       entityTypeLabel="User"
       impact={deleteImpact.data}
       note={note}
-      confirmLabel="Delete Permanently"
+      confirmLabel="Delete"
       isImpactLoading={deleteImpact.isLoading}
       isImpactError={deleteImpact.isError}
       onRetryImpact={() => void deleteImpact.refetch()}
