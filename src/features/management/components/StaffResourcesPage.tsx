@@ -12,7 +12,6 @@ import { ListTable, useClientRows, useListState, type ListColumn, type ListFilte
 import { PageShell } from "@/components/shared/PageShell";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { exportRowsToExcel, type ExportColumn } from "@/lib/export-excel";
-import { toast } from "sonner";
 import { useBulkDeleteStaff, useDeleteStaff, useStaffQuery } from "../hooks/useStaff";
 import { useBulkDeleteUsers, useDeleteUser, useUserDeleteImpactQuery, useUsersQuery } from "../hooks/useUsers";
 import { STAFF_DESIGNATIONS, type Staff } from "../types/staff.types";
@@ -110,8 +109,8 @@ export function StaffResourcesPage() {
     const plainIds = selected.filter((staffId) => !userIdByStaffId.get(staffId));
     if (userIds.length) await bulkDelete.mutateAsync(userIds);
     if (plainIds.length) {
-      const result = await bulkDeleteStaff.mutateAsync(plainIds);
-      if (!userIds.length) toast.success(`${result.count} staff member${result.count === 1 ? "" : "s"} deleted`);
+      // Its own toast has the Undo.
+      await bulkDeleteStaff.mutateAsync(plainIds);
     }
     setDeleteOpen(false);
     list.clearSelection();

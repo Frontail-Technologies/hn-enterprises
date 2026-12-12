@@ -65,7 +65,14 @@ export function useBulkDeleteStaff() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (ids: string[]) => staffApi.bulkRemove(ids),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: staffKey }),
+    onSuccess: (result, ids) => {
+      queryClient.invalidateQueries({ queryKey: staffKey });
+      showUndoToast({
+        message: `${result.count} staff member${result.count === 1 ? "" : "s"} deleted`,
+        undo: () => undoDelete(ids),
+        onUndone: () => queryClient.invalidateQueries({ queryKey: staffKey }),
+      });
+    },
     onError: (error: Error) => toast.error(error?.message || "Failed to delete staff"),
   });
 }
