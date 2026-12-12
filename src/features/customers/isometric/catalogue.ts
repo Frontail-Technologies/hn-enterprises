@@ -87,13 +87,25 @@ export const CATALOGUE: CatalogueItem[] = [
   { code: "redTee-1x3/4", kind: "fitting", name: '1X3/4" GI RED TEE', group: "Joint fittings", size: "1", field: `${F}.redTeeOneByThreeQuarterInch`, replaces: "tee" },
   { code: "redCoupler-3/4x1/2", kind: "fitting", name: '3/4" - 1/2" REDUCER COUPLER', group: "Joint fittings", size: "3/4", field: `${F}.reducerCouplerThreeQuarterToHalfInch`, replaces: "straight" },
   { code: "redSocket-1.5x3/4", kind: "fitting", name: 'REDUCER SOCKET 1.5"-3/4"', group: "Joint fittings", size: "3/4", field: `${F}.reducerSocketOneHalfToThreeQuarterInch`, replaces: "straight" },
+  // The 1" reducers (also counted by themselves where a 1" pipe meets a smaller one).
+  { code: "redElbow-1x1/2", kind: "fitting", name: '1" - 1/2" REDUCER ELBOW', group: "Joint fittings", size: "1", field: `${F}.reducerElbowOneToHalfInch`, replaces: "elbow" },
+  { code: "redElbow-1x3/4", kind: "fitting", name: '1" - 3/4" REDUCER ELBOW', group: "Joint fittings", size: "1", replaces: "elbow" },
+  { code: "redSocket-1x1/2", kind: "fitting", name: '1" - 1/2" REDUCER SOCKET', group: "Joint fittings", size: "1", field: `${F}.reducerSocketOneToHalfInch`, replaces: "straight" },
+  { code: "redSocket-1x3/4", kind: "fitting", name: '1" - 3/4" REDUCER SOCKET', group: "Joint fittings", size: "1", field: `${F}.reducerSocketOneToThreeQuarterInch`, replaces: "straight" },
+  { code: "redTee-3/4x1", kind: "fitting", name: '3/4" X 1" REDUCER TEE', group: "Joint fittings", size: "3/4", field: `${F}.reducerTeeThreeQuarterToOneInch`, replaces: "tee" },
 
   // Supports & guard
   ...SIZES.map(([size, label, key]): CatalogueItem => ({ code: `gutka-${size}`, kind: "gutka", name: `GUTKA ${label}`, group: "Supports & guard", size, field: `${F}.gutka${key}` })),
   { code: "rccGuard", kind: "rccGuard", name: "RCC GUARD", group: "Supports & guard", field: `${F}.rccGuard` },
 ];
 
-export const catalogueItem = (code: string | undefined) => (code ? CATALOGUE.find((item) => item.code === code) : undefined);
+/** Prefix of a stock material put on the drawing from the picker's "Others" (not in the catalogue). */
+export const STOCK_CODE = "stock:";
+/** A stock material as a drawing item: a tagged accessory counted under its own name. */
+export const stockItem = (name: string): CatalogueItem => ({ code: `${STOCK_CODE}${name}`, kind: "accessory", name, group: "Others" });
+
+export const catalogueItem = (code: string | undefined) =>
+  !code ? undefined : code.startsWith(STOCK_CODE) ? stockItem(code.slice(STOCK_CODE.length)) : CATALOGUE.find((item) => item.code === code);
 
 /** Letter on a small fitting's tag / a joint fitting's tag. */
 export const KIND_LETTER: Partial<Record<CatalogueKind, string>> = { socket: "S", union: "U", plug: "P", clamp: "C", nipple: "N", gutka: "G", accessory: "A" };

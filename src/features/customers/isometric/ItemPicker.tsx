@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { CATALOGUE, type CatalogueItem, type IsometricPipeSize } from "./catalogue";
+import { CATALOGUE, stockItem, type CatalogueItem, type IsometricPipeSize } from "./catalogue";
+import { materialKey } from "../fittings/fittings";
+import { useFittingMaterials } from "../fittings/useFittingMaterials";
 import { ToolMark } from "./ToolMark";
 
 const GROUPS: CatalogueItem["group"][] = ["Valves", "Regulator & meter", "Fittings", "Nipples", "Joint fittings", "Supports & guard", "Others"];
@@ -51,15 +53,24 @@ export function ItemPicker({
     };
   }, [onClose]);
 
+  // "Others": every other fitting in the stock master (new materials show here as soon as they are added).
+  const { data: stock = [] } = useFittingMaterials();
+  const others = useMemo(() => {
+    const known = new Set(CATALOGUE.map((item) => materialKey(item.name)));
+    // Counted by the drawing itself (pipe ends, meters), so not picked by hand.
+    const automatic = /GI ELBOW|GI TEE|METER ADAPTER|METER CLAMP/i;
+    return stock.filter((row) => !known.has(materialKey(row.name)) && !automatic.test(row.name)).map((row) => stockItem(row.name));
+  }, [stock]);
+
   const items = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return CATALOGUE.filter((item) => {
+    return [...CATALOGUE, ...others].filter((item) => {
       // Items without a size (regulators, meter, guard...) always show.
       if (filter !== "all" && item.size && item.size !== filter) return false;
       const text = `${item.name} ${item.group} ${item.kind}`.toLowerCase();
       return words.every((word) => text.includes(word));
     });
-  }, [query, filter]);
+  }, [query, filter, others]);
 
   return (
     <div

@@ -14,7 +14,8 @@ export function projectLabel(projectId: string | "" | null | undefined, projectN
 
 /** Same fallback semantics as projectLabel, sourced from a server-joined name instead of a client-built id->name Map. */
 export function projectLabelFromName(projectId: string | "" | null | undefined, projectName: string | "" | null | undefined) {
-  if (!projectId) return "Central / Unassigned";
+  // No single project: "Several projects" (a plumber's balance over more than one), else central.
+  if (!projectId) return projectName || "Central / Unassigned";
   return projectName || "Central / Unassigned";
 }
 
