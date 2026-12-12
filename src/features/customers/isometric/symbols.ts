@@ -36,13 +36,13 @@ export function itemSymbol(kind: CatalogueKind, code?: string): ItemSymbol {
         ],
       };
     case "appliance":
-      // Appliance valve (gas tap / cock): a plug valve, two triangles with a filled block between.
+      // Appliance valve (gas tap) as the client's sheets mark it: a down arrow with "A" in it, always
+      // upright (the gas going down to the appliance), whatever way the pipe runs.
       return {
-        turns: true,
+        turns: false,
         shapes: [
-          { type: "poly", points: [[-9, -6], [0, 0], [-9, 6]], fill: "tint", closed: true },
-          { type: "poly", points: [[9, -6], [0, 0], [9, 6]], fill: "tint", closed: true },
-          { type: "rect", x: -2, y: -4, w: 4, h: 8, fill: "ink" },
+          { type: "poly", points: [[-4, -11], [4, -11], [4, 1], [9.5, 1], [0, 11], [-9.5, 1], [-4, 1]], fill: "tint", closed: true, width: 1.2 },
+          { type: "text", x: 0, y: -1.5, text: "A", size: 8 },
         ],
       };
     case "regulator":

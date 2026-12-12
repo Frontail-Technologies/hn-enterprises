@@ -73,7 +73,8 @@ export const ITEM_COLORS: Record<IsometricItem, { stroke: string; fill: string }
   meter: { stroke: "#b45309", fill: "#fef3c7" },
   regulator: { stroke: "#7c3aed", fill: "#ede9fe" },
   valve: { stroke: "#dc2626", fill: "#fee2e2" },
-  appliance: { stroke: "#ea580c", fill: "#ffedd5" },
+  // Blue as the client's appliance arrow.
+  appliance: { stroke: "#2563eb", fill: "#93bbfa" },
   socket: { stroke: "#be185d", fill: "#fce7f3" },
   union: { stroke: "#be185d", fill: "#fce7f3" },
   plug: { stroke: "#be185d", fill: "#fce7f3" },
