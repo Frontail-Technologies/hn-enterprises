@@ -1,3 +1,4 @@
+import type { MaterialDrawing } from "@/features/customers/isometric/drawing-registry";
 export type MaterialTransactionType =
   | "purchase"
   | "pbg_issue"
@@ -21,6 +22,10 @@ export type Material = {
   reorderLevel: number;
   currentBalance: number;
   status: MaterialStatus;
+  /** How it is drawn on the isometric sheet (null: not a drawing item). */
+  drawing: MaterialDrawing | null;
+  /** Archived (used somewhere, so kept): hidden from pickers. */
+  archivedAt: string | null;
 };
 
 export type MaterialFormValues = {

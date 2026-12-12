@@ -28,6 +28,8 @@ export function SymbolShapes({ shapes, stroke, fill, ink = stroke }: { shapes: S
                 {shape.text}
               </text>
             );
+          case "image":
+            return <image key={index} href={shape.href} x={-shape.size / 2} y={-shape.size / 2} width={shape.size} height={shape.size} preserveAspectRatio="xMidYMid meet" />;
         }
       })}
     </>

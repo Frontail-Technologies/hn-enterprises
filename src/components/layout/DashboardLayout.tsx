@@ -9,6 +9,7 @@ import { MobileNestedHeader } from "./MobileNestedHeader";
 import { MobileNavbar } from "./MobileNavbar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { UpdateBanner } from '@/features/updates/UpdateBanner'
+import { DrawingRegistryLoader } from '@/features/customers/isometric/drawing-registry'
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -46,6 +47,7 @@ export function DashboardLayout({ children, sidebarDefaultOpen: savedOpen }: Das
           <MobileNestedHeader />
           <Header />
           <UpdateBanner />
+          <DrawingRegistryLoader />
           <main
             ref={contentRef}
             className="min-w-0 flex-1 overflow-x-clip px-3 py-4 sm:px-4 md:flex md:min-h-0 md:flex-col md:overflow-y-auto md:py-5 lg:px-6 lg:py-6"

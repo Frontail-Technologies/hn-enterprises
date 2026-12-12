@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { materialsApi } from "../../services/materials.service";
 import {
+  ArchiveIcon,
   ArrowClockwiseIcon,
   ArrowsLeftRightIcon,
   CaretDownIcon,
@@ -20,6 +24,7 @@ import {
 import type { Material } from "../../types/material.types";
 import { MaterialDrawer } from "./MaterialDrawer";
 import { MaterialItemDrawer } from "./MaterialItemDrawer";
+import { MaterialDrawingDialog } from "./MaterialDrawingDialog";
 import { DeleteImpactDialog } from "@/components/shared/DeleteImpactDialog";
 import { useDeleteMaterial, useMaterialDeleteImpactQuery } from "../../hooks/useMaterials";
 
@@ -36,10 +41,21 @@ export function InventoryActions({ material }: { material: Material }) {
   const [openType, setOpenType] = useState<(typeof TRANSACTION_MENU)[number]["type"] | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const deleteImpact = useMaterialDeleteImpactQuery(material.id, { enabled: deleteOpen });
+  const queryClient = useQueryClient();
+  const archive = useMutation({
+    mutationFn: (archived: boolean) => materialsApi.setArchived(material.id, archived),
+    onSuccess: (_result, archived) => {
+      void queryClient.invalidateQueries({ queryKey: ["materials"] });
+      void queryClient.invalidateQueries({ queryKey: ["customers", "fitting-materials"] });
+      toast.success(archived ? "Archived: it is out of the pickers, and stays where it is used" : "Material is back in the pickers");
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not change it"),
+  });
 
   return (
     <div className="flex items-center gap-1.5">
       <MaterialItemDrawer material={material} />
+      <MaterialDrawingDialog material={material} />
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button type="button" size="compact" />}>
           Add Transaction
@@ -71,6 +87,10 @@ export function InventoryActions({ material }: { material: Material }) {
           <DotsThreeVerticalIcon size={16} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => archive.mutate(!material.archivedAt)}>
+            <ArchiveIcon size={14} />
+            {material.archivedAt ? "Bring back (unarchive)" : "Archive Material"}
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
             <TrashIcon size={14} />
             Delete Material
@@ -81,7 +101,7 @@ export function InventoryActions({ material }: { material: Material }) {
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         entityTypeLabel="Material"
-        note="Goes to the Recycle Bin. You can restore it within 30 days."
+        note="Goes to the Recycle Bin. You can restore it within 30 days. A material customers use can't be deleted: archive it instead (it leaves the pickers and stays where it is used)."
         impact={deleteImpact.data}
         isLoading={deleteImpact.isLoading}
         isError={deleteImpact.isError}

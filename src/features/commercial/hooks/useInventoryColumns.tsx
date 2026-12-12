@@ -47,7 +47,7 @@ export function useInventoryColumns(params: {
       value: stockBalance,
     },
     { id: "reorderLevel", header: "Reorder Level", width: 140, align: "end", sortable: true, ...filterable, value: (row) => row.reorderLevel },
-    { id: "status", header: "Status", width: 140, sortable: true, ...filterable, value: stockStatus, cell: (row) => <StatusBadge status={stockStatus(row)} /> },
+    { id: "status", header: "Status", width: 140, sortable: true, ...filterable, value: (row) => (row.archivedAt ? "Archived" : stockStatus(row)), cell: (row) => <StatusBadge status={row.archivedAt ? "Archived" : stockStatus(row)} /> },
   ];
 
   // Server-paged: no sorting (the API has no sort params); column filters act on the loaded page, as before.

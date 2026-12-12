@@ -1,4 +1,5 @@
 import { fittingTag, type CatalogueKind } from "./catalogue";
+import { builtinOf, registryMaterial, uploadedSymbol } from "./drawing-registry";
 
 /**
  * Drawing symbols of the items, as piping isometric sheets draw them. Each is a few shapes in its
@@ -10,7 +11,9 @@ export type SymbolShape =
   | { type: "poly"; points: [number, number][]; fill: "tint" | "ink" | "none"; closed?: boolean; width?: number }
   | { type: "circle"; cx: number; cy: number; r: number; fill: "tint" | "ink" | "none" }
   | { type: "rect"; x: number; y: number; w: number; h: number; fill: "tint" | "ink" | "none" }
-  | { type: "text"; x: number; y: number; text: string; size: number };
+  | { type: "text"; x: number; y: number; text: string; size: number }
+  /** An uploaded symbol's picture (data URL), centred on 0,0. */
+  | { type: "image"; href: string; size: number };
 
 export type ItemSymbol = { shapes: SymbolShape[]; turns: boolean };
 
@@ -24,6 +27,14 @@ const tick = (x: number, half = 5, width = 1.4): SymbolShape => ({ type: "line",
  * (ticks at the joints: coupling, union, nipple, cap, bushing), a trapezoid for a reducer.
  */
 export function itemSymbol(kind: CatalogueKind, code?: string): ItemSymbol {
+  // A stock material: the symbol it was given (built-in, or an uploaded picture).
+  const material = registryMaterial(code);
+  if (material?.drawing) {
+    const builtin = builtinOf(material.drawing.symbol);
+    if (builtin) return itemSymbol(builtin.kind, builtin.code);
+    const upload = material.drawing.symbol.startsWith("upload:") ? uploadedSymbol(material.drawing.symbol.slice("upload:".length)) : undefined;
+    if (upload) return { turns: upload.turns, shapes: [{ type: "image", href: upload.fileUrl, size: 22 * (Number(upload.scale) || 1) }] };
+  }
   switch (kind) {
     case "valve":
       // Ball valve: two triangles point to point with the ball (a circle) between them.

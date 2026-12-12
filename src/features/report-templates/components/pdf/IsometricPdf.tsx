@@ -1,6 +1,6 @@
 "use client";
 
-import { Circle, G, Line, Path, Polygon, Rect, Svg, Text } from "@react-pdf/renderer";
+import { Circle, G, Image, Line, Path, Polygon, Rect, Svg, Text, type ImageProps } from "@react-pdf/renderer";
 import {
   AXIS,
   DIRECTIONS,
@@ -265,6 +265,13 @@ function PdfSymbolShapes({ shapes, stroke, fill }: { shapes: SymbolShape[]; stro
                 {shape.text}
               </Text>
             );
+          case "image": {
+            // An uploaded symbol (PNG data URL). Inside an Svg the PDF writer places an image by its
+            // x / y props and style size, which its types don't list.
+            const props = { src: shape.href, x: -shape.size / 2, y: -shape.size / 2, style: { width: shape.size, height: shape.size } };
+            // eslint-disable-next-line jsx-a11y/alt-text -- a PDF drawing has no alt text
+            return <Image key={index} {...(props as unknown as ImageProps)} />;
+          }
         }
       })}
     </>

@@ -39,6 +39,7 @@ import { IsometricStepsPanel } from "./IsometricStepsPanel";
 import { IsoSelect } from "./IsoSelect";
 import { SheetZoom } from "@/features/drawing/SheetZoom";
 import { useDraftHistory } from "@/features/drawing/useDraftHistory";
+import { useDrawingRegistry } from "./drawing-registry";
 
 /** Sum of the customer's fittings whose name matches (e.g. every clamp), "" when none are filled. */
 function fittingCount(materials: Record<string, string>, match: RegExp, except?: RegExp) {
@@ -75,6 +76,8 @@ export function isometricSheetInfo(customer: Customer): IsometricSheetInfo {
 
 /** `/customers/[id]/isometric`: the sheet, and for admins the editor (steps left, sheet right). */
 export function IsometricPage({ customerId }: { customerId: string }) {
+  // The stock materials' drawing settings (symbols, picker): the sheet re-draws when they arrive.
+  useDrawingRegistry();
   const { data: customer, isLoading, isError } = useCustomerQuery(customerId);
   useBreadcrumbLabel(customerId, customer?.customerConnection.customerName);
   const { user } = useAuth();

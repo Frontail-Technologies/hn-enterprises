@@ -1,3 +1,4 @@
+import type { MaterialDrawing } from "@/features/customers/isometric/drawing-registry";
 import { apiRequest, apiRequestPaginated, type PaginationMeta } from "@/lib/api-client";
 import { appendEvidenceArray, type ImagePreviewItem } from "@/components/shared/ImageUploadPreview";
 import type { DeleteImpactResult } from "@/components/shared/delete-impact.types";
@@ -35,6 +36,8 @@ type BackendMaterial = {
   reorderLevel: string;
   currentBalance: string;
   status: BackendMaterialStatus;
+  drawing?: MaterialDrawing | null;
+  archivedAt?: string | null;
 };
 
 type BackendMaterialTransaction = {
@@ -132,6 +135,8 @@ function mapMaterial(raw: BackendMaterial): Material {
     reorderLevel: Number(raw.reorderLevel),
     currentBalance: Number(raw.currentBalance),
     status: STATUS_TO_FRONTEND[raw.status] ?? "Active",
+    drawing: raw.drawing ?? null,
+    archivedAt: raw.archivedAt ?? null,
   };
 }
 
@@ -260,6 +265,15 @@ export const materialsApi = {
       body: JSON.stringify(mapMaterialFormToBody(values)),
     });
     return mapMaterial(raw);
+  },
+
+  /** How the material is drawn on the isometric sheet (null: not a drawing item). */
+  async setDrawing(id: string, drawing: MaterialDrawing | null): Promise<Material> {
+    return mapMaterial(await apiRequest<BackendMaterial>(`/materials/${id}`, { method: "PATCH", body: JSON.stringify({ drawing }) }));
+  },
+
+  async setArchived(id: string, archived: boolean): Promise<Material> {
+    return mapMaterial(await apiRequest<BackendMaterial>(`/materials/${id}/${archived ? "archive" : "unarchive"}`, { method: "POST" }));
   },
 
   async update(id: string, values: Partial<MaterialFormValues>): Promise<Material> {

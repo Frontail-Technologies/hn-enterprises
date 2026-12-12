@@ -6,6 +6,7 @@
 
 import { isFittingMaterial } from "../fittings/fittings";
 import { CATALOGUE, KIND_LETTER, stepCatalogueItem, type CatalogueItem, type IsometricPipeSize } from "./catalogue";
+import { autoMaterialName } from "./drawing-registry";
 
 export type { IsometricPipeSize } from "./catalogue";
 export type IsometricDirection = "up" | "down" | "left" | "right" | "front" | "back";
@@ -371,7 +372,7 @@ export function drawingMaterials(steps: IsometricStep[]): DrawingMaterial[] {
   const bigFirst = (a: JointEnd, b: JointEnd) => (SIZE_RANK[a.size] >= SIZE_RANK[b.size] ? [a, b] : [b, a]);
 
   for (const total of totalsBySize(steps)) {
-    add(`${total.label} GI PIPE`, "MTR", total.metres, { "1/2": "giMeasurements.totalGiPipeHalfInch", "3/4": "giMeasurements.giPipeThreeQuarterInch", "1": "giMeasurements.giPipeOneInch" }[total.value]);
+    add(autoMaterialName("giPipe", total.value) ?? `${total.label} GI PIPE`, "MTR", total.metres, { "1/2": "giMeasurements.totalGiPipeHalfInch", "3/4": "giMeasurements.giPipeThreeQuarterInch", "1": "giMeasurements.giPipeOneInch" }[total.value]);
   }
 
   const { ends, itemsAt, stretch } = joints(steps);
@@ -395,28 +396,28 @@ export function drawingMaterials(steps: IsometricStep[]): DrawingMaterial[] {
       if (straight(big, small)) {
         if (big.size !== small.size && !own?.has("straight")) {
           const [label, field] = REDUCER_STRAIGHT[reducer] ?? [`${SIZE_LABEL[big.size]} - ${SIZE_LABEL[small.size]} REDUCER SOCKET`];
-          add(label, "NOS", 1, field);
+          add(autoMaterialName("reducerSocket", big.size, small.size) ?? label, "NOS", 1, field);
         }
       } else if (own?.has("elbow")) {
         // An M/F or reducer elbow was put here instead.
       } else if (big.size === small.size) {
-        add(`${SIZE_LABEL[big.size]} GI ELBOW`, "NOS", 1, `${F}.elbow${SIZE_KEY[big.size]}`);
+        add(autoMaterialName("giElbow", big.size) ?? `${SIZE_LABEL[big.size]} GI ELBOW`, "NOS", 1, `${F}.elbow${SIZE_KEY[big.size]}`);
       } else {
         const [label, field] = REDUCER_ELBOW[reducer] ?? [`${SIZE_LABEL[big.size]} - ${SIZE_LABEL[small.size]} REDUCER ELBOW`];
-        add(label, "NOS", 1, field);
+        add(autoMaterialName("reducerElbow", big.size, small.size) ?? label, "NOS", 1, field);
       }
     } else if (meeting.length === 3) {
       if (own?.has("tee")) continue;
       // Equal tee when all three are one size; else "main x outlet": the size two ends share is the main one.
       const sizes = meeting.map((end) => end.size);
       if (sizes.every((size) => size === sizes[0])) {
-        add(`${SIZE_LABEL[sizes[0]]} GI TEE`, "NOS", 1, `${F}.tee${SIZE_KEY[sizes[0]]}`);
+        add(autoMaterialName("giTee", sizes[0]) ?? `${SIZE_LABEL[sizes[0]]} GI TEE`, "NOS", 1, `${F}.tee${SIZE_KEY[sizes[0]]}`);
       } else {
         const sorted = [...sizes].sort((x, y) => SIZE_RANK[y] - SIZE_RANK[x]);
         const main = sizes.find((size, index) => sizes.indexOf(size) !== index) ?? sorted[1];
         const other = sizes.find((size) => size !== main) ?? sorted[2];
         const [label, field] = REDUCER_TEE[`${main}>${other}`] ?? [`${SIZE_LABEL[main]} X ${SIZE_LABEL[other]} REDUCER TEE`];
-        add(label, "NOS", 1, field);
+        add(autoMaterialName("reducerTee", main, other) ?? label, "NOS", 1, field);
       }
     } else if (meeting.length >= 4) {
       add("CROSS", "NOS", 1);
@@ -429,9 +430,9 @@ export function drawingMaterials(steps: IsometricStep[]): DrawingMaterial[] {
     const entry = stepCatalogueItem(item.kind, item.variant, size);
     if (item.kind === "meter") {
       // Every meter goes in with an adapter set and a meter clamp, and the house gets a warning plate.
-      add("METER ADAPTER G 1.6 (SET)", "NOS", 1, `${F}.meterAdapterSet`);
-      add("METER CLAMP", "NOS", 1, `${F}.meterClamp`);
-      add("WARNING PLATE 3MM", "NOS", 1, "valvesRegulators.warningPlate");
+      add(autoMaterialName("meterAdapter") ?? "METER ADAPTER G 1.6 (SET)", "NOS", 1, `${F}.meterAdapterSet`);
+      add(autoMaterialName("meterClamp") ?? "METER CLAMP", "NOS", 1, `${F}.meterClamp`);
+      add(autoMaterialName("warningPlate") ?? "WARNING PLATE 3MM", "NOS", 1, "valvesRegulators.warningPlate");
       continue;
     }
     if (entry) add(entry.name, "NOS", 1, entry.field);

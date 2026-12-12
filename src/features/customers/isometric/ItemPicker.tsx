@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { CATALOGUE, stockItem, type CatalogueItem, type IsometricPipeSize } from "./catalogue";
+import { CATALOGUE, catalogueItem, stockItem, type CatalogueItem, type IsometricPipeSize } from "./catalogue";
+import { MATERIAL_CODE, pickableMaterials, registryLoaded, useDrawingRegistry } from "./drawing-registry";
 import { materialKey } from "../fittings/fittings";
 import { useFittingMaterials } from "../fittings/useFittingMaterials";
 import { ToolMark } from "./ToolMark";
 
-const GROUPS: CatalogueItem["group"][] = ["Valves", "Regulator & meter", "Fittings", "Nipples", "Joint fittings", "Supports & guard", "Others"];
+/** Usual group order; groups set on materials that are not here show after them, then "Others". */
+const GROUPS: string[] = ["Valves", "Regulator & meter", "Fittings", "Nipples", "Joint fittings", "Supports & guard", "Others"];
 const SIZE_FILTERS: { value: IsometricPipeSize | "all"; label: string }[] = [
   { value: "all", label: "All" },
   { value: "1/2", label: '1/2"' },
@@ -53,24 +55,36 @@ export function ItemPicker({
     };
   }, [onClose]);
 
-  // "Others": every other fitting in the stock master (new materials show here as soon as they are added).
+  // The stock master's materials, as each was set up for the drawing (Inventory -> material ->
+  // "Isometric drawing"); a fitting with no drawing settings shows under "Others" as a tagged item.
+  const registry = useDrawingRegistry();
   const { data: stock = [] } = useFittingMaterials();
-  const others = useMemo(() => {
-    const known = new Set(CATALOGUE.map((item) => materialKey(item.name)));
-    // Counted by the drawing itself (pipe ends, meters), so not picked by hand.
-    const automatic = /GI ELBOW|GI TEE|METER ADAPTER|METER CLAMP/i;
-    return stock.filter((row) => !known.has(materialKey(row.name)) && !automatic.test(row.name)).map((row) => stockItem(row.name));
-  }, [stock]);
+  const all = useMemo(() => {
+    void registry;
+    if (!registryLoaded()) {
+      // Not loaded yet (or an older server): the built-in list.
+      const known = new Set(CATALOGUE.map((item) => materialKey(item.name)));
+      const automatic = /GI ELBOW|GI TEE|METER ADAPTER|METER CLAMP/i;
+      return [...CATALOGUE, ...stock.filter((row) => !known.has(materialKey(row.name)) && !automatic.test(row.name)).map((row) => stockItem(row.name))];
+    }
+    const drawn = pickableMaterials();
+    const drawnIds = new Set(drawn.map((row) => row.id));
+    const items = drawn.map((row) => catalogueItem(`${MATERIAL_CODE}${row.id}`)).filter((item): item is CatalogueItem => Boolean(item));
+    const others = stock
+      .filter((row) => !drawnIds.has(row.id) && !row.drawing && !row.archivedAt)
+      .map((row) => ({ ...stockItem(row.name), code: `${MATERIAL_CODE}${row.id}` }));
+    return [...items, ...others];
+  }, [registry, stock]);
 
   const items = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return [...CATALOGUE, ...others].filter((item) => {
+    return all.filter((item) => {
       // Items without a size (regulators, meter, guard...) always show.
       if (filter !== "all" && item.size && item.size !== filter) return false;
       const text = `${item.name} ${item.group} ${item.kind}`.toLowerCase();
       return words.every((word) => text.includes(word));
     });
-  }, [query, filter, others]);
+  }, [query, filter, all]);
 
   return (
     <div
@@ -117,7 +131,7 @@ export function ItemPicker({
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-1">
-        {GROUPS.map((group) => {
+        {[...GROUPS.filter((group) => group !== "Others"), ...new Set(items.map((item) => item.group).filter((group) => !GROUPS.includes(group))), "Others"].map((group) => {
           const rows = items.filter((item) => item.group === group);
           if (!rows.length) return null;
           return (

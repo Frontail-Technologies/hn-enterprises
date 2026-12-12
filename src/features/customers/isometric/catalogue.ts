@@ -6,6 +6,8 @@
  * `kind` is how it is drawn on the sheet; `code` is stored on the drawing's item step (`variant`).
  */
 
+import { MATERIAL_CODE, materialItem, registryMaterial } from "./drawing-registry";
+
 export type IsometricPipeSize = "1/2" | "3/4" | "1";
 
 export type CatalogueKind =
@@ -29,7 +31,8 @@ export type CatalogueItem = {
   /** As the issue slip writes it. */
   name: string;
   /** Picker group. */
-  group: "Valves" | "Regulator & meter" | "Fittings" | "Nipples" | "Joint fittings" | "Supports & guard" | "Others";
+  /** Picker group: "Valves", "Regulator & meter", "Fittings", "Nipples", "Joint fittings", "Supports & guard", "Others", or one set on a material. */
+  group: string;
   /** The pipe size it fits (picker shows the line's size first). */
   size?: IsometricPipeSize;
   /** The customer's field it counts into ("section.field"). */
@@ -104,8 +107,27 @@ export const STOCK_CODE = "stock:";
 /** A stock material as a drawing item: a tagged accessory counted under its own name. */
 export const stockItem = (name: string): CatalogueItem => ({ code: `${STOCK_CODE}${name}`, kind: "accessory", name, group: "Others" });
 
-export const catalogueItem = (code: string | undefined) =>
-  !code ? undefined : code.startsWith(STOCK_CODE) ? stockItem(code.slice(STOCK_CODE.length)) : CATALOGUE.find((item) => item.code === code);
+/** Name compared without case and spaces (as fittings.ts materialKey; not imported: fittings.ts imports this file). */
+const materialKey = (name: string) => name.replace(/\s+/g, "").toLowerCase();
+
+/** The customer field a slip item counts into (valves / regulators), by name. */
+const FIELD_BY_NAME = new Map(CATALOGUE.map((item) => [materialKey(item.name), item.field]));
+
+/**
+ * The drawing item a step's code stands for: "m:<material id>" (a stock material: its drawing
+ * settings, or a tagged accessory when it has none), "stock:<name>" (older "Others"), or a code of
+ * the built-in catalogue (drawings made before materials carried their own drawing settings).
+ */
+export function catalogueItem(code: string | undefined): CatalogueItem | undefined {
+  if (!code) return undefined;
+  if (code.startsWith(MATERIAL_CODE)) {
+    const row = registryMaterial(code);
+    if (!row) return undefined;
+    return materialItem(row, FIELD_BY_NAME) ?? { ...stockItem(row.name), code };
+  }
+  if (code.startsWith(STOCK_CODE)) return stockItem(code.slice(STOCK_CODE.length));
+  return CATALOGUE.find((item) => item.code === code);
+}
 
 /** Letter on a small fitting's tag / a joint fitting's tag. */
 export const KIND_LETTER: Partial<Record<CatalogueKind, string>> = { socket: "S", union: "U", plug: "P", clamp: "C", nipple: "N", gutka: "G", accessory: "X" };

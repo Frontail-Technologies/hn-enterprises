@@ -1,3 +1,4 @@
+import type { StockMaterialRow } from "../isometric/drawing-registry";
 import type { ReviewSectionKey } from "../review/section-review";
 import type { IsometricDrawing } from "../isometric/isometric";
 import { apiRequest, apiRequestPaginated, type PaginationMeta } from "@/lib/api-client";
@@ -307,8 +308,9 @@ export const customersApi = {
   },
 
   /** The stock master's materials, to pick a customer's fittings from. */
+  /** Stock materials with how each is drawn and whether it is archived. */
   fittingMaterials() {
-    return apiRequest<{ id: string; name: string; unit: string; category: string | null }[]>("/customers/fitting-materials");
+    return apiRequest<StockMaterialRow[]>("/customers/fitting-materials?includeArchived=1");
   },
 
   async getColumns(): Promise<ResolvedCustomerColumn[]> {

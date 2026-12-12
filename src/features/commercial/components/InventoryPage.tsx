@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DownloadSimpleIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { ListTable, useClientRows, useListState } from "@/components/shared/list";
@@ -151,7 +152,11 @@ export function InventoryPage() {
   });
 
   // Client-side tabs: stock catalog and the two server aggregates are fully loaded.
-  const stockView = useClientRows(materials, list, { columns: stockColumns });
+  // Archived materials (kept because they are used) only when asked for.
+  const [showArchived, setShowArchived] = useState(false);
+  const archivedCount = materials.filter((material) => material.archivedAt).length;
+  const stockRows = useMemo(() => (showArchived ? materials : materials.filter((material) => !material.archivedAt)), [materials, showArchived]);
+  const stockView = useClientRows(stockRows, list, { columns: stockColumns });
   const totalIssueView = useClientRows(totalIssueQuery.data ?? [], list, { columns: totalIssueColumns });
   const plumberBalanceView = useClientRows(plumberBalanceRowsData, list, { columns: plumberBalanceColumns });
 
@@ -187,6 +192,14 @@ export function InventoryPage() {
       actions={
         activeTab === "stock" ? (
           <>
+            {archivedCount ? (
+              <Button type="button" size="compact" variant={showArchived ? "default" : "outline"} onClick={() => setShowArchived((value) => !value)}>
+                {showArchived ? "Hide archived" : `Show archived (${archivedCount})`}
+              </Button>
+            ) : null}
+            <Button type="button" size="compact" variant="outline" render={<Link href="/inventory/symbols" />} nativeButton={false}>
+              Drawing symbols
+            </Button>
             <MaterialCategoryDrawer />
             <MaterialItemDrawer />
           </>
