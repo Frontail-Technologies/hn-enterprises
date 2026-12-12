@@ -79,7 +79,8 @@ const jcLeft = (() => {
     row([p.t("A", no), p.b("B:C", label), p.b("D", size), p.b("E", unit), p.f("F", field)]);
   return [
     single("1", "TF TO REG GI PIPE", '1/2"', "MTR", "gi.tfToRegulator"),
-    single("2", "INLET GI PIPE", '1/2"', "MTR", "gi.lateral"),
+    // The inlet (up to the meter) is often 3/4" (drawing materials count every size).
+    single("2", "INLET GI PIPE", '1/2" / 3/4"', "MTR", "gi.lateral"),
     single("3", "OUTLET GI PIPE", '1/2"', "MTR", "gi.outlet"),
     row([serials(4), p.b("B:C", "TOTAL GI PIPE"), sized([['1/2"', "MTR", "gi.half"], ['3/4"', "MTR", "gi.threeQuarter"], ['1"', "MTR", "gi.one"]])]),
     row([serials(7), p.b("B:C", "ISOLATION VALVE"), sized([['1/2"', "NOS", "valves.half"], ['3/4"', "NOS", "valves.threeQuarter"], ['1"', "NOS", "valves.one"]])]),
@@ -271,7 +272,7 @@ const jmr: ReportTemplateLayoutDefinition = {
             giRow("GI Common Riser Length Regulator Outlet to Riser Last Point", '1"/3/4"/1/2"', "gi.commonRiser", "mtr"),
             giRow("Total No of houses that can be connected through common riser", "", "gi.commonRiserHouses", "nos"),
             giRow("GI Common Riser Length Per House", '1"/3/4"/1/2"', "gi.commonRiserPerHouse", "mtr"),
-            giRow("GI Lateral Length For House ( Tee to Meter Inlet )", '1/2"', "gi.lateral", "mtr"),
+            giRow("GI Lateral Length For House ( Tee to Meter Inlet )", '3/4"/1/2"', "gi.lateral", "mtr"),
             giRow("Total GI Length Meter Outlet to Appliance Valve", '1/2"', "gi.outlet", "mtr"),
             giRow("Total GI Length Per House", '1/2"', "gi.half", "mtr"),
             giRow("Extra GI Length ( if any beyond 15mtr)", '1"/3/4"/1/2"', "gi.extra", "mtr", true),
