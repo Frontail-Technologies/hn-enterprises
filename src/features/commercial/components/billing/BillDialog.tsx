@@ -170,7 +170,7 @@ export function BillDialog({
       <DialogContent className="flex max-h-[88vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="shrink-0 px-6 pt-6 pb-3">
           <DialogTitle>{bill ? "Edit Bill" : "Create Bill"}</DialogTitle>
-          <DialogDescription>Create bill records and payment entries.</DialogDescription>
+          <DialogDescription>{bill ? "Change the bill's figures; payments already received stay as they are." : "Add a bill sent to the client."}</DialogDescription>
         </DialogHeader>
 
         <div className="grid flex-1 content-start gap-4 overflow-y-auto px-6 py-4 sm:grid-cols-2">
