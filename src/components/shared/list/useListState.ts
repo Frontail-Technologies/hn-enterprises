@@ -12,7 +12,9 @@ export type ListStateOptions = {
   storageKey?: string;
 };
 
-type SavedKind = "columns" | "widths";
+// "widths2": widths saved before growing columns were frozen on drag (2026-12) could hold a
+// column's base width only (e.g. Item Name at 60 px); those are left behind.
+type SavedKind = "columns" | "widths2";
 
 function readSaved<V>(kind: SavedKind, key?: string): Record<string, V> {
   if (!key || typeof window === "undefined") return {};
@@ -47,7 +49,7 @@ export function useListState({ pageSize: initialPageSize = 50, initialSort = nul
   // Dashboard pages only render in the browser (behind the auth gate), so saved
   // columns are read before the first paint instead of popping in afterwards.
   const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(() => readSaved("columns", storageKey));
-  const [columnWidths, setColumnWidthsValue] = useState<Record<string, number>>(() => readSaved("widths", storageKey));
+  const [columnWidths, setColumnWidthsValue] = useState<Record<string, number>>(() => readSaved("widths2", storageKey));
   const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set());
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
 
@@ -94,7 +96,7 @@ export function useListState({ pageSize: initialPageSize = 50, initialSort = nul
   const setColumnWidths = useCallback(
     (next: Record<string, number>) => {
       setColumnWidthsValue(next);
-      writeSaved("widths", storageKey, next);
+      writeSaved("widths2", storageKey, next);
     },
     [storageKey],
   );

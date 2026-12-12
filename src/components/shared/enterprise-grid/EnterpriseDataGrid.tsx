@@ -19,6 +19,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { flushSync } from "react-dom";
 import {
   FunnelSimpleIcon,
   CaretDownIcon,
@@ -210,6 +211,20 @@ export function EnterpriseDataGrid<T extends { id: string }>({
   // The live widths stay in the grid (they change on every mouse move of a
   // drag) and are handed over to be saved once the drag pauses.
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>(savedColumnWidths ?? {});
+  /**
+   * Before a drag: a growing column's drawn width (base + spare) becomes its set width, so the
+   * drag starts from what is on screen (TanStack resizes from the base width) and growing stops.
+   */
+  const freezeGrowWidths = (handle: HTMLElement) => {
+    const headerRow = handle.closest("[data-col-id]")?.parentElement;
+    if (!headerRow) return;
+    const drawn: ColumnSizingState = {};
+    for (const cell of headerRow.querySelectorAll<HTMLElement>("[data-col-id]")) {
+      const id = cell.dataset.colId;
+      if (id && cell.style.flexGrow === "1" && !(id in columnSizing)) drawn[id] = Math.round(cell.getBoundingClientRect().width);
+    }
+    if (Object.keys(drawn).length) flushSync(() => setColumnSizing((previous) => ({ ...previous, ...drawn })));
+  };
   const [syncedWidths, setSyncedWidths] = useState(savedColumnWidths);
   if (savedColumnWidths !== syncedWidths) {
     // Changed from outside, e.g. "Reset to default".
@@ -579,7 +594,8 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                         return (
                           <div
                             key={header.id}
-                            style={{ ...pinnedStyle(column, pinned), flexGrow: growOf(column) }}
+                            data-col-id={column.id}
+                            style={{ ...pinnedStyle(column, pinned), flexGrow: growOf(column, columnSizing) }}
                             className={cn(
                               tableDensity.rowHeight,
                               tableDensity.headerText,
@@ -639,8 +655,14 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                             )}
                             {header.column.getCanResize() ? (
                               <div
-                                onMouseDown={header.getResizeHandler()}
-                                onTouchStart={header.getResizeHandler()}
+                                onMouseDown={(event) => {
+                                  freezeGrowWidths(event.currentTarget);
+                                  header.getResizeHandler()(event);
+                                }}
+                                onTouchStart={(event) => {
+                                  freezeGrowWidths(event.currentTarget);
+                                  header.getResizeHandler()(event);
+                                }}
                                 onClick={(event) => event.stopPropagation()}
                                 data-row-ignore-click="true"
                                 className="absolute right-0 top-0 h-full w-1 cursor-col-resize touch-none select-none hover:bg-primary/40"
@@ -735,7 +757,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                           return (
                             <div
                               key={cell.id}
-                              style={{ ...pinnedStyle(cell.column, pinned), flexGrow: growOf(cell.column), ...tintStyle }}
+                              style={{ ...pinnedStyle(cell.column, pinned), flexGrow: growOf(cell.column, columnSizing), ...tintStyle }}
                               className={cn(
                                 tableDensity.rowHeight,
                                 tableDensity.bodyText,
@@ -819,9 +841,12 @@ function pinnedStyle(
   };
 }
 
-/** Columns marked `grow` absorb spare width so the grid fills its container. */
-function growOf(column: { columnDef: { meta?: unknown } }): number | undefined {
-  return (column.columnDef.meta as { grow?: boolean } | undefined)?.grow ? 1 : undefined;
+/**
+ * Columns marked `grow` absorb spare width so the grid fills its container, until the user sets
+ * widths by dragging (then every width is what they drew, as in Excel).
+ */
+function growOf(column: { id: string; columnDef: { meta?: unknown } }, sizing: ColumnSizingState): number | undefined {
+  return (column.columnDef.meta as { grow?: boolean } | undefined)?.grow && !(column.id in sizing) ? 1 : undefined;
 }
 
 /** The actions column is always last, so it sticks to the right edge. */
