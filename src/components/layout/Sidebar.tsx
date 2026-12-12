@@ -28,6 +28,7 @@ import {
   SlidersHorizontalIcon as SlidersHorizontal,
   TrashIcon as Trash,
   MapTrifoldIcon as MapTrifold,
+  PathIcon as Path,
   SignOutIcon as SignOut,
   LockIcon as Lock,
   CaretUpDownIcon as CaretUpDown,
@@ -109,6 +110,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
   SlidersHorizontal,
   Trash,
   MapTrifold,
+  Path,
 };
 
 const DEFAULT_OPEN_GROUPS: Record<string, boolean> = {

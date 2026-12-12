@@ -29,7 +29,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   new: "New",
   edit: "Edit",
   isometric: "Isometric Drawing",
-  mdpe: "MDPE Lines",
+  mdpe: "MDPE / HDD",
   "as-graph": "AS GRAPH",
   profile: "Profile",
 };
@@ -50,6 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "projects", label: "Projects", icon: "Buildings", href: "/projects" },
       { id: "customers", label: "Customers", icon: "Users", href: "/customers" },
+      { id: "mdpe", label: "MDPE / HDD", icon: "Path", href: "/mdpe" },
       { id: "complaints", label: "Complaints", icon: "Warning", href: "/complaints" },
       { id: "planning", label: "DPR / Planning", icon: "ClipboardText", href: "/planning" },
       { id: "map", label: "Map", icon: "MapTrifold", href: "/map" },

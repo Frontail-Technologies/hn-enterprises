@@ -81,7 +81,7 @@ function LineView({ line, projectName }: { line: MdpeLineWithShots; projectName?
       <PageHeader
         title={line.name}
         eyebrow={[projectName, "MDPE line"].filter(Boolean).join(" · ")}
-        backHref={`/projects/${line.projectId}?tab=mdpe`}
+        backHref={`/mdpe?project=${line.projectId}`}
         actions={
           <>
             <Button type="button" onClick={() => router.push(`/projects/${line.projectId}/mdpe/${line.id}/as-graph`)}>
@@ -226,7 +226,7 @@ function LineView({ line, projectName }: { line: MdpeLineWithShots; projectName?
         isOpen={deletingLine}
         onOpenChange={setDeletingLine}
         isConfirming={removeLine.isPending}
-        onConfirm={() => removeLine.mutate(line.id, { onSuccess: () => router.push(`/projects/${line.projectId}?tab=mdpe`) })}
+        onConfirm={() => removeLine.mutate(line.id, { onSuccess: () => router.push(`/mdpe?project=${line.projectId}`) })}
       />
     </div>
   );
