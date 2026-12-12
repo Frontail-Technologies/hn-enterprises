@@ -5,8 +5,8 @@
 //   1. read <feed>/latest.yml (version, file name, sha512)
 //   2. if newer than this app: download the installer to the temp folder and
 //      verify its sha512 (a corrupt or tampered file is discarded)
-//   3. ask "Restart now / Later"; the installer runs silently either now
-//      (and reopens the app) or when the app is closed.
+//   3. ask "Restart now / Later": now, the installer shows its progress window
+//      and reopens the app; Later, it runs silently when the app is closed.
 const { app, dialog } = require("electron");
 const { spawn } = require("child_process");
 const crypto = require("crypto");
@@ -94,8 +94,9 @@ async function download(url, destination, expectedSha512) {
 
 function runInstaller(reopen) {
   if (!downloadedInstaller) return;
-  const args = ["--updated", "/S"];
-  if (reopen) args.push("--force-run");
+  // "Restart now": the installer's own window shows the progress, and it opens the app when done
+  // (one-click installer, runAfterFinish). "Later" (on quit): silent, nothing to watch.
+  const args = reopen ? ["--updated"] : ["--updated", "/S"];
   spawn(downloadedInstaller, args, { detached: true, stdio: "ignore" }).unref();
   downloadedInstaller = null;
 }

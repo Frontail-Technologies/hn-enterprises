@@ -113,6 +113,9 @@ const ICON_MAP: Record<string, React.ElementType> = {
   Path,
 };
 
+/** This build's version (package.json), set in next.config.ts. */
+const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "";
+
 const DEFAULT_OPEN_GROUPS: Record<string, boolean> = {
   operations: true,
   commercial: true,
@@ -341,8 +344,9 @@ export function Sidebar() {
                   <p className="truncate text-[13px] font-semibold text-current">
                     {user?.fullName}
                   </p>
-                  <p className="truncate text-xs capitalize text-current opacity-60">
-                    {user?.role.replace(/_/g, " ")}
+                  <p className="truncate text-xs text-current opacity-60">
+                    <span className="capitalize">{user?.role.replace(/_/g, " ")}</span>
+                    {APP_VERSION ? <span title="App version"> · v{APP_VERSION}</span> : null}
                   </p>
                 </div>
                 <CaretUpDown
@@ -360,6 +364,7 @@ export function Sidebar() {
                   <p className="text-xs text-muted-foreground capitalize">
                     {user?.role.replace(/_/g, " ")}
                   </p>
+                  {APP_VERSION ? <p className="text-xs text-muted-foreground">Version {APP_VERSION}</p> : null}
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
