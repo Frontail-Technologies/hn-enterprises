@@ -8,6 +8,10 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FileDropzone } from "@/components/shared/FileDropzone";
+import { FormField } from "@/components/shared/FormField";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiRequest } from "@/lib/api-client";
 import type { UploadedSymbol } from "@/features/customers/isometric/drawing-registry";
 import { BUILTIN_SYMBOLS, SymbolPreview } from "@/features/customers/isometric/symbol-options";
@@ -87,17 +91,15 @@ export function DrawingSymbolsPage() {
       <SectionCard title="Upload a symbol">
         <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
           <div className="space-y-3 text-sm">
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Name</span>
+            <FormField label="Name" required>
               <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Gas meter (client's)" />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Picture (SVG, PNG or JPG; a white background is removed)</span>
-              <Input
-                type="file"
+            </FormField>
+            <FormField label="Picture" required>
+              <FileDropzone
                 accept="image/svg+xml,image/png,image/jpeg,image/webp"
-                onChange={async (event) => {
-                  const file = event.target.files?.[0];
+                label={image ? "Choose another picture" : "Choose picture"}
+                hint="SVG, PNG or JPG. A white or light background is removed."
+                onFiles={async ([file]) => {
                   if (!file) return;
                   try {
                     setImage(await toSymbolPng(file));
@@ -107,18 +109,22 @@ export function DrawingSymbolsPage() {
                   }
                 }}
               />
-            </label>
+            </FormField>
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={turns} onChange={(event) => setTurns(event.target.checked)} /> Turns with the pipe (else always upright)
+              <Checkbox checked={turns} onCheckedChange={(checked) => setTurns(Boolean(checked))} /> Turns with the pipe (else always upright)
             </label>
-            <label className="flex items-center gap-2">
-              Size
-              <select className="h-8 rounded-md border border-input bg-background px-2" value={scale} onChange={(event) => setScale(Number(event.target.value))}>
-                <option value={0.75}>Small</option>
-                <option value={1}>Normal</option>
-                <option value={1.4}>Large</option>
-              </select>
-            </label>
+            <FormField label="Size">
+              <Select value={String(scale)} onValueChange={(value) => setScale(Number(value ?? 1))}>
+                <SelectTrigger className="w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0.75">Small</SelectItem>
+                  <SelectItem value="1">Normal</SelectItem>
+                  <SelectItem value="1.4">Large</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
             <Button type="button" disabled={!image || !name.trim() || save.isPending} onClick={() => save.mutate()}>
               <UploadSimpleIcon size={14} /> {save.isPending ? "Saving..." : "Save symbol"}
             </Button>

@@ -8,6 +8,9 @@ import { CubeIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FormField } from "@/components/shared/FormField";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiRequest } from "@/lib/api-client";
 import { AUTO_GROUP, type MaterialDrawing, type UploadedSymbol } from "@/features/customers/isometric/drawing-registry";
 import { BUILTIN_SYMBOLS, SymbolPreview } from "@/features/customers/isometric/symbol-options";
@@ -65,7 +68,7 @@ export function MaterialDrawingDialog({ material }: { material: Material }) {
         </DialogHeader>
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4 text-sm">
           <label className="flex items-center gap-2 font-medium">
-            <input type="checkbox" checked={Boolean(draft)} onChange={(event) => setDraft(event.target.checked ? { symbol: "builtin:accessory", role: "onPipe", group: "Fittings" } : null)} />
+            <Checkbox checked={Boolean(draft)} onCheckedChange={(checked) => setDraft(checked ? { symbol: "builtin:accessory", role: "onPipe", group: "Fittings" } : null)} />
             Used in the isometric drawing
           </label>
           {draft ? (
@@ -92,35 +95,43 @@ export function MaterialDrawingDialog({ material }: { material: Material }) {
                 </div>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="space-y-1">
-                  <span className="text-xs font-medium text-muted-foreground">Pipe size it fits</span>
-                  <select className="h-9 w-full rounded-md border border-input bg-background px-2" value={draft.size ?? ""} onChange={(event) => set({ size: event.target.value || undefined })}>
-                    {SIZES.map((size) => (
-                      <option key={size} value={size}>
-                        {size ? `${size}"` : "Any size"}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="space-y-1">
-                  <span className="text-xs font-medium text-muted-foreground">Picker group</span>
+                <FormField label="Pipe size it fits">
+                  <Select value={draft.size ?? "any"} onValueChange={(value) => set({ size: !value || value === "any" ? undefined : value })}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SIZES.map((size) => (
+                        <SelectItem key={size || "any"} value={size || "any"}>
+                          {size ? `${size}"` : "Any size"}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <FormField label="Picker group" helper="Pick one, or type a new group.">
                   <Input list="drawing-groups" value={draft.group} onChange={(event) => set({ group: event.target.value })} />
                   <datalist id="drawing-groups">
                     {[...GROUPS, AUTO_GROUP].map((group) => (
                       <option key={group} value={group} />
                     ))}
                   </datalist>
-                </label>
+                </FormField>
               </div>
-              <div className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">Where it sits</span>
-                {ROLES.map((role) => (
-                  <label key={role.value} className="flex items-center gap-2">
-                    <input type="radio" name="role" checked={draft.role === role.value} onChange={() => set({ role: role.value })} />
-                    {role.label} <span className="text-xs text-muted-foreground">({role.hint})</span>
-                  </label>
-                ))}
-              </div>
+              <FormField label="Where it sits">
+                <Select value={draft.role} onValueChange={(value) => value && set({ role: value as MaterialDrawing["role"] })}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ROLES.map((role) => (
+                      <SelectItem key={role.value} value={role.value}>
+                        {`${role.label} (${role.hint})`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
               {draft.auto ? (
                 <p className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
                   The drawing counts this one by itself ({draft.auto}
