@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { projectPlanningApi } from "../services/project-planning.service";
 import type { ProjectDprManpower, ProjectDprTask, ProjectPlanningFilters, ProjectPlanTask } from "../types/project-planning.types";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 export function useProjectPlansQuery(filters: ProjectPlanningFilters, options: { enabled?: boolean } = {}) {
   return useQuery({
@@ -61,9 +62,9 @@ export function useDeleteProjectPlan() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (id: string) => projectPlanningApi.deletePlan(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       invalidate();
-      toast.success("Plan deleted");
+      showUndoToast({ message: "Plan deleted", undo: () => undoDelete([id]), onUndone: invalidate });
     },
     onError: failed("Could not delete the plan"),
   });
@@ -86,9 +87,9 @@ export function useDeleteProjectDpr() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (id: string) => projectPlanningApi.deleteDpr(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       invalidate();
-      toast.success("DPR deleted");
+      showUndoToast({ message: "DPR deleted", undo: () => undoDelete([id]), onUndone: invalidate });
     },
     onError: failed("Could not delete the DPR"),
   });

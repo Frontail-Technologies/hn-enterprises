@@ -1,7 +1,7 @@
 "use client";
 
 import { NotePencilIcon } from "@phosphor-icons/react";
-import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { DeleteConfirmDialog, UNDOABLE_DELETE_NOTE } from "@/components/shared/DeleteConfirmDialog";
 import { ListTable, useClientRows, useListState, type ListColumn } from "@/components/shared/list";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ComplaintDialog } from "@/features/complaints/components/complaints/ComplaintDialog";
@@ -45,7 +45,7 @@ export function CustomerComplaintsPanel({ customerId }: { customerId: string }) 
         renderRowActions={(row) => (
           <div className="flex items-center gap-0.5">
             <ComplaintDialog complaint={row} preselectedCustomerId={customerId} triggerLabel="Edit Complaint" icon={<NotePencilIcon size={15} />} iconOnly />
-            <DeleteConfirmDialog itemName={row.title} onConfirm={() => deleteComplaint.mutateAsync(row.id)} />
+            <DeleteConfirmDialog description={UNDOABLE_DELETE_NOTE} itemName={row.title} onConfirm={() => deleteComplaint.mutateAsync(row.id)} />
           </div>
         )}
       />

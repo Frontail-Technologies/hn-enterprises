@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "@/components/shared/ActionTooltip";
 import type { ListColumn } from "@/components/shared/list";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { DeleteConfirmDialog, UNDOABLE_DELETE_NOTE } from "@/components/shared/DeleteConfirmDialog";
 import type { Announcement } from "../types/announcement.types";
 
 export const announcementColumns: ListColumn<Announcement>[] = [
@@ -81,7 +81,7 @@ export function AnnouncementRowActions({ announcement, onEdit, onPublish, onRepu
           </Button>
         </ActionTooltip>
       ) : null}
-      <DeleteConfirmDialog itemName={announcement.title} onConfirm={() => onDelete(announcement.id)} />
+      <DeleteConfirmDialog description={UNDOABLE_DELETE_NOTE} itemName={announcement.title} onConfirm={() => onDelete(announcement.id)} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { announcementsApi, type AnnouncementFormValues } from "../services/announcements.service";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const announcementsKey = ["announcements"] as const;
 
@@ -75,9 +76,9 @@ export function useDeleteAnnouncement() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => announcementsApi.delete(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       queryClient.invalidateQueries({ queryKey: announcementsKey });
-      toast.success("Announcement deleted successfully");
+      showUndoToast({ message: "Announcement deleted", undo: () => undoDelete([id]), onUndone: () => queryClient.invalidateQueries({ queryKey: announcementsKey }) });
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to delete announcement"),
   });
@@ -87,9 +88,13 @@ export function useBulkDeleteAnnouncements() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (ids: string[]) => announcementsApi.bulkDelete(ids),
-    onSuccess: (result) => {
+    onSuccess: (result, ids) => {
       queryClient.invalidateQueries({ queryKey: announcementsKey });
-      toast.success(`${result.count} announcement${result.count === 1 ? "" : "s"} deleted`);
+      showUndoToast({
+        message: `${result.count} announcement${result.count === 1 ? "" : "s"} deleted`,
+        undo: () => undoDelete(ids),
+        onUndone: () => queryClient.invalidateQueries({ queryKey: announcementsKey }),
+      });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete announcements"),
   });

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowSquareOutIcon, ArrowUUpLeftIcon, CheckIcon, TrashIcon } from "@phosphor-icons/react";
-import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { DeleteConfirmDialog, UNDOABLE_DELETE_NOTE } from "@/components/shared/DeleteConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -167,11 +167,11 @@ export function ProjectPlansTable({
       ) : null}
 
       <DeleteConfirmDialog
+        description={UNDOABLE_DELETE_NOTE}
         itemName={toDelete ? `plan of ${toDelete.projectName || "this project"} (${toDelete.date})` : "plan"}
         isOpen={toDelete !== null}
         onOpenChange={(open) => !open && setToDelete(null)}
         isConfirming={deletePlan.isPending}
-        description="The plan is removed for good (the deletion is kept in the audit log)."
         onConfirm={() => {
           if (!toDelete) return;
           deletePlan.mutate(toDelete.id, {

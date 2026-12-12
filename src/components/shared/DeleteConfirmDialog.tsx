@@ -41,6 +41,9 @@ interface DeleteConfirmDialogProps {
   description?: ReactNode;
 }
 
+/** For deletes that go to the Recycle Bin: an Undo shows right after, and admins can restore it later. */
+export const UNDOABLE_DELETE_NOTE = "You can undo it right after, or an admin can restore it from the Recycle Bin within 30 days.";
+
 export function DeleteConfirmDialog({
   itemName,
   onConfirm,

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { complaintsApi } from "../services/complaints.service";
 import type { ComplaintFormValues, ComplaintStatus } from "../types/complaint.types";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const complaintsKey = ["complaints"] as const;
 
@@ -42,9 +43,9 @@ export function useDeleteComplaint() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => complaintsApi.delete(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       queryClient.invalidateQueries({ queryKey: complaintsKey });
-      toast.success("Complaint deleted successfully");
+      showUndoToast({ message: "Complaint deleted", undo: () => undoDelete([id]), onUndone: () => queryClient.invalidateQueries({ queryKey: complaintsKey }) });
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to delete complaint"),
   });

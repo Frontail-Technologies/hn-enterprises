@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { FileArrowUpIcon, NotePencilIcon, PathIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
-import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { DeleteConfirmDialog, UNDOABLE_DELETE_NOTE } from "@/components/shared/DeleteConfirmDialog";
 import { FormField } from "@/components/shared/FormField";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { PageLoading } from "@/components/shared/PageLoading";
@@ -214,6 +214,7 @@ function LineView({ line, projectName }: { line: MdpeLineWithShots; projectName?
         }}
       />
       <DeleteConfirmDialog
+        description={UNDOABLE_DELETE_NOTE}
         itemName={deleting ? `shot ${deleting.shotNo}` : "shot"}
         isOpen={Boolean(deleting)}
         onOpenChange={(open) => !open && setDeleting(null)}
@@ -222,7 +223,7 @@ function LineView({ line, projectName }: { line: MdpeLineWithShots; projectName?
       />
       <DeleteConfirmDialog
         itemName={line.name}
-        description={`This deletes the line and its ${line.shots.length} HDD shots.`}
+        description={`This deletes the line and its ${line.shots.length} HDD shots. ${UNDOABLE_DELETE_NOTE}`}
         isOpen={deletingLine}
         onOpenChange={setDeletingLine}
         isConfirming={removeLine.isPending}

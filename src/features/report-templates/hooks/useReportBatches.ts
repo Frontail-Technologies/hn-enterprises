@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import type { ProjectReportSettings } from "@/features/projects/types/project.types";
 import { apiRequest } from "@/lib/api-client";
 import { reportBatchesApi } from "../services/report-templates.service";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const batchesKey = (projectId: string) => ["report-batches", projectId] as const;
 
@@ -24,9 +25,9 @@ export function useDeleteReportBatch(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => reportBatchesApi.remove(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       void queryClient.invalidateQueries({ queryKey: batchesKey(projectId) });
-      toast.success("Report deleted");
+      showUndoToast({ message: "Report deleted", undo: () => undoDelete([id]), onUndone: () => void queryClient.invalidateQueries({ queryKey: batchesKey(projectId) }) });
     },
     onError: (error: Error) => toast.error(error.message || "Couldn't delete the report"),
   });

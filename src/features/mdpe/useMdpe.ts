@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { mdpeApi } from "./mdpe.api";
 import type { HddShotInput, MdpeLineInput } from "./types";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const linesKey = (projectId: string) => ["mdpe-lines", projectId] as const;
 const lineKey = (id: string) => ["mdpe-line", id] as const;
@@ -36,9 +37,9 @@ export function useDeleteMdpeLine(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => mdpeApi.removeLine(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       void queryClient.invalidateQueries({ queryKey: linesKey(projectId) });
-      toast.success("MDPE line deleted");
+      showUndoToast({ message: "MDPE line deleted", undo: () => undoDelete([id]), onUndone: () => void queryClient.invalidateQueries({ queryKey: linesKey(projectId) }) });
     },
     onError: (error: Error) => toast.error(error.message || "Couldn't delete the MDPE line"),
   });
@@ -80,10 +81,13 @@ export function useDeleteHddShot(projectId: string, lineId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => mdpeApi.removeShot(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: lineKey(lineId) });
-      void queryClient.invalidateQueries({ queryKey: linesKey(projectId) });
-      toast.success("HDD shot deleted");
+    onSuccess: (_result, id) => {
+      const refresh = () => {
+        void queryClient.invalidateQueries({ queryKey: lineKey(lineId) });
+        void queryClient.invalidateQueries({ queryKey: linesKey(projectId) });
+      };
+      refresh();
+      showUndoToast({ message: "HDD shot deleted", undo: () => undoDelete([id]), onUndone: refresh });
     },
     onError: (error: Error) => toast.error(error.message || "Couldn't delete the HDD shot"),
   });

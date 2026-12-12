@@ -124,7 +124,19 @@ export function useUpdateBillPayment(billId: string) {
 }
 
 export function useDeleteBillPayment(billId: string) {
-  return useBillPaymentChange((paymentId: string) => billsApi.deletePayment(billId, paymentId), "Payment deleted", "Failed to delete the payment");
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (paymentId: string) => billsApi.deletePayment(billId, paymentId),
+    onSuccess: (_result, paymentId) => {
+      const refresh = () => {
+        void queryClient.invalidateQueries({ queryKey: billsKey });
+        void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      };
+      refresh();
+      showUndoToast({ message: "Payment deleted", undo: () => undoDelete([paymentId]), onUndone: refresh });
+    },
+    onError: (error: Error) => toast.error(error.message || "Failed to delete the payment"),
+  });
 }
 
 export function useUpdateBillPaymentStatus(billId: string) {

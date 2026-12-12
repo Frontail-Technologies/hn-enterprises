@@ -4,7 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import { CoinsIcon, MinusCircleIcon, HandCoinsIcon, HourglassIcon, NotePencilIcon } from "@phosphor-icons/react";
 import { CompactStatGrid } from "@/components/shared/CompactStatGrid";
 import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
-import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { DeleteConfirmDialog, UNDOABLE_DELETE_NOTE } from "@/components/shared/DeleteConfirmDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -168,6 +168,7 @@ export function WageRegister({ month }: { month: string }) {
                           iconOnly
                         />
                         <DeleteConfirmDialog
+                          description={UNDOABLE_DELETE_NOTE}
                           itemName={`${plumberNameById.get(row.plumberId) ?? "this"} wage entry`}
                           onConfirm={() => deleteWage.mutate(row.id)}
                         />

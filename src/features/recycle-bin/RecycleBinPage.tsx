@@ -58,6 +58,7 @@ const RELATED_LABELS: Record<string, string> = {
   bill_payments: "bill payment",
   project_members: "team member",
   project_documents: "project document",
+  hdd_shots: "HDD shot",
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -71,6 +72,15 @@ const TYPE_LABELS: Record<string, string> = {
   payment: "Expense",
   site_plan: "Plan",
   dpr_record: "DPR",
+  complaint: "Complaint",
+  bill_payment: "Bill payment",
+  wage: "Wage record",
+  mdpe_line: "MDPE line",
+  hdd_shot: "HDD shot",
+  report_batch: "Report",
+  announcement: "Announcement",
+  project_plan: "Project plan",
+  project_dpr: "Project DPR",
 };
 
 function typeLabel(item: RecycleBinItem) {

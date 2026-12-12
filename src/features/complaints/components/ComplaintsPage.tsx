@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { NotePencilIcon, PaperPlaneTiltIcon } from "@phosphor-icons/react";
 import { ActionTooltip } from "@/components/shared/ActionTooltip";
-import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { DeleteConfirmDialog, UNDOABLE_DELETE_NOTE } from "@/components/shared/DeleteConfirmDialog";
 import { ListTable, useClientRows, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
 import { PageShell } from "@/components/shared/PageShell";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -92,7 +92,7 @@ export function ComplaintsPage() {
               </Button>
             </ActionTooltip>
             <ComplaintDialog complaint={row} preselectedCustomerId={row.customerId} triggerLabel="Edit Complaint" icon={<NotePencilIcon size={15} />} iconOnly />
-            <DeleteConfirmDialog itemName={row.title} onConfirm={() => deleteComplaint.mutateAsync(row.id)} />
+            <DeleteConfirmDialog description={UNDOABLE_DELETE_NOTE} itemName={row.title} onConfirm={() => deleteComplaint.mutateAsync(row.id)} />
           </div>
         )}
       />

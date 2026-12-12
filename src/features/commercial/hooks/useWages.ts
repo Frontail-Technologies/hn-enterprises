@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { wagesApi } from "../services/wages.service";
 import type { WageFormValues, WageStatus } from "../types/wage.types";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const wagesKey = ["wages"] as const;
 
@@ -28,9 +29,9 @@ export function useDeleteWage() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => wagesApi.delete(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       queryClient.invalidateQueries({ queryKey: wagesKey });
-      toast.success("Wage record deleted");
+      showUndoToast({ message: "Wage record deleted", undo: () => undoDelete([id]), onUndone: () => queryClient.invalidateQueries({ queryKey: wagesKey }) });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete wage record"),
   });

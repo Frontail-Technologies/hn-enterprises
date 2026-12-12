@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowSquareOutIcon, TrashIcon } from "@phosphor-icons/react";
-import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { DeleteConfirmDialog, UNDOABLE_DELETE_NOTE } from "@/components/shared/DeleteConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -84,11 +84,11 @@ export function ProjectDprsTable({
       </Table>
 
       <DeleteConfirmDialog
+        description={UNDOABLE_DELETE_NOTE}
         itemName={toDelete ? `DPR of ${toDelete.projectName || "this project"} (${toDelete.date})` : "DPR"}
         isOpen={toDelete !== null}
         onOpenChange={(open) => !open && setToDelete(null)}
         isConfirming={deleteDpr.isPending}
-        description="The DPR is removed for good (the deletion is kept in the audit log)."
         onConfirm={() => {
           if (!toDelete) return;
           deleteDpr.mutate(toDelete.id, { onSuccess: () => setToDelete(null) });

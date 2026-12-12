@@ -102,8 +102,8 @@ export function getBillingPaymentColumns(params: {
                   itemName={`the payment of ${money(row.amount)}`}
                   description={
                     isRelease(row)
-                      ? "The released amount goes back to held, and received / pending on the bill are worked out again. This cannot be undone."
-                      : "Received / pending on the bill are worked out again. This cannot be undone."
+                      ? "The released amount goes back to held, and received / pending on the bill are worked out again. You can undo it right after, or restore it from the Recycle Bin."
+                      : "Received / pending on the bill are worked out again. You can undo it right after, or restore it from the Recycle Bin."
                   }
                   onConfirm={() => onDelete(row.id)}
                 />
