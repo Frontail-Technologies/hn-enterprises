@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUUpLeftIcon, EyeIcon } from "@phosphor-icons/react";
+import { EyeIcon, TrashIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -36,13 +36,14 @@ export function TransactionRowActions({ transaction, lookups }: { transaction: M
 
   return (
     <div className="flex items-center justify-end gap-1">
+      {/* Registers show live rows only; these badges matter in Transaction History. */}
       {isSuperseded ? (
         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-          {transaction.isCorrected ? "Corrected" : "Reversed"}
+          {transaction.isCorrected ? "Old values (edited)" : "Deleted"}
         </span>
       ) : transaction.linkType ? (
         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-          {transaction.linkType === "correction" ? "Correction" : "Reversal"}
+          {transaction.linkType === "correction" ? "Edited" : "Undo entry"}
         </span>
       ) : null}
       <ViewTransactionDialog transaction={transaction} lookups={lookups} />
@@ -80,8 +81,8 @@ function ViewTransactionDialog({ transaction, lookups }: { transaction: Material
     { label: "Remarks", value: transaction.remarks },
     ...(transaction.linkType
       ? [
-          { label: "Link Type", value: transaction.linkType === "correction" ? "Correction" : "Reversal" },
-          { label: "Correction Reason", value: transaction.correctionReason },
+          { label: "Change", value: transaction.linkType === "correction" ? "Edited entry" : "Undo of a deleted / edited entry" },
+          { label: "Reason", value: transaction.correctionReason },
         ]
       : []),
   ];
@@ -94,7 +95,7 @@ function ViewTransactionDialog({ transaction, lookups }: { transaction: Material
       <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
         <DialogHeader className="shrink-0 px-6 pt-6 pb-3">
           <DialogTitle>Transaction Details</DialogTitle>
-          <DialogDescription>Read-only record - use Correct or Reverse to change its effect.</DialogDescription>
+          <DialogDescription>Use Edit or Delete in the row to change it.</DialogDescription>
         </DialogHeader>
         <div className="flex-1 overflow-y-auto px-6 py-4">
           <KeyValueGrid columns={2} items={items} />
@@ -122,41 +123,38 @@ function ReverseTransactionDialog({ transaction, materialName }: { transaction: 
   }
 
   async function handleConfirm() {
-    if (!reason.trim()) {
-      setError("A reversal reason is required");
-      return;
-    }
     setError("");
     try {
-      await reverseTransaction.mutateAsync({ id: transaction.id, reason });
+      // The reason is optional for the user; the record still needs one.
+      await reverseTransaction.mutateAsync({ id: transaction.id, reason: reason.trim() || "Deleted" });
       setOpen(false);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Unable to reverse transaction");
+      setError(saveError instanceof Error ? saveError.message : "Unable to delete the entry");
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger render={<Button type="button" variant="ghost" size="icon-xs" aria-label="Reverse transaction" />}>
-        <ArrowUUpLeftIcon size={14} />
+      <DialogTrigger render={<Button type="button" variant="ghost" size="icon-xs" aria-label="Delete entry" />}>
+        <TrashIcon size={14} />
       </DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Reverse this transaction?</DialogTitle>
+          <DialogTitle>Delete this entry?</DialogTitle>
           <DialogDescription>
-            {materialName} - {transaction.quantity} on {formatDate(transaction.transactionDate)}. This posts an opposite ledger
-            entry; the original stays on record and cannot be deleted.
+            {materialName} - {transaction.quantity} on {formatDate(transaction.transactionDate)}. It goes off the registers and the
+            stock goes back as before. A copy stays in Transaction History.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
-          <span className="text-xs font-medium text-muted-foreground">Reversal Reason (required)</span>
-          <Textarea value={reason} onChange={(event) => setReason(event.target.value)} className="min-h-16" placeholder="Why is this being reversed?" />
+          <span className="text-xs font-medium text-muted-foreground">Reason (optional)</span>
+          <Textarea value={reason} onChange={(event) => setReason(event.target.value)} className="min-h-16" placeholder="Why is this being deleted?" />
           {error ? <p className="text-xs text-destructive">{error}</p> : null}
         </div>
         <DialogFooter>
           <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
           <Button type="button" variant="destructive" onClick={handleConfirm} disabled={reverseTransaction.isPending}>
-            {reverseTransaction.isPending ? "Reversing..." : "Reverse"}
+            {reverseTransaction.isPending ? "Deleting..." : "Delete"}
           </Button>
         </DialogFooter>
       </DialogContent>

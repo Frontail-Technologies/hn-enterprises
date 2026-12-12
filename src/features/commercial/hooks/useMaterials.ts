@@ -279,7 +279,7 @@ export function useReverseMaterialTransaction() {
       queryClient.invalidateQueries({ queryKey: ["materials", "stock-balances"] });
       queryClient.invalidateQueries({ queryKey: ["materials", "total-issue"] });
       queryClient.invalidateQueries({ queryKey: inventoryOverviewNamespace });
-      toast.success("Transaction reversed");
+      toast.success("Entry deleted");
     },
     onError: (error: Error) => toast.error(error.message || "Failed to reverse transaction"),
   });
@@ -297,7 +297,7 @@ export function useCorrectMaterialTransaction() {
       queryClient.invalidateQueries({ queryKey: ["materials", "stock-balances"] });
       queryClient.invalidateQueries({ queryKey: ["materials", "total-issue"] });
       queryClient.invalidateQueries({ queryKey: inventoryOverviewNamespace });
-      toast.success("Transaction corrected");
+      toast.success("Entry updated");
     },
     onError: (error: Error) => toast.error(error.message || "Failed to correct transaction"),
   });

@@ -93,10 +93,6 @@ export function CorrectTransactionDialog({ transaction, materialName }: { transa
   }
 
   async function handleSave() {
-    if (!values.correctionReason.trim()) {
-      setError("A correction reason is required");
-      return;
-    }
     if (!values.quantity || Number(values.quantity) <= 0) {
       setError("A valid quantity is required");
       return;
@@ -111,7 +107,8 @@ export function CorrectTransactionDialog({ transaction, materialName }: { transa
     }
     setError("");
     try {
-      await correctTransaction.mutateAsync({ id: transaction.id, input: values });
+      // The reason is optional for the user; the record still needs one.
+      await correctTransaction.mutateAsync({ id: transaction.id, input: { ...values, correctionReason: values.correctionReason.trim() || "Edited" } });
       setOpen(false);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Unable to save correction");
@@ -220,21 +217,21 @@ export function CorrectTransactionDialog({ transaction, materialName }: { transa
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
-        render={<Button type="button" variant="ghost" size="icon-xs" aria-label="Correct transaction" />}
+        render={<Button type="button" variant="ghost" size="icon-xs" aria-label="Edit entry" />}
       >
         <PencilSimpleIcon size={14} />
       </DialogTrigger>
       <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         <DialogHeader className="shrink-0 px-6 pt-6 pb-3">
-          <DialogTitle>Correct Transaction</DialogTitle>
+          <DialogTitle>Edit Entry</DialogTitle>
           <DialogDescription>
-            {materialName} - this replaces the original row; the original stays on record for audit.
+            {materialName} - the entry is updated and the stock follows. The old values stay in Transaction History.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
           <div className="rounded-md border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            Material and transaction type cannot be changed by a correction. To fix those, reverse this transaction and record a new one.
+            Material and entry type cannot be changed here. To fix those, delete this entry and add a new one.
           </div>
 
           {type === "purchase" ? (
@@ -383,12 +380,12 @@ export function CorrectTransactionDialog({ transaction, materialName }: { transa
             <Textarea value={values.remarks ?? ""} onChange={(event) => set("remarks", event.target.value)} className="min-h-16" />
           </FormField>
 
-          <FormField label="Correction Reason (required)">
+          <FormField label="Reason (optional)">
             <Textarea
               value={values.correctionReason}
               onChange={(event) => set("correctionReason", event.target.value)}
               className="min-h-16"
-              placeholder="Why is this transaction being corrected?"
+              placeholder="Why is this entry being changed?"
             />
           </FormField>
 
@@ -398,7 +395,7 @@ export function CorrectTransactionDialog({ transaction, materialName }: { transa
         <DialogFooter className="shrink-0 border-t border-border px-6 py-4">
           <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
           <Button type="button" onClick={handleSave} disabled={correctTransaction.isPending}>
-            {correctTransaction.isPending ? "Saving..." : "Save Correction"}
+            {correctTransaction.isPending ? "Saving..." : "Save Changes"}
           </Button>
         </DialogFooter>
       </DialogContent>
