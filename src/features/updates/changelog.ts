@@ -6,6 +6,18 @@ export type ChangelogEntry = { version: string; date: string; items: { title: st
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.36",
+    date: "2026-12-12",
+    items: [
+      { title: "Undo", detail: "After deleting a bill, payment, material, customer, project, plumber or staff member, or deleting / editing an inventory entry, an Undo button shows for 10 seconds." },
+      { title: "Job card like the client's card", detail: "Material details on the left (the customer's fittings carry on as more rows), testing details on the right." },
+      { title: "Map: no more hidden pins", detail: "Pins close together show as a round badge with the count (click to zoom in); names show only where they don't cover another." },
+      { title: "Table columns resize properly", detail: "Dragging a column edge changes that column by exactly what you drag. Columns > Reset to default brings the default widths back." },
+      { title: "Isometric: appliance valve", detail: "Drawn as the blue down arrow with A, as on the client's sheets." },
+      { title: "Materials can be deleted", detail: "Once all of a material's entries are deleted, the material can be deleted too (it comes back with its history from the Recycle Bin)." },
+    ],
+  },
+  {
     version: "0.2.35",
     date: "2026-12-12",
     items: [
