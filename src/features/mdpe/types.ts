@@ -124,6 +124,8 @@ export type HddStation = {
   mark?: HddStationMark;
   /** A fitting's size ("125", "125x32"). */
   markSize?: string;
+  /** The stock material the fitting is (inventory id); its size comes from the material's name. */
+  materialId?: string;
 };
 
 export type HddShotPlan = {

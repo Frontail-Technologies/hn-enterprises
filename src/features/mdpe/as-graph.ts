@@ -49,6 +49,21 @@ export type BomRow = { group: string; size: string; value: string };
 
 const SIZES: MdpePipeSize[] = ["125", "90", "63", "32", "20"];
 
+/** The bill's group for each fitting mark (valves split by size: I.V. / BALL VALVE). */
+const FITTING_GROUPS: Record<string, string> = {
+  coupler: "COUPLER",
+  saddle: "SADDLE",
+  reducer: "REDUCER",
+  tee: "EQUAL TEE",
+  elbow: "ELBOW",
+  endcap: "ENDCAP",
+  transition: "TRANSITION FITTING",
+  valve: "BALL VALVE",
+};
+
+/** "63x32" -> "Ø63xØ32". */
+const sizeLabel = (size: string) => size.split("x").map((part) => `Ø${part}`).join("x");
+
 /**
  * The AS GRAPH bill of materials: pipe metres per size from the shots, fittings counted from the
  * stations' marks (a fitting without a size counts at its shot's size), the rest as typed.
@@ -61,7 +76,9 @@ export function billOfMaterials(line: MdpeLine, shots: HddShot[]) {
     if (size) pipe.set(size, (pipe.get(size) ?? 0) + shotLength(shot));
     for (const station of shot.plan?.stations ?? []) {
       if (!station.mark) continue;
-      const key = `${station.mark}:${normaliseSize(station.markSize) || size}`;
+      // Sizes big first ("32x63" is the 63x32 reducer).
+      const markSize = normaliseSize(station.markSize).split("x").filter(Boolean).sort((a, b) => Number(b) - Number(a)).join("x");
+      const key = `${station.mark}:${markSize || size}`;
       fittings.set(key, (fittings.get(key) ?? 0) + 1);
     }
   }
@@ -76,21 +93,36 @@ export function billOfMaterials(line: MdpeLine, shots: HddShot[]) {
   };
   const graph = line.graph ?? {};
   const pipes: BomRow[] = SIZES.map((size) => ({ group: "PIPE", size: `Ø${size}`, value: pipe.get(size) ? metres(pipe.get(size) ?? 0) : "-" }));
-  const fittingRows: BomRow[] = [
-    ...SIZES.map((size) => ({ group: "COUPLER", size: `Ø${size}`, value: count("coupler", size) })),
-    ...["125x32", "63x32", "63x20", "32x20"].map((size) => ({ group: "SADDLE", size: `Ø${size.replace("x", "xØ")}`, value: count("saddle", size) })),
-    ...["125x90", "90x63", "63x32", "32x20"].map((size) => ({ group: "REDUCER", size: `Ø${size.replace("x", "xØ")}`, value: count("reducer", size) })),
-    ...SIZES.map((size) => ({ group: "EQUAL TEE", size: `Ø${size}`, value: count("tee", size) })),
-    ...["90", "63", "32"].map((size) => ({ group: "ELBOW", size: `Ø${size}x90°`, value: count("elbow", size) })),
-    ...SIZES.map((size) => ({ group: "ENDCAP", size: `Ø${size}`, value: count("endcap", size) })),
-    { group: "TRANSITION FITTING", size: '1/2"xØ20', value: count("transition", "20") },
-    { group: "TRANSITION FITTING", size: '1"xØ32', value: count("transition", "32") },
+  // The standard rows the sheet always prints (a dash when none), as "mark:size".
+  const standard: { group: string; mark: string; size: string; label: string }[] = [
+    ...SIZES.map((size) => ({ group: "COUPLER", mark: "coupler", size, label: `Ø${size}` })),
+    ...["125x32", "63x32", "63x20", "32x20"].map((size) => ({ group: "SADDLE", mark: "saddle", size, label: sizeLabel(size) })),
+    ...["125x90", "90x63", "63x32", "32x20"].map((size) => ({ group: "REDUCER", mark: "reducer", size, label: sizeLabel(size) })),
+    ...SIZES.map((size) => ({ group: "EQUAL TEE", mark: "tee", size, label: `Ø${size}` })),
+    ...["90", "63", "32"].map((size) => ({ group: "ELBOW", mark: "elbow", size, label: `Ø${size}x90°` })),
+    ...SIZES.map((size) => ({ group: "ENDCAP", mark: "endcap", size, label: `Ø${size}` })),
+    { group: "TRANSITION FITTING", mark: "transition", size: "20", label: '1/2"xØ20' },
+    { group: "TRANSITION FITTING", mark: "transition", size: "32", label: '1"xØ32' },
     // Isolation valves on the service lines (a valve mark at 20 / 32 mm).
-    { group: "I.V.", size: '1/2"xØ20', value: count("valve", "20") },
-    { group: "I.V.", size: '1"xØ32', value: count("valve", "32") },
-    { group: "BALL VALVE", size: "Ø125", value: count("valve", "125") },
-    { group: "BALL VALVE", size: "Ø90", value: count("valve", "90") },
+    { group: "I.V.", mark: "valve", size: "20", label: '1/2"xØ20' },
+    { group: "I.V.", mark: "valve", size: "32", label: '1"xØ32' },
+    { group: "BALL VALVE", mark: "valve", size: "125", label: "Ø125" },
+    { group: "BALL VALVE", mark: "valve", size: "90", label: "Ø90" },
   ];
+  const fittingRows: BomRow[] = standard.map((row) => ({ group: row.group, size: row.label, value: count(row.mark, row.size) }));
+  // Any other fitting marked on the drawing (a size the standard rows don't have) is added after its
+  // group, so nothing marked is left out of the bill.
+  const printed = new Set(standard.map((row) => `${row.mark}:${row.size}`));
+  const extras = [...fittings.entries()]
+    .filter(([key]) => !printed.has(key) && FITTING_GROUPS[key.split(":")[0]])
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+  for (const [key, total] of extras) {
+    const [mark, size = ""] = key.split(":");
+    const group = mark === "valve" ? (Number(size.split("x")[0]) <= 32 ? "I.V." : "BALL VALVE") : FITTING_GROUPS[mark];
+    const label = size ? (mark === "elbow" ? `${sizeLabel(size)}x90°` : sizeLabel(size)) : "";
+    const after = fittingRows.findLastIndex((row) => row.group === group);
+    fittingRows.splice(after < 0 ? fittingRows.length : after + 1, 0, { group, size: label, value: String(total) });
+  }
   return {
     pipes,
     others: [

@@ -501,17 +501,23 @@ function Legend() {
   );
 }
 
+/** The bill of materials ends above the general notes. */
+const BOM_BOTTOM = 1745;
+
 function Bom({ line, shots }: { line: MdpeLine; shots: HddShot[] }) {
   const bom = billOfMaterials(line, shots);
   const x = RIGHT.x + 20;
   const w = RIGHT.w - 40;
   const top = 930;
-  const rowH = 16;
   const cols = [x, x + 150, x + 300, x + w];
   const sections: { head: [string, string, string]; rows: BomRow[] }[] = [
     { head: ["PARTICULAR", "SIZE(mm)", "LENGTH(mtrs.)"], rows: [...bom.pipes, ...bom.others] },
     { head: ["FITTINGS", "SIZE(mm)", "QUANTITY(Nos.)"], rows: [...bom.fittings, ...bom.markers] },
   ];
+  // Rows shrink when extra fitting sizes are marked, so the table stays above the general notes.
+  const rowCount = sections.reduce((sum, section) => sum + section.rows.length + 1, 0);
+  const rowH = Math.min(16, Math.floor((BOM_BOTTOM - top - 30) / rowCount));
+  const fontSize = Math.min(12, rowH - 3);
   let y = top + 30;
   const out: ReactNode[] = [];
   for (const section of sections) {
@@ -519,7 +525,7 @@ function Bom({ line, shots }: { line: MdpeLine; shots: HddShot[] }) {
       <g key={section.head[0]}>
         <line x1={x} y1={y} x2={x + w} y2={y} stroke={INK} />
         {section.head.map((head, index) => (
-          <text key={head} x={(cols[index] + cols[index + 1]) / 2} y={y + 14} textAnchor="middle" fontSize={13}>
+          <text key={head} x={(cols[index] + cols[index + 1]) / 2} y={y + rowH - 2} textAnchor="middle" fontSize={fontSize + 1}>
             {head}
           </text>
         ))}
@@ -534,16 +540,16 @@ function Bom({ line, shots }: { line: MdpeLine; shots: HddShot[] }) {
       out.push(
         <g key={`${group}-${index}`}>
           <line x1={x} y1={y} x2={x + w} y2={y} stroke={INK} />
-          <text x={(cols[0] + cols[1]) / 2} y={y + (span * rowH) / 2 + 5} textAnchor="middle" fontSize={12}>
+          <text x={(cols[0] + cols[1]) / 2} y={y + (span * rowH) / 2 + fontSize / 2 - 1} textAnchor="middle" fontSize={fontSize}>
             {group}
           </text>
           {section.rows.slice(index, index + span).map((row, offset) => (
             <g key={offset}>
               {offset ? <line x1={cols[1]} y1={y + offset * rowH} x2={x + w} y2={y + offset * rowH} stroke={INK} strokeWidth={0.6} /> : null}
-              <text x={(cols[1] + cols[2]) / 2} y={y + offset * rowH + 13} textAnchor="middle" fontSize={12}>
+              <text x={(cols[1] + cols[2]) / 2} y={y + offset * rowH + rowH - 3} textAnchor="middle" fontSize={fontSize}>
                 {row.size}
               </text>
-              <text x={(cols[2] + cols[3]) / 2} y={y + offset * rowH + 13} textAnchor="middle" fontSize={12}>
+              <text x={(cols[2] + cols[3]) / 2} y={y + offset * rowH + rowH - 3} textAnchor="middle" fontSize={fontSize}>
                 {row.value}
               </text>
             </g>

@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
+import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,8 @@ import { A3_LANDSCAPE, A4_LANDSCAPE, downloadSheetPng, printSheet } from "@/feat
 import { downloadSheetPdf } from "@/features/drawing/sheet-pdf";
 import { useDraftHistory } from "@/features/drawing/useDraftHistory";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
+import { mdpeSignature } from "@/features/customers/fittings/fittings";
+import { useMdpeMaterials } from "@/features/customers/fittings/useFittingMaterials";
 import { cn } from "@/lib/utils";
 import { SHEET, defaultNotes, guessLandmarkKind, landmarkAtRod, metres, newLandmarkId, parseRodTable, profileRows, sheetTitle, shotFigures } from "./hdd";
 import { HddSheet, type HddSheetShot } from "./HddSheet";
@@ -793,6 +796,12 @@ function StationsSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (
   const setStations = (next: HddStation[]) => setDraft((current) => ({ ...current, plan: { ...current.plan, stations: next } }));
   const update = (id: string, patch: Partial<HddStation>) => setStations(stations.map((station) => (station.id === id ? { ...station, ...patch } : station)));
   const parsed = parseStations(text, newLandmarkId);
+  // MDPE stock materials a fitting mark can be: same kind ("coupler" mark -> couplers in stock).
+  const mdpeStock = useMdpeMaterials().data ?? [];
+  const stockFittings = (mark: HddStationMark | undefined) =>
+    mdpeStock
+      .filter((item) => (mark === "transition" ? /TRANSITION|\bTF\b/i.test(item.name) : mdpeSignature(item.name)?.split(":")[0] === mark))
+      .map((item) => ({ value: item.id, label: item.name }));
   const add = () => {
     const last = stations.at(-1);
     setStations([...stations, { id: newLandmarkId(), atMetres: Math.min(length || 1000, Math.round(((last?.atMetres ?? -10) + 10) * 10) / 10) }]);
@@ -824,7 +833,7 @@ function StationsSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (
             </div>
             <div className="flex items-center gap-1.5">
               <Input className="h-8 min-w-0 flex-1" placeholder="What is there (shop, H.No...)" value={station.label ?? ""} onChange={(event) => update(station.id, { label: event.target.value })} />
-              <Select value={station.mark ?? "none"} onValueChange={(value) => update(station.id, { mark: !value || value === "none" ? undefined : (value as HddStationMark) })}>
+              <Select value={station.mark ?? "none"} onValueChange={(value) => update(station.id, { mark: !value || value === "none" ? undefined : (value as HddStationMark), materialId: undefined })}>
                 <SelectTrigger size="sm" className="w-[132px]">
                   <SelectValue />
                 </SelectTrigger>
@@ -838,12 +847,27 @@ function StationsSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (
                 </SelectContent>
               </Select>
               {STATION_MARKS.find((mark) => mark.value === station.mark)?.fitting ? (
-                <Input className="h-8 w-20 px-2" placeholder="Size" value={station.markSize ?? ""} onChange={(event) => update(station.id, { markSize: event.target.value })} />
+                <Input className="h-8 w-20 px-2" placeholder="Size" value={station.markSize ?? ""} onChange={(event) => update(station.id, { markSize: event.target.value, materialId: undefined })} />
               ) : null}
               <Button type="button" size="icon-xs" variant="ghost" aria-label="Remove station" onClick={() => setStations(stations.filter((item) => item.id !== station.id))}>
                 <TrashIcon />
               </Button>
             </div>
+            {STATION_MARKS.find((mark) => mark.value === station.mark)?.fitting ? (
+              <SearchableSelect
+                className="h-8"
+                options={stockFittings(station.mark)}
+                value={station.materialId ?? ""}
+                placeholder="Stock material (sets the size)"
+                searchPlaceholder="Search MDPE stock..."
+                emptyMessage="No MDPE stock material of this kind. Add it in Inventory, or type the size."
+                onValueChange={(materialId) => {
+                  const material = mdpeStock.find((item) => item.id === materialId);
+                  const sizes = material ? (mdpeSignature(material.name) ?? "").split(":")[1] : undefined;
+                  update(station.id, { materialId: materialId || undefined, ...(sizes ? { markSize: sizes } : {}) });
+                }}
+              />
+            ) : null}
           </div>
         ))}
       </div>
