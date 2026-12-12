@@ -136,22 +136,41 @@ const jcTesting = (() => {
 })();
 
 /**
- * Fittings & accessories under both: not fixed rows but the customer's own list (stock materials,
- * issue-slip order) in three columns, `fitlist.N.name` / `fitlist.N.qty`.
+ * The customer's fittings are more rows of the same material list (S.No 15 on), not a table of
+ * their own: under the fixed rows on the left, and carried on under the testing details on the
+ * right. `fitlist.N.no / name / unit / qty`.
  */
-const JC_FIT_ROWS = 10;
-export const JC_FIT_SLOTS = JC_FIT_ROWS * 3;
-const fitColumn = (range: "A:D" | "E:I" | "J:M", from: number) => {
-  const p = xl(range);
-  const [name, qty] = range === "A:D" ? ["A:C", "D"] : range === "E:I" ? ["E:H", "I"] : ["J:L", "M"];
-  // Width as a share of the whole card (A:M); its cells as shares of the column.
-  return xl("A:M").stack(
-    range,
-    Array.from({ length: JC_FIT_ROWS }, (_, index) =>
-      row([p.f(name, `fitlist.${from + index}.name`, { hand: false, bold: true, align: "left", size: 5.6 }), p.f(qty, `fitlist.${from + index}.qty`)]),
-    ),
+export const JC_FIXED_ROWS = 14;
+const JC_FIT_LEFT = 12;
+const JC_FIT_RIGHT = 11;
+export const JC_FIT_SLOTS = JC_FIT_LEFT + JC_FIT_RIGHT;
+const fitRowsLeft = (() => {
+  const p = xl("A:F");
+  return Array.from({ length: JC_FIT_LEFT }, (_, index) =>
+    row([
+      p.f("A", `fitlist.${index + 1}.no`, { hand: false }),
+      p.f("B:D", `fitlist.${index + 1}.name`, { hand: false, bold: true, align: "left", size: 5.6 }),
+      p.f("E", `fitlist.${index + 1}.unit`, { hand: false, bold: true }),
+      p.f("F", `fitlist.${index + 1}.qty`),
+    ]),
   );
-};
+})();
+const fitRowsRight = (() => {
+  const p = xl("G:M");
+  const head = (range: string, text: string) => p.b(range, text, { size: 5.8, align: "center" });
+  return [
+    row([head("G", "S.NO."), head("H:K", "DESCRIPTION (CONTD.)"), head("L", "UNIT"), head("M", "QUANTITY")]),
+    ...Array.from({ length: JC_FIT_RIGHT }, (_, index) => {
+      const n = JC_FIT_LEFT + index + 1;
+      return row([
+        p.f("G", `fitlist.${n}.no`, { hand: false }),
+        p.f("H:K", `fitlist.${n}.name`, { hand: false, bold: true, align: "left", size: 5.6 }),
+        p.f("L", `fitlist.${n}.unit`, { hand: false, bold: true }),
+        p.f("M", `fitlist.${n}.qty`),
+      ]);
+    }),
+  ];
+})();
 
 const jobCard: ReportTemplateLayoutDefinition = {
   id: "png-connection-job-card",
@@ -159,7 +178,7 @@ const jobCard: ReportTemplateLayoutDefinition = {
   level: "customer",
   title: "PNG Connection Job Card",
   category: "Job Card",
-  description: "Connection job card as the client's card: customer, dates, isometric, material details with the testing details beside them, the fittings list and signatures.",
+  description: "Connection job card as the client's card: customer, dates, isometric, material details (fixed rows, then the customer's fittings) with the testing details beside them, and signatures.",
   layout: {
     defaults: PBG_DEFAULTS,
     defaultImages: PBG_IMAGES,
@@ -220,12 +239,9 @@ const jobCard: ReportTemplateLayoutDefinition = {
           },
           (() => {
             const all = xl("A:M");
-            const head = (range: string, text: string) => all.b(range, text, { size: 5.8 });
             return grid(
               row([all.b("A:F", "MATERIAL DETAILS", { align: "center", size: 8 }), all.b("G:M", "TESTING DETAILS", { align: "center", size: 8 })], 13),
-              row([all.stack("A:F", jcMaterials), all.stack("G:M", jcTesting)]),
-              row([head("A:C", "FITTINGS & ACCESSORIES"), head("D", "QUANTITY"), head("E:H", "FITTINGS & ACCESSORIES"), head("I", "QUANTITY"), head("J:L", "FITTINGS & ACCESSORIES"), head("M", "QUANTITY")]),
-              row([fitColumn("A:D", 1), fitColumn("E:I", JC_FIT_ROWS + 1), fitColumn("J:M", JC_FIT_ROWS * 2 + 1)]),
+              row([all.stack("A:F", [...jcMaterials, ...fitRowsLeft]), all.stack("G:M", [...jcTesting, ...fitRowsRight])]),
               row(
                 [
                   all.b("A:E", "CONTRACTOR", { valign: "top", size: 8 }),

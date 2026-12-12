@@ -3,7 +3,7 @@ import { legacyFittingFields, materialQty, mdpeQty, sortMaterials } from "@/feat
 import type { Project } from "@/features/projects/types/project.types";
 import { resolveFileUrl } from "@/lib/upload";
 import { countElbows, drawingMaterials, type IsometricDrawing } from "@/features/customers/isometric/isometric";
-import { JC_FIT_SLOTS, PBG_DEFAULTS } from "./builtin";
+import { JC_FIT_SLOTS, JC_FIXED_ROWS, PBG_DEFAULTS } from "./builtin";
 import { MDPE_SIZES } from "./fields";
 import type { ReportData, ReportTableRow } from "./types";
 
@@ -193,6 +193,9 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
   shown.forEach((item, index) => {
     values[`fitlist.${index + 1}.name`] = item.name;
     values[`fitlist.${index + 1}.qty`] = item.qty;
+    // On the job card the fittings carry on the material list: S.No after its 14 rows, in NOS.
+    values[`fitlist.${index + 1}.no`] = String(JC_FIXED_ROWS + index + 1);
+    values[`fitlist.${index + 1}.unit`] = item.qty ? "NOS" : "";
   });
   // The MASTER SHEET's "3/4''-3''" column is the 3/4" x 3" nipple.
   values["fit.nippleThreeQuarterBy3Inch"] ||= fittings.threeQuarterInchTo3Inch ?? "";
