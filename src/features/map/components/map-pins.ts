@@ -101,3 +101,14 @@ export function customerPin(kind: PinKind, name?: string) {
 export function pinMarkup(kind: PinKind) {
   return pinSvg(kind);
 }
+
+/** A bunch of pins too close to tell apart at this zoom: a round badge with how many (click to zoom in). */
+export function clusterPin(count: number) {
+  const size = count < 10 ? 34 : count < 100 ? 40 : 46;
+  return L.divIcon({
+    className: "hn-map-cluster",
+    html: `<div style="width:${size}px;height:${size}px">${count}</div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+}
