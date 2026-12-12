@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { staffApi } from "../services/staff.service";
 import type { CreateStaffFormValues, StaffPayrollFormValues, StaffUserPatchValues } from "../types/staff.types";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const staffKey = ["staff"] as const;
 const staffMemberKey = (id: string) => ["staff", id] as const;
@@ -52,9 +53,9 @@ export function useDeleteStaff() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => staffApi.remove(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       queryClient.invalidateQueries({ queryKey: staffKey });
-      toast.success("Staff member deleted");
+      showUndoToast({ message: "Staff member deleted", undo: () => undoDelete([id]), onUndone: () => queryClient.invalidateQueries({ queryKey: staffKey }) });
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to delete staff member"),
   });

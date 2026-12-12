@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { toast } from "sonner";
 import { billsApi, type BillListParams } from "../services/bills.service";
 import type { BillFormValues, BillPaymentFormValues, BillPaymentStatus, BillType } from "../types/bill.types";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const billsKey = ["bills"] as const;
 const billKey = (id: string, billingType: BillType = "standard") => ["bills", billingType, id] as const;
@@ -69,9 +70,9 @@ export function useDeleteBill() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => billsApi.delete(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       queryClient.invalidateQueries({ queryKey: billsKey });
-      toast.success("Bill deleted successfully");
+      showUndoToast({ message: "Bill deleted", undo: () => undoDelete([id]), onUndone: () => queryClient.invalidateQueries({ queryKey: billsKey }) });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete bill"),
   });

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { projectsApi } from "../services/projects.service";
 import type { ProjectFormValues, ProjectDocument } from "../types/project.types";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const projectsKey = ["projects"] as const;
 const projectKey = (id: string) => ["projects", id] as const;
@@ -64,9 +65,9 @@ export function useDeleteProject() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => projectsApi.delete(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       queryClient.invalidateQueries({ queryKey: projectsKey });
-      toast.success("Project deleted successfully");
+      showUndoToast({ message: "Project deleted", undo: () => undoDelete([id]), onUndone: () => queryClient.invalidateQueries({ queryKey: projectsKey }) });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete project"),
   });
@@ -76,9 +77,13 @@ export function useBulkDeleteProjects() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (ids: string[]) => projectsApi.bulkDelete(ids),
-    onSuccess: (result) => {
+    onSuccess: (result, ids) => {
       queryClient.invalidateQueries({ queryKey: projectsKey });
-      toast.success(`${result.count} project${result.count === 1 ? "" : "s"} deleted`);
+      showUndoToast({
+        message: `${result.count} project${result.count === 1 ? "" : "s"} deleted`,
+        undo: () => undoDelete(ids),
+        onUndone: () => queryClient.invalidateQueries({ queryKey: projectsKey }),
+      });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete projects"),
   });

@@ -9,6 +9,8 @@ import type {
   MaterialTransactionFormValues,
   MaterialTransactionType,
 } from "../types/material.types";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
+import { apiRequest } from "@/lib/api-client";
 
 const materialsKey = ["materials"] as const;
 const materialKey = (id: string) => ["materials", id] as const;
@@ -191,10 +193,13 @@ export function useDeleteMaterial() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => materialsApi.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: materialsKey });
-      queryClient.invalidateQueries({ queryKey: inventoryOverviewNamespace });
-      toast.success("Material deleted successfully");
+    onSuccess: (_result, id) => {
+      const refresh = () => {
+        queryClient.invalidateQueries({ queryKey: materialsKey });
+        queryClient.invalidateQueries({ queryKey: inventoryOverviewNamespace });
+      };
+      refresh();
+      showUndoToast({ message: "Material deleted", undo: () => undoDelete([id]), onUndone: refresh });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete material"),
   });
@@ -268,18 +273,27 @@ export function useStockBalancesQuery(
   });
 }
 
+/** Every inventory list and total after an entry changes. */
+function refreshInventory(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: materialsKey });
+  queryClient.invalidateQueries({ queryKey: ["materials", "transactions"] });
+  queryClient.invalidateQueries({ queryKey: ["materials", "plumber-balances"] });
+  queryClient.invalidateQueries({ queryKey: ["materials", "stock-balances"] });
+  queryClient.invalidateQueries({ queryKey: ["materials", "total-issue"] });
+  queryClient.invalidateQueries({ queryKey: inventoryOverviewNamespace });
+}
+
+/** Undo of an entry's Delete / Edit just done: the server drops the rows it added. */
+const undoInventoryChange = (id: string) => apiRequest(`/materials/transactions/${id}/undo`, { method: "POST" });
+
 export function useReverseMaterialTransaction() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) => materialsApi.reverseTransaction(id, reason),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: materialsKey });
-      queryClient.invalidateQueries({ queryKey: ["materials", "transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["materials", "plumber-balances"] });
-      queryClient.invalidateQueries({ queryKey: ["materials", "stock-balances"] });
-      queryClient.invalidateQueries({ queryKey: ["materials", "total-issue"] });
-      queryClient.invalidateQueries({ queryKey: inventoryOverviewNamespace });
-      toast.success("Entry deleted");
+    onSuccess: (_result, { id }) => {
+      const refresh = () => refreshInventory(queryClient);
+      refresh();
+      showUndoToast({ message: "Entry deleted", undo: () => undoInventoryChange(id), onUndone: refresh });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to reverse transaction"),
   });
@@ -290,14 +304,10 @@ export function useCorrectMaterialTransaction() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: CorrectMaterialTransactionInput }) =>
       materialsApi.correctTransaction(id, input),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: materialsKey });
-      queryClient.invalidateQueries({ queryKey: ["materials", "transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["materials", "plumber-balances"] });
-      queryClient.invalidateQueries({ queryKey: ["materials", "stock-balances"] });
-      queryClient.invalidateQueries({ queryKey: ["materials", "total-issue"] });
-      queryClient.invalidateQueries({ queryKey: inventoryOverviewNamespace });
-      toast.success("Entry updated");
+    onSuccess: (_result, { id }) => {
+      const refresh = () => refreshInventory(queryClient);
+      refresh();
+      showUndoToast({ message: "Entry updated", undo: () => undoInventoryChange(id), onUndone: refresh });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to correct transaction"),
   });

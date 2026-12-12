@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { toast } from "sonner";
 import { paymentsApi, type PaymentListParams } from "../services/payments.service";
 import type { PaymentFormValues } from "../types/payment.types";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const paymentsKey = ["payments"] as const;
 
@@ -59,9 +60,9 @@ export function useDeletePayment() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => paymentsApi.remove(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       queryClient.invalidateQueries({ queryKey: paymentsKey });
-      toast.success("Payment deleted");
+      showUndoToast({ message: "Payment deleted", undo: () => undoDelete([id]), onUndone: () => queryClient.invalidateQueries({ queryKey: paymentsKey }) });
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to delete payment"),
   });

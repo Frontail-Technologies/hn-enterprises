@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { customersBulkApi } from "../services/customers-bulk.service";
 import type { CustomerBulkChanges } from "../types/customer-bulk.types";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const customersKey = ["customers"] as const;
 
@@ -35,9 +36,13 @@ export function useBulkDeleteCustomers() {
   return useMutation({
     mutationFn: ({ ids, choices }: { ids: string[]; choices?: { deletePayments?: boolean; deleteMaterial?: boolean } }) =>
       customersBulkApi.remove(ids, choices),
-    onSuccess: (result) => {
+    onSuccess: (result, { ids }) => {
       queryClient.invalidateQueries({ queryKey: customersKey });
-      toast.success(`${result.count} customer${result.count === 1 ? "" : "s"} deleted`);
+      showUndoToast({
+        message: `${result.count} customer${result.count === 1 ? "" : "s"} deleted`,
+        undo: () => undoDelete(ids),
+        onUndone: () => queryClient.invalidateQueries({ queryKey: customersKey }),
+      });
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to delete customers"),
   });

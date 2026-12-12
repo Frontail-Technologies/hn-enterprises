@@ -5,6 +5,7 @@ import { customersApi } from "../api/customers.api";
 import type { IsometricDrawing } from "../isometric/isometric";
 import { customerKey, customersKey } from "./customer.query-keys";
 import type { CompletionSectionKey, Customer, CustomerFormValues, LmcPipeSizeRecord } from "../types/customer.types";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 export function useCreateCustomer() {
   const queryClient = useQueryClient();
@@ -122,10 +123,10 @@ export function useDeleteCustomer() {
   return useMutation({
     mutationFn: ({ id, choices }: { id: string; choices?: { deletePayments?: boolean; deleteMaterial?: boolean } }) =>
       customersApi.delete(id, choices),
-    onSuccess: () => {
+    onSuccess: (_result, { id }) => {
       queryClient.invalidateQueries({ queryKey: customersKey });
       queryClient.invalidateQueries({ queryKey: ["activity"] });
-      toast.success("Customer deleted successfully");
+      showUndoToast({ message: "Customer deleted", undo: () => undoDelete([id]), onUndone: () => queryClient.invalidateQueries({ queryKey: customersKey }) });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete customer"),
   });

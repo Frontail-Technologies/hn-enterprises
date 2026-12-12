@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { plumbersApi } from "../services/plumbers.service";
 import type { PlumberFormValues } from "../types/plumber.types";
 import { categoryLabel } from "../utils/plumber-label";
+import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const plumbersKey = ["plumbers"] as const;
 const plumberKey = (id: string) => ["plumbers", id] as const;
@@ -42,9 +43,9 @@ export function useDeletePlumber() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => plumbersApi.remove(id),
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
       queryClient.invalidateQueries({ queryKey: plumbersKey });
-      toast.success("Deleted");
+      showUndoToast({ message: "Deleted", undo: () => undoDelete([id]), onUndone: () => queryClient.invalidateQueries({ queryKey: plumbersKey }) });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete plumber"),
   });
@@ -63,9 +64,9 @@ export function useBulkDeletePlumbers() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (ids: string[]) => plumbersApi.bulkRemove(ids),
-    onSuccess: (result) => {
+    onSuccess: (result, ids) => {
       queryClient.invalidateQueries({ queryKey: plumbersKey });
-      toast.success(`${result.count} deleted`);
+      showUndoToast({ message: `${result.count} deleted`, undo: () => undoDelete(ids), onUndone: () => queryClient.invalidateQueries({ queryKey: plumbersKey }) });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete plumbers"),
   });
