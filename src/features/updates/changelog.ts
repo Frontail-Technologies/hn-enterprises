@@ -6,6 +6,16 @@ export type ChangelogEntry = { version: string; date: string; items: { title: st
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.37",
+    date: "2026-12-12",
+    items: [
+      { title: "Undo in more places", detail: "Deleting a supervisor / user, several staff at once, a complaint, a bill payment, a wage record, an MDPE line or HDD shot, a report, an announcement, or a project plan / DPR now shows Undo too, and they can be restored from the Recycle Bin for 30 days." },
+      { title: "Plumber balance adds up", detail: "One line per plumber, material and source: material issued centrally and used at a customer's project no longer show as two lines with a minus balance." },
+      { title: "Isometric picker", detail: "The 1\" reducer elbows, sockets and the 3/4\" x 1\" reducer tee, and an Others group with every other fitting in the stock list." },
+      { title: "Isometric tags", detail: "Accessories (regulator bushing / adaptor, Others) are tagged X; A is the appliance valve." },
+    ],
+  },
+  {
     version: "0.2.36",
     date: "2026-12-12",
     items: [
