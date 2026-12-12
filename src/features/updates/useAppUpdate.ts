@@ -34,8 +34,11 @@ const newer = (a: string, b: string) => {
 async function readFeed(): Promise<AppUpdateState> {
   const base: AppUpdateState = { current: APP_VERSION, latest: null, status: "checking", progress: 0, error: null, checkedAt: null, installerUrl: null };
   try {
-    const text = await (await fetch(`${FEED}latest.yml`, { cache: "no-store" })).text();
+    const response = await fetch(`${FEED}latest.yml`, { cache: "no-store" });
+    if (!response.ok) throw new Error(`the update server answered ${response.status}`);
+    const text = await response.text();
     const latest = text.match(/^version:\s*['"]?([^'"\r\n]+)/m)?.[1]?.trim() ?? null;
+    if (!latest) throw new Error("the update server lists no version");
     const file = text.match(/^\s*-\s*url:\s*['"]?([^'"\r\n]+?)['"]?\s*$/m)?.[1]?.trim();
     return { ...base, latest, installerUrl: file ? `${FEED}${encodeURIComponent(file)}` : null, status: latest && newer(latest, APP_VERSION) ? "idle" : "up-to-date", checkedAt: new Date().toISOString() };
   } catch (error) {
