@@ -430,7 +430,7 @@ app.whenReady().then(async () => {
   // Straight to the dashboard (it sends to /login when signed out): skips the
   // "/" redirect hop on every launch.
   mainWindow?.loadURL(`${APP_URL}/dashboard`);
-  startAutoUpdates(() => mainWindow);
+  startAutoUpdates();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {

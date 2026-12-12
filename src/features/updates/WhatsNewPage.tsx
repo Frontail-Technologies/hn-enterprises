@@ -3,15 +3,18 @@
 import { PageHeader } from "@/components/shared/PageHeader";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { formatDate } from "@/features/commercial/utils/format";
+import { AppUpdateCard } from "./AppUpdateCard";
 import { CHANGELOG } from "./changelog";
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "";
 
-/** What changed in each version of the app, newest first. */
+/** Updates: install the latest version, and what changed in each version (newest first). */
 export function WhatsNewPage() {
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="What's New" iconName="announcements" />
+      <PageHeader title="Updates" iconName="announcements" />
+      <AppUpdateCard />
+      <h2 className="text-sm font-semibold text-muted-foreground">What changed in each version</h2>
       {CHANGELOG.map((entry) => (
         <SectionCard
           key={entry.version}

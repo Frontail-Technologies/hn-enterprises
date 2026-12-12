@@ -14,6 +14,17 @@ contextBridge.exposeInMainWorld("hnDesktop", {
     ipcRenderer.on("display-scale:changed", listener);
     return () => ipcRenderer.removeListener("display-scale:changed", listener);
   },
+  // App updates (electron/updater.js): state, check now, restart to install, and changes.
+  update: {
+    get: () => ipcRenderer.invoke("update:get"),
+    check: () => ipcRenderer.invoke("update:check"),
+    install: () => ipcRenderer.invoke("update:install"),
+    onChange: (callback) => {
+      const listener = (_event, state) => callback(state);
+      ipcRenderer.on("update:state", listener);
+      return () => ipcRenderer.removeListener("update:state", listener);
+    },
+  },
 });
 
 function markDesktop() {

@@ -371,7 +371,7 @@ export function Sidebar() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem render={<Link href="/updates" />}>
-              <Sparkle size={14} /> What&apos;s New
+              <Sparkle size={14} /> Updates / What&apos;s New
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setPasswordDialogOpen(true)}>
               <Lock size={14} /> Change Password

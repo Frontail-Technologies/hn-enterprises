@@ -12,11 +12,14 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import type { UpdateBridge } from '@/features/updates/useAppUpdate'
 
 type DesktopBridge = {
   getDisplayScale?: () => Promise<number>
   setDisplayScale?: (scale: number) => Promise<number>
   onDisplayScaleChange?: (callback: (scale: number) => void) => () => void
+  /** App updates (desktop app only). */
+  update?: UpdateBridge
 }
 
 declare global {

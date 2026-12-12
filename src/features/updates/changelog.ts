@@ -9,7 +9,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.2.35",
     date: "2026-12-12",
     items: [
-      { title: "What's New", detail: "This page, from the user menu (click your name in the sidebar): what changed in each version. After an update the app shows what is new once." },
+      { title: "Updates page", detail: "From the user menu (click your name in the sidebar): your version, the latest one, \"Check for updates\", and a download link for the installer if an update does not install by itself." },
+      { title: "Update banner", detail: "When a new version comes, a bar on top shows its download and then \"Restart and update\"." },
+      { title: "What's new", detail: "What changed in each version, on the Updates page and once after every update." },
     ],
   },
   {

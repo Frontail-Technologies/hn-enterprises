@@ -2,12 +2,13 @@
 // ships without node_modules). The update server hosts what `npm run dist`
 // produces: latest.yml + HN-Enterprises-Setup-<version>.exe.
 //
-//   1. read <feed>/latest.yml (version, file name, sha512)
+//   1. at start (and every few hours) read <feed>/latest.yml (version, file, sha512)
 //   2. if newer than this app: download the installer to the temp folder and
 //      verify its sha512 (a corrupt or tampered file is discarded)
-//   3. ask "Restart now / Later": now, the installer shows its progress window
-//      and reopens the app; Later, it runs silently when the app is closed.
-const { app, dialog } = require("electron");
+//   3. the app shows it (banner + the Updates page, via the "update:*" IPC):
+//      "Restart to update" runs the installer with its progress window and
+//      reopens the app; otherwise it installs silently when the app is closed.
+const { app, BrowserWindow, ipcMain } = require("electron");
 const { spawn } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
@@ -16,12 +17,24 @@ const https = require("https");
 const path = require("path");
 
 const FEED_URL = (process.env.HN_UPDATE_URL || "https://api.hnenterprises.org/desktop-updates/").replace(/\/?$/, "/");
-const FIRST_CHECK_MS = 15_000;
+const FIRST_CHECK_MS = 3_000;
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
 let downloadedInstaller = null;
 let checking = false;
-let prompted = false;
+
+/**
+ * What the app shows: status idle | checking | up-to-date | downloading | ready | error;
+ * latest = the server's version; progress = 0..100 while downloading.
+ */
+let state = { current: app.getVersion(), latest: null, status: "idle", progress: 0, error: null, checkedAt: null, installerUrl: null };
+
+function setState(patch) {
+  state = { ...state, ...patch };
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send("update:state", state);
+  }
+}
 
 function get(url, redirects = 5) {
   return new Promise((resolve, reject) => {
@@ -73,13 +86,19 @@ function isNewer(candidate, current) {
   return false;
 }
 
-async function download(url, destination, expectedSha512) {
+async function download(url, destination, expectedSha512, onProgress = () => {}) {
   const partial = `${destination}.part`;
   const response = await get(url);
   const hash = crypto.createHash("sha512");
+  const total = Number(response.headers["content-length"]) || 0;
+  let received = 0;
   await new Promise((resolve, reject) => {
     const out = fs.createWriteStream(partial);
-    response.on("data", (chunk) => hash.update(chunk));
+    response.on("data", (chunk) => {
+      hash.update(chunk);
+      received += chunk.length;
+      if (total) onProgress(Math.min(100, Math.round((received / total) * 100)));
+    });
     response.on("error", reject);
     out.on("error", reject);
     out.on("finish", resolve);
@@ -101,49 +120,62 @@ function runInstaller(reopen) {
   downloadedInstaller = null;
 }
 
-async function checkForUpdates(getWindow) {
-  if (checking || downloadedInstaller) return;
+async function checkForUpdates() {
+  if (checking) return;
+  if (downloadedInstaller) {
+    setState({ status: "ready" });
+    return;
+  }
   checking = true;
+  setState({ status: "checking", error: null });
   try {
     const latest = parseLatestYml(await getText(`${FEED_URL}latest.yml`));
-    if (!latest.version || !latest.file || !latest.sha512) return;
-    if (!isNewer(latest.version, app.getVersion())) return;
+    if (!latest.version || !latest.file || !latest.sha512) throw new Error("The update server has no installer listed");
+    const installerUrl = `${FEED_URL}${encodeURIComponent(latest.file)}`;
+    setState({ latest: latest.version, installerUrl, checkedAt: new Date().toISOString() });
+    if (!isNewer(latest.version, app.getVersion())) {
+      setState({ status: "up-to-date" });
+      return;
+    }
 
     const destination = path.join(app.getPath("temp"), `hn-enterprises-update-${latest.version}.exe`);
-    await download(`${FEED_URL}${encodeURIComponent(latest.file)}`, destination, latest.sha512);
+    setState({ status: "downloading", progress: 0 });
+    await download(installerUrl, destination, latest.sha512, (progress) => {
+      if (progress !== state.progress) setState({ progress });
+    });
     downloadedInstaller = destination;
     console.log(`[updater] ${latest.version} downloaded`);
-
-    if (prompted) return;
-    prompted = true;
-    const win = getWindow();
-    const { response } = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, {
-      type: "info",
-      buttons: ["Restart now", "Later"],
-      defaultId: 0,
-      cancelId: 1,
-      title: "Update ready",
-      message: `HN Enterprises ${latest.version} is ready to install`,
-      detail: "Restart now to update, or choose Later and it will be installed when you close the app.",
-    });
-    if (response === 0) {
-      runInstaller(true);
-      app.quit();
-    }
+    setState({ status: "ready", progress: 100 });
   } catch (error) {
-    // Offline or no update server yet: try again at the next interval.
-    console.warn("[updater]", error && error.message ? error.message : error);
+    // Offline or no update server: shown on the Updates page; tried again at the next interval.
+    const message = error && error.message ? error.message : String(error);
+    console.warn("[updater]", message);
+    setState({ status: "error", error: message, checkedAt: new Date().toISOString() });
   } finally {
     checking = false;
   }
 }
 
-/** Start checking for updates (packaged Windows builds only). */
-function startAutoUpdates(getWindow) {
-  if (!app.isPackaged || process.platform !== "win32") return;
-  setTimeout(() => void checkForUpdates(getWindow), FIRST_CHECK_MS);
-  setInterval(() => void checkForUpdates(getWindow), CHECK_EVERY_MS);
-  // "Later": install silently when the app closes; it opens updated next time.
+/** Start checking for updates (packaged Windows builds only); the page asks and acts over IPC. */
+function startAutoUpdates() {
+  ipcMain.handle("update:get", () => state);
+  ipcMain.handle("update:check", async () => {
+    await checkForUpdates();
+    return state;
+  });
+  ipcMain.handle("update:install", () => {
+    if (!downloadedInstaller) return false;
+    runInstaller(true);
+    app.quit();
+    return true;
+  });
+  if (!app.isPackaged || process.platform !== "win32") {
+    setState({ status: "error", error: "Updates work in the installed Windows app only" });
+    return;
+  }
+  setTimeout(() => void checkForUpdates(), FIRST_CHECK_MS);
+  setInterval(() => void checkForUpdates(), CHECK_EVERY_MS);
+  // Not restarted from the banner: install silently when the app closes; it opens updated next time.
   app.on("will-quit", () => runInstaller(false));
 }
 
