@@ -108,7 +108,7 @@ export const catalogueItem = (code: string | undefined) =>
   !code ? undefined : code.startsWith(STOCK_CODE) ? stockItem(code.slice(STOCK_CODE.length)) : CATALOGUE.find((item) => item.code === code);
 
 /** Letter on a small fitting's tag / a joint fitting's tag. */
-export const KIND_LETTER: Partial<Record<CatalogueKind, string>> = { socket: "S", union: "U", plug: "P", clamp: "C", nipple: "N", gutka: "G", accessory: "A" };
+export const KIND_LETTER: Partial<Record<CatalogueKind, string>> = { socket: "S", union: "U", plug: "P", clamp: "C", nipple: "N", gutka: "G", accessory: "X" };
 
 /** Short tag for a joint fitting ("MF", "RE", "RT", "RC"). */
 export function fittingTag(code: string | undefined) {
