@@ -118,8 +118,8 @@ function wrap(text: string, width: number) {
 /** One job (shot): plan strip with the stations, and its elevation from the rods. */
 function JobPanel({ shot, colour }: { shot: HddShot; colour: string }) {
   const length = Math.max(shotLength(shot), 1);
-  const left = 50;
-  const right = PANEL.w - 50;
+  const left = 80;
+  const right = PANEL.w - 80;
   const toX = (at: number) => left + (Math.min(Math.max(at, 0), length) / length) * (right - left);
   const stations = sortedStations(shot.plan?.stations);
   const centreY = 96;
@@ -136,7 +136,16 @@ function JobPanel({ shot, colour }: { shot: HddShot; colour: string }) {
     ...stations.map((station) => [toX(station.atMetres), pipeY(station)]),
     [toX(length), pipeY(stations.at(-1))],
   ];
-  const labelWidth = Math.max(8, Math.floor(((right - left) / Math.max(stations.length, Math.ceil((shot.plan?.landmarks?.length ?? 0) / 2), 1)) / 7.5));
+  const labelWidth = Math.max(8, Math.floor(((right - left) / Math.max(stations.length, 1)) / 7.5));
+  // A landmark's name fits the room to its nearest neighbour on the same side (8 px a letter at 13 px).
+  const landmarkRoom = (landmark: { id: string; side: string; atMetres: number }) => {
+    const x = toX(landmark.atMetres);
+    const gaps = (shot.plan?.landmarks ?? [])
+      .filter((other) => other.id !== landmark.id && other.side === landmark.side && other.kind !== "road")
+      .map((other) => Math.abs(toX(other.atMetres) - x));
+    const edge = Math.min(x - 10, PANEL.w - 10 - x) * 2;
+    return Math.max(6, Math.floor(Math.min(edge, ...gaps.map((gap) => gap - 6)) / 8));
+  };
   const rodLength = Number(shot.rodLengthMetres) || 3;
   const rows = profileRows(shot.rods, rodLength);
   const depthAt = (at: number) => {
@@ -171,16 +180,25 @@ function JobPanel({ shot, colour }: { shot: HddShot; colour: string }) {
         if (landmark.kind === "road") {
           return (
             <g key={landmark.id}>
-              <line x1={x - 10} y1={70} x2={x - 10} y2={edgeY + 70} stroke={INK} strokeWidth={1.2} />
-              <line x1={x + 10} y1={70} x2={x + 10} y2={edgeY + 70} stroke={INK} strokeWidth={1.2} />
-              <text x={x + 4} y={edgeY + 40} fontSize={12} fill={INK} transform={`rotate(-90 ${x + 4} ${edgeY + 40})`}>
-                {landmark.label.toUpperCase()}
-              </text>
+              {/* A side road joins from its side: from the road edge (below) or the centre line (above) outwards. */}
+              {(() => {
+                const [y1, y2, labelY] = landmark.side === "above" ? [centreY - 60, centreY, centreY - 66] : [edgeY, edgeY + 70, edgeY + 86];
+                return (
+                  <>
+                    <line x1={x - 10} y1={y1} x2={x - 10} y2={y2} stroke={INK} strokeWidth={1.2} />
+                    <line x1={x + 10} y1={y1} x2={x + 10} y2={y2} stroke={INK} strokeWidth={1.2} />
+                    <text x={x} y={labelY} textAnchor="middle" fontSize={12} fill={INK}>
+                      {landmark.label.toUpperCase()}
+                    </text>
+                  </>
+                );
+              })()}
             </g>
           );
         }
         const up = landmark.side === "above";
-        const tip = up ? Math.max(centreY - 8 - (landmark.offsetMetres ?? 2) * 4, 66) : Math.min(edgeY + 8 + (landmark.offsetMetres ?? 2) * 4, 250);
+        // Above: clear of the job's title lines; below: clear of the name rows.
+        const tip = up ? Math.max(centreY - 8 - (landmark.offsetMetres ?? 2) * 4, 88) : Math.min(edgeY + 8 + (landmark.offsetMetres ?? 2) * 4, 250);
         const depth = station?.depth ? "" : depthAt(landmark.atMetres);
         return (
           <g key={landmark.id}>
@@ -195,11 +213,16 @@ function JobPanel({ shot, colour }: { shot: HddShot; colour: string }) {
                 D-{depth}
               </text>
             ) : null}
-            {(up ? wrap(landmark.label.toUpperCase(), labelWidth).slice(0, 1) : wrap(landmark.label.toUpperCase(), labelWidth).slice(0, 3)).map((text, index) => (
-              <text key={index} x={x} y={up ? tip - 6 : 268 + index * 15} textAnchor="middle" fontSize={13} fill={INK}>
-                {text}
-              </text>
-            ))}
+            {/* Above: up to two lines stacked upwards from the arrow's tip; below: up to three. */}
+            {(() => {
+              const room = landmarkRoom(landmark);
+              const lines = wrap(landmark.label.toUpperCase(), room).slice(0, up ? 2 : 3);
+              return lines.map((text, index) => (
+                <text key={index} x={x} y={up ? tip - 5 - (lines.length - 1 - index) * 14 : 268 + index * 15} textAnchor="middle" fontSize={13} fill={INK}>
+                  {text.length > room ? `${text.slice(0, room - 1)}…` : text}
+                </text>
+              ));
+            })()}
           </g>
         );
       })}
@@ -373,8 +396,8 @@ function PoleCross({ x, y, label }: { x: number; y: number; label: string }) {
 
 /** The job's elevation: rod numbers, the pipe band with the bore in it, each rod's depth. */
 function Elevation({ rows, length, colour }: { rows: ReturnType<typeof profileRows>; length: number; colour: string }) {
-  const left = 50;
-  const right = PANEL.w - 50;
+  const left = 80;
+  const right = PANEL.w - 80;
   const top = 348;
   const toX = (at: number) => left + (Math.min(Math.max(at, 0), length) / length) * (right - left);
   const deepest = Math.max(...rows.map((row) => row.depth), 0.5);
