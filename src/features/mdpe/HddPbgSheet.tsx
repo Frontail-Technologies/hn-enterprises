@@ -445,7 +445,22 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
       {/* The road: its two edges and the dashed centre line. */}
       <line x1={PLOT.left - 10} y1={roadTop} x2={PLOT.right + 10} y2={roadTop} stroke={INK} strokeWidth={1.4} />
       <line x1={PLOT.left - 10} y1={roadBottom} x2={PLOT.right + 10} y2={roadBottom} stroke={INK} strokeWidth={1.4} />
-      {/* The road centre as drawings mark a centre line (long dash, dot), arrow heads at both
+
+      {/* Side roads crossing the road. */}
+      {roads.map((road) => {
+        const x = toX(road.atMetres);
+        const mid = road.side === "below" ? (roadBottom + PLAN.frameBottom) / 2 : (PLAN.frameTop + roadTop) / 2;
+        return (
+          <g key={road.id}>
+            <rect x={x - 16} y={PLAN.frameTop} width={32} height={PLAN.frameBottom - PLAN.frameTop} fill="#fff" stroke={INK} strokeWidth={1} />
+            <text x={x} y={mid} textAnchor="middle" fontSize={7} fontWeight={700} transform={`rotate(-90 ${x} ${mid})`}>
+              {road.label.toUpperCase()}
+            </text>
+          </g>
+        );
+      })}
+
+      {/* Over the side roads, so it runs unbroken. The road centre as drawings mark a centre line (long dash, dot), arrow heads at both
           ends, its name in a small tag in the middle. */}
       {(() => {
         const mid = (PLOT.left + PLOT.right) / 2;
@@ -463,20 +478,6 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
           </g>
         );
       })()}
-
-      {/* Side roads crossing the road. */}
-      {roads.map((road) => {
-        const x = toX(road.atMetres);
-        const mid = road.side === "below" ? (roadBottom + PLAN.frameBottom) / 2 : (PLAN.frameTop + roadTop) / 2;
-        return (
-          <g key={road.id}>
-            <rect x={x - 16} y={PLAN.frameTop} width={32} height={PLAN.frameBottom - PLAN.frameTop} fill="#fff" stroke={INK} strokeWidth={1} />
-            <text x={x} y={mid} textAnchor="middle" fontSize={7} fontWeight={700} transform={`rotate(-90 ${x} ${mid})`}>
-              {road.label.toUpperCase()}
-            </text>
-          </g>
-        );
-      })}
 
       {/* The pipe along one edge; crossing: from the upper edge to the lower one at the crossing point. */}
       {crossing ? (
