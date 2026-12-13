@@ -1,8 +1,8 @@
 import type { ReactNode, Ref } from "react";
 import type { Project } from "@/features/projects/types/project.types";
-import { GRAPH_SHEET, PIPE_COLOURS, billOfMaterials, dms, orderShots, shotLength, shotSize, sortedStations, type BomRow } from "./as-graph";
-import { metres, profileRows, rodDepthAt } from "./hdd";
-import type { HddShot, HddStation, MdpeLine } from "./types";
+import { GRAPH_SHEET, PIPE_COLOURS, billOfMaterials, orderShots, shotSize, type BomRow } from "./as-graph";
+import { AsGraphStrips } from "./AsGraphStrips";
+import type { HddShot, MdpeLine } from "./types";
 
 /**
  * The AS GRAPH: the line's shots side by side on an A1 sheet, each with its plan strip (road
@@ -17,8 +17,6 @@ const RED = "#dc2626";
 const M = 40;
 const RIGHT = { x: 2590, w: GRAPH_SHEET.width - M - 2590 };
 const AREA = { x: 60, y: 190, w: 2500, h: GRAPH_SHEET.height - 190 - 60 };
-/** One job panel, drawn in its own units and scaled into its cell. */
-const PANEL = { w: 860, h: 470 };
 
 export function AsGraphSheet({
   line,
@@ -34,14 +32,6 @@ export function AsGraphSheet({
   className?: string;
 }) {
   const ordered = orderShots(shots);
-  // As many jobs per row as makes them biggest on the sheet.
-  const count = Math.max(1, ordered.length);
-  const fit = (columns: number) => Math.min(AREA.w / columns / PANEL.w, AREA.h / Math.ceil(count / columns) / PANEL.h);
-  const columns = Array.from({ length: count }, (_, index) => index + 1).reduce((best, columns) => (fit(columns) > fit(best) ? columns : best), 1);
-  const rows = Math.ceil(count / columns);
-  const cellW = AREA.w / columns;
-  const cellH = AREA.h / rows;
-  const scale = fit(columns);
   const size = line.pipeSize || ordered.map((shot) => shot.pipeSize).find(Boolean) || "";
   const place = [line.location, line.area].filter(Boolean).join(", ");
   const title = line.graph?.title?.trim() || `MDPE GAS PIPE LINE NETWORK ${size ? `Ø${size}MM` : ""}${place ? `, LOCATION - ${place.toUpperCase()}` : ""}`;
@@ -58,23 +48,7 @@ export function AsGraphSheet({
       </text>
       <NorthArrow x={RIGHT.x - 90} y={110} />
 
-      {ordered.map((shot, index) => {
-        const column = index % columns;
-        const row = Math.floor(index / columns);
-        const x = AREA.x + column * cellW + (cellW - PANEL.w * scale) / 2;
-        const y = AREA.y + row * cellH + (cellH - PANEL.h * scale) / 2;
-        return (
-          <g key={shot.id} transform={`translate(${x} ${y}) scale(${scale})`}>
-            <clipPath id={`job-${shot.id}`}>
-              <rect width={PANEL.w} height={PANEL.h} />
-            </clipPath>
-            {/* Clipped to its own box: nothing of one job runs into the next. */}
-            <g clipPath={`url(#job-${shot.id})`}>
-              <JobPanel shot={shot} colour={PIPE_COLOURS[shotSize(shot, line) || "125"] ?? RED} />
-            </g>
-          </g>
-        );
-      })}
+      <AsGraphStrips shots={ordered} area={{ x: AREA.x + 30, y: AREA.y + 20, w: AREA.w - 60, h: AREA.h - 20 }} colour={(shot) => PIPE_COLOURS[shotSize(shot, line) || "125"] ?? RED} />
       {!ordered.length ? (
         <text x={AREA.x + AREA.w / 2} y={AREA.y + 300} textAnchor="middle" fontSize={32} fill={MUTED}>
           Add HDD shots to this line to draw its AS GRAPH
@@ -115,272 +89,6 @@ function wrap(text: string, width: number) {
   return lines;
 }
 
-/** One job (shot): plan strip with the stations, and its elevation from the rods. */
-function JobPanel({ shot, colour }: { shot: HddShot; colour: string }) {
-  const length = Math.max(shotLength(shot), 1);
-  const left = 80;
-  const right = PANEL.w - 80;
-  const toX = (at: number) => left + (Math.min(Math.max(at, 0), length) / length) * (right - left);
-  const stations = sortedStations(shot.plan?.stations);
-  const centreY = 96;
-  const edgeY = 186;
-  // The pipe between the centre line and the road edge, by its offset from the centre.
-  const offsets = stations.map((station) => Number(station.centreOffset)).filter((value) => Number.isFinite(value) && value > 0);
-  const widest = Math.max(...offsets, 1);
-  const pipeY = (station?: HddStation) => {
-    const offset = Number(station?.centreOffset);
-    return centreY + 30 + (Number.isFinite(offset) && offset > 0 ? (offset / widest) * 40 : 30);
-  };
-  const pipePoints = [
-    [toX(0), pipeY(stations[0])],
-    ...stations.map((station) => [toX(station.atMetres), pipeY(station)]),
-    [toX(length), pipeY(stations.at(-1))],
-  ];
-  const labelWidth = Math.max(8, Math.floor(((right - left) / Math.max(stations.length, 1)) / 7.5));
-  // A landmark's name fits the room to its nearest neighbour on the same side (8 px a letter at 13 px).
-  const landmarkRoom = (landmark: { id: string; side: string; atMetres: number }) => {
-    const x = toX(landmark.atMetres);
-    const gaps = (shot.plan?.landmarks ?? [])
-      .filter((other) => other.id !== landmark.id && other.side === landmark.side && other.kind !== "road")
-      .map((other) => Math.abs(toX(other.atMetres) - x));
-    const edge = Math.min(x - 10, PANEL.w - 10 - x) * 2;
-    return Math.max(6, Math.floor(Math.min(edge, ...gaps.map((gap) => gap - 6)) / 8));
-  };
-  const rodLength = Number(shot.rodLengthMetres) || 3;
-  const rows = profileRows(shot.rods, rodLength);
-  const depthAt = (at: number) => {
-    const depth = rodDepthAt(rows, at, rodLength);
-    return depth != null ? metres(depth) : "";
-  };
-
-  return (
-    <g fontFamily={FONT}>
-      <text x={PANEL.w / 2} y={26} textAnchor="middle" fontSize={22} fill={RED}>
-        JOB NO. - {shot.shotNo}
-      </text>
-      <text x={PANEL.w / 2} y={52} textAnchor="middle" fontSize={20} fill={RED}>
-        {shot.sheet?.graphLabel === "job" ? `JOB LENGTH-${metres(length, 1)}` : `O/T- ${metres(length, 1)}M`}
-      </text>
-
-      {/* Road centre line, the road edge and the pipe. */}
-      <line x1={10} y1={centreY} x2={PANEL.w - 10} y2={centreY} stroke={INK} strokeWidth={1.4} strokeDasharray="14 8" />
-      <line x1={10} y1={edgeY} x2={PANEL.w - 10} y2={edgeY} stroke={INK} strokeWidth={1.4} />
-      <polyline points={pipePoints.map((point) => point.join(",")).join(" ")} fill="none" stroke={colour} strokeWidth={2.6} />
-      <EndBox x={toX(0)} y={pipeY(stations[0])} label="ENTRY" lat={shot.entryLat} lng={shot.entryLng} anchor="start" />
-      <EndBox x={toX(length)} y={pipeY(stations.at(-1))} label="EXIT" lat={shot.exitLat} lng={shot.exitLng} anchor="end" />
-
-      {/* What is beside the road (the Rods tab's Left / Right with their offsets): an arrow from the
-          pipe out to it, the offset along the arrow, the name beyond, the depth at the pipe. */}
-      {(shot.plan?.landmarks ?? []).map((landmark) => {
-        const x = toX(landmark.atMetres);
-        // A station at the same place already draws its own readings.
-        const station = stations.find((item) => Math.abs(item.atMetres - landmark.atMetres) < 0.5);
-        const py = pipeY(station);
-        const offset = landmark.offsetMetres != null && Number.isFinite(landmark.offsetMetres) ? metres(landmark.offsetMetres, 1) : "";
-        if (landmark.kind === "road") {
-          return (
-            <g key={landmark.id}>
-              {/* A side road joins from its side: from the road edge (below) or the centre line (above) outwards. */}
-              {(() => {
-                const [y1, y2, labelY] = landmark.side === "above" ? [centreY - 60, centreY, centreY - 66] : [edgeY, edgeY + 70, edgeY + 86];
-                return (
-                  <>
-                    <line x1={x - 10} y1={y1} x2={x - 10} y2={y2} stroke={INK} strokeWidth={1.2} />
-                    <line x1={x + 10} y1={y1} x2={x + 10} y2={y2} stroke={INK} strokeWidth={1.2} />
-                    <text x={x} y={labelY} textAnchor="middle" fontSize={12} fill={INK}>
-                      {landmark.label.toUpperCase()}
-                    </text>
-                  </>
-                );
-              })()}
-            </g>
-          );
-        }
-        const up = landmark.side === "above";
-        // Above: clear of the job's title lines; below: clear of the name rows.
-        const tip = up ? Math.max(centreY - 8 - (landmark.offsetMetres ?? 2) * 4, 88) : Math.min(edgeY + 8 + (landmark.offsetMetres ?? 2) * 4, 250);
-        const depth = station?.depth ? "" : depthAt(landmark.atMetres);
-        return (
-          <g key={landmark.id}>
-            <Arrow x={x} y1={py} y2={tip} />
-            {offset ? (
-              <text x={x - 6} y={(py + tip) / 2 + (up ? 0 : 8)} textAnchor="middle" fontSize={13} fill={INK} transform={`rotate(-90 ${x - 6} ${(py + tip) / 2 + (up ? 0 : 8)})`}>
-                {offset}
-              </text>
-            ) : null}
-            {depth && !up ? (
-              <text x={x + 8} y={py - 8} fontSize={12} fill={INK}>
-                D-{depth}
-              </text>
-            ) : null}
-            {/* Above: up to two lines stacked upwards from the arrow's tip; below: up to three. */}
-            {(() => {
-              const room = landmarkRoom(landmark);
-              const lines = wrap(landmark.label.toUpperCase(), room).slice(0, up ? 2 : 3);
-              return lines.map((text, index) => (
-                <text key={index} x={x} y={up ? tip - 5 - (lines.length - 1 - index) * 14 : 268 + index * 15} textAnchor="middle" fontSize={13} fill={INK}>
-                  {text.length > room ? `${text.slice(0, room - 1)}…` : text}
-                </text>
-              ));
-            })()}
-          </g>
-        );
-      })}
-
-      {stations.map((station) => {
-        const x = toX(station.atMetres);
-        const py = pipeY(station);
-        const bottom = Math.min(edgeY + 8 + (Number(station.propertyOffset) || 0) * 4, 250);
-        return (
-          <g key={station.id}>
-            {station.centreOffset ? <Arrow x={x} y1={centreY} y2={py} /> : null}
-            {station.centreOffset ? (
-              <text x={x - 6} y={(centreY + py) / 2} textAnchor="middle" fontSize={13} fill={INK} transform={`rotate(-90 ${x - 6} ${(centreY + py) / 2})`}>
-                {station.centreOffset}
-              </text>
-            ) : null}
-            {station.depth ? (
-              <text x={x + 8} y={centreY + 26} fontSize={13} fill={INK}>
-                D-{station.depth}
-              </text>
-            ) : null}
-            {station.propertyOffset ? (
-              <g>
-                <Arrow x={x} y1={py} y2={bottom} />
-                <text x={x - 6} y={(py + bottom) / 2 + 8} textAnchor="middle" fontSize={13} fill={INK} transform={`rotate(-90 ${x - 6} ${(py + bottom) / 2 + 8})`}>
-                  {station.propertyOffset}
-                </text>
-              </g>
-            ) : null}
-            {station.mark ? <StationMark mark={station.mark} x={x} y={py} size={station.markSize} named={Boolean(station.label?.trim())} /> : null}
-            {(station.label ? wrap(station.label.toUpperCase(), labelWidth) : []).slice(0, 3).map((text, index) => (
-              <text key={index} x={x} y={268 + index * 15} textAnchor="middle" fontSize={13} fill={INK}>
-                {text}
-              </text>
-            ))}
-          </g>
-        );
-      })}
-
-      <Elevation rows={rows} length={length} colour={colour} />
-    </g>
-  );
-}
-
-function Arrow({ x, y1, y2 }: { x: number; y1: number; y2: number }) {
-  const down = y2 > y1 ? 1 : -1;
-  return (
-    <g stroke={INK} strokeWidth={1}>
-      <line x1={x} y1={y1} x2={x} y2={y2} />
-      <polygon points={`${x},${y2} ${x - 3},${y2 - down * 8} ${x + 3},${y2 - down * 8}`} fill={INK} />
-      <polygon points={`${x},${y1} ${x - 3},${y1 + down * 8} ${x + 3},${y1 + down * 8}`} fill={INK} />
-    </g>
-  );
-}
-
-function EndBox({ x, y, label, lat, lng, anchor }: { x: number; y: number; label: string; lat: string | null; lng: string | null; anchor: "start" | "end" }) {
-  const gps = [dms(lat, "N", "S"), dms(lng, "E", "W")].filter(Boolean);
-  // Kept inside the job's panel: entry text runs right from the entry, exit text left from the exit.
-  const tx = anchor === "start" ? x - 8 : x + 8;
-  return (
-    <g>
-      <rect x={x - 8} y={y - 6} width={16} height={12} fill="#fff" stroke={INK} strokeWidth={1.2} />
-      {gps.map((text, index) => (
-        <text key={text} x={tx} y={52 + index * 12} textAnchor={anchor} fontSize={11} fill={RED}>
-          {text}
-        </text>
-      ))}
-      <text x={tx} y={y + 22} textAnchor={anchor} fontSize={12} fill={INK}>
-        {label}
-      </text>
-    </g>
-  );
-}
-
-/** A station's mark on the pipe (fittings) or beside it (poles, rock, crossings). */
-function StationMark({ mark, x, y, size, named }: { mark: string; x: number; y: number; size?: string; named?: boolean }) {
-  const tag = (letter: string) => (
-    <g>
-      <rect x={x - 9} y={y - 5} width={18} height={10} fill={INK} />
-      <text x={x} y={y - 10} textAnchor="middle" fontSize={14} fill={INK}>
-        {letter}
-      </text>
-      {size ? (
-        <text x={x} y={y + 20} textAnchor="middle" fontSize={10} fill={MUTED}>
-          {size}
-        </text>
-      ) : null}
-    </g>
-  );
-  switch (mark) {
-    case "coupler":
-      return tag("C");
-    case "reducer":
-      return tag("R");
-    case "tee":
-      return tag("T");
-    case "saddle":
-      return tag("S");
-    case "elbow":
-      return tag("EL");
-    case "endcap":
-      return tag("EC");
-    case "transition":
-      return tag("TF");
-    case "valve":
-      return (
-        <g>
-          <polygon points={`${x - 10},${y - 7} ${x},${y} ${x - 10},${y + 7}`} fill="#fff" stroke={INK} />
-          <polygon points={`${x + 10},${y - 7} ${x},${y} ${x + 10},${y + 7}`} fill="#fff" stroke={INK} />
-        </g>
-      );
-    case "ep":
-      return <PoleCross x={x} y={228} label="EP" />;
-    case "transformer":
-      return <PoleCross x={x} y={228} label={named ? "" : "TRANSFORMER"} />;
-    case "hardRock":
-      return (
-        <g>
-          <line x1={x} y1={y + 6} x2={x} y2={y + 40} stroke="#2563eb" strokeWidth={1.4} />
-          <text x={x} y={y + 56} textAnchor="middle" fontSize={13} fill={RED}>
-            HARD
-          </text>
-          <text x={x} y={y + 70} textAnchor="middle" fontSize={13} fill={RED}>
-            ROCK
-          </text>
-        </g>
-      );
-    case "roadCrossing":
-      return (
-        <g>
-          <line x1={x} y1={70} x2={x} y2={300} stroke={INK} strokeWidth={1.4} strokeDasharray="12 6" />
-          <text x={x + 8} y={86} fontSize={12} fill={INK}>
-            R.C
-          </text>
-        </g>
-      );
-    case "drain":
-      return (
-        <text x={x + 14} y={200} fontSize={13} fill={INK} transform={`rotate(90 ${x + 14} 200)`}>
-          DRAIN
-        </text>
-      );
-    case "stoneMarker":
-    case "plateMarker":
-    case "poleMarker":
-      return (
-        <g>
-          <rect x={x - 7} y={y + 10} width={14} height={14} rx={mark === "stoneMarker" ? 6 : 1} fill="#fff" stroke={INK} />
-          <text x={x} y={y + 21} textAnchor="middle" fontSize={9} fill={INK}>
-            W
-          </text>
-        </g>
-      );
-    default:
-      return null;
-  }
-}
-
 function PoleCross({ x, y, label }: { x: number; y: number; label: string }) {
   return (
     <g>
@@ -390,58 +98,6 @@ function PoleCross({ x, y, label }: { x: number; y: number; label: string }) {
       <text x={x} y={y + 28} textAnchor="middle" fontSize={12} fill={INK}>
         {label}
       </text>
-    </g>
-  );
-}
-
-/** The job's elevation: rod numbers, the pipe band with the bore in it, each rod's depth. */
-function Elevation({ rows, length, colour }: { rows: ReturnType<typeof profileRows>; length: number; colour: string }) {
-  const left = 80;
-  const right = PANEL.w - 80;
-  const top = 348;
-  const toX = (at: number) => left + (Math.min(Math.max(at, 0), length) / length) * (right - left);
-  const deepest = Math.max(...rows.map((row) => row.depth), 0.5);
-  const bandTop = top + 34;
-  const bandBottom = bandTop + 26;
-  const pipeY = (depth: number) => bandTop + 4 + (depth / deepest) * 18;
-  const turn = rows.length > 18;
-  return (
-    <g>
-      <text x={PANEL.w / 2} y={top} textAnchor="middle" fontSize={18} fontWeight={700} fill={INK} textDecoration="underline">
-        ELEVATION
-      </text>
-      <line x1={left} y1={bandTop} x2={right} y2={bandTop} stroke={INK} strokeWidth={1} />
-      <line x1={left} y1={bandBottom} x2={right} y2={bandBottom} stroke={INK} strokeWidth={1} />
-      <rect x={left - 14} y={(bandTop + bandBottom) / 2 - 4} width={14} height={8} fill="#fff" stroke={INK} />
-      <rect x={right} y={(bandTop + bandBottom) / 2 - 4} width={14} height={8} fill="#fff" stroke={INK} />
-      <text x={left - 18} y={(bandTop + bandBottom) / 2 + 4} textAnchor="end" fontSize={11} fill={INK}>
-        ENTRY
-      </text>
-      <text x={right + 18} y={(bandTop + bandBottom) / 2 + 4} fontSize={11} fill={INK}>
-        EXIT
-      </text>
-      {rows.length ? (
-        <polyline
-          points={[[toX(0), (bandTop + bandBottom) / 2] as const, ...rows.map((row) => [toX(row.cumulative), pipeY(row.depth)] as const)].map((point) => point.join(",")).join(" ")}
-          fill="none"
-          stroke={colour}
-          strokeWidth={2}
-        />
-      ) : null}
-      {rows.map((row) => {
-        const x = toX(row.cumulative);
-        return (
-          <g key={row.no}>
-            <text x={x} y={bandTop - 16} textAnchor="middle" fontSize={turn ? 9 : 11} fill={INK}>
-              {row.no}
-            </text>
-            <line x1={x} y1={bandTop - 12} x2={x} y2={bandBottom + 6} stroke={INK} strokeWidth={0.7} />
-            <text x={x + 3} y={bandBottom + 34} textAnchor="middle" fontSize={turn ? 9 : 11} fill={INK} transform={`rotate(-90 ${x + 3} ${bandBottom + 34})`}>
-              {row.depth.toFixed(2)}
-            </text>
-          </g>
-        );
-      })}
     </g>
   );
 }
