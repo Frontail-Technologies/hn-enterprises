@@ -103,7 +103,7 @@ function LineForm({ projectId, line, onDone }: { projectId: string; line?: MdpeL
         <FormField label="HDD length (m)">
           <Input inputMode="decimal" value={form.hddLengthMetres} onChange={(event) => set({ hddLengthMetres: event.target.value })} />
         </FormField>
-        <FormField label="PO no.">
+        <FormField label="PO / LOA no." helper="Printed as LOA NO on the HDD sheet and P.O.NO. on the AS GRAPH">
           <Input value={form.poNumber} onChange={(event) => set({ poNumber: event.target.value })} />
         </FormField>
         <FormField label="PO date" className="col-span-2">
