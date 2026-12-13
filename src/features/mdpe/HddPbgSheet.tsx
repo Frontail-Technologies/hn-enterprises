@@ -445,7 +445,14 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
       {/* The road: its two edges and the dashed centre line. */}
       <line x1={PLOT.left - 10} y1={roadTop} x2={PLOT.right + 10} y2={roadTop} stroke={INK} strokeWidth={1.4} />
       <line x1={PLOT.left - 10} y1={roadBottom} x2={PLOT.right + 10} y2={roadBottom} stroke={INK} strokeWidth={1.4} />
-      <line x1={PLOT.left - 10} y1={centre} x2={PLOT.right + 10} y2={centre} stroke={INK} strokeWidth={0.8} strokeDasharray="6 4" />
+      {/* The road centre: a line with arrow heads at both ends, named in the middle. */}
+      <line x1={PLOT.left - 4} y1={centre} x2={(PLOT.left + PLOT.right) / 2 - 34} y2={centre} stroke={INK} strokeWidth={0.8} />
+      <line x1={(PLOT.left + PLOT.right) / 2 + 34} y1={centre} x2={PLOT.right + 4} y2={centre} stroke={INK} strokeWidth={0.8} />
+      <polygon points={`${PLOT.left - 10},${centre} ${PLOT.left - 2},${centre - 3} ${PLOT.left - 2},${centre + 3}`} fill={INK} />
+      <polygon points={`${PLOT.right + 10},${centre} ${PLOT.right + 2},${centre - 3} ${PLOT.right + 2},${centre + 3}`} fill={INK} />
+      <text x={(PLOT.left + PLOT.right) / 2} y={centre + 2.5} textAnchor="middle" fontSize={7} fontWeight={700}>
+        ROAD CENTRE
+      </text>
 
       {/* Side roads crossing the road. */}
       {roads.map((road) => {
