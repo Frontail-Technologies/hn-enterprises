@@ -38,35 +38,40 @@ const number = (value: unknown) => {
   return String(value ?? "").trim() && Number.isFinite(parsed) ? parsed : undefined;
 };
 
-/** The job's readings: its stations, else the Rods tab's Left (road side) / Right (property side) landmarks. */
+/**
+ * The job's readings: the Rods tab's Left (road centre to pipe) / Right (pipe to property, what is
+ * there) landmarks, older stations with their readings, and the fittings / marks of the AS GRAPH
+ * tab put on the reading at their place (or one of their own).
+ */
 function readingsOf(shot: HddShot): Reading[] {
-  const stations = sortedStations(shot.plan?.stations);
-  if (stations.length) {
-    return stations.map((station) => ({
-      at: station.atMetres,
-      toPipe: number(station.centreOffset),
-      toProperty: number(station.propertyOffset),
-      name: station.label?.trim() || undefined,
-      mark: station.mark,
-      markSize: station.markSize,
-      ep: station.mark === "ep",
-    }));
-  }
   const byPlace = new Map<number, Reading>();
+  const at = (metres: number) => {
+    const key = Math.round(metres * 100) / 100;
+    const reading = byPlace.get(key) ?? { at: key };
+    byPlace.set(key, reading);
+    return reading;
+  };
   for (const landmark of shot.plan?.landmarks ?? []) {
     if (landmark.kind === "road") continue;
-    const at = Math.round(landmark.atMetres * 100) / 100;
-    const reading = byPlace.get(at) ?? { at };
+    const reading = at(landmark.atMetres);
     const offset = landmark.offsetMetres != null && Number.isFinite(landmark.offsetMetres) ? landmark.offsetMetres : undefined;
-    if (landmark.side === "above") {
-      reading.toPipe = offset;
-      reading.above = landmark.label.trim();
-    } else {
+    if (landmark.side === "above") reading.toPipe = offset;
+    else {
       reading.toProperty = offset;
       reading.name = landmark.label.trim();
     }
     if (landmark.kind === "pole") reading.ep = true;
-    byPlace.set(at, reading);
+  }
+  for (const station of sortedStations(shot.plan?.stations)) {
+    const reading = at(station.atMetres);
+    reading.toPipe = number(station.centreOffset) ?? reading.toPipe;
+    reading.toProperty = number(station.propertyOffset) ?? reading.toProperty;
+    reading.name = station.label?.trim() || reading.name;
+    if (station.mark === "ep") reading.ep = true;
+    else if (station.mark) {
+      reading.mark = station.mark;
+      reading.markSize = station.markSize;
+    }
   }
   return [...byPlace.values()].sort((a, b) => a.at - b.at);
 }
@@ -163,9 +168,21 @@ function JobStrip({ job, x, y, colour, elevationLevel }: { job: Job; x: number; 
   };
   const pipeAt = (reading?: Reading) => centreY + Math.min((reading?.toPipe ?? typical("toPipe", 3)) * OFFSET_SCALE, 60);
   const propertyAt = (reading?: Reading) => pipeAt(reading) + Math.min((reading?.toProperty ?? typical("toProperty", 2)) * OFFSET_SCALE, 60);
-  const ends = [readings[0], readings.at(-1)];
-  const pipe = [[toX(0), pipeAt(ends[0])], ...readings.map((reading) => [toX(reading.at), pipeAt(reading)]), [toX(length), pipeAt(ends[1])]];
-  const property = readings.map((reading) => [toX(reading.at), propertyAt(reading)]);
+  const piped = readings.filter((reading) => reading.toPipe != null);
+  const ends = [piped[0], piped.at(-1)];
+  const pipe = [[toX(0), pipeAt(ends[0])], ...readings.filter((reading) => reading.toPipe != null).map((reading) => [toX(reading.at), pipeAt(reading)]), [toX(length), pipeAt(ends[1])]];
+  // Where the pipe is at a place with no reading of its own (a fitting alone): on the drawn line.
+  const pipeOnLine = (metres: number) => {
+    const x = toX(metres);
+    for (let index = 1; index < pipe.length; index++) {
+      const [x0, y0] = pipe[index - 1];
+      const [x1, y1] = pipe[index];
+      if (x >= x0 && x <= x1) return x1 === x0 ? y0 : y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+    }
+    return pipe.at(-1)![1];
+  };
+  // A fitting alone (no readings) does not bend the lines.
+  const property = readings.filter((reading) => reading.toProperty != null).map((reading) => [toX(reading.at), propertyAt(reading)]);
   // Room for a name: to the nearest reading.
   const gapAt = (index: number) => {
     const here = toX(readings[index].at);
@@ -201,7 +218,7 @@ function JobStrip({ job, x, y, colour, elevationLevel }: { job: Job; x: number; 
       {/* Readings: centre -> pipe, pipe -> property, the name under the property line. */}
       {readings.map((reading, index) => {
         const rx = toX(reading.at);
-        const py = pipeAt(reading);
+        const py = reading.toPipe != null ? pipeAt(reading) : pipeOnLine(reading.at);
         const qy = propertyAt(reading);
         const room = gapAt(index);
         const name = reading.name?.toUpperCase();

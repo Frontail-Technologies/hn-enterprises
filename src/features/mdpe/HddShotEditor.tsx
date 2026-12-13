@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils";
 import { SHEET, guessLandmarkKind, landmarkAtRod, metres, newLandmarkId, parseRodTable, profileRows, shotFigures } from "./hdd";
 import { HddSheet, type HddSheetShot } from "./HddSheet";
 import { HddPbgSheet, PBG_WORK_VIEW, pbgSheetPages } from "./HddPbgSheet";
-import { GRAPH_SHEET, parseStations } from "./as-graph";
+import { GRAPH_SHEET } from "./as-graph";
 import { AsGraphSheet } from "./AsGraphSheet";
 import { mdpeApi } from "./mdpe.api";
 import { useHddShot, useMdpeLine, useSaveHddShot } from "./useMdpe";
@@ -699,145 +699,118 @@ function PasteRodsDialog({ open, onOpenChange, rodLength, onApply }: { open: boo
   );
 }
 
-/** The shot's part of the line's AS GRAPH: its length line, its stations, and the AS GRAPH itself. */
+/**
+ * The shot's part of the line's AS GRAPH: the length line printed over the job, the fittings on
+ * this shot (for the bill of materials), and the line's AS GRAPH settings. Distances and names
+ * come from the Rods tab.
+ */
 function AsGraphSection({ draft, set, setDraft, asGraphHref }: { draft: HddSheetShot; set: (patch: Partial<HddSheetShot>) => void; setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void; asGraphHref: string }) {
   return (
-    <div className="space-y-4">
-      <div className="flex items-end gap-2">
-        <FormField label="Length line on the AS GRAPH" className="flex-1">
-          <Select value={draft.sheet.graphLabel ?? "ot"} onValueChange={(value) => value && set({ sheet: { ...draft.sheet, graphLabel: value as "ot" | "job" } })}>
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ot">O/T- 99.0M</SelectItem>
-              <SelectItem value="job">JOB LENGTH-96.0</SelectItem>
-            </SelectContent>
-          </Select>
-        </FormField>
+    <div className="space-y-5">
+      <FormField label="Length line over the job">
+        <Select value={draft.sheet.graphLabel ?? "ot"} onValueChange={(value) => value && set({ sheet: { ...draft.sheet, graphLabel: value as "ot" | "job" } })}>
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ot">O/T- 99.0M</SelectItem>
+            <SelectItem value="job">JOB LENGTH-96.0</SelectItem>
+          </SelectContent>
+        </Select>
+      </FormField>
+      <FittingsSection draft={draft} setDraft={setDraft} />
+      <div className="space-y-1.5 rounded-lg border border-border bg-muted/40 p-3">
+        <p className="text-xs text-muted-foreground">
+          Offsets and names on the AS GRAPH come from the Rods tab (Left: road centre to pipe, Right: pipe to property and what is there). The title block, warning mat, HDPE pipe and line pressure are set for the whole line.
+        </p>
         <Link href={asGraphHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
-          Open AS GRAPH
+          AS GRAPH settings
         </Link>
       </div>
-      <StationsSection draft={draft} setDraft={setDraft} />
     </div>
   );
 }
 
-/** As-built stations (about every 10 m) for the line's AS GRAPH. */
-function StationsSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void }) {
-  const [pasting, setPasting] = useState(false);
-  const [text, setText] = useState("");
+/**
+ * Fittings and marks along this shot (coupler, tee, saddle, valve, markers...) at their distance,
+ * with the stock material they are: drawn on the AS GRAPH's pipe and counted in its bill of
+ * materials. Kept as stations with a mark (older stations with readings stay as they are).
+ */
+function FittingsSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void }) {
   const stations = draft.plan.stations ?? [];
+  const marked = stations.filter((station) => station.mark);
   const length = shotFigures(profileRows(draft.rods, Number(draft.rodLengthMetres) || 3)).drillingLength;
   const setStations = (next: HddStation[]) => setDraft((current) => ({ ...current, plan: { ...current.plan, stations: next } }));
   const update = (id: string, patch: Partial<HddStation>) => setStations(stations.map((station) => (station.id === id ? { ...station, ...patch } : station)));
-  const parsed = parseStations(text, newLandmarkId);
-  // MDPE stock materials a fitting mark can be: same kind ("coupler" mark -> couplers in stock).
+  // MDPE stock materials a fitting can be: same kind ("coupler" -> couplers in stock).
   const mdpeStock = useMdpeMaterials().data ?? [];
   const stockFittings = (mark: HddStationMark | undefined) =>
     mdpeStock
       .filter((item) => (mark === "transition" ? /TRANSITION|\bTF\b/i.test(item.name) : mdpeSignature(item.name)?.split(":")[0] === mark))
       .map((item) => ({ value: item.id, label: item.name }));
   const add = () => {
-    const last = stations.at(-1);
-    setStations([...stations, { id: newLandmarkId(), atMetres: Math.min(length || 1000, Math.round(((last?.atMetres ?? -10) + 10) * 10) / 10) }]);
+    const last = marked.at(-1);
+    setStations([...stations, { id: newLandmarkId(), atMetres: Math.min(length || 1000, Math.round((last?.atMetres ?? 0) * 10) / 10), mark: "coupler" }]);
   };
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        The site&apos;s as-built readings along this shot (about every 10 m) for the line&apos;s AS GRAPH: pipe from the road centre, depth, pipe to the property line, what is there, and any fitting or mark. Printed as written.
-      </p>
-      <Button type="button" size="sm" variant="outline" onClick={() => setPasting(true)}>
-        <ClipboardTextIcon /> Paste from Excel
-      </Button>
-      <div className="space-y-2">
-        {stations.map((station) => (
-          <div key={station.id} className="space-y-1.5 rounded-lg border border-border p-2">
-            <div className="grid grid-cols-4 gap-1.5">
-              <MiniField label="At (m)">
-                <CellInput value={station.atMetres} onChange={(value) => update(station.id, { atMetres: Math.max(0, value) })} />
-              </MiniField>
-              <MiniField label="From centre">
-                <Input className="h-7 px-2" value={station.centreOffset ?? ""} onChange={(event) => update(station.id, { centreOffset: event.target.value })} />
-              </MiniField>
-              <MiniField label="Depth">
-                <Input className="h-7 px-2" value={station.depth ?? ""} onChange={(event) => update(station.id, { depth: event.target.value })} />
-              </MiniField>
-              <MiniField label="To property">
-                <Input className="h-7 px-2" value={station.propertyOffset ?? ""} onChange={(event) => update(station.id, { propertyOffset: event.target.value })} />
-              </MiniField>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Input className="h-8 min-w-0 flex-1" placeholder="What is there (shop, H.No...)" value={station.label ?? ""} onChange={(event) => update(station.id, { label: event.target.value })} />
-              <Select value={station.mark ?? "none"} onValueChange={(value) => update(station.id, { mark: !value || value === "none" ? undefined : (value as HddStationMark), materialId: undefined })}>
-                <SelectTrigger size="sm" className="w-[132px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">No mark</SelectItem>
-                  {STATION_MARKS.map((mark) => (
-                    <SelectItem key={mark.value} value={mark.value}>
-                      {mark.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {STATION_MARKS.find((mark) => mark.value === station.mark)?.fitting ? (
-                <Input className="h-8 w-20 px-2" placeholder="Size" value={station.markSize ?? ""} onChange={(event) => update(station.id, { markSize: event.target.value, materialId: undefined })} />
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-muted-foreground">Fittings on this shot</p>
+      {marked.length ? (
+        marked.map((station) => {
+          const fitting = STATION_MARKS.find((mark) => mark.value === station.mark)?.fitting;
+          return (
+            <div key={station.id} className="space-y-1.5 rounded-lg border border-border p-2">
+              <div className="flex items-end gap-1.5">
+                <MiniField label="At (m)">
+                  <CellInput value={station.atMetres} onChange={(value) => update(station.id, { atMetres: Math.max(0, value) })} />
+                </MiniField>
+                <MiniField label="Fitting / mark">
+                  <Select value={station.mark ?? "coupler"} onValueChange={(value) => value && update(station.id, { mark: value as HddStationMark, materialId: undefined })}>
+                    <SelectTrigger size="sm" className="w-[150px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {STATION_MARKS.map((mark) => (
+                        <SelectItem key={mark.value} value={mark.value}>
+                          {mark.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </MiniField>
+                {fitting ? (
+                  <MiniField label="Size">
+                    <Input className="h-8 w-20 px-2" placeholder="63x32" value={station.markSize ?? ""} onChange={(event) => update(station.id, { markSize: event.target.value, materialId: undefined })} />
+                  </MiniField>
+                ) : null}
+                <Button type="button" size="icon-xs" variant="ghost" className="mb-1 ml-auto" aria-label="Remove" onClick={() => setStations(stations.filter((item) => item.id !== station.id))}>
+                  <TrashIcon />
+                </Button>
+              </div>
+              {fitting ? (
+                <SearchableSelect
+                  className="h-8"
+                  options={stockFittings(station.mark)}
+                  value={station.materialId ?? ""}
+                  placeholder="Stock material (sets the size)"
+                  searchPlaceholder="Search MDPE stock..."
+                  emptyMessage="No MDPE stock material of this kind. Add it in Inventory, or type the size."
+                  onValueChange={(materialId) => {
+                    const material = mdpeStock.find((item) => item.id === materialId);
+                    const sizes = material ? (mdpeSignature(material.name) ?? "").split(":")[1] : undefined;
+                    update(station.id, { materialId: materialId || undefined, ...(sizes ? { markSize: sizes } : {}) });
+                  }}
+                />
               ) : null}
-              <Button type="button" size="icon-xs" variant="ghost" aria-label="Remove station" onClick={() => setStations(stations.filter((item) => item.id !== station.id))}>
-                <TrashIcon />
-              </Button>
             </div>
-            {STATION_MARKS.find((mark) => mark.value === station.mark)?.fitting ? (
-              <SearchableSelect
-                className="h-8"
-                options={stockFittings(station.mark)}
-                value={station.materialId ?? ""}
-                placeholder="Stock material (sets the size)"
-                searchPlaceholder="Search MDPE stock..."
-                emptyMessage="No MDPE stock material of this kind. Add it in Inventory, or type the size."
-                onValueChange={(materialId) => {
-                  const material = mdpeStock.find((item) => item.id === materialId);
-                  const sizes = material ? (mdpeSignature(material.name) ?? "").split(":")[1] : undefined;
-                  update(station.id, { materialId: materialId || undefined, ...(sizes ? { markSize: sizes } : {}) });
-                }}
-              />
-            ) : null}
-          </div>
-        ))}
-      </div>
+          );
+        })
+      ) : (
+        <p className="text-xs text-muted-foreground">No fittings marked on this shot yet.</p>
+      )}
       <Button type="button" size="sm" variant="outline" onClick={add}>
-        <PlusIcon /> Add station
+        <PlusIcon /> Add fitting
       </Button>
-
-      <Dialog open={pasting} onOpenChange={setPasting}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Paste stations</DialogTitle>
-            <DialogDescription>One station per row: At (m), From centre, Depth, To property, Name. They replace the stations here.</DialogDescription>
-          </DialogHeader>
-          <Textarea rows={10} className="font-mono text-xs" placeholder={"0\t3.5\t1.2\t7.9\tH.NO-52\n10\t3.6\t1.2\t7.9\tParamount Green"} value={text} onChange={(event) => setText(event.target.value)} />
-          <p className="text-xs text-muted-foreground">{parsed.length ? `${parsed.length} stations read` : "Nothing read yet."}</p>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setPasting(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              disabled={!parsed.length}
-              onClick={() => {
-                setStations(parsed);
-                setText("");
-                setPasting(false);
-              }}
-            >
-              Use these {parsed.length || ""} stations
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
