@@ -1,9 +1,9 @@
 import type { Customer, CustomerSignature, FittingsAccessories } from "@/features/customers/types/customer.types";
-import { legacyFittingFields, materialQty, mdpeQty, sortMaterials } from "@/features/customers/fittings/fittings";
+import { LEGACY_FITTING_NAMES, legacyFittingFields, materialKey as materialKeyOf, materialQty, mdpeQty, sortMaterials } from "@/features/customers/fittings/fittings";
 import type { Project } from "@/features/projects/types/project.types";
 import { resolveFileUrl } from "@/lib/upload";
 import { countElbows, drawingMaterials, type IsometricDrawing } from "@/features/customers/isometric/isometric";
-import { JC_FIT_SLOTS, JC_FIXED_ROWS, PBG_DEFAULTS } from "./builtin";
+import { JC_OTHER_SLOTS, PBG_DEFAULTS } from "./builtin";
 import { MDPE_SIZES } from "./fields";
 import { drawsLaneSketch, laneSketchView, type LaneSketch } from "../lane-sketch/lane-sketch";
 import type { ReportData, ReportTableRow } from "./types";
@@ -73,7 +73,20 @@ function withDrawing<T extends object>(section: string, data: T, drawing: Isomet
 
 /** Fitting slots on the job card (two columns). */
 /** Fittings slots on the job card (builtin.ts); the last shows "+ N MORE" when the list is longer. */
-export const FITTING_SLOTS = JC_FIT_SLOTS;
+export const FITTING_SLOTS = JC_OTHER_SLOTS;
+
+/** Fittings the job card has a row of its own for (sap.xlsx); M/F elbows count with the elbows. */
+const JOB_CARD_FITTINGS = [
+  "elbowHalfInch", "elbowThreeQuarterInch", "elbowOneInch", "mfElbowHalfInch", "mfElbowThreeQuarterInch",
+  "teeHalfInch", "teeThreeQuarterInch", "teeOneInch", "socketHalfInch", "socketThreeQuarterInch", "socketOneInch",
+  "plugHalfInch", "plugThreeQuarterInch", "plugOneInch", "clampHalfInch", "clampThreeQuarterInch", "clampOneInch",
+  "clamp3InchToHalfInch", "heightClampHalfBy4Inch", "heightClampHalfBy6Inch", "meterAdapterSet",
+  "unionHalfInch", "unionThreeQuarterInch", "unionOneInch",
+  "nipple2Inch", "nipple3Inch", "nipple4Inch", "nippleThreeQuarterBy2Inch", "nippleThreeQuarterBy3Inch", "nippleThreeQuarterBy4Inch",
+  "nippleOneBy2Inch", "nippleOneBy3Inch", "nippleOneBy4Inch",
+  "reducerElbowOneToHalfInch", "reducerElbowThreeQuarterToHalfInch", "reducerTeeThreeQuarterToOneInch", "reducerTeeThreeQuarterToHalfInch",
+  "reducerSocketOneToThreeQuarterInch", "reducerSocketOneToHalfInch", "meterClamp",
+];
 
 /** How many of the materials whose name matches `match` (and not `except`), "" when none. */
 function countOf(materials: Record<string, string>, match: RegExp, except?: RegExp) {
@@ -188,15 +201,14 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
   // 1/2" elbows: plain and M/F together.
   values["fit.elbowHalfAll"] = sum([fittings.elbowHalfInch, fittings.mfElbowHalfInch]);
   values["valves.one"] = valves.isolationValveOneInch;
-  // The job card's fittings: every material of the list, in issue-slip order, one per slot.
-  const list = sortMaterials(Object.entries(fittings.materials).map(([name, qty]) => ({ name, qty })));
+  values["fit.elbowThreeQuarterAll"] = sum([fittings.elbowThreeQuarterInch, fittings.mfElbowThreeQuarterInch]);
+  // The job card's own rows (sap.xlsx) take these materials; any other fitting goes in its spare rows.
+  const onCard = new Set(JOB_CARD_FITTINGS.map((key) => materialKeyOf(LEGACY_FITTING_NAMES[key] ?? "")));
+  const list = sortMaterials(Object.entries(fittings.materials).filter(([name, qty]) => qty && !onCard.has(materialKeyOf(name))).map(([name, qty]) => ({ name, qty })));
   const shown = list.length > FITTING_SLOTS ? [...list.slice(0, FITTING_SLOTS - 1), { name: `+ ${list.length - FITTING_SLOTS + 1} MORE`, qty: "" }] : list;
   shown.forEach((item, index) => {
     values[`fitlist.${index + 1}.name`] = item.name;
     values[`fitlist.${index + 1}.qty`] = item.qty;
-    // On the job card the fittings carry on the material list: S.No after its 14 rows, in NOS.
-    values[`fitlist.${index + 1}.no`] = String(JC_FIXED_ROWS + index + 1);
-    values[`fitlist.${index + 1}.unit`] = item.qty ? "NOS" : "";
   });
   // The MASTER SHEET's "3/4''-3''" column is the 3/4" x 3" nipple.
   values["fit.nippleThreeQuarterBy3Inch"] ||= fittings.threeQuarterInchTo3Inch ?? "";
