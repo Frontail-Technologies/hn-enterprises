@@ -5,8 +5,11 @@ import { CheckIcon, CornersOutIcon, MagnifyingGlassMinusIcon, MagnifyingGlassPlu
 import {
   AXIS,
   DIRECTIONS,
+  MAX_DRAWN,
+  NIPPLE_METRES,
   PIPE_SIZES,
   itemName,
+  overlapsDrawnPipe,
   sizeBefore,
   formatMetres,
   layoutSteps,
@@ -14,6 +17,7 @@ import {
   type IsometricItem,
   type IsometricPipeStep,
   type IsometricStep,
+  type NippleLength,
   type Point,
 } from "./isometric";
 import { Compass, DrawingLayer } from "./IsometricSheet";
@@ -32,7 +36,7 @@ const clampZoom = (value: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.
 /** "select": the plain cursor - click a pipe or item to select it, empty grid to let go; nothing is added. */
 export type CanvasTool = "select" | "pipe" | "item";
 
-type Ghost = { dir: IsometricDirection; units: number };
+type Ghost = { dir: IsometricDirection; units: number; over: boolean };
 
 /**
  * The grid editor: the line grows from the orange point. Move the mouse and the
@@ -71,7 +75,7 @@ export function IsometricCanvas({
   onPlacePipe: (dir: IsometricDirection, units: number) => void;
   /** `afterIndex`: insert after this step (-1 = at the start). */
   onPlaceItem: (kind: IsometricItem, afterIndex: number, code: string) => void;
-  onLengthDone: (stepId: string, metres: number | null) => void;
+  onLengthDone: (stepId: string, metres: number | null, nipple?: NippleLength) => void;
   /** Right-click menu actions. */
   onStepChange: (stepId: string, patch: Partial<IsometricPipeStep>) => void;
   onStepRemove: (stepId: string) => void;
@@ -318,7 +322,9 @@ export function IsometricCanvas({
       setGhost(null);
       return;
     }
-    setGhost({ dir: best.dir, units: Math.min(Math.max(Math.round((best.along / U) * 2) / 2, 0.5), 6) });
+    // Drawn where the mouse is (not to scale: the metres are typed after); a run over another pipe shows red.
+    const units = Math.min(Math.max(Math.round((best.along / U) * 2) / 2, 0.5), MAX_DRAWN);
+    setGhost({ dir: best.dir, units, over: overlapsDrawnPipe(steps, activeIndex, best.dir, units) });
   };
 
   /** A joint is at the orange point when it is where the line is now. */
@@ -449,7 +455,7 @@ export function IsometricCanvas({
                   y1={active[1]}
                   x2={active[0] + AXIS[ghost.dir][0] * ghost.units * U}
                   y2={active[1] + AXIS[ghost.dir][1] * ghost.units * U}
-                  stroke={ACTIVE}
+                  stroke={ghost.over ? "#dc2626" : ACTIVE}
                   strokeWidth={3}
                   strokeDasharray="6 5"
                   strokeLinecap="round"
@@ -459,16 +465,16 @@ export function IsometricCanvas({
                   y={active[1] + AXIS[ghost.dir][1] * ghost.units * U - 8}
                   fontSize={11}
                   fontWeight={700}
-                  fill={ACTIVE}
+                  fill={ghost.over ? "#dc2626" : ACTIVE}
                 >
-                  {DIRECTIONS.find((dir) => dir.value === ghost.dir)?.label} ≈ {formatMetres(ghost.units)} m
+                  {ghost.over ? "Over another pipe" : DIRECTIONS.find((dir) => dir.value === ghost.dir)?.label}
                 </text>
                 {/* Where the click puts the end of the pipe: a corner of the grid. */}
                 <circle
                   cx={active[0] + AXIS[ghost.dir][0] * ghost.units * U}
                   cy={active[1] + AXIS[ghost.dir][1] * ghost.units * U}
                   r={12}
-                  fill={ACTIVE}
+                  fill={ghost.over ? "#dc2626" : ACTIVE}
                   fillOpacity={0.15}
                 />
                 <circle
@@ -476,7 +482,7 @@ export function IsometricCanvas({
                   cy={active[1] + AXIS[ghost.dir][1] * ghost.units * U}
                   r={5}
                   fill="#fff"
-                  stroke={ACTIVE}
+                  stroke={ghost.over ? "#dc2626" : ACTIVE}
                   strokeWidth={2.5}
                 />
               </g>
@@ -510,7 +516,7 @@ export function IsometricCanvas({
               key={editing.step.id}
               at={[editAt[0] * zoom, editAt[1] * zoom]}
               initial={Number(editing.step.length) || 0}
-              onDone={(metres) => onLengthDone(editing.step.id, metres)}
+              onDone={(metres, nipple) => onLengthDone(editing.step.id, metres, nipple)}
             />
           ) : null}
         </div>
@@ -569,7 +575,7 @@ export function IsometricCanvas({
 }
 
 /** Small box on the new pipe: type the real length, Enter to keep it. */
-function LengthBox({ at, initial, onDone }: { at: Point; initial: number; onDone: (metres: number | null) => void }) {
+function LengthBox({ at, initial, onDone }: { at: Point; initial: number; onDone: (metres: number | null, nipple?: NippleLength) => void }) {
   const [value, setValue] = useState(String(initial));
   const done = useRef(false);
   const finish = (keep: boolean) => {
@@ -600,6 +606,23 @@ function LengthBox({ at, initial, onDone }: { at: Point; initial: number; onDone
           onBlur={() => finish(true)}
         />
         <span className="pr-1 text-xs text-muted-foreground">m</span>
+        {/* Or a GI nipple: its length, counted in the pipe and as a nipple. */}
+        {(["2", "3", "4"] as NippleLength[]).map((inches) => (
+          <button
+            key={inches}
+            type="button"
+            title={`GI nipple ${inches}" (${NIPPLE_METRES[inches].toFixed(2)} m)`}
+            className="h-7 rounded-md border border-input px-1.5 text-[11px] font-medium hover:bg-muted"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => {
+              if (done.current) return;
+              done.current = true;
+              onDone(NIPPLE_METRES[inches], inches);
+            }}
+          >
+            N {inches}&quot;
+          </button>
+        ))}
         <button
           type="button"
           aria-label="Done"

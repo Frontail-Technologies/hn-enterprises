@@ -21,9 +21,13 @@ import { useSaveIsometricDrawing } from "../queries/useCustomerMutations";
 import { useCustomerQuery } from "../queries/useCustomersQuery";
 import type { Customer } from "../types/customer.types";
 import {
+  DEFAULT_DRAWN,
   PIPE_SIZES,
   blockedDirections,
+  drawnLength,
   newStepId,
+  overlapsDrawnPipe,
+  type NippleLength,
   type IsometricDirection,
   type IsometricDrawing,
   type IsometricItem,
@@ -133,13 +137,18 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
     return last?.kind === "pipe" ? last.length : 1;
   };
 
-  const addPipe = (dir: IsometricDirection, length = lastLength()) => {
+  /** `drawn`: how long it is drawn (grid units, where the mouse ended it); the metres are typed. */
+  const addPipe = (dir: IsometricDirection, drawn = DEFAULT_DRAWN) => {
     if (blockedDirections(steps, insertIndex).has(dir)) {
       toast.error("A pipe can't run back over the pipe it joins - pick another direction");
       return;
     }
+    if (overlapsDrawnPipe(steps, insertIndex, dir, drawn)) {
+      toast.error("That would draw the pipe over another pipe - pick another direction or a shorter run");
+      return;
+    }
     const id = newStepId();
-    insert({ id, kind: "pipe", dir, length, size: newSize });
+    insert({ id, kind: "pipe", dir, length: lastLength(), size: newSize, drawn });
     setLengthEditId(id);
     setStopped(false);
   };
@@ -177,12 +186,19 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
     setLengthEditId(null);
   };
 
-  const finishLength = (stepId: string, metres: number | null) => {
+  /** The typed length (a nipple: its own length, and it counts as a nipple too). Drawn length stays. */
+  const finishLength = (stepId: string, metres: number | null, nipple?: NippleLength) => {
     setLengthEditId(null);
     if (metres === null) return;
     setDraft((current) => ({
       ...current,
-      steps: current.steps.map((step) => (step.id === stepId && step.kind === "pipe" ? { ...step, length: metres } : step)),
+      steps: current.steps.map((step) => {
+        if (step.id !== stepId || step.kind !== "pipe") return step;
+        // Older drawings were drawn from the metres: keep how they look when the length changes.
+        const drawn = step.drawn ?? drawnLength(Number(step.length) || 0);
+        // A typed length is a plain pipe; a nipple button makes it a nipple.
+        return { ...step, length: metres, drawn, nipple };
+      }),
     }));
   };
 

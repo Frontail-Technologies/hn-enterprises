@@ -12,7 +12,20 @@ export type { IsometricPipeSize } from "./catalogue";
 export type IsometricDirection = "up" | "down" | "left" | "right" | "front" | "back";
 export type IsometricItem = "valve" | "regulator" | "meter" | "appliance" | "socket" | "union" | "plug" | "clamp" | "nipple" | "fitting" | "gutka" | "rccGuard" | "accessory";
 
-export type IsometricPipeStep = { id: string; kind: "pipe"; dir: IsometricDirection; length: number; size: IsometricPipeSize };
+/**
+ * A pipe run. `length`: the real length in metres, as written on the drawing. `drawn`: how long it
+ * is drawn, in grid units, where the user ended it (not to scale; older drawings: from the metres).
+ * `nipple`: the run is a GI nipple of that length in inches (2" 0.05 m, 3" 0.08 m, 4" 0.10 m): it
+ * counts in the pipe metres and as a nipple.
+ */
+export type IsometricPipeStep = { id: string; kind: "pipe"; dir: IsometricDirection; length: number; size: IsometricPipeSize; drawn?: number; nipple?: NippleLength };
+export type NippleLength = "2" | "3" | "4";
+/** A nipple's length in metres by its inches. */
+export const NIPPLE_METRES: Record<NippleLength, number> = { "2": 0.05, "3": 0.08, "4": 0.1 };
+/** Drawn length of a new pipe added from the buttons / keys (grid units). */
+export const DEFAULT_DRAWN = 2;
+/** Longest pipe the mouse can draw (grid units). */
+export const MAX_DRAWN = 12;
 /** `variant`: the material's code in the catalogue (catalogue.ts); older drawings: the regulator's type, nipple length, clamp kind. */
 export type IsometricItemStep = { id: string; kind: IsometricItem; label?: string; variant?: string };
 /**
@@ -158,7 +171,7 @@ export function layoutSteps(steps: IsometricStep[]) {
       branches.push({ step, at });
     } else if (step.kind === "pipe") {
       const [dx, dy] = AXIS[step.dir];
-      const length = drawnLength(Number(step.length) || 0);
+      const length = step.drawn != null && step.drawn > 0 ? step.drawn : drawnLength(Number(step.length) || 0);
       const to: Point = [at[0] + dx * length, at[1] + dy * length];
       pipes.push({ step, from: at, to });
       at = to;
@@ -283,6 +296,25 @@ export function blockedDirections(steps: IsometricStep[], index: number) {
   return blocked;
 }
 
+/**
+ * Whether a new pipe from where the line is after `steps[0..index)`, running `dir` for `units`
+ * grid units, would lie over a pipe already drawn (along the same line, more than touching).
+ */
+export function overlapsDrawnPipe(steps: IsometricStep[], index: number, dir: IsometricDirection, units: number) {
+  const { pipes, end } = layoutSteps(steps.slice(0, index));
+  const [dx, dy] = AXIS[dir];
+  const unit = Math.hypot(dx, dy);
+  const cross = (ax: number, ay: number, bx: number, by: number) => ax * by - ay * bx;
+  return pipes.some(({ from, to }) => {
+    const [vx, vy] = [to[0] - from[0], to[1] - from[1]];
+    // Parallel, and on the same line.
+    if (Math.abs(cross(dx, dy, vx, vy)) > 1e-6 || Math.abs(cross(dx, dy, from[0] - end[0], from[1] - end[1])) > 1e-6) return false;
+    const along = (point: Point) => ((point[0] - end[0]) * dx + (point[1] - end[1]) * dy) / (unit * unit);
+    const [a, b] = [along(from), along(to)].sort((p, q) => p - q);
+    return Math.min(units, b) - Math.max(0, a) > 0.01;
+  });
+}
+
 /** Pipes that run back over another pipe at the point they leave from. */
 export function reversedPipes(steps: IsometricStep[]) {
   const ids = new Set<string>();
@@ -373,7 +405,13 @@ export function drawingMaterials(steps: IsometricStep[]): DrawingMaterial[] {
 
   for (const total of totalsBySize(steps)) {
     add(autoMaterialName("giPipe", total.value) ?? `${total.label} GI PIPE`, "MTR", total.metres, { "1/2": "giMeasurements.totalGiPipeHalfInch", "3/4": "giMeasurements.giPipeThreeQuarterInch", "1": "giMeasurements.giPipeOneInch" }[total.value]);
+  }  // A pipe marked as a nipple counts in the pipe metres above and as a nipple too.
+  for (const step of steps) {
+    if (step.kind !== "pipe" || !step.nipple) continue;
+    const item = CATALOGUE.find((entry) => entry.code === `nipple-${step.size}x${step.nipple}`);
+    add(item?.name ?? `GI NIPPLE ${SIZE_LABEL[step.size]}x${step.nipple}"`, "NOS", 1, item?.field);
   }
+
 
   const { ends, itemsAt, stretch } = joints(steps);
   if (stretch.tf) add("TF to regulator GI", "MTR", round(stretch.tf), "giMeasurements.tfToRegulator", false);
