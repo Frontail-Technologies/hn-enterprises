@@ -420,6 +420,19 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
         <input ref={fileInput} type="file" accept=".xlsx" className="hidden" onChange={(event) => event.target.files?.[0] && void readWorkbook(event.target.files[0])} />
       </div>
 
+      <FormField label="Pipe along" helper="The edge of the road the pipe is laid along (Left: above the road on the PBG sheet, Right: below).">
+        <Select value={draft.plan.pipeSide ?? "auto"} onValueChange={(value) => setDraft((current) => ({ ...current, plan: { ...current.plan, pipeSide: value === "left" || value === "right" ? value : undefined } }))}>
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="auto">By the offsets (side with the longer offsets)</SelectItem>
+            <SelectItem value="left">Left side of the road</SelectItem>
+            <SelectItem value="right">Right side of the road</SelectItem>
+          </SelectContent>
+        </Select>
+      </FormField>
+
       <div className="overflow-hidden rounded-lg border border-border">
         <table className="w-full table-fixed text-sm">
           <colgroup>
@@ -749,18 +762,6 @@ function PlanSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
           <PlusIcon /> Add house / wall / pole...
         </Button>
       </div>
-      <FormField label="Pipe along" helper="PBG sheet: the edge of the road the pipe is laid along. Left is above the road on the sheet, right below.">
-        <Select value={plan.pipeSide ?? "auto"} onValueChange={(value) => setPlan({ pipeSide: value === "left" || value === "right" ? value : undefined })}>
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="auto">By the offsets (side with the longer offsets)</SelectItem>
-            <SelectItem value="left">Left side of the road</SelectItem>
-            <SelectItem value="right">Right side of the road</SelectItem>
-          </SelectContent>
-        </Select>
-      </FormField>
       <FormField label="Pipe moves to the other edge of the road at (m)" helper="PBG sheet: blank when the pipe stays along one edge from entry to exit.">
         <OptionalNumberInput value={plan.crossAtMetres} className="h-9" onChange={(value) => setPlan({ crossAtMetres: value })} />
       </FormField>
