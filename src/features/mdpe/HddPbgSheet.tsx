@@ -474,8 +474,17 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
       ) : (
         <line x1={startX} y1={pipeY} x2={endX} y2={pipeY} stroke={colour} strokeWidth={2.2} />
       )}
-      {isFirst ? <PitBox x={startX - 58} y={pipeY - 8} label="Entry PIT" /> : null}
-      {isLast ? <PitBox x={Math.min(endX + 8, PBG_SHEET.width - M - 56)} y={(crossing ? pipeBottomY : pipeY) - 8} label="EXIT PIT" /> : null}
+      {/* The pits at the pipe's ends: bold names right against it (no box). */}
+      {isFirst ? (
+        <text x={startX - 4} y={(crossing ? pipeTopY : pipeY) + 3} textAnchor="end" fontSize={8} fontWeight={700}>
+          ENTRY PIT
+        </text>
+      ) : null}
+      {isLast ? (
+        <text x={endX + 4} y={(crossing ? pipeBottomY : pipeY) + 3} textAnchor="start" fontSize={8} fontWeight={700}>
+          EXIT PIT
+        </text>
+      ) : null}
 
       {/* Arrows across the road at every landmark. */}
       {arrows.map((arrow, index) => (
