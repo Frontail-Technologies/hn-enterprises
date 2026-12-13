@@ -6,6 +6,19 @@ export type ChangelogEntry = { version: string; date: string; items: { title: st
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.39",
+    date: "2026-12-13",
+    items: [
+      { title: "Job card in the client's format", detail: "MATERIAL DETAILS in three parts as the client's Excel card: GI pipe, valves and regulator with the testing details under them; fittings by size; pipe nipples and reducing fittings, then any other fittings." },
+      { title: "Isometric: draw the pipe where you want", detail: "A pipe is drawn as long as you pull it with the mouse; the metres you type no longer change its drawn length. A pipe can't be drawn over another pipe. Smaller grid boxes." },
+      { title: "Isometric: nipples", detail: "The length box has N 2\", N 3\", N 4\" (0.05 / 0.08 / 0.10 m): counted in the GI pipe and as a GI nipple." },
+      { title: "HDD shot: Shot, Rods, AS GRAPH", detail: "The A3 bore plan is gone; report no., machine name and road name are on the Shot tab, the stations and Open AS GRAPH on the AS GRAPH tab, and Pipe along on the Rods tab." },
+      { title: "PBG HDD sheet plan as the Excel", detail: "The road between its edges with ROAD CENTRE, the pipe along one edge, landmarks outside the road with their offsets, bold ENTRY PIT / EXIT PIT." },
+      { title: "AS GRAPH as the client's drawing", detail: "All jobs end to end on one road strip with readings, names, EP and GPS, each job's ELEVATION under it; download as DXF for AutoCAD." },
+      { title: "MDPE line: PO / LOA no.", detail: "The line's PO no. is printed as LOA NO on the HDD sheet." },
+    ],
+  },
+  {
     version: "0.2.38",
     date: "2026-12-12",
     items: [
