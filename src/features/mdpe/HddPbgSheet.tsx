@@ -405,8 +405,31 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
   const startX = page.index === 0 ? toX(0) : PLOT.left;
   const isFirst = page.index === 0;
   const isLast = !last || last.no === shot.rods.length || page.rows.length < 50;
-  const labelY = (placed: Placed, up: boolean) => (up ? PLAN.aboveRow - placed.row * 26 : PLAN.belowRow + placed.row * 26);
-  const arrows = [...above.map((item) => ({ x: item.x, from: labelY(item, true) + 4, to: below.some((other) => Math.abs(other.x - item.x) < 8) ? PLAN.belowRow - 10 : PLAN.pipeBelow + 4 })), ...below.filter((item) => !above.some((other) => Math.abs(other.x - item.x) < 8)).map((item) => ({ x: item.x, from: PLAN.pipe - 4, to: labelY(item, false) - 10 }))];
+  // Each landmark sits as far from the pipe as its offset (both sides to one scale), its arrow
+  // running from the pipe to it; one without an offset sits at the middle distance.
+  const offsets = [...above, ...below].map((item) => item.offsetMetres).filter((value): value is number => value != null && Number.isFinite(value) && value > 0);
+  const fallback = offsets.length ? offsets.reduce((sum, value) => sum + value, 0) / offsets.length : 3;
+  const offsetOf = (item: Placed) => (item.offsetMetres != null && Number.isFinite(item.offsetMetres) && item.offsetMetres > 0 ? item.offsetMetres : fallback);
+  const roomAbove = PLAN.pipe - PLAN.frameTop - 24;
+  const roomBelow = PLAN.roadName - 12 - PLAN.pipeBelow - 16;
+  const furthest = (items: Placed[]) => Math.max(0, ...items.map(offsetOf));
+  const scale = Math.min(22, furthest(above) ? roomAbove / furthest(above) : 22, furthest(below) ? roomBelow / furthest(below) : 22);
+  const MIN_ARROW = 14;
+  const tipOf = (item: Placed) =>
+    item.side === "above" ? PLAN.pipe - Math.max(MIN_ARROW, offsetOf(item) * scale) : PLAN.pipeBelow + Math.max(MIN_ARROW, offsetOf(item) * scale);
+  const arrows = [...above, ...below].map((item) => ({ x: item.x, from: item.side === "above" ? PLAN.pipe : PLAN.pipeBelow, to: tipOf(item) }));
+  // Labels beyond the arrow's tip; one that would sit on a neighbour's label moves a line further out.
+  const labelYs = new Map<string, number>();
+  for (const side of [above, below]) {
+    const taken: { x: number; y: number }[] = [];
+    for (const item of side) {
+      const up = item.side === "above";
+      let y = up ? tipOf(item) - 4 : tipOf(item) + 9;
+      while (taken.some((other) => Math.abs(other.x - item.x) < 50 && Math.abs(other.y - y) < 13)) y += up ? -13 : 13;
+      taken.push({ x: item.x, y });
+      labelYs.set(item.id, y);
+    }
+  }
 
   return (
     <g fill={INK}>
@@ -447,15 +470,15 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
       {arrows.map((arrow, index) => (
         <g key={index} stroke={INK} strokeWidth={1}>
           <line x1={arrow.x} y1={arrow.from} x2={arrow.x} y2={arrow.to} />
-          <polygon points={`${arrow.x},${arrow.from} ${arrow.x - 2.5},${arrow.from + 6} ${arrow.x + 2.5},${arrow.from + 6}`} fill={INK} stroke="none" />
-          <polygon points={`${arrow.x},${arrow.to} ${arrow.x - 2.5},${arrow.to - 6} ${arrow.x + 2.5},${arrow.to - 6}`} fill={INK} stroke="none" />
+          {/* Head at the landmark (the offset is measured from the pipe). */}
+          <polygon points={`${arrow.x},${arrow.to} ${arrow.x - 2.5},${arrow.to + Math.sign(arrow.from - arrow.to) * 6} ${arrow.x + 2.5},${arrow.to + Math.sign(arrow.from - arrow.to) * 6}`} fill={INK} stroke="none" />
         </g>
       ))}
 
       {/* Labels with offsets, above and below; the depth noted on the pipe. */}
       {[...above, ...below].map((landmark) => {
         const up = landmark.side === "above";
-        const y = labelY(landmark, up);
+        const y = labelYs.get(landmark.id) ?? (up ? PLAN.aboveRow : PLAN.belowRow);
         const lines = twoLines(landmarkText(landmark), 12);
         return (
           <g key={landmark.id} fontSize={6.5} fontWeight={700} textAnchor="middle">
