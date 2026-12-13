@@ -6,6 +6,14 @@ export type ChangelogEntry = { version: string; date: string; items: { title: st
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.40",
+    date: "2026-12-13",
+    items: [
+      { title: "HDD shot: AS GRAPH tab", detail: "Shows the line's AS GRAPH (with this shot as you edit it) and downloads it as PNG, PDF, DXF (AutoCAD) or prints it." },
+      { title: "Fittings on the shot", detail: "The AS GRAPH tab lists the fittings / marks at their distance with the stock material, for the AS GRAPH and its bill of materials; offsets and names come from the Rods tab." },
+    ],
+  },
+  {
     version: "0.2.39",
     date: "2026-12-13",
     items: [
