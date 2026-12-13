@@ -37,7 +37,7 @@ const M = 16;
 /** Room is left after the plot for the EXIT PIT box. */
 const PLOT = { left: 252, right: 1040 };
 const CHART = { top: 172, plotTop: 226, plotBottom: 436 };
-const PLAN = { frameTop: 452, aboveRow: 500, pipe: 568, pipeBelow: 584, belowRow: 628, roadName: 678, frameBottom: 696 };
+const PLAN = { frameTop: 452, frameBottom: 696 };
 const SIGN = { top: 704, bottom: PBG_SHEET.height - M };
 const TABLE = { left: M + 6, right: 176, top: 160, rowH: 8.72 };
 
@@ -348,7 +348,7 @@ function PitBox({ x, y, label }: { x: number; y: number; label: string }) {
 type Placed = HddLandmark & { x: number; row: number };
 
 /** Landmarks of one side on this page by distance, stepped to a second row where they would overlap. */
-function placeSide(landmarks: HddLandmark[], side: HddLandmark["side"], toX: (m: number) => number, minGap = 54): Placed[] {
+function placeSide(landmarks: HddLandmark[], side: HddLandmark["side"], toX: (m: number) => number, minGap = 64): Placed[] {
   const placed: Placed[] = [];
   const lastX = [-Infinity, -Infinity];
   for (const landmark of landmarks.filter((item) => item.side === side && item.kind !== "road").sort((a, b) => a.atMetres - b.atMetres)) {
@@ -378,9 +378,11 @@ function twoLines(text: string, width: number) {
 }
 
 /**
- * The plan under the graph: the pipe along the road between the pits, every landmark with its
- * offset and an arrow across the pipe at its place, the depth noted on the pipe, side roads as
- * boxes across, the road's name underneath.
+ * The plan under the graph, as the client's Excel sheets: the road as two edge lines with a dashed
+ * centre line and its name, the pipe inside it along one edge (the edge on the side whose landmarks
+ * are further away, as on site), landmarks outside the road with their offsets (left above, right
+ * below), an arrow across the road at each landmark, the depth noted on the pipe, side roads as
+ * boxes across, the pits at the pipe's ends.
  */
 function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSheetShot; page: PbgPage; roadName: string; rows: ProfileRow[]; rodLength: number; size: string }) {
   const colour = pipeColour(size);
@@ -405,99 +407,101 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
   const startX = page.index === 0 ? toX(0) : PLOT.left;
   const isFirst = page.index === 0;
   const isLast = !last || last.no === shot.rods.length || page.rows.length < 50;
-  // Each landmark sits as far from the pipe as its offset (both sides to one scale), its arrow
-  // running from the pipe to it; one without an offset sits at the middle distance.
-  const offsets = [...above, ...below].map((item) => item.offsetMetres).filter((value): value is number => value != null && Number.isFinite(value) && value > 0);
-  const fallback = offsets.length ? offsets.reduce((sum, value) => sum + value, 0) / offsets.length : 3;
-  const offsetOf = (item: Placed) => (item.offsetMetres != null && Number.isFinite(item.offsetMetres) && item.offsetMetres > 0 ? item.offsetMetres : fallback);
-  // The pipe sits nearer the road edge whose landmarks are closer: the space between the two edges
-  // is shared out by the furthest offset on each side, one scale for both (the longer side gets
-  // the room). With nothing on a side, a little room is kept there.
-  const furthest = (items: Placed[]) => Math.max(0, ...items.map(offsetOf));
-  const reachAbove = Math.max(furthest(above), 0.8);
-  const reachBelow = Math.max(furthest(below), 0.8);
-  const PIPE_GAP = PLAN.pipeBelow - PLAN.pipe;
-  const top = PLAN.frameTop + 24;
-  const bottom = PLAN.roadName - 12 - 16;
-  const scale = Math.min(22, (bottom - top - PIPE_GAP) / (reachAbove + reachBelow));
-  const pipeY = top + reachAbove * scale;
-  const pipeBelowY = pipeY + PIPE_GAP;
-  const MIN_ARROW = 14;
-  const tipOf = (item: Placed) =>
-    item.side === "above" ? pipeY - Math.max(MIN_ARROW, offsetOf(item) * scale) : pipeBelowY + Math.max(MIN_ARROW, offsetOf(item) * scale);
-  const arrows = [...above, ...below].map((item) => ({ x: item.x, from: item.side === "above" ? pipeY : pipeBelowY, to: tipOf(item) }));
-  // Labels beyond the arrow's tip; one that would sit on a neighbour's label moves a line further out.
-  const labelYs = new Map<string, number>();
-  for (const side of [above, below]) {
-    const taken: { x: number; y: number }[] = [];
-    for (const item of side) {
-      const up = item.side === "above";
-      let y = up ? tipOf(item) - 4 : tipOf(item) + 9;
-      while (taken.some((other) => Math.abs(other.x - item.x) < 50 && Math.abs(other.y - y) < 13)) y += up ? -13 : 13;
-      taken.push({ x: item.x, y });
-      labelYs.set(item.id, y);
-    }
-  }
+
+  // The road between its edges, labels outside it (two staggered rows a side).
+  const ROW = 13;
+  const roadTop = PLAN.frameTop + 2 * ROW + 22;
+  const roadBottom = PLAN.frameBottom - 2 * ROW - 22;
+  const centre = (roadTop + roadBottom) / 2;
+  // The pipe runs along the edge of the side whose landmarks are further off (average offset).
+  const mean = (items: Placed[]) => {
+    const values = items.map((item) => item.offsetMetres).filter((value): value is number => value != null && Number.isFinite(value) && value > 0);
+    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+  };
+  const nearTop = mean(above) >= mean(below);
+  const EDGE = 18;
+  const pipeTopY = roadTop + EDGE;
+  const pipeBottomY = roadBottom - EDGE;
+  const pipeY = crossing || nearTop ? pipeTopY : pipeBottomY;
+  // Road name in the half away from the pipe.
+  const nameY = pipeY < centre ? centre + 24 : centre - 16;
+  const labelY = (item: Placed) => (item.side === "above" ? roadTop - 10 - item.row * ROW : roadBottom + 16 + item.row * ROW);
+  // An arrow across the road at every place with a landmark: from the label above (else the pipe)
+  // to the label below (else the pipe).
+  const xs = [...new Set([...above, ...below].map((item) => Math.round(item.x)))];
+  const arrows = xs.map((x) => {
+    const up = above.filter((item) => Math.abs(item.x - x) < 1);
+    const down = below.filter((item) => Math.abs(item.x - x) < 1);
+    const from = up.length ? Math.max(...up.map(labelY)) + 3 : pipeY;
+    const to = down.length ? Math.min(...down.map(labelY)) - 10 : pipeY;
+    return { x, from, to, headUp: up.length > 0, headDown: down.length > 0 };
+  });
 
   return (
     <g fill={INK}>
       <line x1={PLOT.left - 66} y1={PLAN.frameTop} x2={PLOT.right + 20} y2={PLAN.frameTop} stroke={INK} strokeWidth={1} />
       <line x1={PLOT.left - 66} y1={PLAN.frameBottom} x2={PLOT.right + 20} y2={PLAN.frameBottom} stroke={INK} strokeWidth={1} />
 
-      {/* Side roads crossing the pipe. */}
+      {/* The road: its two edges and the dashed centre line. */}
+      <line x1={PLOT.left - 10} y1={roadTop} x2={PLOT.right + 10} y2={roadTop} stroke={INK} strokeWidth={1.4} />
+      <line x1={PLOT.left - 10} y1={roadBottom} x2={PLOT.right + 10} y2={roadBottom} stroke={INK} strokeWidth={1.4} />
+      <line x1={PLOT.left - 10} y1={centre} x2={PLOT.right + 10} y2={centre} stroke={INK} strokeWidth={0.8} strokeDasharray="6 4" />
+
+      {/* Side roads crossing the road. */}
       {roads.map((road) => {
         const x = toX(road.atMetres);
+        const mid = road.side === "below" ? (roadBottom + PLAN.frameBottom) / 2 : (PLAN.frameTop + roadTop) / 2;
         return (
           <g key={road.id}>
             <rect x={x - 16} y={PLAN.frameTop} width={32} height={PLAN.frameBottom - PLAN.frameTop} fill="#fff" stroke={INK} strokeWidth={1} />
-            <text x={x} y={(PLAN.frameTop + pipeY) / 2} textAnchor="middle" fontSize={7} fontWeight={700} transform={`rotate(-90 ${x} ${(PLAN.frameTop + pipeY) / 2})`}>
+            <text x={x} y={mid} textAnchor="middle" fontSize={7} fontWeight={700} transform={`rotate(-90 ${x} ${mid})`}>
               {road.label.toUpperCase()}
             </text>
           </g>
         );
       })}
 
-      {/* The pipe: along the upper edge, and (crossing) along the lower one from the crossing point. */}
+      {/* The pipe along one edge; crossing: from the upper edge to the lower one at the crossing point. */}
       {crossing ? (
-        // As the ABH sheets: the pipe runs on both edges, moving from the upper to the lower one at the crossing.
-        <g stroke={colour} strokeWidth={2.2}>
-          <line x1={startX} y1={pipeY} x2={endX} y2={pipeY} />
-          <line x1={startX} y1={pipeBelowY} x2={endX} y2={pipeBelowY} />
-          <line x1={Math.min(Math.max(toX(cross), startX), endX) - 6} y1={pipeY} x2={Math.min(Math.max(toX(cross), startX), endX) + 6} y2={pipeBelowY} strokeWidth={1.4} />
-        </g>
+        (() => {
+          const at = Math.min(Math.max(toX(cross), startX), endX);
+          return (
+            <g stroke={colour} strokeWidth={2.2} fill="none">
+              <polyline points={`${startX},${pipeTopY} ${at - 8},${pipeTopY} ${at + 8},${pipeBottomY} ${endX},${pipeBottomY}`} />
+            </g>
+          );
+        })()
       ) : (
-        <g>
-          <line x1={startX} y1={pipeY} x2={endX} y2={pipeY} stroke={colour} strokeWidth={2.2} />
-          <line x1={PLOT.left - 20} y1={pipeBelowY} x2={PLOT.right + 10} y2={pipeBelowY} stroke={INK} strokeWidth={0.8} strokeDasharray="5 3" />
-        </g>
+        <line x1={startX} y1={pipeY} x2={endX} y2={pipeY} stroke={colour} strokeWidth={2.2} />
       )}
       {isFirst ? <PitBox x={startX - 58} y={pipeY - 8} label="Entry PIT" /> : null}
-      {isLast ? <PitBox x={Math.min(endX + 8, PBG_SHEET.width - M - 56)} y={(crossing ? pipeBelowY : pipeY) - 8} label="EXIT PIT" /> : null}
+      {isLast ? <PitBox x={Math.min(endX + 8, PBG_SHEET.width - M - 56)} y={(crossing ? pipeBottomY : pipeY) - 8} label="EXIT PIT" /> : null}
 
-      {/* Arrows across the pipe at every landmark. */}
+      {/* Arrows across the road at every landmark. */}
       {arrows.map((arrow, index) => (
         <g key={index} stroke={INK} strokeWidth={1}>
           <line x1={arrow.x} y1={arrow.from} x2={arrow.x} y2={arrow.to} />
-          {/* Head at the landmark (the offset is measured from the pipe). */}
-          <polygon points={`${arrow.x},${arrow.to} ${arrow.x - 2.5},${arrow.to + Math.sign(arrow.from - arrow.to) * 6} ${arrow.x + 2.5},${arrow.to + Math.sign(arrow.from - arrow.to) * 6}`} fill={INK} stroke="none" />
+          {arrow.headUp ? <polygon points={`${arrow.x},${arrow.from} ${arrow.x - 2.5},${arrow.from + 6} ${arrow.x + 2.5},${arrow.from + 6}`} fill={INK} stroke="none" /> : null}
+          {arrow.headDown ? <polygon points={`${arrow.x},${arrow.to} ${arrow.x - 2.5},${arrow.to - 6} ${arrow.x + 2.5},${arrow.to - 6}`} fill={INK} stroke="none" /> : null}
         </g>
       ))}
 
-      {/* Labels with offsets, above and below; the depth noted on the pipe. */}
+      {/* Labels with offsets outside the road; the depth noted on the pipe (once a place). */}
       {[...above, ...below].map((landmark) => {
         const up = landmark.side === "above";
-        const y = labelYs.get(landmark.id) ?? (up ? PLAN.aboveRow : PLAN.belowRow);
-        const lines = twoLines(landmarkText(landmark), 12);
+        const y = labelY(landmark);
+        const lines = twoLines(landmarkText(landmark), 24);
+        const depthHere = up || !above.some((other) => Math.abs(other.x - landmark.x) < 1);
         return (
           <g key={landmark.id} fontSize={6.5} fontWeight={700} textAnchor="middle">
             {lines.map((text, index) => (
-              // Above the pipe the lines stack upwards (the last one nearest the arrow), below it downwards.
+              // Above the road the lines stack upwards (the last one nearest the arrow), below it downwards.
               <text key={index} x={landmark.x} y={up ? y - (lines.length - 1 - index) * 7 : y + index * 7}>
                 {text}
               </text>
             ))}
-            {up && depthAt(landmark) ? (
-              <text x={landmark.x + 4} y={pipeY + 12} fontSize={6.5} textAnchor="start">
+            {depthHere && depthAt(landmark) ? (
+              <text x={landmark.x + 4} y={(crossing && toX(cross!) <= landmark.x ? pipeBottomY : pipeY) + 10} fontSize={6.5} textAnchor="start">
                 {depthAt(landmark)}
               </text>
             ) : null}
@@ -506,7 +510,7 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
       })}
 
       {roadName ? (
-        <text x={(PLOT.left + PLOT.right) / 2} y={PLAN.roadName} textAnchor="middle" fontSize={9} fontWeight={700}>
+        <text x={(PLOT.left + PLOT.right) / 2} y={nameY} textAnchor="middle" fontSize={10} fontWeight={700}>
           {roadName}
         </text>
       ) : null}
