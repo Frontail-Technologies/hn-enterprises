@@ -410,14 +410,22 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
   const offsets = [...above, ...below].map((item) => item.offsetMetres).filter((value): value is number => value != null && Number.isFinite(value) && value > 0);
   const fallback = offsets.length ? offsets.reduce((sum, value) => sum + value, 0) / offsets.length : 3;
   const offsetOf = (item: Placed) => (item.offsetMetres != null && Number.isFinite(item.offsetMetres) && item.offsetMetres > 0 ? item.offsetMetres : fallback);
-  const roomAbove = PLAN.pipe - PLAN.frameTop - 24;
-  const roomBelow = PLAN.roadName - 12 - PLAN.pipeBelow - 16;
+  // The pipe sits nearer the road edge whose landmarks are closer: the space between the two edges
+  // is shared out by the furthest offset on each side, one scale for both (the longer side gets
+  // the room). With nothing on a side, a little room is kept there.
   const furthest = (items: Placed[]) => Math.max(0, ...items.map(offsetOf));
-  const scale = Math.min(22, furthest(above) ? roomAbove / furthest(above) : 22, furthest(below) ? roomBelow / furthest(below) : 22);
+  const reachAbove = Math.max(furthest(above), 0.8);
+  const reachBelow = Math.max(furthest(below), 0.8);
+  const PIPE_GAP = PLAN.pipeBelow - PLAN.pipe;
+  const top = PLAN.frameTop + 24;
+  const bottom = PLAN.roadName - 12 - 16;
+  const scale = Math.min(22, (bottom - top - PIPE_GAP) / (reachAbove + reachBelow));
+  const pipeY = top + reachAbove * scale;
+  const pipeBelowY = pipeY + PIPE_GAP;
   const MIN_ARROW = 14;
   const tipOf = (item: Placed) =>
-    item.side === "above" ? PLAN.pipe - Math.max(MIN_ARROW, offsetOf(item) * scale) : PLAN.pipeBelow + Math.max(MIN_ARROW, offsetOf(item) * scale);
-  const arrows = [...above, ...below].map((item) => ({ x: item.x, from: item.side === "above" ? PLAN.pipe : PLAN.pipeBelow, to: tipOf(item) }));
+    item.side === "above" ? pipeY - Math.max(MIN_ARROW, offsetOf(item) * scale) : pipeBelowY + Math.max(MIN_ARROW, offsetOf(item) * scale);
+  const arrows = [...above, ...below].map((item) => ({ x: item.x, from: item.side === "above" ? pipeY : pipeBelowY, to: tipOf(item) }));
   // Labels beyond the arrow's tip; one that would sit on a neighbour's label moves a line further out.
   const labelYs = new Map<string, number>();
   for (const side of [above, below]) {
@@ -442,7 +450,7 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
         return (
           <g key={road.id}>
             <rect x={x - 16} y={PLAN.frameTop} width={32} height={PLAN.frameBottom - PLAN.frameTop} fill="#fff" stroke={INK} strokeWidth={1} />
-            <text x={x} y={(PLAN.frameTop + PLAN.pipe) / 2} textAnchor="middle" fontSize={7} fontWeight={700} transform={`rotate(-90 ${x} ${(PLAN.frameTop + PLAN.pipe) / 2})`}>
+            <text x={x} y={(PLAN.frameTop + pipeY) / 2} textAnchor="middle" fontSize={7} fontWeight={700} transform={`rotate(-90 ${x} ${(PLAN.frameTop + pipeY) / 2})`}>
               {road.label.toUpperCase()}
             </text>
           </g>
@@ -453,18 +461,18 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
       {crossing ? (
         // As the ABH sheets: the pipe runs on both edges, moving from the upper to the lower one at the crossing.
         <g stroke={colour} strokeWidth={2.2}>
-          <line x1={startX} y1={PLAN.pipe} x2={endX} y2={PLAN.pipe} />
-          <line x1={startX} y1={PLAN.pipeBelow} x2={endX} y2={PLAN.pipeBelow} />
-          <line x1={Math.min(Math.max(toX(cross), startX), endX) - 6} y1={PLAN.pipe} x2={Math.min(Math.max(toX(cross), startX), endX) + 6} y2={PLAN.pipeBelow} strokeWidth={1.4} />
+          <line x1={startX} y1={pipeY} x2={endX} y2={pipeY} />
+          <line x1={startX} y1={pipeBelowY} x2={endX} y2={pipeBelowY} />
+          <line x1={Math.min(Math.max(toX(cross), startX), endX) - 6} y1={pipeY} x2={Math.min(Math.max(toX(cross), startX), endX) + 6} y2={pipeBelowY} strokeWidth={1.4} />
         </g>
       ) : (
         <g>
-          <line x1={startX} y1={PLAN.pipe} x2={endX} y2={PLAN.pipe} stroke={colour} strokeWidth={2.2} />
-          <line x1={PLOT.left - 20} y1={PLAN.pipeBelow} x2={PLOT.right + 10} y2={PLAN.pipeBelow} stroke={INK} strokeWidth={0.8} strokeDasharray="5 3" />
+          <line x1={startX} y1={pipeY} x2={endX} y2={pipeY} stroke={colour} strokeWidth={2.2} />
+          <line x1={PLOT.left - 20} y1={pipeBelowY} x2={PLOT.right + 10} y2={pipeBelowY} stroke={INK} strokeWidth={0.8} strokeDasharray="5 3" />
         </g>
       )}
-      {isFirst ? <PitBox x={startX - 58} y={PLAN.pipe - 8} label="Entry PIT" /> : null}
-      {isLast ? <PitBox x={Math.min(endX + 8, PBG_SHEET.width - M - 56)} y={(crossing ? PLAN.pipeBelow : PLAN.pipe) - 8} label="EXIT PIT" /> : null}
+      {isFirst ? <PitBox x={startX - 58} y={pipeY - 8} label="Entry PIT" /> : null}
+      {isLast ? <PitBox x={Math.min(endX + 8, PBG_SHEET.width - M - 56)} y={(crossing ? pipeBelowY : pipeY) - 8} label="EXIT PIT" /> : null}
 
       {/* Arrows across the pipe at every landmark. */}
       {arrows.map((arrow, index) => (
@@ -489,7 +497,7 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
               </text>
             ))}
             {up && depthAt(landmark) ? (
-              <text x={landmark.x + 4} y={PLAN.pipe + 12} fontSize={6.5} textAnchor="start">
+              <text x={landmark.x + 4} y={pipeY + 12} fontSize={6.5} textAnchor="start">
                 {depthAt(landmark)}
               </text>
             ) : null}
