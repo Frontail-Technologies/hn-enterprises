@@ -17,7 +17,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/hooks/useAuth";
-import { useSaveIsometricDrawing } from "../queries/useCustomerMutations";
+import { useFillMaterialFromDrawing, useSaveIsometricDrawing } from "../queries/useCustomerMutations";
 import { useCustomerQuery } from "../queries/useCustomersQuery";
 import type { Customer } from "../types/customer.types";
 import {
@@ -34,7 +34,7 @@ import {
   type IsometricPipeSize,
   type IsometricStep,
 } from "./isometric";
-import { DrawingMaterials } from "./DrawingMaterials";
+import { DrawingMaterials, blankFieldsFromDrawing } from "./DrawingMaterials";
 import { IsometricCanvas, type CanvasTool } from "./IsometricCanvas";
 import { downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
 import { ToolMark } from "./ToolMark";
@@ -114,6 +114,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
   const [stopped, setStopped] = useState(false);
   const [view, setView] = useState<"draw" | "sheet">("draw");
   const save = useSaveIsometricDrawing(customer.id);
+  const fill = useFillMaterialFromDrawing(customer.id);
   const sheetRef = useRef<SVGSVGElement>(null);
   const info = isometricSheetInfo(customer);
   const fileName = `Isometric-${info.bpNo || info.customerName || customer.id}`.replace(/[^\w.-]+/g, "_");
@@ -249,6 +250,10 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
     try {
       await save.mutateAsync(draft);
       setEditing(false);
+      // The drawing's material goes into the customer's blank fields straight away (GI pipe,
+      // valves, fittings); what is already typed stays, the card below shows any difference.
+      const blank = blankFieldsFromDrawing(draft.steps, customer);
+      if (blank) await fill.mutateAsync({ ...blank, replace: [] }).catch(() => undefined);
     } catch {
       // The mutation shows the error; the changes stay in the editor.
     }

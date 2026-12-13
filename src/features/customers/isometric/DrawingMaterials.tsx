@@ -33,6 +33,20 @@ function typedValue(customer: Customer, field: string | undefined) {
 const qtyText = (material: DrawingMaterial) => String(Math.round(material.qty * 100) / 100);
 
 /**
+ * What the drawing would put into the customer's blank fields (typed ones are kept), as the body
+ * of the fill call; null when nothing is blank. Used when a drawing is saved.
+ */
+export function blankFieldsFromDrawing(steps: IsometricStep[], customer: Customer) {
+  const body: Record<string, Record<string, string>> = {};
+  for (const material of drawingMaterials(steps)) {
+    if (!material.field || material.qty <= 0 || typedValue(customer, material.field)) continue;
+    const [section, key] = splitField(material.field);
+    body[section] = { ...(body[section] ?? {}), [key]: qtyText(material) };
+  }
+  return Object.keys(body).length ? body : null;
+}
+
+/**
  * The material counted from the drawing, next to what is typed in the customer's record. The job
  * card prints the typed value; a blank one is filled from the drawing. `canFill`: a button puts the
  * drawing's numbers into the customer's blank fields (typed ones are kept).
