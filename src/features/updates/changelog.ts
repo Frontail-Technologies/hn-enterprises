@@ -6,6 +6,14 @@ export type ChangelogEntry = { version: string; date: string; items: { title: st
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.41",
+    date: "2026-12-13",
+    items: [
+      { title: "Isometric fills the customer", detail: "Saving an isometric drawing puts its material (GI pipe, valves, fittings) into the customer's blank fields; typed values stay." },
+      { title: "Fittings: Add from the drawing", detail: "Customer edit > Fittings & Accessories shows how many fittings the drawing counts and adds the missing ones with one click." },
+    ],
+  },
+  {
     version: "0.2.40",
     date: "2026-12-13",
     items: [
