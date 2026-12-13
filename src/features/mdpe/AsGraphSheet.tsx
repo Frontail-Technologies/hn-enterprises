@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from "react";
 import type { Project } from "@/features/projects/types/project.types";
 import { GRAPH_SHEET, PIPE_COLOURS, billOfMaterials, dms, orderShots, shotLength, shotSize, sortedStations, type BomRow } from "./as-graph";
-import { metres, profileRows } from "./hdd";
+import { metres, profileRows, rodDepthAt } from "./hdd";
 import type { HddShot, HddStation, MdpeLine } from "./types";
 
 /**
@@ -136,8 +136,13 @@ function JobPanel({ shot, colour }: { shot: HddShot; colour: string }) {
     ...stations.map((station) => [toX(station.atMetres), pipeY(station)]),
     [toX(length), pipeY(stations.at(-1))],
   ];
-  const labelWidth = Math.max(8, Math.floor(((right - left) / Math.max(stations.length, 1)) / 7.5));
-  const rows = profileRows(shot.rods, Number(shot.rodLengthMetres) || 3);
+  const labelWidth = Math.max(8, Math.floor(((right - left) / Math.max(stations.length, Math.ceil((shot.plan?.landmarks?.length ?? 0) / 2), 1)) / 7.5));
+  const rodLength = Number(shot.rodLengthMetres) || 3;
+  const rows = profileRows(shot.rods, rodLength);
+  const depthAt = (at: number) => {
+    const depth = rodDepthAt(rows, at, rodLength);
+    return depth != null ? metres(depth) : "";
+  };
 
   return (
     <g fontFamily={FONT}>
@@ -155,12 +160,49 @@ function JobPanel({ shot, colour }: { shot: HddShot; colour: string }) {
       <EndBox x={toX(0)} y={pipeY(stations[0])} label="ENTRY" lat={shot.entryLat} lng={shot.entryLng} anchor="start" />
       <EndBox x={toX(length)} y={pipeY(stations.at(-1))} label="EXIT" lat={shot.exitLat} lng={shot.exitLng} anchor="end" />
 
-      {/* Things beside the road from the shot's plan (above / below). */}
-      {(shot.plan?.landmarks ?? []).map((landmark) => (
-        <text key={landmark.id} x={toX(landmark.atMetres)} y={landmark.side === "above" ? 74 : 300} textAnchor="middle" fontSize={11} fill={MUTED}>
-          {landmark.label.toUpperCase()}
-        </text>
-      ))}
+      {/* What is beside the road (the Rods tab's Left / Right with their offsets): an arrow from the
+          pipe out to it, the offset along the arrow, the name beyond, the depth at the pipe. */}
+      {(shot.plan?.landmarks ?? []).map((landmark) => {
+        const x = toX(landmark.atMetres);
+        // A station at the same place already draws its own readings.
+        const station = stations.find((item) => Math.abs(item.atMetres - landmark.atMetres) < 0.5);
+        const py = pipeY(station);
+        const offset = landmark.offsetMetres != null && Number.isFinite(landmark.offsetMetres) ? metres(landmark.offsetMetres, 1) : "";
+        if (landmark.kind === "road") {
+          return (
+            <g key={landmark.id}>
+              <line x1={x - 10} y1={70} x2={x - 10} y2={edgeY + 70} stroke={INK} strokeWidth={1.2} />
+              <line x1={x + 10} y1={70} x2={x + 10} y2={edgeY + 70} stroke={INK} strokeWidth={1.2} />
+              <text x={x + 4} y={edgeY + 40} fontSize={12} fill={INK} transform={`rotate(-90 ${x + 4} ${edgeY + 40})`}>
+                {landmark.label.toUpperCase()}
+              </text>
+            </g>
+          );
+        }
+        const up = landmark.side === "above";
+        const tip = up ? Math.max(centreY - 8 - (landmark.offsetMetres ?? 2) * 4, 66) : Math.min(edgeY + 8 + (landmark.offsetMetres ?? 2) * 4, 250);
+        const depth = station?.depth ? "" : depthAt(landmark.atMetres);
+        return (
+          <g key={landmark.id}>
+            <Arrow x={x} y1={py} y2={tip} />
+            {offset ? (
+              <text x={x - 6} y={(py + tip) / 2 + (up ? 0 : 8)} textAnchor="middle" fontSize={13} fill={INK} transform={`rotate(-90 ${x - 6} ${(py + tip) / 2 + (up ? 0 : 8)})`}>
+                {offset}
+              </text>
+            ) : null}
+            {depth && !up ? (
+              <text x={x + 8} y={py - 8} fontSize={12} fill={INK}>
+                D-{depth}
+              </text>
+            ) : null}
+            {(up ? wrap(landmark.label.toUpperCase(), labelWidth).slice(0, 1) : wrap(landmark.label.toUpperCase(), labelWidth).slice(0, 3)).map((text, index) => (
+              <text key={index} x={x} y={up ? tip - 6 : 268 + index * 15} textAnchor="middle" fontSize={13} fill={INK}>
+                {text}
+              </text>
+            ))}
+          </g>
+        );
+      })}
 
       {stations.map((station) => {
         const x = toX(station.atMetres);
