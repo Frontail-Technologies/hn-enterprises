@@ -62,7 +62,7 @@ const formatDate = (value: string) => {
   return year && month && day ? `${day}-${month}-${year}` : "-";
 };
 
-/** Half-unit triangles through the drawing's start, so pipe ends and the meter sit on grid corners. */
+/** Quarter-unit triangles (small boxes) through the drawing's start, so pipe ends and the meter sit on grid corners. */
 function IsoGrid({ clipId, cell, origin }: { clipId: string; cell: number; origin: Point }) {
   const slope = Math.tan(Math.PI / 6);
   const { x, y, w, h } = AREA;
@@ -405,7 +405,7 @@ export function IsometricSheet({
       <Field x={M + 12 + headerCol * 3} y={row3} width={headerCol} label="Meter No." value={info.meterNo} />
 
       {/* Drawing area */}
-      <IsoGrid clipId={clipId} cell={scale / 2} origin={place([0, 0])} />
+      <IsoGrid clipId={clipId} cell={scale / 4} origin={place([0, 0])} />
       <rect x={AREA.x} y={AREA.y} width={AREA.w} height={AREA.h} fill="none" stroke={INK} strokeWidth={1} />
 
       {pipes.length === 0 ? (

@@ -79,7 +79,7 @@ export function IsometricPdf({
 
   return (
     <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-      {grid ? <IsoGrid width={width} height={height} cell={scale / 2} origin={place([0, 0])} /> : null}
+      {grid ? <IsoGrid width={width} height={height} cell={scale / 4} origin={place([0, 0])} /> : null}
       {pipes.map((pipe) => {
         const [x1, y1] = place(pipe.from);
         const [x2, y2] = place(pipe.to);
@@ -204,8 +204,8 @@ function CompassPdf({ cx, cy, sizes = true, caption }: { cx: number; cy: number;
 
 /** Isometric paper grid: vertical lines and lines at ±30°. */
 function IsoGrid({ width, height, cell, origin }: { width: number; height: number; cell: number; origin: Point }) {
-  // Half-unit triangles through the drawing's start, so pipe ends and the meter sit on grid
-  // corners (a "column" is half a unit along Right, as on the editor's grid).
+  // Quarter-unit triangles through the drawing's start, so pipe ends and the meter sit on grid
+  // corners (a "column" is a quarter unit along Right, as on the editor's grid).
   const [ox, oy] = origin;
   const step = C * cell;
   const lines: { x1: number; y1: number; x2: number; y2: number }[] = [];

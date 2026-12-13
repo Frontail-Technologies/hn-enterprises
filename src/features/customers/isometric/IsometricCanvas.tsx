@@ -266,11 +266,11 @@ export function IsometricCanvas({
   };
 
   /**
-   * The grid's corners sit at i·a + j·b (a: half a unit along Right, b: half a unit down);
+   * The grid's corners sit at i·a + j·b (a: a quarter unit along Right, b: a quarter unit down);
    * each a-b cell is cut along a + b into two triangles, as the grid lines are drawn.
    */
   const cellAt = ([x, y]: Point): Point[] => {
-    const half = U / 2;
+    const half = U / 4;
     const i = (x - originX) / (C * half);
     const j = (y - originY + (i * half) / 2) / half;
     const [i0, j0] = [Math.floor(i), Math.floor(j)];
@@ -323,7 +323,7 @@ export function IsometricCanvas({
       return;
     }
     // Drawn where the mouse is (not to scale: the metres are typed after); a run over another pipe shows red.
-    const units = Math.min(Math.max(Math.round((best.along / U) * 2) / 2, 0.5), MAX_DRAWN);
+    const units = Math.min(Math.max(Math.round((best.along / U) * 4) / 4, 0.25), MAX_DRAWN);
     setGhost({ dir: best.dir, units, over: overlapsDrawnPipe(steps, activeIndex, best.dir, units) });
   };
 
@@ -372,8 +372,8 @@ export function IsometricCanvas({
   const editing = lengthEditId ? pipes.find((pipe) => pipe.step.id === lengthEditId) : undefined;
   const editAt = editing ? place([(editing.from[0] + editing.to[0]) / 2, (editing.from[1] + editing.to[1]) / 2]) : null;
 
-  // Grid of half-unit triangles, lined up with the drawing's start point.
-  const g = U / 2;
+  // Grid of quarter-unit triangles (smaller boxes), lined up with the drawing's start point.
+  const g = U / 4;
 
   return (
     <div ref={frame} className="relative h-full min-h-0 w-full min-w-0 overflow-hidden">
