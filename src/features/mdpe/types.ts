@@ -136,6 +136,8 @@ export type HddShotPlan = {
   stations?: HddStation[];
   /** PBG sheet: the pipe runs along the upper edge from the entry pit and moves to the lower edge here (m). */
   crossAtMetres?: number;
+  /** PBG sheet: which edge of the road the pipe runs along (left = above on the sheet); blank = by the offsets. */
+  pipeSide?: "left" | "right";
 };
 
 /** What the line's AS GRAPH prints besides its shots. */

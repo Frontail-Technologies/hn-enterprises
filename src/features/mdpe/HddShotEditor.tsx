@@ -749,6 +749,18 @@ function PlanSection({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
           <PlusIcon /> Add house / wall / pole...
         </Button>
       </div>
+      <FormField label="Pipe along" helper="PBG sheet: the edge of the road the pipe is laid along. Left is above the road on the sheet, right below.">
+        <Select value={plan.pipeSide ?? "auto"} onValueChange={(value) => setPlan({ pipeSide: value === "left" || value === "right" ? value : undefined })}>
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="auto">By the offsets (side with the longer offsets)</SelectItem>
+            <SelectItem value="left">Left side of the road</SelectItem>
+            <SelectItem value="right">Right side of the road</SelectItem>
+          </SelectContent>
+        </Select>
+      </FormField>
       <FormField label="Pipe moves to the other edge of the road at (m)" helper="PBG sheet: blank when the pipe stays along one edge from entry to exit.">
         <OptionalNumberInput value={plan.crossAtMetres} className="h-9" onChange={(value) => setPlan({ crossAtMetres: value })} />
       </FormField>

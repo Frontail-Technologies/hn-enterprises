@@ -418,7 +418,7 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
     const values = items.map((item) => item.offsetMetres).filter((value): value is number => value != null && Number.isFinite(value) && value > 0);
     return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
   };
-  const nearTop = mean(above) >= mean(below);
+  const nearTop = shot.plan.pipeSide ? shot.plan.pipeSide === "left" : mean(above) >= mean(below);
   const EDGE = 18;
   const pipeTopY = roadTop + EDGE;
   const pipeBottomY = roadBottom - EDGE;
@@ -445,14 +445,24 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
       {/* The road: its two edges and the dashed centre line. */}
       <line x1={PLOT.left - 10} y1={roadTop} x2={PLOT.right + 10} y2={roadTop} stroke={INK} strokeWidth={1.4} />
       <line x1={PLOT.left - 10} y1={roadBottom} x2={PLOT.right + 10} y2={roadBottom} stroke={INK} strokeWidth={1.4} />
-      {/* The road centre: a line with arrow heads at both ends, named in the middle. */}
-      <line x1={PLOT.left - 4} y1={centre} x2={(PLOT.left + PLOT.right) / 2 - 34} y2={centre} stroke={INK} strokeWidth={0.8} />
-      <line x1={(PLOT.left + PLOT.right) / 2 + 34} y1={centre} x2={PLOT.right + 4} y2={centre} stroke={INK} strokeWidth={0.8} />
-      <polygon points={`${PLOT.left - 10},${centre} ${PLOT.left - 2},${centre - 3} ${PLOT.left - 2},${centre + 3}`} fill={INK} />
-      <polygon points={`${PLOT.right + 10},${centre} ${PLOT.right + 2},${centre - 3} ${PLOT.right + 2},${centre + 3}`} fill={INK} />
-      <text x={(PLOT.left + PLOT.right) / 2} y={centre + 2.5} textAnchor="middle" fontSize={7} fontWeight={700}>
-        ROAD CENTRE
-      </text>
+      {/* The road centre as drawings mark a centre line (long dash, dot), arrow heads at both
+          ends, its name in a small tag in the middle. */}
+      {(() => {
+        const mid = (PLOT.left + PLOT.right) / 2;
+        const from = PLOT.left - 6;
+        const to = PLOT.right + 6;
+        return (
+          <g>
+            <line x1={from + 6} y1={centre} x2={to - 6} y2={centre} stroke="#555" strokeWidth={0.9} strokeDasharray="14 3 2 3" />
+            <polygon points={`${from},${centre} ${from + 7},${centre - 3} ${from + 7},${centre + 3}`} fill="#555" />
+            <polygon points={`${to},${centre} ${to - 7},${centre - 3} ${to - 7},${centre + 3}`} fill="#555" />
+            <rect x={mid - 34} y={centre - 6} width={68} height={12} rx={6} fill="#fff" stroke="#555" strokeWidth={0.7} />
+            <text x={mid} y={centre + 2.5} textAnchor="middle" fontSize={6.5} fontWeight={700} letterSpacing={0.6} fill="#333">
+              ROAD CENTRE
+            </text>
+          </g>
+        );
+      })()}
 
       {/* Side roads crossing the road. */}
       {roads.map((road) => {
