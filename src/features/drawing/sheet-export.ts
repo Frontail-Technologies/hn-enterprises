@@ -1,3 +1,5 @@
+import { svgToDxf } from "./svg-to-dxf";
+
 /** A sheet's paper: its size in px at 96 dpi and how the print dialog should set the page. */
 export type SheetPaper = { width: number; height: number; page: string; css: { width: string; height: string } };
 
@@ -45,6 +47,17 @@ export async function downloadSheetPng(svg: SVGSVGElement, fileName: string, pap
   link.href = await sheetToPngDataUrl(svg, paper);
   link.download = fileName;
   link.click();
+}
+
+/** Downloads the sheet as an AutoCAD DXF (R12, millimetres at the paper's real size) to open and edit in CAD. */
+export function downloadSheetDxf(svg: SVGSVGElement, fileName: string, paper: SheetPaper = A1_LANDSCAPE) {
+  const dxf = svgToDxf(svg, { paperWidthMm: Number.parseFloat(paper.css.width) });
+  const url = URL.createObjectURL(new Blob([dxf], { type: "application/dxf" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName.endsWith(".dxf") ? fileName : `${fileName}.dxf`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** Prints the sheet (or several, one page each) alone on its page (Save as PDF works from the print dialog). */

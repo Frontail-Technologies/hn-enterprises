@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { DownloadSimpleIcon, FilePdfIcon, PrinterIcon } from "@phosphor-icons/react";
+import { DownloadSimpleIcon, FilePdfIcon, PrinterIcon, VectorTwoIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { FormField } from "@/components/shared/FormField";
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { SheetZoom } from "@/features/drawing/SheetZoom";
-import { A0_LANDSCAPE, A1_LANDSCAPE, downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
+import { A0_LANDSCAPE, A1_LANDSCAPE, downloadSheetDxf, downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
 import { downloadSheetPdf } from "@/features/drawing/sheet-pdf";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { GRAPH_SHEET, orderShots, shotLength } from "./as-graph";
@@ -106,6 +106,9 @@ function Workspace({ line, project }: { line: MdpeLineWithShots; project?: Retur
             </Button>
             <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svg) => downloadSheetPdf(svg, fileName, paper))}>
               <FilePdfIcon /> PDF
+            </Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svg) => downloadSheetDxf(svg, `${fileName}.dxf`, paper))}>
+              <VectorTwoIcon /> DXF (AutoCAD)
             </Button>
             <Button type="button" variant="outline" onClick={() => sheetRef.current && printSheet(sheetRef.current, fileName, paper)}>
               <PrinterIcon /> Print
