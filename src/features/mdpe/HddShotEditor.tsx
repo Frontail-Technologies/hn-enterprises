@@ -11,6 +11,7 @@ import {
   PlusIcon,
   PrinterIcon,
   TrashIcon,
+  VectorTwoIcon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -27,7 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useSidebar } from "@/components/ui/sidebar";
 import { SheetZoom } from "@/features/drawing/SheetZoom";
-import { A3_LANDSCAPE, A4_LANDSCAPE, downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
+import { A0_LANDSCAPE, A1_LANDSCAPE, A3_LANDSCAPE, A4_LANDSCAPE, downloadSheetDxf, downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
 import { downloadSheetPdf } from "@/features/drawing/sheet-pdf";
 import { useDraftHistory } from "@/features/drawing/useDraftHistory";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
@@ -37,14 +38,16 @@ import { cn } from "@/lib/utils";
 import { SHEET, guessLandmarkKind, landmarkAtRod, metres, newLandmarkId, parseRodTable, profileRows, shotFigures } from "./hdd";
 import { HddSheet, type HddSheetShot } from "./HddSheet";
 import { HddPbgSheet, PBG_WORK_VIEW, pbgSheetPages } from "./HddPbgSheet";
-import { parseStations } from "./as-graph";
+import { GRAPH_SHEET, parseStations } from "./as-graph";
+import { AsGraphSheet } from "./AsGraphSheet";
 import { mdpeApi } from "./mdpe.api";
-import { useHddShot, useSaveHddShot } from "./useMdpe";
+import { useHddShot, useMdpeLine, useSaveHddShot } from "./useMdpe";
 import {
   MDPE_PIPE_SIZES,
   STATION_MARKS,
   type HddLandmark,
   type HddRod,
+  type HddShot,
   type HddStation,
   type HddStationMark,
   type HddShotInput,
@@ -142,6 +145,25 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   const dirty = JSON.stringify(toInput(draft)) !== JSON.stringify(toInput(toDraft(shot)));
   const fileName = `HDD-${shot.line?.name ?? "line"}-shot-${draft.shotNo || shot.shotNo}`.replace(/[^\w.-]+/g, "_");
   const set = (patch: Partial<HddSheetShot>) => setDraft((current) => ({ ...current, ...patch }));
+  // The AS GRAPH tab shows the line's AS GRAPH (all its shots, this one as being edited).
+  const lineQuery = useMdpeLine(shot.lineId);
+  const asGraph = section === "asgraph";
+  const graphRef = useRef<SVGSVGElement>(null);
+  const graphLine = lineQuery.data;
+  const graphShots = (graphLine?.shots ?? [shot]).map((item) => (item.id === shot.id ? ({ ...item, ...draft } as HddShot) : item));
+  const graphPaper = graphLine?.graph?.paperSize === "A0" ? A0_LANDSCAPE : A1_LANDSCAPE;
+  const graphFile = `AS-GRAPH-${shot.line?.name ?? "line"}`.replace(/[^\w.-]+/g, "_");
+  const withGraph = async (work: (svg: SVGSVGElement) => Promise<void> | void) => {
+    if (!graphRef.current) return;
+    setBusy(true);
+    try {
+      await work(graphRef.current);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't make the file");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // Ctrl+Z / Ctrl+Y outside the text boxes (inside them the browser undoes the typing).
   const onKey = useEffectEvent((event: KeyboardEvent) => {
@@ -177,7 +199,30 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
     }
   };
 
-  const actions = (
+  const actions = asGraph ? (
+    <>
+      <Button type="button" variant="outline" disabled={busy || !graphLine} onClick={() => void withGraph((svg) => downloadSheetPng(svg, `${graphFile}.png`, graphPaper))}>
+        <DownloadSimpleIcon /> PNG
+      </Button>
+      <Button type="button" variant="outline" disabled={busy || !graphLine} onClick={() => void withGraph((svg) => downloadSheetPdf(svg, graphFile, graphPaper))}>
+        <FilePdfIcon /> PDF
+      </Button>
+      <Button type="button" variant="outline" disabled={busy || !graphLine} onClick={() => void withGraph((svg) => downloadSheetDxf(svg, `${graphFile}.dxf`, graphPaper))}>
+        <VectorTwoIcon /> DXF (AutoCAD)
+      </Button>
+      <Button type="button" variant="outline" disabled={!graphLine} onClick={() => graphRef.current && printSheet(graphRef.current, graphFile, graphPaper)}>
+        <PrinterIcon /> Print
+      </Button>
+      {dirty ? (
+        <Button type="button" variant="outline" disabled={save.isPending} onClick={() => reset(toDraft(shot))}>
+          Discard
+        </Button>
+      ) : null}
+      <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate(toInput(draft))}>
+        {save.isPending ? "Saving..." : "Save"}
+      </Button>
+    </>
+  ) : (
     <>
       <Button
         type="button"
@@ -239,7 +284,16 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
             {section === "asgraph" ? <AsGraphSection draft={draft} set={set} setDraft={setDraft} asGraphHref={`/projects/${shot.projectId}/mdpe/${shot.lineId}/as-graph`} /> : null}
           </div>
         </div>
-        {pbg ? (
+        {asGraph ? (
+          // The line's AS GRAPH, with this shot as it is being edited.
+          graphLine ? (
+            <SheetZoom sheetWidth={GRAPH_SHEET.width} sheetHeight={GRAPH_SHEET.height} className="h-full bg-muted/40">
+              <AsGraphSheet line={graphLine} shots={graphShots} project={project} svgRef={graphRef} className="block h-auto w-full rounded-md bg-white shadow-card" />
+            </SheetZoom>
+          ) : (
+            <div className="grid h-full place-items-center text-sm text-muted-foreground">Loading the AS GRAPH...</div>
+          )
+        ) : pbg ? (
           <>
             {/* The working view: the graph and the plan, big. The full pages are drawn out of sight for PNG / PDF / print. */}
             <SheetZoom fit="width" sheetWidth={PBG_WORK_VIEW.width} sheetHeight={PBG_WORK_VIEW.height * pageCount + 24 * (pageCount - 1)} maxWidth={2000} className="h-full bg-muted/40">
