@@ -329,7 +329,14 @@ function DepthGraph({ page, rows, pages }: { page: PbgPage; rows: ProfileRow[]; 
         <rect key={row.no} x={toX(row.no) - 2} y={toY(row.depth) - 2} width={4} height={4} fill={GRAPH} stroke="#7f0000" strokeWidth={0.4} />
       ))}
       {page.index === 0 ? <PitBox x={toX(0) + 6} y={CHART.plotTop + 36} label="Entry pit" /> : null}
-      {isLastPage && last ? <PitBox x={toX(last.no) - 58} y={toY(last.depth) - 24} label="Exit pit" /> : null}
+      {/* Over the bore's last stretch (not across the line): above its shallowest point there. */}
+      {isLastPage && last ? (
+        <PitBox
+          x={Math.min(toX(last.no) - 26, PLOT.right - 54)}
+          y={Math.max(CHART.plotTop + 2, Math.min(CHART.plotTop + 36, Math.min(...page.rows.slice(-4).map((row) => toY(row.depth))) - 24))}
+          label="Exit pit"
+        />
+      ) : null}
     </g>
   );
 }
@@ -453,10 +460,13 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
       {/* Side roads crossing the road. */}
       {roads.map((road) => {
         const x = toX(road.atMetres);
-        const mid = road.side === "below" ? (roadBottom + PLAN.frameBottom) / 2 : (PLAN.frameTop + roadTop) / 2;
+        // A side road joins from its own side: drawn from that road edge out to the frame.
+        const top = road.side === "below" ? roadBottom : PLAN.frameTop;
+        const bottom = road.side === "below" ? PLAN.frameBottom : roadTop;
+        const mid = (top + bottom) / 2;
         return (
           <g key={road.id}>
-            <rect x={x - 16} y={PLAN.frameTop} width={32} height={PLAN.frameBottom - PLAN.frameTop} fill="#fff" stroke={INK} strokeWidth={1} />
+            <rect x={x - 16} y={top} width={32} height={bottom - top} fill="#fff" stroke={INK} strokeWidth={1} />
             <text x={x} y={mid} textAnchor="middle" fontSize={7} fontWeight={700} transform={`rotate(-90 ${x} ${mid})`}>
               {road.label.toUpperCase()}
             </text>
@@ -548,7 +558,8 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
         return (
           <g key={item.id} fontSize={6.5} fontWeight={700} textAnchor="middle">
             <line x1={x} y1={edge - (up ? 5 : -5)} x2={x} y2={edge + (up ? 5 : -5)} stroke={INK} strokeWidth={0.8} />
-            <text x={x} y={up ? edge + 13 : edge - 7}>
+            {/* Beside its tick, inside the road (clear of the depths under the pipe). */}
+            <text x={x + 3} y={up ? edge + 9 : edge - 3} textAnchor="start">
               {String(Math.round(item.offsetMetres! * 100) / 100)}
             </text>
           </g>
