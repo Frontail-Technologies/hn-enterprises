@@ -181,7 +181,7 @@ function CustomerFormFields({
   const [requestedTab, setFormTab] = useUrlTab<string>(formTabValues, "customer");
   const formTab = TAB_ALIASES[requestedTab] ?? requestedTab;
   // GI's own tabs (?gi=...); an old ?tab=fittings / isolation opens the material.
-  const [giTabRequested, setGiTab] = useUrlTab<string>(["drawing", "pipe", "material"], customerId ? "drawing" : "pipe", "gi");
+  const [giTabRequested, setGiTab] = useUrlTab<string>(["pipe", "drawing", "material"], "pipe", "gi");
   const giTab = requestedTab === "fittings" || requestedTab === "isolation" ? "material" : !customerId && giTabRequested === "drawing" ? "pipe" : giTabRequested;
 
   const projectOptions = projects.map(projectOption);
@@ -331,11 +331,11 @@ function CustomerFormFields({
               </TabsContent>
 
               <TabsContent value="gi">
-                {/* GI's own tabs: the drawing, the pipe, the material. */}
+                {/* GI's own tabs: the pipe (first), the drawing, the material. */}
                 <Tabs value={giTab} onValueChange={(value) => value && setGiTab(String(value))} className="gap-4">
                   <ScrollableTabsList>
-                    {customerId ? <TabsTrigger value="drawing">ISOMETRIC DRAWING</TabsTrigger> : null}
                     <TabsTrigger value="pipe">GI PIPE</TabsTrigger>
+                    {customerId ? <TabsTrigger value="drawing">ISOMETRIC DRAWING</TabsTrigger> : null}
                     <TabsTrigger value="material">GI MATERIAL</TabsTrigger>
                   </ScrollableTabsList>
                   {customerId ? (
