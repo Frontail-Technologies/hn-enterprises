@@ -6,7 +6,6 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { PlusIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
-import { LayingSheetCard } from "./LayingSheetCard";
 import { MdpeLineDialog } from "./MdpeLineDialog";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { MdpeLinesList } from "./MdpeLinesTab";
@@ -90,7 +89,6 @@ export function MdpePage() {
           No projects yet.
         </p>
       ) : null}
-      {project ? <LayingSheetCard project={project} /> : null}
     </div>
   );
 }
