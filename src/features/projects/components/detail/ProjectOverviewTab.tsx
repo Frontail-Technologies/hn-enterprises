@@ -186,7 +186,7 @@ export function ProjectTabs({ project }: { project: Project }) {
                 </RecordTile>
               </div>
 
-              <div className="grid gap-5 lg:grid-cols-2">
+              <div className="grid gap-5">
                 <SectionCard title="Execution progress" description="Customers through each field stage · click a stage to see them">
                   <ProgressList
                     items={[
@@ -194,16 +194,6 @@ export function ProjectTabs({ project }: { project: Project }) {
                       { label: "GI", value: summary.customers.giDone, total, href: stage("gi-done") },
                       { label: "GC", value: summary.customers.gcDone, total, href: stage("gc-done") },
                       { label: "Conversion", value: summary.customers.conversionDone, total, href: stage("conversion-done") },
-                      { label: "JMR", value: summary.customers.jmrDone, total, href: stage("jmr-done") },
-                    ]}
-                  />
-                </SectionCard>
-                <SectionCard title="Billing status" description="Customers billed per stage · click a row to see them">
-                  <ProgressList
-                    items={[
-                      { label: "GI billed", value: summary.customers.giBillDone, total, href: stage("gi-bill-done") },
-                      { label: "GC billed", value: summary.customers.gcBillDone, total, href: stage("gc-bill-done") },
-                      { label: "Conversion billed", value: summary.customers.conversionBillDone, total, href: stage("conversion-bill-done") },
                     ]}
                   />
                 </SectionCard>

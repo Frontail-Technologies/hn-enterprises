@@ -18,12 +18,8 @@ const FIELD_STAGES: { key: string; label: string }[] = [
   { key: "pre-commissioning-done", label: "Pre-commissioning" },
   { key: "gi-done", label: "GI" },
   { key: "gc-done", label: "GC" },
-  { key: "valve-chamber-done", label: "Valve chamber" },
-  { key: "route-marker-done", label: "Route marker" },
-  { key: "pole-marker-done", label: "Pole marker" },
   { key: "commissioning", label: "Commissioning" },
   { key: "conversion-done", label: "Conversion" },
-  { key: "jmr-done", label: "JMR" },
 ];
 
 const metres = (value: number) => `${value.toLocaleString("en-IN", { maximumFractionDigits: 1 })} m`;

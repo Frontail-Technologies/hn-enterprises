@@ -4,10 +4,14 @@ import { customersApi } from "../api/customers.api";
 import { customerColumnsKey } from "./customer.query-keys";
 import type { ColumnPreferenceEntry } from "../config/customer-columns";
 
+const HIDDEN_COLUMNS = new Set(["jmrDone", "giBillDone", "gcBillDone", "conversionBillDone"]);
+
 export function useCustomerColumnsQuery() {
   return useQuery({
     queryKey: customerColumnsKey,
     queryFn: () => customersApi.getColumns(),
+    // JMR / bill-done columns are hidden for now (the customer page no longer has Billing & Remarks).
+    select: (columns) => columns.filter((column) => !HIDDEN_COLUMNS.has(column.key)),
     staleTime: 0,
   });
 }
