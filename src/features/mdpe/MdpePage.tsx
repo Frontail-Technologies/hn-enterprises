@@ -37,7 +37,7 @@ export function MdpePage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="MDPE / HDD"
+        title="MDPE"
         iconName="projects"
         actions={
           <div className="w-72">
