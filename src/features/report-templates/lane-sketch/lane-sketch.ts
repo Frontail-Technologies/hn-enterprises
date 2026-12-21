@@ -327,11 +327,29 @@ export function boundText(bind: SketchBind, view: LaneSketchView) {
 /** A text object's words: typed, else from its customer. */
 export const textOf = (object: Extract<SketchObject, { kind: "text" }>, view: LaneSketchView) => (object.text != null ? object.text : object.bind ? boundText(object.bind, view) : "");
 
-/** The objects as shapes, scaled from SKETCH_BOX into a `width` x `height` box. */
-export function objectsToShapes(objects: SketchObject[], view: LaneSketchView, width: number, height: number): LaneShape[] {
-  const s = Math.min(width / SKETCH_BOX.width, height / SKETCH_BOX.height);
-  const ox = (width - SKETCH_BOX.width * s) / 2;
-  const oy = (height - SKETCH_BOX.height * s) / 2;
+export type SketchArea = { x: number; y: number; w: number; h: number };
+
+/**
+ * What the print has to hold: the sketch box, grown to every object drawn outside it (like the
+ * isometric drawing, a bigger drawing is scaled down to fit the report's box).
+ */
+export function sketchArea(objects: SketchObject[], view: LaneSketchView): SketchArea {
+  let [x1, y1, x2, y2]: number[] = [0, 0, SKETCH_BOX.width, SKETCH_BOX.height];
+  for (const object of objects) {
+    const box = objectBounds(object, view);
+    x1 = Math.min(x1, box.x);
+    y1 = Math.min(y1, box.y);
+    x2 = Math.max(x2, box.x + box.w);
+    y2 = Math.max(y2, box.y + box.h);
+  }
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+}
+
+/** The objects as shapes, the `area` (sketch units; default the sketch box) scaled into a `width` x `height` box. */
+export function objectsToShapes(objects: SketchObject[], view: LaneSketchView, width: number, height: number, area: SketchArea = { x: 0, y: 0, w: SKETCH_BOX.width, h: SKETCH_BOX.height }): LaneShape[] {
+  const s = Math.min(width / area.w, height / area.h);
+  const ox = (width - area.w * s) / 2 - area.x * s;
+  const oy = (height - area.h * s) / 2 - area.y * s;
   const X = (value: number) => ox + value * s;
   const Y = (value: number) => oy + value * s;
   const shapes: LaneShape[] = [];
@@ -390,7 +408,8 @@ export function objectsToShapes(objects: SketchObject[], view: LaneSketchView, w
 
 /** The sketch's shapes in a `width` x `height` box: the edited objects, else the automatic layout. */
 export function layoutLaneSketch(view: LaneSketchView, width: number, height: number): LaneShape[] {
-  return objectsToShapes(view.objects ?? autoObjects(view), view, width, height);
+  const objects = view.objects ?? autoObjects(view);
+  return objectsToShapes(objects, view, width, height, sketchArea(objects, view));
 }
 
 // ---------------------------------------------------------------- editing helpers

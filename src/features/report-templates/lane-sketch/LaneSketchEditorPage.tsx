@@ -50,6 +50,7 @@ import {
   newObjectId,
   objectBounds,
   objectsToShapes,
+  sketchArea,
   textOf,
   type LaneSketch,
   type LaneSketchView,
@@ -77,6 +78,11 @@ const PIPE_SIZES: PipeSizeKey[] = ["20", "32", "63", "90", "125"];
 const SNAP = 2;
 /** The client's GC sheet cells behind the sketch: 48 columns across, rows of 6 pt (wide, short). */
 const SHEET_CELL = { w: SKETCH_BOX.width / 48, h: 8 };
+/**
+ * The editor's paper: room around the report's sketch box to draw bigger; the print scales the whole
+ * drawing down to fit the report (like the isometric drawing). Sketch units.
+ */
+const EDIT_AREA = { x: -SKETCH_BOX.width * 0.15, y: -SKETCH_BOX.height * 0.4, w: SKETCH_BOX.width * 1.3, h: SKETCH_BOX.height * 1.8 };
 const snap = (value: number) => Math.round(value / SNAP) * SNAP;
 
 /** `/projects/[id]/reports/[batchId]/sketch`: the GC report's lane sketch, drawn by hand over the automatic one. */
@@ -174,7 +180,8 @@ function Workspace({
   const symbols = useQuery({ queryKey: ["drawing-symbols"], queryFn: () => apiRequest<UploadedSymbol[]>("/drawing-symbols"), staleTime: 5 * 60_000 }).data ?? [];
   const dirty = JSON.stringify(objects) !== JSON.stringify(saved.mode === "edited" ? saved.objects : null);
   const selected = objects.find((object) => object.id === selectedId) ?? null;
-  const shapes = useMemo(() => objectsToShapes(objects, view, SKETCH_BOX.width, SKETCH_BOX.height), [objects, view]);
+  const shapes = useMemo(() => objectsToShapes(objects, view, EDIT_AREA.w, EDIT_AREA.h, EDIT_AREA), [objects, view]);
+  const printArea = sketchArea(objects, view);
   const byId = new Map(customers.map((customer) => [customer.id, customer]));
   const customerName = (id: string) => byId.get(id)?.customerConnection.customerName || byId.get(id)?.customerConnection.trBpNo || "Customer";
   const housed = new Set(objects.flatMap((object) => (object.kind === "house" && object.customerId ? [object.customerId] : [])));
@@ -196,7 +203,7 @@ function Workspace({
   /** Pointer position in sketch units. */
   const local = (event: ReactPointerEvent<SVGSVGElement>): Point => {
     const rect = event.currentTarget.getBoundingClientRect();
-    return [snap(((event.clientX - rect.left) / rect.width) * SKETCH_BOX.width), snap(((event.clientY - rect.top) / rect.height) * SKETCH_BOX.height)];
+    return [snap(EDIT_AREA.x + ((event.clientX - rect.left) / rect.width) * EDIT_AREA.w), snap(EDIT_AREA.y + ((event.clientY - rect.top) / rect.height) * EDIT_AREA.h)];
   };
   const hit = (point: Point) => [...objects].reverse().find((object) => {
     const box = objectBounds(object, view);
@@ -571,11 +578,11 @@ function Workspace({
 
         <div ref={frame} className="relative min-h-0 overflow-auto bg-muted/40 p-4">
           <div className="relative mx-auto" style={{ width: `${zoom * 100}%`, maxWidth: zoom === 1 ? 1200 : undefined }}>
-            <LaneSketchSvg view={view} width={SKETCH_BOX.width} height={SKETCH_BOX.height} shapes={shapes} grid={SHEET_CELL} className="block h-auto w-full rounded-sm border border-border bg-white shadow-card" />
+            <LaneSketchSvg view={view} width={EDIT_AREA.w} height={EDIT_AREA.h} shapes={shapes} grid={SHEET_CELL} className="block h-auto w-full rounded-sm border border-border bg-white shadow-card" />
             {/* Overlay for picking and handles, the same box over the drawing. */}
             <svg
               ref={svgRef}
-              viewBox={`0 0 ${SKETCH_BOX.width} ${SKETCH_BOX.height}`}
+              viewBox={`${EDIT_AREA.x} ${EDIT_AREA.y} ${EDIT_AREA.w} ${EDIT_AREA.h}`}
               className={cn("absolute inset-0 h-full w-full", tool === "select" ? "cursor-default" : "cursor-crosshair")}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
@@ -583,6 +590,8 @@ function Workspace({
               onPointerLeave={() => setGhost(null)}
               onContextMenu={(event) => event.preventDefault()}
             >
+              {/* What prints: the report's sketch box, grown to the drawing (scaled down to fit). */}
+              <rect x={printArea.x} y={printArea.y} width={printArea.w} height={printArea.h} fill="none" stroke="#94a3b8" strokeWidth={0.8} strokeDasharray="6 4" pointerEvents="none" />
               {box ? <rect x={box.x - 2} y={box.y - 2} width={box.w + 4} height={box.h + 4} fill="none" stroke="#ea580c" strokeWidth={0.8} strokeDasharray="3 2" pointerEvents="none" /> : null}
               {selected && (selected.kind === "house" || selected.kind === "image") && box ? <rect x={box.x + box.w - 3} y={box.y + box.h - 3} width={6} height={6} fill="#fff" stroke="#ea580c" strokeWidth={0.8} pointerEvents="none" /> : null}
               {selected ? vertices(selected).map((vertex, index) => <circle key={index} cx={vertex[0]} cy={vertex[1]} r={3} fill="#fff" stroke="#ea580c" strokeWidth={0.8} pointerEvents="none" />) : null}
@@ -592,7 +601,7 @@ function Workspace({
               {arrowStart && ghost ? <line x1={arrowStart[0]} y1={arrowStart[1]} x2={ghost[0]} y2={ghost[1]} stroke="#ea580c" strokeWidth={1.2} strokeDasharray="4 3" pointerEvents="none" /> : null}
             </svg>
           </div>
-          <p className="mt-2 text-center text-xs text-muted-foreground">As printed on the GCD PE report. A house with a customer keeps that customer&apos;s name, 20 mm length and TF up to date.</p>
+          <p className="mt-2 text-center text-xs text-muted-foreground">The dashed box prints on the GC report; draw outside it and the whole drawing is scaled down to fit. A house with a customer keeps that customer&apos;s name, 20 mm length and TF up to date.</p>
         </div>
       </div>
 
