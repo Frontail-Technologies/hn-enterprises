@@ -20,7 +20,6 @@ import {
   customFieldsToFieldDefinitions,
   fittingAccessoryFields,
   giMeasurementFields,
-  isolationValveFields,
 } from "../config/customer-fields";
 import { lmcPipelineFields } from "../config/lmc-fields";
 import { defaultCustomerFormValues } from "../model/customer.defaults";
@@ -35,9 +34,13 @@ import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
 import { CustomerBasicSection } from "./form/CustomerBasicSection";
 import { CustomerFieldGroupSection } from "./form/CustomerFieldGroupSection";
 import { GcReportValues } from "./form/GcReportValues";
-import { CustomerFittingsSection, CustomerMdpeFittingsSection } from "../fittings/CustomerFittingsSection";
+import { GcPipelineForm } from "./lmc/GcPipelineForm";
+import { GiMaterialSection } from "../fittings/GiMaterialSection";
+import { IsometricSection } from "../isometric/IsometricSection";
+import { GcDrawingCard } from "@/features/report-templates/lane-sketch/GcDrawingCard";
+
+import { CustomerMdpeFittingsSection } from "../fittings/CustomerFittingsSection";
 import { CustomerSurveySection } from "./form/CustomerSurveySection";
-import { LmcPipelineForm } from "./lmc/LmcPipelineForm";
 import { CustomerEvidencePanel, CustomerReportsPanel } from "./CustomerEvidenceReports";
 import { CustomerComplaintsPanel } from "./CustomerComplaintsPanel";
 import { CustomerNotesPanel } from "./CustomerNotesPanel";
@@ -49,6 +52,18 @@ import type { CustomerFormValues, CustomerSectionCompletion } from "../types/cus
 import { projectOption } from "@/features/projects/utils/project-option";
 import { useUrlTab } from "@/hooks/useUrlTab";
 import { CustomerDeleteOptions, DEFAULT_CUSTOMER_DELETE_CHOICES, type CustomerDeleteChoices } from "./CustomerDeleteOptions";
+
+/** Tabs that were merged: an old ?tab= opens the tab its section is in now. */
+const TAB_ALIASES: Record<string, string> = {
+  survey: "customer",
+  isolation: "gi",
+  fittings: "gi",
+  lmc: "gc",
+  civil: "gc",
+  mdpe: "gc",
+  complaints: "history",
+  activity: "history",
+};
 
 interface CustomerFormProps {
   mode: "create" | "edit";
@@ -157,12 +172,14 @@ function CustomerFormFields({
     return groups;
   }, [customFields, isAdmin]);
   // The open tab is kept in the address (?tab=...), so refresh and links keep it.
+  // Old tab names (links, bookmarks) open the tab their section is in now.
   const formTabValues = [
-    "customer", "survey", "gi", "isolation", "fittings", "lmc", "civil", "mdpe", "commissioning",
-    "notes", "images", "reports", "complaints", "activity",
+    "customer", "gi", "gc", "commissioning", "reports", "images", "notes", "history",
+    ...Object.keys(TAB_ALIASES),
     ...Object.keys(customFieldGroups).map((group) => `custom-${group}`),
   ];
-  const [formTab, setFormTab] = useUrlTab<string>(formTabValues, "customer");
+  const [requestedTab, setFormTab] = useUrlTab<string>(formTabValues, "customer");
+  const formTab = TAB_ALIASES[requestedTab] ?? requestedTab;
 
   const projectOptions = projects.map(projectOption);
 
@@ -225,25 +242,19 @@ function CustomerFormFields({
   const values = useWatch({ control }) as CustomerFormValues;
   const hasRecord = Boolean(isEdit && customerId);
   const customGroups = Object.keys(customFieldGroups).sort();
-  // One plain list (no group headings), in the order the work happens.
+  // One tab per job, in the order the work happens: GI (inside the house, the job card), GC (in the ground, the GC report), meter.
   const formTabGroups: SideTabGroup[] = [
     {
       items: [
-        { id: "customer", label: "Customer Details" },
-        { id: "survey", label: "Survey" },
-        { id: "gi", label: "GI Measurements" },
-        { id: "isolation", label: "Isolation & Regulators" },
-        { id: "fittings", label: "Fittings & Accessories" },
-        { id: "lmc", label: "LMC Pipeline" },
-        { id: "civil", label: "GC Work" },
-        { id: "mdpe", label: "GC Fittings" },
+        { id: "customer", label: "Customer" },
+        { id: "gi", label: "GI" },
+        { id: "gc", label: "GC" },
         { id: "commissioning", label: "Meter" },
-        ...(hasRecord ? [{ id: "notes", label: "Notes" }] : []),
-        { id: "images", label: "Images / Evidence" },
         { id: "reports", label: "Reports" },
+        { id: "images", label: "Photos" },
+        ...(hasRecord ? [{ id: "notes", label: "Notes" }] : []),
         ...customGroups.map((group) => ({ id: `custom-${group}`, label: group })),
-        ...(isEdit ? [{ id: "complaints", label: "Complaints" }] : []),
-        ...(hasRecord ? [{ id: "activity", label: "Recent Activity" }] : []),
+        ...(isEdit ? [{ id: "history", label: "History" }] : []),
       ],
     },
   ];
@@ -297,6 +308,7 @@ function CustomerFormFields({
             <SideTabs groups={formTabGroups} active={formTab} onChange={setFormTab}>
 
               <TabsContent value="customer">
+                <div className="space-y-5">
                 <CustomerBasicSection
                   isEdit={isEdit}
                   defaultProjectId={defaultProjectId}
@@ -305,49 +317,36 @@ function CustomerFormFields({
                   plumbers={plumbers}
                   customerConnectionFields={customerConnectionFields}
                 />
-              </TabsContent>
-
-              <TabsContent value="survey">
                 <CustomerSurveySection customerId={customerId} requiredFields={completion?.survey.requiredFields} />
-              </TabsContent>
-
-              <TabsContent value="gi">
-                <CustomerFieldGroupSection title="GI Installation Measurements" name="giMeasurements" fields={giMeasurementFields} />
-              </TabsContent>
-
-              <TabsContent value="isolation">
-                <CustomerFieldGroupSection title="Isolation Valves & Regulators" name="valvesRegulators" fields={isolationValveFields} />
-              </TabsContent>
-
-              <TabsContent value="fittings">
-                <CustomerFittingsSection fields={fittingAccessoryFields} />
-              </TabsContent>
-
-              <TabsContent value="lmc">
-                <Controller
-                  control={control}
-                  name="lmcPipelineWork"
-                  render={({ field }) => (
-                    <LmcPipelineForm values={field.value} onChange={field.onChange} customerId={customerId} />
-                  )}
-                />
-              </TabsContent>
-
-              <TabsContent value="civil">
-                <CustomerFieldGroupSection
-                  title="GC Work"
-                  name="lmcPipelineWork"
-                  fields={lmcPipelineFields}
-                  pick={pickCivilFields}
-                  merge={(value, next) => ({ ...value, ...next })}
-                />
-                <div className="mt-5">
-                  <GcReportValues />
                 </div>
               </TabsContent>
 
-              <TabsContent value="mdpe">
-                <CustomerMdpeFittingsSection />
+              <TabsContent value="gi">
+                <div className="space-y-5">
+                  {customerId ? <IsometricSection customer={{ ...values, id: customerId, createdDate: "", updatedDate: "" }} canEdit /> : null}
+                  <CustomerFieldGroupSection title="GI Pipe" name="giMeasurements" fields={giMeasurementFields} />
+                  <GiMaterialSection fields={fittingAccessoryFields} />
+                </div>
+              </TabsContent>
+
+              <TabsContent value="gc">
+                <div className="space-y-5">
+                  <Controller
+                    control={control}
+                    name="lmcPipelineWork"
+                    render={({ field }) => <GcPipelineForm values={field.value} onChange={field.onChange} customerId={customerId} />}
+                  />
+                  <CustomerFieldGroupSection
+                    title="GC Work"
+                    name="lmcPipelineWork"
+                    fields={lmcPipelineFields}
+                    pick={pickCivilFields}
+                    merge={(value, next) => ({ ...value, ...next })}
+                  />
+                  <CustomerMdpeFittingsSection />
+                  <GcReportValues />
+                  {customerId ? <GcDrawingCard customer={{ ...values, id: customerId, createdDate: "", updatedDate: "" }} /> : null}
+                </div>
               </TabsContent>
 
               <TabsContent value="commissioning">
@@ -399,14 +398,12 @@ function CustomerFormFields({
                 </TabsContent>
               ))}
 
-              {isEdit && customerId && (
-                <TabsContent value="complaints">
-                  <CustomerComplaintsPanel customerId={customerId} />
-                </TabsContent>
-              )}
-              {customerId && isEdit ? (
-                <TabsContent value="activity">
-                  <CustomerActivityPanel customerId={customerId} />
+              {isEdit && customerId ? (
+                <TabsContent value="history">
+                  <div className="space-y-5">
+                    <CustomerComplaintsPanel customerId={customerId} />
+                    <CustomerActivityPanel customerId={customerId} />
+                  </div>
                 </TabsContent>
               ) : null}
             </SideTabs>

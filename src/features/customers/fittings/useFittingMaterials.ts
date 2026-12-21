@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { customersApi } from "../api/customers.api";
 import { isFittingMaterial, isMdpeMaterial, sortMaterials, sortMdpeMaterials } from "./fittings";
+import { valveFieldOf } from "./valves";
 
 const useStockMaterials = () =>
   useQuery({
@@ -19,4 +20,10 @@ export function useFittingMaterials() {
 export function useMdpeMaterials() {
   const query = useStockMaterials();
   return { ...query, data: query.data ? sortMdpeMaterials(query.data.filter((row) => !row.archivedAt && isMdpeMaterial(row))) : undefined };
+}
+
+/** Stock-master materials of the GI material list: the fittings and the valves / regulators / warning plate. */
+export function useGiMaterials() {
+  const query = useStockMaterials();
+  return { ...query, data: query.data ? sortMaterials(query.data.filter((row) => !row.archivedAt && !isMdpeMaterial(row) && (isFittingMaterial(row.name) || Boolean(valveFieldOf(row.name))))) : undefined };
 }

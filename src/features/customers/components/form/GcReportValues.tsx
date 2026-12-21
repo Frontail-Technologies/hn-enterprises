@@ -16,7 +16,7 @@ const two = (value: number) => value.toFixed(2);
 /**
  * GC Work → what the GC report prints from it and the other tabs, as the form is now: the totals the
  * client's sheet works out (20 mm = under + above, RCC = TF, hard rock = PCC x 0.4 unless typed),
- * the 32 / 63 mm laid (LMC Pipeline) and the GC fittings (GC Fittings).
+ * the 32 / 63 mm laid (GC Pipeline) and the GC fittings (GC Fittings).
  */
 export function GcReportValues() {
   const values = useWatch() as CustomerFormValues;
@@ -37,8 +37,8 @@ export function GcReportValues() {
         columns={3}
         items={[
           { label: "20MM (total)", value: <>{two(num(lmc.fourMetresUnderGc) + num(lmc.fourMetresAboveGc))}{how("Under + Above GC")}</> },
-          { label: "32MM", value: <>{two(laid("32 mm"))}{how("LMC Pipeline")}</> },
-          { label: "63MM", value: <>{laid("63 mm") ? two(laid("63 mm")) : "-"}{how("LMC Pipeline")}</> },
+          { label: "32MM", value: <>{two(laid("32 mm"))}{how("GC Pipeline")}</> },
+          { label: "63MM", value: <>{laid("63 mm") ? two(laid("63 mm")) : "-"}{how("GC Pipeline")}</> },
           { label: 'TF 1/2"/1"', value: <>{two(tf)}{how('TF 1/2" + TF 1"')}</> },
           { label: "RCC/NALA CROSSING", value: <>{typed(lmc.rccNalaCrossing) ? two(num(lmc.rccNalaCrossing)) : two(tf)}{how(typed(lmc.rccNalaCrossing) ? "typed" : "= TF")}</> },
           { label: "HARD ROCK (Cu M)", value: <>{typed(lmc.hardRock) ? two(num(lmc.hardRock)) : pcc != null ? two(pcc * 0.4) : "-"}{how(typed(lmc.hardRock) ? "typed" : pcc != null ? "PCC x 0.4" : "PCC blank: project default x 0.4")}</> },

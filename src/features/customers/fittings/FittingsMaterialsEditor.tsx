@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { materialKey, sortMaterials, sortMdpeMaterials } from "./fittings";
-import { useFittingMaterials, useMdpeMaterials } from "./useFittingMaterials";
+import { useFittingMaterials, useGiMaterials, useMdpeMaterials } from "./useFittingMaterials";
 
 /**
  * A customer's fittings & accessories as a list of stock-master materials: pick a material, type
@@ -21,12 +21,13 @@ export function FittingsMaterialsEditor({
   value: Record<string, string>;
   onChange: (next: Record<string, string>) => void;
   disabled?: boolean;
-  /** "mdpe": the MDPE fittings (saddles, couplers... in mm). */
-  kind?: "gi" | "mdpe";
+  /** "mdpe": the GC fittings (saddles, couplers... in mm); "gimaterial": GI fittings with the valves and regulators. */
+  kind?: "gi" | "mdpe" | "gimaterial";
 }) {
   const gi = useFittingMaterials();
   const mdpe = useMdpeMaterials();
-  const { data: stock = [], isLoading } = kind === "mdpe" ? mdpe : gi;
+  const giMaterial = useGiMaterials();
+  const { data: stock = [], isLoading } = kind === "mdpe" ? mdpe : kind === "gimaterial" ? giMaterial : gi;
   const sort = kind === "mdpe" ? sortMdpeMaterials : sortMaterials;
   const known = useMemo(() => new Map(stock.map((item) => [materialKey(item.name), item])), [stock]);
   const rows = sort(Object.entries(value).map(([name, qty]) => ({ name, qty })));
@@ -85,7 +86,7 @@ export function FittingsMaterialsEditor({
         disabled={disabled || isLoading}
         onValueChange={(name) => name && onChange({ ...value, [name]: "1" })}
         placeholder={isLoading ? "Loading the stock list..." : "Add a material from the stock list..."}
-        searchPlaceholder={kind === "mdpe" ? "Search material (saddle 63, coupler 32...)" : "Search material (tee, nipple 3/4, gutka...)"}
+        searchPlaceholder={kind === "mdpe" ? "Search material (saddle 63, coupler 32...)" : kind === "gimaterial" ? "Search material (ball valve, regulator, tee, nipple 3/4...)" : "Search material (tee, nipple 3/4, gutka...)"}
         emptyMessage="Not in the stock master. Add it under Inventory first."
       />
     </div>

@@ -55,7 +55,7 @@ export function LmcPipelineDetail({
   return (
     <div className="space-y-4">
       <SectionCard
-        title="Pipe Size Records"
+        title="GC Pipeline"
         action={<StatusBadge status={overallStatus} />}
       >
         <LmcPipeTable
@@ -79,7 +79,7 @@ export function LmcPipelineDetail({
         isSaving={upsertPipeRecord.isPending}
       />
 
-      <SectionCard title="Civil / Surface Work">
+      <SectionCard title="GC Work">
         <KeyValueGrid items={itemsFromFields(lmcPipelineFields, pickCivilFields(values))} columns={3} />
       </SectionCard>
     </div>

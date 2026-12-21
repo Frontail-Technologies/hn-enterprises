@@ -1,15 +1,16 @@
 const customerSectionLinksBeforeGroups = [
   { href: "#customer-details", label: "Customer Details" },
   { href: "#survey", label: "Survey" },
-  { href: "#gi", label: "GI Measurements" },
-  { href: "#isometric", label: "Isometric Drawing" },
-  { href: "#isolation", label: "Isolation & Fittings" },
-  { href: "#lmc", label: "LMC Pipeline" },
-  { href: "#mdpe", label: "GC Fittings" },
+  { href: "#isometric", label: "GI · Isometric Drawing" },
+  { href: "#gi", label: "GI · Pipe" },
+  { href: "#isolation", label: "GI · Material" },
+  { href: "#lmc", label: "GC · Pipeline & Work" },
+  { href: "#mdpe", label: "GC · Fittings" },
+  { href: "#gc-drawing", label: "GC · Drawing" },
   { href: "#commissioning", label: "Meter" },
-  { href: "#notes", label: "Notes" },
-  { href: "#documents", label: "Images / Evidence" },
   { href: "#reports", label: "Reports" },
+  { href: "#documents", label: "Photos" },
+  { href: "#notes", label: "Notes" },
   { href: "#complaints", label: "Complaints" },
 ];
 

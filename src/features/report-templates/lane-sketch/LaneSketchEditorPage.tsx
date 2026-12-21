@@ -139,7 +139,7 @@ export function GcDrawingEditorPage({ customerId }: { customerId: string }) {
       customers={[customer]}
       project={project}
       title="GC Drawing"
-      backHref={`/customers/${customer.id}/edit?tab=reports`}
+      backHref={`/customers/${customer.id}/edit?tab=gc`}
     />
   );
 }

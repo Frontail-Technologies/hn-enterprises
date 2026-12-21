@@ -19,6 +19,7 @@ import { useCustomerFieldOptions } from "../hooks/useCustomerFieldOptions";
 import { groupVisibleDynamicFields } from "../mappers/customer.mapper";
 import { useCustomerQuery } from "../queries/useCustomersQuery";
 import { buildCustomerSectionLinks, groupAnchorId } from "../utils/section-links";
+import { GcDrawingCard } from "@/features/report-templates/lane-sketch/GcDrawingCard";
 import { itemsFromFields } from "../utils/field-display";
 import { CustomerApprovalsHistory } from "./detail/CustomerApprovalsHistory";
 import { CustomerCommissioningDetail } from "./detail/CustomerCommissioningDetail";
@@ -91,7 +92,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
     ),
     "gi": (
       <SectionCard
-        title="GI Installation Measurements"
+        title="GI Pipe"
         action={<SectionCompletionActions customerId={customer.id} sectionKey="giMeasurements" sectionLabel="GI Measurements" result={completion?.giMeasurements} />}
       >
         <KeyValueGridFor fields={giMeasurementFields} values={customer.giMeasurements} />
@@ -103,13 +104,13 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
     "isolation": (
       <div className="space-y-4">
         <SectionCard
-          title="Isolation Valves & Regulators"
+          title="GI Material · Valves & Regulators"
           action={<SectionCompletionActions customerId={customer.id} sectionKey="valvesRegulators" sectionLabel="Isolation & Regulators" result={completion?.valvesRegulators} />}
         >
           <KeyValueGridFor fields={isolationValveFields} values={customer.valvesRegulators} />
         </SectionCard>
         <SectionCard
-          title="Fittings & Accessories"
+          title="GI Material · Fittings"
           action={<SectionCompletionActions customerId={customer.id} sectionKey="fittingsAccessories" sectionLabel="Fittings & Accessories" result={completion?.fittingsAccessories} />}
         >
           <FittingsMaterialsList materials={customer.fittingsAccessories.materials} />
@@ -135,6 +136,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         <FittingsMaterialsList kind="mdpe" materials={customer.mdpeFittings.materials} />
       </SectionCard>
     ),
+    "gc-drawing": <GcDrawingCard customer={customer} />,
     "commissioning": (
       <CustomerCommissioningDetail
         commissioningConversion={customer.commissioningConversion}
