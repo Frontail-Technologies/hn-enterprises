@@ -65,6 +65,10 @@ const EMPTY_VALUE = "—";
 const INTERACTIVE_TARGET_SELECTOR =
   "button, a, input, [role='checkbox'], [role='button'], [data-slot='checkbox'], [data-row-ignore-click]";
 
+function hasTextSelection() {
+  return typeof window !== "undefined" && (window.getSelection()?.toString().trim().length ?? 0) > 0;
+}
+
 function isInteractiveClickTarget(target: EventTarget | null): boolean {
   return target instanceof Element
     ? Boolean(target.closest(INTERACTIVE_TARGET_SELECTOR))
@@ -699,6 +703,8 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                         }}
                         onClick={(event) => {
                           if (isInteractiveClickTarget(event.target)) return;
+                          // Dragging over text to copy it ends in a click too: keep the selection, don't open the row.
+                          if (hasTextSelection()) return;
                           onRowClick?.(row.original);
                         }}
                         className={cn(
