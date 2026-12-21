@@ -1,11 +1,20 @@
 import { layoutLaneSketch, type LaneShape, type LaneSketchView } from "./lane-sketch";
 
 /** The lane sketch on screen (same shapes as the PDF). */
-export function LaneSketchSvg({ view, width, height, className, shapes: given }: { view: LaneSketchView; width: number; height: number; className?: string; shapes?: LaneShape[] }) {
+/** `grid`: a light grid behind the drawing (the editor's screen only, never printed), every `grid` units. */
+export function LaneSketchSvg({ view, width, height, className, shapes: given, grid }: { view: LaneSketchView; width: number; height: number; className?: string; shapes?: LaneShape[]; grid?: number }) {
   const shapes = given ?? layoutLaneSketch(view, width, height);
+  const gridPath = grid
+    ? [
+        ...Array.from({ length: Math.floor(width / grid) }, (_, index) => `M${(index + 1) * grid} 0V${height}`),
+        ...Array.from({ length: Math.floor(height / grid) }, (_, index) => `M0 ${(index + 1) * grid}H${width}`),
+      ].join("")
+    : "";
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className={className} role="img" aria-label="Lane sketch" fontFamily="Helvetica, Arial, sans-serif">
       <rect width={width} height={height} fill="#ffffff" />
+      {grid ? <path d={gridPath} stroke="#dbe4ee" strokeWidth={0.5} fill="none" /> : null}
+      {grid ? <path d={[...Array.from({ length: Math.floor(width / (grid * 5)) }, (_, index) => `M${(index + 1) * grid * 5} 0V${height}`), ...Array.from({ length: Math.floor(height / (grid * 5)) }, (_, index) => `M0 ${(index + 1) * grid * 5}H${width}`)].join("")} stroke="#c4d2e0" strokeWidth={0.6} fill="none" /> : null}
       {shapes.map((shape, index) => {
         switch (shape.type) {
           case "line":

@@ -517,7 +517,7 @@ function Workspace({ batch, customers, project }: { batch: ReportBatchRecord; cu
 
         <div ref={frame} className="relative min-h-0 overflow-auto bg-muted/40 p-4">
           <div className="relative mx-auto" style={{ width: `${zoom * 100}%`, maxWidth: zoom === 1 ? 1200 : undefined }}>
-            <LaneSketchSvg view={view} width={SKETCH_BOX.width} height={SKETCH_BOX.height} shapes={shapes} className="block h-auto w-full rounded-sm border border-border bg-white shadow-card" />
+            <LaneSketchSvg view={view} width={SKETCH_BOX.width} height={SKETCH_BOX.height} shapes={shapes} grid={SNAP * 2} className="block h-auto w-full rounded-sm border border-border bg-white shadow-card" />
             {/* Overlay for picking and handles, the same box over the drawing. */}
             <svg
               ref={svgRef}
