@@ -1,20 +1,22 @@
 import { layoutLaneSketch, type LaneShape, type LaneSketchView } from "./lane-sketch";
 
 /** The lane sketch on screen (same shapes as the PDF). */
-/** `grid`: a light grid behind the drawing (the editor's screen only, never printed), every `grid` units. */
-export function LaneSketchSvg({ view, width, height, className, shapes: given, grid }: { view: LaneSketchView; width: number; height: number; className?: string; shapes?: LaneShape[]; grid?: number }) {
+/**
+ * `grid`: light cell lines behind the drawing (the editor's screen only, never printed), `w` x `h`
+ * units each: Excel's cells on the client's GC sheet (wide, short, light grey).
+ */
+export function LaneSketchSvg({ view, width, height, className, shapes: given, grid }: { view: LaneSketchView; width: number; height: number; className?: string; shapes?: LaneShape[]; grid?: { w: number; h: number } }) {
   const shapes = given ?? layoutLaneSketch(view, width, height);
   const gridPath = grid
     ? [
-        ...Array.from({ length: Math.floor(width / grid) }, (_, index) => `M${(index + 1) * grid} 0V${height}`),
-        ...Array.from({ length: Math.floor(height / grid) }, (_, index) => `M0 ${(index + 1) * grid}H${width}`),
+        ...Array.from({ length: Math.floor(width / grid.w) }, (_, index) => `M${(index + 1) * grid.w} 0V${height}`),
+        ...Array.from({ length: Math.floor(height / grid.h) }, (_, index) => `M0 ${(index + 1) * grid.h}H${width}`),
       ].join("")
     : "";
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className={className} role="img" aria-label="Lane sketch" fontFamily="Helvetica, Arial, sans-serif">
       <rect width={width} height={height} fill="#ffffff" />
-      {grid ? <path d={gridPath} stroke="#dbe4ee" strokeWidth={0.5} fill="none" /> : null}
-      {grid ? <path d={[...Array.from({ length: Math.floor(width / (grid * 5)) }, (_, index) => `M${(index + 1) * grid * 5} 0V${height}`), ...Array.from({ length: Math.floor(height / (grid * 5)) }, (_, index) => `M0 ${(index + 1) * grid * 5}H${width}`)].join("")} stroke="#c4d2e0" strokeWidth={0.6} fill="none" /> : null}
+      {grid ? <path d={gridPath} stroke="#d9d9d9" strokeWidth={0.5} fill="none" /> : null}
       {shapes.map((shape, index) => {
         switch (shape.type) {
           case "line":

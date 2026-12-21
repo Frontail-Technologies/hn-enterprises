@@ -75,6 +75,8 @@ const TOOLS: { value: Tool; label: string; icon: typeof CursorIcon; hint: string
 
 const PIPE_SIZES: PipeSizeKey[] = ["20", "32", "63", "90", "125"];
 const SNAP = 2;
+/** The client's GC sheet cells behind the sketch: 48 columns across, rows of 6 pt (wide, short). */
+const SHEET_CELL = { w: SKETCH_BOX.width / 48, h: 8 };
 const snap = (value: number) => Math.round(value / SNAP) * SNAP;
 
 /** `/projects/[id]/reports/[batchId]/sketch`: the GC report's lane sketch, drawn by hand over the automatic one. */
@@ -569,7 +571,7 @@ function Workspace({
 
         <div ref={frame} className="relative min-h-0 overflow-auto bg-muted/40 p-4">
           <div className="relative mx-auto" style={{ width: `${zoom * 100}%`, maxWidth: zoom === 1 ? 1200 : undefined }}>
-            <LaneSketchSvg view={view} width={SKETCH_BOX.width} height={SKETCH_BOX.height} shapes={shapes} grid={SNAP * 2} className="block h-auto w-full rounded-sm border border-border bg-white shadow-card" />
+            <LaneSketchSvg view={view} width={SKETCH_BOX.width} height={SKETCH_BOX.height} shapes={shapes} grid={SHEET_CELL} className="block h-auto w-full rounded-sm border border-border bg-white shadow-card" />
             {/* Overlay for picking and handles, the same box over the drawing. */}
             <svg
               ref={svgRef}
