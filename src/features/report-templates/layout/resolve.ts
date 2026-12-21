@@ -6,6 +6,7 @@ import { countElbows, drawingMaterials, type IsometricDrawing } from "@/features
 import { JC_OTHER_SLOTS, PBG_DEFAULTS } from "./builtin";
 import { MDPE_SIZES } from "./fields";
 import { GC_DEFAULT_PCC, gcRow, gcTotals } from "./gc";
+import { giRow, giTableRows } from "./gi";
 import { drawsLaneSketch, laneSketchView, type LaneSketch } from "../lane-sketch/lane-sketch";
 import type { ReportData, ReportTableRow } from "./types";
 
@@ -30,7 +31,7 @@ const sum = (values: unknown[]) => {
 const money = (value: number) => (value ? value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
 
 /** Project values every report can print (header, parties, RO, settings, logos). */
-function projectValues(project: Project | undefined) {
+export function projectValues(project: Project | undefined) {
   const settings = project?.reportSettings ?? {};
   const values: Record<string, string> = {
     "project.name": project?.name ?? "",
@@ -43,6 +44,9 @@ function projectValues(project: Project | undefined) {
   for (const [key, value] of Object.entries(settings.values ?? {})) values[`settings.${key}`] = value;
   // Short party names for signature boxes fall back to the full names.
   values["settings.consultantShort"] ||= values["project.consultant"];
+  // "DATED 01.06.2026" after an RO / LOA number on the summary sheets, blank without a date.
+  values["settings.roDated"] = values["settings.roDate"] ? `DATED ${values["settings.roDate"]}` : "";
+  values["settings.loaDated"] = values["settings.loaDate"] ? `DATED ${values["settings.loaDate"]}` : "";
   values["settings.clientShort"] ||= values["project.client"];
   const logo = (url?: string) => (!url ? undefined : url.startsWith("data:") ? url : resolveFileUrl(url));
   return {
@@ -327,7 +331,8 @@ export function resolveBatchReportData(batch: Pick<ReportBatchRecord, "name" | "
   // The main pipe: the biggest size the customers laid other than the 20 mm services.
   const biggestPipe = MDPE_SIZES.find((size) => size.key !== "20" && values[`totals.pipe${size.key}`] !== "0.00")?.key ?? "";
   const laneSketch = drawsLaneSketch(batch.inputs) ? laneSketchView(batch.inputs?.laneSketch as LaneSketch | undefined, customers, { laneName: batch.name, pipeSize: String(batch.inputs?.mainPipe ?? "").replace(/\D/g, "") || biggestPipe }) : undefined;
-  return { values, lists: { readings: readingRows, customers: customerRows }, images: { ...base.images, sketch: laneSketch ? undefined : sketch }, laneSketch };
+  const giRows = giTableRows(customers.map((customer) => giRow(customer, { paperDate })));
+  return { values, lists: { readings: readingRows, customers: customerRows, gi: giRows }, images: { ...base.images, sketch: laneSketch ? undefined : sketch }, laneSketch };
 }
 
 /** Blank paper form: same layout, every value empty. */

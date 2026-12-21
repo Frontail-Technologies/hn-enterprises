@@ -155,10 +155,10 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
           block={{
             type: "grid",
             rows: [
-              { cells: block.columns.map((column) => ({ w: column.w, text: column.text, bold: true, align: column.align ?? "center" })) },
-              ...rows.map((cells) => ({
+              { cells: block.columns.map((column) => ({ w: column.w, text: column.text, bold: true, align: column.align ?? "center", size: block.headSize })) },
+              ...rows.map((cells, rowIndex) => ({
                 h: block.rowH,
-                cells: block.columns.map((column, index) => ({ w: column.w, text: (cells[index] ?? "").replace(/\{\{/g, ""), align: column.align })),
+                cells: block.columns.map((column, index) => ({ w: column.w, text: (cells[index] ?? "").replace(/\{\{/g, ""), align: column.align, bold: Boolean(block.totalRow) && rowIndex === rows.length - 1 })),
               })),
             ],
           }}

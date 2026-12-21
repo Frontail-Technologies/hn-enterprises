@@ -56,6 +56,10 @@ export type LayoutBlock =
       minRows?: number;
       rowH?: number;
       title?: string;
+      /** The last row is a TOTAL row (bold). */
+      totalRow?: boolean;
+      /** Header font size (long column names). */
+      headSize?: number;
     }
   | {
       type: "checklist";
@@ -112,7 +116,7 @@ export type ReportLayout = {
 /** Customer reports are made per customer; batch reports for a group (lane / section / area). */
 export type ReportLevel = "customer" | "batch";
 
-export type ReportKind = "job_card" | "jmr" | "conversion" | "testing" | "pre_commissioning" | "gc_pe";
+export type ReportKind = "job_card" | "jmr" | "conversion" | "testing" | "pre_commissioning" | "gc_pe" | "gi_summary";
 
 /** Something typed when a batch report is made (dates, readings, counts...). */
 export type ReportInput = {

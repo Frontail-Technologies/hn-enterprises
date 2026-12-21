@@ -707,5 +707,73 @@ const gcPe: ReportTemplateLayoutDefinition = {
   },
 };
 
+// ---------------------------------------------------------------- GI summary sheet (batch)
+/*
+ * The client's "INDIVIDUAL SUMMARY SHEET" (SAP BILL workbook, sheet INDIVIDUAL): header lines,
+ * one row per customer with GI pipe / valves / regulators / warning plate, TOTAL row. A4 landscape.
+ */
+const giSummary: ReportTemplateLayoutDefinition = {
+  id: "gi-summary-sheet",
+  kind: "gi_summary",
+  level: "batch",
+  title: "GI Summary Sheet",
+  category: "GI",
+  description: "Individual summary sheet of laying & GI (1/2\" / 3/4\" / 1\" GI pipe, isolation and appliance valves, regulators, warning plates) for a group of customers, as the client's INDIVIDUAL sheet with a TOTAL row.",
+  inputs: [{ key: "sheetNo", label: "Summary sheet no.", type: "text", hint: "e.g. 01 (prints INDIVIDUAL SUMMARY SHEET-01)" }],
+  layout: {
+    defaults: PBG_DEFAULTS,
+    defaultImages: PBG_IMAGES,
+    pages: [
+      {
+        landscape: true,
+        fontSize: 7.5,
+        rowH: 14,
+        blocks: [
+          {
+            type: "grid",
+            plain: true,
+            rows: [
+              row([b(100, "CLIENT               : {{project.client}}")], 13),
+              row([b(100, "CONSULTANT   : {{project.consultant}}")], 13),
+              row([b(100, "CONTRACTOR   : {{project.contractor}}")], 13),
+              row([b(100, "LOA NO & DATE : {{settings.loaNumber}}  {{settings.loaDated}}")], 13),
+              row([b(100, "RO NO & DATE : {{settings.roNumber}}  {{settings.roDated}}")], 13),
+              row([b(100, "INDIVIDUAL SUMMARY SHEET-{{batch.sheetNo}}", { align: "center", size: 9 })], 16),
+              row([b(100, 'SUMMARY OF LAYING & GI  - 1/2"/3/4"/1" GI PIPE', { align: "center", size: 9 })], 16),
+            ],
+          },
+          {
+            type: "table",
+            source: "gi",
+            totalRow: true,
+            headSize: 5.2,
+            rowH: 15,
+            columns: [
+              { text: "REPORT NO", w: 8 },
+              { text: "TR. NO.", w: 6 },
+              { text: "COSTOMER NAME", w: 10, align: "left" },
+              { text: "LOCALITY", w: 12.4, align: "left" },
+              { text: "METER NO", w: 5.5 },
+              { text: "INSTALLATION DATE", w: 5.8 },
+              { text: "COMMISNING DATE", w: 5.8 },
+              { text: "TOTAL GI PIPE 1/2''", w: 4.2, align: "center" },
+              { text: "GI PIPE 3/4''", w: 4.2, align: "center" },
+              { text: "GI PIPE 1''", w: 4.2, align: "center" },
+              { text: "ISOLATION VALVE 1/2''", w: 4.2, align: "center" },
+              { text: "ISOLATION VALVE 3/4''", w: 4.2, align: "center" },
+              { text: "ISOLATION VALVE 1''", w: 4.2, align: "center" },
+              { text: "APPLIANCE VALVE 1/2", w: 4.2, align: "center" },
+              { text: "REGULATOR\n6BAR-\n100MBAR", w: 4.5, align: "center" },
+              { text: "REGULATOR\n6BAR-\n21MBAR", w: 4.5, align: "center" },
+              { text: "REGULATOR\n100MBAR-\n21MBAR", w: 4.5, align: "center" },
+              { text: "WARNING PLATE", w: 4.2, align: "center" },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+};
+
 /** Built-in templates, customer reports first. */
-export const BUILTIN_REPORT_TEMPLATES: ReportTemplateLayoutDefinition[] = [jmr, jobCard, conversion, testing, preCommissioning, gcPe];
+export const BUILTIN_REPORT_TEMPLATES: ReportTemplateLayoutDefinition[] = [jmr, jobCard, conversion, testing, preCommissioning, gcPe, giSummary];

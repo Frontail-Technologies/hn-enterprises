@@ -25,6 +25,8 @@ import { REPORT_SETTING_FIELDS } from "../layout/fields";
 import type { ReportBatchRecord } from "../layout/resolve";
 import type { ReportKind } from "../layout/types";
 import { downloadGcSheet } from "../layout/gc-excel";
+import { downloadGiSheet } from "../layout/gi-excel";
+import { LayingSheetCard } from "@/features/mdpe/LayingSheetCard";
 import { fetchBatchCustomers, getReportTemplateById, reportTemplates } from "../services/report-templates.service";
 import { BatchReportDialog, BatchReportPreview, ImagePick } from "./BatchReport";
 
@@ -35,6 +37,7 @@ const KINDS: { kind: ReportKind; label: string }[] = [
   { kind: "testing", label: "Testing Report MDPE" },
   { kind: "pre_commissioning", label: "Pre-Commissioning" },
   { kind: "gc_pe", label: "Ground Connection" },
+  { kind: "gi_summary", label: "GI Summary Sheet" },
 ];
 
 const GROUPS = [...new Set(REPORT_SETTING_FIELDS.map((field) => field.group))];
@@ -119,6 +122,18 @@ export function GroupReportsCard({ project, customerId, title = "Group reports" 
   const [deleting, setDeleting] = useState<ReportBatchRecord | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   /** The client's "GC & Laying details" sheet for the report's customers. */
+  const exportGi = async (batch: ReportBatchRecord) => {
+    setExporting(batch.id);
+    try {
+      const customers = await fetchBatchCustomers(batch.customerIds);
+      const sheetNo = typeof batch.inputs?.sheetNo === "string" && batch.inputs.sheetNo ? batch.inputs.sheetNo : "01";
+      await downloadGiSheet({ sheetNo, customers, project, fileName: `GI-summary-${sheetNo}-${batch.name}`.replace(/[^\w.-]+/g, "_") + ".xlsx" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't make the GI sheet");
+    } finally {
+      setExporting(null);
+    }
+  };
   const exportGc = async (batch: ReportBatchRecord) => {
     setExporting(batch.id);
     try {
@@ -135,7 +150,7 @@ export function GroupReportsCard({ project, customerId, title = "Group reports" 
   return (
     <SectionCard title={title}>
       <p className="mb-3 text-xs text-muted-foreground">
-        Testing Report MDPE, Pre-Commissioning and Ground Connection cover several customers. Tick them in the Customers list and use &quot;Make report&quot;.
+        Testing Report MDPE, Pre-Commissioning, Ground Connection and the GI Summary Sheet cover several customers. Tick them in the Customers list and use &quot;Make report&quot;.
         {customerId ? " A GC report's lane sketch is edited with \"Edit sketch\"." : ""}
       </p>
       {isLoading ? (
@@ -163,6 +178,11 @@ export function GroupReportsCard({ project, customerId, title = "Group reports" 
               {batch.kind === "gc_pe" ? (
                 <Button type="button" size="sm" variant="outline" disabled={exporting === batch.id} onClick={() => void exportGc(batch)}>
                   <FileXlsIcon size={14} /> {exporting === batch.id ? "Preparing..." : "GC sheet (Excel)"}
+                </Button>
+              ) : null}
+              {batch.kind === "gi_summary" ? (
+                <Button type="button" size="sm" variant="outline" disabled={exporting === batch.id} onClick={() => void exportGi(batch)}>
+                  <FileXlsIcon size={14} /> {exporting === batch.id ? "Preparing..." : "Excel"}
                 </Button>
               ) : null}
               <Button type="button" size="sm" onClick={() => setOpen(batch)}>
@@ -225,6 +245,7 @@ export function ProjectReportsTab({ project }: { project: Project }) {
   return (
     <div className="space-y-5">
       <GroupReportsCard project={project} />
+      <LayingSheetCard project={project} />
       <ReportSettingsCard key={JSON.stringify(project.reportSettings ?? {})} project={project} />
     </div>
   );
