@@ -25,6 +25,7 @@ export const REPORT_SETTING_FIELDS: { key: string; label: string; placeholder?: 
   { key: "mdpeGaugeMakeNo", label: "MDPE pressure gauge make / no.", placeholder: "GL GURU/B23001004", group: "MDPE testing" },
   { key: "mdpeGaugeValidity", label: "MDPE gauge calibration validity", placeholder: "07.11.2026", group: "MDPE testing" },
   { key: "mdpeHoldingTime", label: "MDPE holding time", placeholder: "24HR", group: "MDPE testing" },
+  { key: "gcPcc", label: "PCC per connection (GC report, when the customer's is blank)", placeholder: "10", group: "GC report" },
 ];
 
 /** Sizes printed on MDPE reports, with the LMC pipe size they total. */

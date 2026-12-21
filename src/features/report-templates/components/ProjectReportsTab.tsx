@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { FilePdfIcon, FloppyDiskIcon, NotePencilIcon, TrashIcon } from "@phosphor-icons/react";
+import { FilePdfIcon, FileXlsIcon, FloppyDiskIcon, NotePencilIcon, TrashIcon } from "@phosphor-icons/react";
+import { toast } from "sonner";
 import { FormField } from "@/components/shared/FormField";
 import { SectionCard } from "@/components/shared/SectionCard";
 import {
@@ -22,7 +23,8 @@ import { useDeleteReportBatch, useReportBatches, useSaveReportSettings } from ".
 import { REPORT_SETTING_FIELDS } from "../layout/fields";
 import type { ReportBatchRecord } from "../layout/resolve";
 import type { ReportKind } from "../layout/types";
-import { getReportTemplateById, reportTemplates } from "../services/report-templates.service";
+import { downloadGcSheet } from "../layout/gc-excel";
+import { fetchBatchCustomers, getReportTemplateById, reportTemplates } from "../services/report-templates.service";
 import { BatchReportDialog, BatchReportPreview, ImagePick } from "./BatchReport";
 
 const KINDS: { kind: ReportKind; label: string }[] = [
@@ -110,6 +112,20 @@ function GroupReportsCard({ project }: { project: Project }) {
   const [open, setOpen] = useState<ReportBatchRecord | null>(null);
   const [editing, setEditing] = useState<ReportBatchRecord | null>(null);
   const [deleting, setDeleting] = useState<ReportBatchRecord | null>(null);
+  const [exporting, setExporting] = useState<string | null>(null);
+  /** The client's "GC & Laying details" sheet for the report's customers. */
+  const exportGc = async (batch: ReportBatchRecord) => {
+    setExporting(batch.id);
+    try {
+      const customers = await fetchBatchCustomers(batch.customerIds);
+      const reportNo = typeof batch.inputs?.reportNo === "string" && batch.inputs.reportNo ? batch.inputs.reportNo : batch.name;
+      await downloadGcSheet({ reportNo, lane: batch.name, customers, project, fileName: `${reportNo}`.replace(/[^\w.-]+/g, "_") + ".xlsx" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't make the GC sheet");
+    } finally {
+      setExporting(null);
+    }
+  };
 
   return (
     <SectionCard title="Group reports">
@@ -133,6 +149,11 @@ function GroupReportsCard({ project }: { project: Project }) {
                   {batch.createdByName ? ` · ${batch.createdByName}` : ""}
                 </p>
               </div>
+              {batch.kind === "gc_pe" ? (
+                <Button type="button" size="sm" variant="outline" disabled={exporting === batch.id} onClick={() => void exportGc(batch)}>
+                  <FileXlsIcon size={14} /> {exporting === batch.id ? "Preparing..." : "GC sheet (Excel)"}
+                </Button>
+              ) : null}
               <Button type="button" size="sm" onClick={() => setOpen(batch)}>
                 Open PDF
               </Button>

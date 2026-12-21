@@ -5,6 +5,7 @@ import { resolveFileUrl } from "@/lib/upload";
 import { countElbows, drawingMaterials, type IsometricDrawing } from "@/features/customers/isometric/isometric";
 import { JC_OTHER_SLOTS, PBG_DEFAULTS } from "./builtin";
 import { MDPE_SIZES } from "./fields";
+import { GC_DEFAULT_PCC, gcRow, gcTotals } from "./gc";
 import { drawsLaneSketch, laneSketchView, type LaneSketch } from "../lane-sketch/lane-sketch";
 import type { ReportData, ReportTableRow } from "./types";
 
@@ -278,6 +279,34 @@ export function resolveBatchReportData(batch: Pick<ReportBatchRecord, "name" | "
     "totals.tee20": totalM("TEE 20"),
     "totals.tee32to20": totalM("TEE 32X20"),
     "totals.customers": String(customers.length),
+  });
+
+  // The GC report (client's GC sheet): its own formulas per customer, then the totals; the
+  // header's customer cells show the customer when the report has one, else the lane.
+  const defaultPcc = Number(base.values["settings.gcPcc"]) || GC_DEFAULT_PCC;
+  const gcRows = customers.map((customer) => gcRow(customer, { locality: batch.name, defaultPcc, paperDate }));
+  const gc = gcTotals(gcRows);
+  const two = (value: number) => value.toFixed(2);
+  const only = gcRows.length === 1 ? gcRows[0] : undefined;
+  Object.assign(values, {
+    "gc.bpNo": only?.bpNo || values["batch.layingType"] || "",
+    "gc.name": only?.name || batch.name,
+    "gc.address": only?.address || values["batch.location"] || batch.name,
+    "gc.date": values["batch.date"] || only?.installationDate || "",
+    "gc.meterNo": values["batch.meterNo"] || only?.meterNo || "",
+    "gc.pipe20": two(gc.pipe20),
+    "gc.pipe32": two(gc.pipe32),
+    "gc.pipe63": gc.pipe63 ? two(gc.pipe63) : "-",
+    "gc.tf": two(gc.tf),
+    "gc.pcc": two(gc.pcc),
+    "gc.rcc": two(gc.rcc),
+    "gc.paver": two(gc.paver),
+    "gc.hardRock": two(gc.hardRock),
+    "gc.malwa": gc.malwa ? two(gc.malwa) : "-",
+    "gc.coupler32to20": values["totals.coupler32to20"] !== "0.00" ? values["totals.coupler32to20"] : "-",
+    "gc.saddle32to20": values["totals.saddle32to20"] !== "0.00" ? values["totals.saddle32to20"] : "-",
+    "gc.saddle63to20": values["totals.saddle63to20"] !== "0.00" ? values["totals.saddle63to20"] : "-",
+    "gc.tee32to20": values["totals.tee32to20"] !== "0.00" ? values["totals.tee32to20"] : "-",
   });
 
   const readings = Array.isArray(batch.inputs?.readings) ? (batch.inputs.readings as PressureReading[]) : [];

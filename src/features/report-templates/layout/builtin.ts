@@ -41,7 +41,6 @@ export const PBG_DEFAULTS: Record<string, string> = {
 };
 const PBG_IMAGES = { consultantLogo: "/report-logos/mecon.png", clientLogo: "/report-logos/pbgpl.png" } as const;
 
-const signBoxes = (parties: string[], h = 52): LayoutBlock => ({ type: "signatures", parties, style: "box", h });
 const PARTIES = ["{{project.contractor}}", "{{settings.consultantShort}}", "{{settings.clientShort}}"];
 
 // ---------------------------------------------------------------- Job Card (customer)
@@ -577,19 +576,44 @@ const preCommissioning: ReportTemplateLayoutDefinition = {
 };
 
 // ---------------------------------------------------------------- GCD PE report (batch: lane)
+/*
+ * Cell for cell as the client's GC sheet (JYADUL GC workbook, "GC-DJB-HN-N"): columns A (2.7) and
+ * B-BB (13 each), its merged cells, row heights (x 0.88, its print scale), fonts and wording.
+ */
+const letter = (index: number): string => (index < 26 ? String.fromCharCode(65 + index) : letter(Math.floor(index / 26) - 1) + String.fromCharCode(65 + (index % 26)));
+const GC_LETTERS = Array.from({ length: 54 }, (_, index) => letter(index));
+const gcColW = (letter: string) => (letter === "A" ? 2.7 : 13);
+const gcW = (range: string) => {
+  const [from, to = from] = range.split(":");
+  return GC_LETTERS.slice(GC_LETTERS.indexOf(from), GC_LETTERS.indexOf(to) + 1).reduce((acc, letter) => acc + gcColW(letter), 0);
+};
+/** Cell builders for GC columns `range` inside a parent span. */
+const gcx = (parent: string) => {
+  const pct = (range: string) => (gcW(range) / gcW(parent)) * 100;
+  return {
+    t: (range: string, text: string, extra: CellExtra = {}) => t(pct(range), text, extra),
+    b: (range: string, text: string, extra: CellExtra = {}) => b(pct(range), text, extra),
+    f: (range: string, field: string, extra: CellExtra = {}) => f(pct(range), field, { align: "center", ...extra }),
+    stack: (range: string, rows: LayoutRow[]): LayoutCell => ({ w: pct(range), stack: rows }),
+    image: (range: string, image: LayoutCell["image"]): LayoutCell => ({ w: pct(range), image }),
+  };
+};
+/** The sheet's row heights (points) at its print scale. */
+const GC_H = (points: number) => points * 0.88;
+
 const gcPe: ReportTemplateLayoutDefinition = {
   id: "gc-report",
   kind: "gc_pe",
   level: "batch",
   title: "GCD PE Report",
   category: "GC",
-  description: "PE laying of one lane: pipe lengths, fittings and civil work of its customers, with the lane sketch (drawn from the customers, or a photo / scan).",
+  description: "GCD PE report as the client's GC sheet: header with the customers' totals by the sheet's formulas (20 mm = under + above GC, RCC = TF, hard rock = PCC x 0.4), the lane sketch, signatures.",
   inputs: [
-    { key: "reportNo", label: "Report no.", type: "text", hint: "e.g. PKG-63-19" },
+    { key: "reportNo", label: "Report no.", type: "text", hint: "e.g. GC-DJB-HN-1" },
     { key: "location", label: "Address / lane", type: "text" },
-    { key: "date", label: "Date", type: "date" },
-    { key: "layingType", label: "Laying type", type: "text", hint: "OPEN CUT LAYING / HDD" },
-    { key: "meterNo", label: "Meter no.", type: "text" },
+    { key: "date", label: "Date", type: "date", hint: "Blank: the customer's installation date" },
+    { key: "layingType", label: "BP no. / laying type", type: "text", hint: "Blank: the customer's BP no. (one customer)" },
+    { key: "meterNo", label: "Meter no.", type: "text", hint: "Blank: the customer's meter no. (one customer)" },
     { key: "sketch", label: "Lane sketch photo / scan (optional: else drawn from the customers)", type: "image" },
   ],
   layout: {
@@ -598,27 +622,82 @@ const gcPe: ReportTemplateLayoutDefinition = {
     pages: [
       {
         landscape: true,
-        fontSize: 7.5,
-        rowH: 17,
+        fontSize: 8,
+        rowH: GC_H(22),
         blocks: [
-          grid(
-            row(
-              [
-                { w: 17, image: "consultantLogo" },
-                t(59, "CLIENT          : {{project.client}}\nCONSULTANT : {{project.consultant}}\nCONTRACTOR : {{project.contractor}}\nRO NO & DATE-:{{settings.roNumber}} {{settings.roDate}}", { bold: true }),
-                { w: 24, image: "clientLogo" },
-              ],
-              52,
-            ),
-            row([t(17, ""), b(59, "GCD PE REPORT", { align: "center", size: 12 }), b(10, "REPORT NO", { align: "center" }), f(14, "batch.reportNo", { bold: true, align: "center" })]),
-            row([b(10, "BP NO-"), f(13, "batch.layingType", { bold: true }), b(6, "DATE", { align: "center" }), f(8, "batch.date", { align: "center" }), b(13, "METER NO", { align: "center" }), f(14, "batch.meterNo", { align: "center" }), b(14, "PCC", { align: "center" }), f(22, "totals.pcc", { align: "center" })]),
-            row([b(10, "CUSTOMER NAME-"), f(27, "batch.name"), b(6, "20MM"), f(7, "totals.pipe20", { align: "center" }), b(7, "COUPLER 32/20MM", { size: 6 }), f(7, "totals.coupler32to20", { align: "center" }), b(14, "RCC/NALA CROSSING", { align: "center" }), f(22, "totals.rcc", { align: "center" })]),
-            row([t(10, ""), t(27, ""), b(6, "32MM"), f(7, "totals.pipe32", { align: "center" }), b(7, "SAD 32/20MM", { size: 6 }), f(7, "totals.saddle32to20", { align: "center" }), b(14, "PAVER BLOCKS", { align: "center" }), f(22, "totals.paver", { align: "center" })]),
-            row([b(10, "ADDRESS-"), f(27, "batch.location"), b(6, "63MM"), f(7, "totals.pipe63", { align: "center" }), b(7, "SAD 63/20MM", { size: 6 }), f(7, "totals.saddle63to20", { align: "center" }), b(14, "HARD ROCK (Cu M)", { align: "center" }), f(22, "totals.hardRock", { align: "center" })]),
-            row([t(10, ""), t(27, ""), b(6, 'TF 1/2"/1"', { size: 6 }), f(7, "totals.tf", { align: "center" }), b(7, "TEE 32/20MM", { size: 6 }), f(7, "totals.tee32to20", { align: "center" }), b(14, "MALWA", { align: "center" }), f(22, "totals.malua", { align: "center" })]),
-          ),
-          { type: "drawing", source: "sketch", h: 318 },
-          signBoxes(["CONTRACTOR-:", "{{settings.consultantShort}}-:", "{{settings.clientShort}}-:"], 56),
+          (() => {
+            const all = gcx("A:BB");
+            const mid = gcx("K:AP");
+            const right = gcx("AQ:BB");
+            const lower = gcx("A:AA");
+            const totals = gcx("AB:BB");
+            const line = (text: string, h: number) => row([mid.b("K:AP", text, { size: 9 })], GC_H(h));
+            const pair = (a: string, af: string, c: string, cf: string, e: string, ef: string, h: number) =>
+              row(
+                [
+                  totals.b("AB:AD", a, { size: 7.5, align: a.startsWith("TF") ? "center" : "left" }),
+                  totals.f("AE:AI", af),
+                  totals.b("AJ:AL", c, { size: 7, align: "center" }),
+                  totals.f("AM:AP", cf),
+                  totals.b("AQ:AU", e, { size: 7, align: "center" }),
+                  totals.f("AV:BB", ef),
+                ],
+                GC_H(h),
+              );
+            return grid(
+              row(
+                [
+                  all.image("A:J", "consultantLogo"),
+                  all.stack("K:AP", [
+                    line("CLIENT               : {{project.client}}", 20.25),
+                    line("CONSULTANT   : {{project.consultant}}", 18),
+                    line("CONTRACTOR   : {{project.contractor}}", 18.75),
+                    line("RO NO & DATE-:{{settings.roNumber}}  DATED: {{settings.roDate}}", 19.5),
+                    row([mid.b("K:AP", "GCD PE REPORT", { align: "center", size: 14 })], GC_H(24)),
+                  ]),
+                  all.stack("AQ:BB", [
+                    row([right.image("AQ:BB", "clientLogo")], GC_H(20.25 + 18 + 18.75 + 19.5)),
+                    row([right.b("AQ:AU", "REPORT NO", { align: "center" }), right.f("AV:BB", "batch.reportNo", { bold: true, size: 10 })], GC_H(24)),
+                  ]),
+                ],
+                GC_H(20.25 + 18 + 18.75 + 19.5 + 24),
+              ),
+              row(
+                [
+                  all.b("A:J", "BP NO-", { size: 7.5 }),
+                  all.f("K:Q", "gc.bpNo"),
+                  all.b("R:V", "DATE", { align: "center" }),
+                  all.f("W:AA", "gc.date", { bold: true }),
+                  all.b("AB:AG", "METER NO", { align: "center" }),
+                  all.f("AH:AP", "gc.meterNo"),
+                  all.b("AQ:AU", "PCC", { align: "center", size: 7.5 }),
+                  all.f("AV:BB", "gc.pcc"),
+                ],
+                GC_H(22.5),
+              ),
+              row([
+                all.stack("A:AA", [
+                  row([lower.b("A:J", "COSTOMER NAME-", { valign: "top" }), lower.f("K:AA", "gc.name", { align: "left", valign: "top" })], GC_H(24 + 25.5)),
+                  row([lower.b("A:J", "ADDRESS-", { valign: "top" }), lower.f("K:AA", "gc.address", { align: "left", valign: "top" })], GC_H(27.75 + 27)),
+                ]),
+                all.stack("AB:BB", [
+                  pair("20MM", "gc.pipe20", "COUPLER 32/20MM", "gc.coupler32to20", "RCC/NALA CROSSHING", "gc.rcc", 24),
+                  pair("32MM", "gc.pipe32", "SAD 32/20MM", "gc.saddle32to20", "PAVER BLOCKS", "gc.paver", 25.5),
+                  pair("63MM", "gc.pipe63", "SAD 63/20M", "gc.saddle63to20", "HARD ROCK (Cu M)", "gc.hardRock", 27.75),
+                  pair('TF 1/2"/1"', "gc.tf", "TEE 32/20MM", "gc.tee32to20", "MALWA", "gc.malwa", 27),
+                ]),
+              ]),
+            );
+          })(),
+          // The sheet's sketch rows (57 x 6 pt), a little less so the page holds the signatures (A4 with margins).
+          { type: "drawing", source: "sketch", h: GC_H(57 * 6) - 20 },
+          (() => {
+            const all = gcx("A:BB");
+            return grid(
+              row([all.b("A:N", "CONTRACTOR-:", { align: "center", valign: "top" }), all.b("O:AF", "{{settings.consultantShort}}-:", { align: "center", valign: "top" }), all.b("AG:BB", "{{settings.clientShort}}-:", { align: "center", valign: "top" })], GC_H(18)),
+              row([all.t("A:N", ""), all.t("O:AF", ""), all.t("AG:BB", "")], GC_H(46.5)),
+            );
+          })(),
         ],
       },
     ],
