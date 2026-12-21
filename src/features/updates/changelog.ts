@@ -6,6 +6,21 @@ export type ChangelogEntry = { version: string; date: string; items: { title: st
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.42",
+    date: "2026-12-22",
+    items: [
+      { title: "Customer page in clear tabs", detail: "CUSTOMER, SURVEY, GI (GI Pipe, Isometric Drawing, GI Material), GC (GC Pipeline, GC Work, GC Fittings, GC Drawing), METER, REPORTS, PHOTOS, NOTES, HISTORY." },
+      { title: "GI Material in one list", detail: "Valves, regulators, warning plate and fittings from the stock list in one place; the job card and GI summary read them from here." },
+      { title: "GC Pipeline and GC Work", detail: "32 / 63 mm length with one laying, testing and purging date; GC Work names as on the GC report, with what the report prints under it." },
+      { title: "Ground Connection (GC) report per customer", detail: "As the client's GC sheet (formulas, LAT / LONG), with the client's house picture; Excel too. GC Drawing editor per customer: grid like the sheet, right-click menu, stretch, draw outside the box." },
+      { title: "GI Summary Sheet per customer", detail: "The client's INDIVIDUAL summary sheet, PDF and Excel." },
+      { title: "Meter: Conversion Checklist (JMR Sheet)", detail: "RFC visit and checks 1-6 in their own box; warning plate comes from GI Material." },
+      { title: "Client Billing", detail: "Billing has a third tab for bills raised to the client, the same screens as Bill and HN Billing." },
+      { title: "HDD sheet and AS GRAPH fixes", detail: "Exit pit clear of the bore, side roads only on their side; a short line's AS GRAPH spreads across the sheet." },
+      { title: "Lists: copy text from a row", detail: "Selecting text in a row no longer opens it." },
+    ],
+  },
+  {
     version: "0.2.41",
     date: "2026-12-13",
     items: [
