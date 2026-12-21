@@ -8,6 +8,7 @@
   "main": "electron/main.js",
   "scripts": {
     "dev": "next dev",
+    "dev:docker": "node scripts/dev-docker.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
