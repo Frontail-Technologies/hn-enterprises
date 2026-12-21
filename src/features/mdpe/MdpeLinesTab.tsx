@@ -11,7 +11,6 @@ import { useMdpeLines } from "./useMdpe";
 
 /** Project → MDPE Lines: the roads / sections of the network, each with its HDD shots. */
 export function MdpeLinesTab({ project }: { project: Project }) {
-  const { data: lines = [], isLoading } = useMdpeLines(project.id);
   const [adding, setAdding] = useState(false);
 
   return (
@@ -23,6 +22,18 @@ export function MdpeLinesTab({ project }: { project: Project }) {
         </Button>
       }
     >
+      <MdpeLinesList project={project} />
+      <MdpeLineDialog projectId={project.id} open={adding} onOpenChange={setAdding} />
+    </SectionCard>
+  );
+}
+
+/** The project's lines (no card / title): the MDPE page puts its own header around it. */
+export function MdpeLinesList({ project }: { project: Project }) {
+  const { data: lines = [], isLoading } = useMdpeLines(project.id);
+
+  return (
+    <>
       <p className="mb-3 text-xs text-muted-foreground">One line per road / section. Open a line to add its HDD shots and make the bore plan sheets.</p>
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Loading...</p>
@@ -48,7 +59,6 @@ export function MdpeLinesTab({ project }: { project: Project }) {
           ))}
         </div>
       )}
-      <MdpeLineDialog projectId={project.id} open={adding} onOpenChange={setAdding} />
-    </SectionCard>
+    </>
   );
 }
