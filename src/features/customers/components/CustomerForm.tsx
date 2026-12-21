@@ -182,6 +182,9 @@ function CustomerFormFields({
   const formTab = TAB_ALIASES[requestedTab] ?? requestedTab;
   // GI's own tabs (?gi=...); an old ?tab=fittings / isolation opens the material.
   const [giTabRequested, setGiTab] = useUrlTab<string>(["pipe", "drawing", "material"], "pipe", "gi");
+  // GC's own tabs (?gc=...); old ?tab=lmc / civil / mdpe open the matching one.
+  const [gcTabRequested, setGcTab] = useUrlTab<string>(["pipeline", "work", "fittings", "drawing"], "pipeline", "gc");
+  const gcTab = requestedTab === "lmc" ? "pipeline" : requestedTab === "civil" ? "work" : requestedTab === "mdpe" ? "fittings" : !customerId && gcTabRequested === "drawing" ? "pipeline" : gcTabRequested;
   const giTab = requestedTab === "fittings" || requestedTab === "isolation" ? "material" : !customerId && giTabRequested === "drawing" ? "pipe" : giTabRequested;
 
   const projectOptions = projects.map(projectOption);
@@ -353,23 +356,42 @@ function CustomerFormFields({
               </TabsContent>
 
               <TabsContent value="gc">
-                <div className="space-y-5">
-                  <Controller
-                    control={control}
-                    name="lmcPipelineWork"
-                    render={({ field }) => <GcPipelineForm values={field.value} onChange={field.onChange} customerId={customerId} />}
-                  />
-                  <CustomerFieldGroupSection
-                    title="GC Work"
-                    name="lmcPipelineWork"
-                    fields={lmcPipelineFields}
-                    pick={pickCivilFields}
-                    merge={(value, next) => ({ ...value, ...next })}
-                  />
-                  <CustomerMdpeFittingsSection />
-                  <GcReportValues />
-                  {customerId ? <GcDrawingCard customer={{ ...values, id: customerId, createdDate: "", updatedDate: "" }} /> : null}
-                </div>
+                {/* GC's own tabs: the pipeline (first), the work, the fittings, the drawing. */}
+                <Tabs value={gcTab} onValueChange={(value) => value && setGcTab(String(value))} className="gap-4">
+                  <ScrollableTabsList>
+                    <TabsTrigger value="pipeline">GC PIPELINE</TabsTrigger>
+                    <TabsTrigger value="work">GC WORK</TabsTrigger>
+                    <TabsTrigger value="fittings">GC FITTINGS</TabsTrigger>
+                    {customerId ? <TabsTrigger value="drawing">GC DRAWING</TabsTrigger> : null}
+                  </ScrollableTabsList>
+                  <TabsContent value="pipeline">
+                    <Controller
+                      control={control}
+                      name="lmcPipelineWork"
+                      render={({ field }) => <GcPipelineForm values={field.value} onChange={field.onChange} customerId={customerId} />}
+                    />
+                  </TabsContent>
+                  <TabsContent value="work">
+                    <div className="space-y-5">
+                      <CustomerFieldGroupSection
+                        title="GC Work"
+                        name="lmcPipelineWork"
+                        fields={lmcPipelineFields}
+                        pick={pickCivilFields}
+                        merge={(value, next) => ({ ...value, ...next })}
+                      />
+                      <GcReportValues />
+                    </div>
+                  </TabsContent>
+                  <TabsContent value="fittings">
+                    <CustomerMdpeFittingsSection />
+                  </TabsContent>
+                  {customerId ? (
+                    <TabsContent value="drawing">
+                      <GcDrawingCard customer={{ ...values, id: customerId, createdDate: "", updatedDate: "" }} />
+                    </TabsContent>
+                  ) : null}
+                </Tabs>
               </TabsContent>
 
               <TabsContent value="commissioning">
