@@ -1,4 +1,4 @@
-import { Circle, Line, Polygon, Rect, Svg, Text } from "@react-pdf/renderer";
+import { Circle, G, Image, Line, Polygon, Rect, Svg, Text, type ImageProps } from "@react-pdf/renderer";
 import { layoutLaneSketch, type LaneSketchView } from "./lane-sketch";
 
 /** The lane sketch in the PDF (same shapes as the screen). */
@@ -16,10 +16,16 @@ export function LaneSketchPdf({ view, width, height }: { view: LaneSketchView; w
             return <Polygon key={index} points={shape.points.map((point) => point.join(",")).join(" ")} fill={shape.fill} stroke={shape.stroke} strokeWidth={shape.width} />;
           case "circle":
             return <Circle key={index} cx={shape.cx} cy={shape.cy} r={shape.r} fill={shape.fill} />;
+          case "image": {
+            // react-pdf's Image inside an Svg takes x / y (its types don't say so).
+            const props = { src: shape.href, x: shape.x, y: shape.y, style: { width: shape.w, height: shape.h } } as unknown as ImageProps;
+            // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt.
+            return <Image key={index} {...props} />;
+          }
           case "text":
             return (
+              <G key={index} transform={shape.rotate ? `rotate(${shape.rotate} ${shape.x} ${shape.y})` : undefined}>
               <Text
-                key={index}
                 x={shape.x}
                 y={shape.y}
                 fill={shape.fill}
@@ -28,6 +34,7 @@ export function LaneSketchPdf({ view, width, height }: { view: LaneSketchView; w
               >
                 {shape.text}
               </Text>
+              </G>
             );
         }
       })}

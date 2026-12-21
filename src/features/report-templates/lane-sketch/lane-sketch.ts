@@ -1,3 +1,4 @@
+import { uploadedSymbol } from "@/features/customers/isometric/drawing-registry";
 import type { Customer } from "@/features/customers/types/customer.types";
 
 /**
@@ -12,8 +13,10 @@ export type LaneSide = "above" | "below";
 export type LaneFlow = "right" | "left" | "both" | "none";
 
 export type LaneSketch = {
-  /** auto = drawn by the system; upload = the photo / scan in `inputs.sketch`. */
-  mode?: "auto" | "upload";
+  /** auto = drawn by the system; edited = the user's objects (the sketch editor); upload = the photo / scan in `inputs.sketch`. */
+  mode?: "auto" | "edited" | "upload";
+  /** The edited sketch's objects (mode "edited"), in SKETCH_BOX units. */
+  objects?: SketchObject[];
   /** Left to right. */
   houses?: { customerId: string; side?: LaneSide; label?: string }[];
   flow?: LaneFlow;
@@ -28,6 +31,8 @@ export type LaneSketchView = {
   flow: LaneFlow;
   laneName: string;
   pipeSize: string;
+  /** The edited sketch (mode "edited"): drawn instead of the automatic layout. */
+  objects?: SketchObject[];
 };
 
 /** More houses than this go on both sides of the lane by default. */
@@ -103,14 +108,41 @@ export function laneSketchView(saved: LaneSketch | undefined, customers: Custome
     flow: saved?.flow ?? "both",
     laneName: (saved?.laneName?.trim() || defaults.laneName).trim(),
     pipeSize: (saved?.pipeSize?.trim() || defaults.pipeSize).trim(),
+    objects: saved?.mode === "edited" && Array.isArray(saved.objects) ? saved.objects : undefined,
   };
 }
 
 /** Whether a report prints the drawn sketch (else its uploaded picture). Old reports with a picture keep it. */
 export const drawsLaneSketch = (inputs: Record<string, unknown> | undefined) => {
   const sketch = inputs?.laneSketch as LaneSketch | undefined;
-  return sketch?.mode ? sketch.mode === "auto" : !inputs?.sketch;
+  return sketch?.mode ? sketch.mode !== "upload" : !inputs?.sketch;
 };
+
+// ---------------------------------------------------------------- objects
+
+/** The sketch's drawing box (the GC sheet's sketch area at A4 landscape); objects are in these units. */
+export const SKETCH_BOX = { width: 796, height: 281 } as const;
+
+export type Point = [number, number];
+export type PipeSizeKey = "20" | "32" | "63" | "90" | "125";
+/** A text's value from a customer of the report: its name, its 20 mm ("20 MM-36 MTR") or its TF ("1 TF"). */
+export type SketchBind = { customerId: string; field: "name" | "service" | "tf" };
+
+/**
+ * What the sketch is made of, as the editor keeps it. The automatic sketch is these objects too
+ * (`autoObjects`), so editing starts from it and the print is the same either way.
+ */
+export type SketchObject =
+  | { id: string; kind: "house"; x: number; y: number; w: number; customerId?: string }
+  | { id: string; kind: "pipe"; points: Point[]; size: PipeSizeKey | "" }
+  | { id: string; kind: "line"; points: Point[]; colour?: string; width?: number; dashed?: boolean }
+  | { id: string; kind: "arrow"; from: Point; to: Point }
+  /** `maxWidth`: wrapped into up to two lines, stacked upwards (`grow: "up"`, a label over a house) or downwards. */
+  | { id: string; kind: "text"; x: number; y: number; text?: string; size?: number; anchor?: "start" | "middle" | "end"; rotate?: number; bind?: SketchBind; maxWidth?: number; grow?: "up" | "down" }
+  | { id: string; kind: "legend"; x: number; y: number }
+  | { id: string; kind: "image"; x: number; y: number; w: number; h: number; symbolId: string };
+
+export const newObjectId = () => Math.random().toString(36).slice(2, 10);
 
 // ---------------------------------------------------------------- shapes
 
@@ -119,12 +151,13 @@ export type LaneShape =
   | { type: "rect"; x: number; y: number; w: number; h: number; fill: string; stroke?: string; width?: number }
   | { type: "polygon"; points: [number, number][]; fill: string; stroke?: string; width?: number }
   | { type: "circle"; cx: number; cy: number; r: number; fill: string }
-  | { type: "text"; x: number; y: number; text: string; size: number; fill: string; anchor: "start" | "middle" | "end"; bold?: boolean };
+  | { type: "text"; x: number; y: number; text: string; size: number; fill: string; anchor: "start" | "middle" | "end"; bold?: boolean; rotate?: number }
+  | { type: "image"; x: number; y: number; w: number; h: number; href: string };
 
 const INK = "#111111";
 const ARROW = "#4472c4";
 /** Pipe colours of the client's sheets by size (20 mm cyan, 32 mm purple...). */
-const SIZE_COLOUR: Record<string, string> = { "20": "#00b0f0", "32": "#7030a0", "63": "#00b050", "90": "#0070c0", "125": "#ffc000" };
+export const SIZE_COLOUR: Record<string, string> = { "20": "#00b0f0", "32": "#7030a0", "63": "#00b050", "90": "#0070c0", "125": "#ffc000" };
 const ROOF = "#2f5f8f";
 const ROOF_DARK = "#1f3f60";
 const WALL = "#f4ecd2";
@@ -132,6 +165,8 @@ const WALL_LINE = "#8a7a55";
 const DOOR = "#c0272d";
 const GLASS = "#dde8f2";
 const FRAME = "#1f2b3a";
+/** Height of a house as a part of its width. */
+export const HOUSE_RATIO = 0.8;
 
 /** Our house (two storeys, blue roofs, cream walls), in a box `w` wide and `0.8 w` high. */
 function house(x: number, y: number, w: number): LaneShape[] {
@@ -144,13 +179,11 @@ function house(x: number, y: number, w: number): LaneShape[] {
     { type: "line", x1: X(wx + ww / 2), y1: Y(wy), x2: X(wx + ww / 2), y2: Y(wy + wh), stroke: FRAME, width: line.width },
   ];
   return [
-    // Upper storey and its roof.
     { type: "rect", x: X(14), y: Y(20), w: 72 * s, h: 22 * s, fill: WALL, ...line },
     { type: "polygon", points: [[X(8), Y(22)], [X(34), Y(4)], [X(66), Y(4)], [X(92), Y(22)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
     ...windowAt(22, 26, 12, 12),
     ...windowAt(44, 26, 12, 12),
     ...windowAt(66, 26, 12, 12),
-    // Ground floor, porch roof, door and windows.
     { type: "rect", x: X(10), y: Y(48), w: 80 * s, h: 32 * s, fill: WALL, ...line },
     { type: "polygon", points: [[X(4), Y(50)], [X(12), Y(42)], [X(88), Y(42)], [X(96), Y(50)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
     { type: "rect", x: X(45), y: Y(58), w: 10 * s, h: 22 * s, fill: DOOR, stroke: FRAME, width: line.width },
@@ -159,25 +192,23 @@ function house(x: number, y: number, w: number): LaneShape[] {
     { type: "line", x1: X(6), y1: Y(80), x2: X(94), y2: Y(80), stroke: WALL_LINE, width: line.width * 1.5 },
   ];
 }
+
 /** An arrow from (x1, y1) with its head at (x2, y2). */
-function arrow(x1: number, y1: number, x2: number, y2: number, colour: string, width: number, head: number): LaneShape[] {
+function arrowShapes(x1: number, y1: number, x2: number, y2: number, colour: string, width: number, head: number): LaneShape[] {
   const angle = Math.atan2(y2 - y1, x2 - x1);
   const side = (turn: number): [number, number] => [x2 - head * Math.cos(angle + turn), y2 - head * Math.sin(angle + turn)];
   return [
-    { type: "line", x1, y1, x2: x2 - (head * 0.6) * Math.cos(angle), y2: y2 - (head * 0.6) * Math.sin(angle), stroke: colour, width },
+    { type: "line", x1, y1, x2: x2 - head * 0.6 * Math.cos(angle), y2: y2 - head * 0.6 * Math.sin(angle), stroke: colour, width },
     { type: "polygon", points: [[x2, y2], side(0.42), side(-0.42)], fill: colour },
   ];
 }
 
 /** Characters of bold capitals that fit in `width` at `size`. */
 const fitChars = (width: number, size: number) => Math.max(3, Math.floor(width / (size * 0.68)));
-
-/** Cut a label to what fits in `width` at `size`. */
 function fit(text: string, width: number, size: number) {
   const max = fitChars(width, size);
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
-
 /** A label in one or two lines (split at a space), each cut to fit. */
 function wrap(text: string, width: number, size: number): string[] {
   const max = fitChars(width, size);
@@ -188,130 +219,234 @@ function wrap(text: string, width: number, size: number): string[] {
   if (!first) return [fit(text, width, size)];
   return [first, fit(words.join(" "), width, size)].filter(Boolean);
 }
-
 const fmt = (value: number) => String(Math.round(value * 100) / 100);
 
+/** The legend's rows. */
+const LEGEND_SIZES: PipeSizeKey[] = ["20", "32", "63", "90"];
+export const LEGEND_BOX = { w: 92, h: 66 };
+export const LABEL_SIZE = 9;
+
 /**
- * The sketch's shapes in a `width` x `height` box, as the client's GC sheets draw it: the pipe-size
- * legend, the road (two edges) with the main pipe dashed in its size colour along the houses' edge
- * and the lane name in it, each house with its 20 mm service from the pipe (an elbowed line) and
- * the notes "1 TF" and "20 MM-36 MTR" with arrows, the main pipe's size, the flow.
+ * The automatic sketch as objects, laid out as the client's GC sheets: the pipe-size legend, the
+ * road (two edges) with the main pipe dashed in its size colour along the houses' edge and the lane
+ * name in it, each house with its 20 mm service from the pipe (an elbowed line) and the notes
+ * "1 TF" and "20 MM-36 MTR" with arrows, the main pipe's size, the flow.
  */
-export function layoutLaneSketch(view: LaneSketchView, width: number, height: number): LaneShape[] {
-  const shapes: LaneShape[] = [];
+export function autoObjects(view: LaneSketchView): SketchObject[] {
+  const { width, height } = SKETCH_BOX;
+  const objects: SketchObject[] = [];
+  const id = (key: string) => `auto-${key}`;
   const margin = Math.max(8, height * 0.03);
   const above = view.houses.filter((item) => item.side === "above");
   const below = view.houses.filter((item) => item.side === "below");
   const both = above.length > 0 && below.length > 0;
   const laneH = Math.min(62, height * 0.2);
-  const labelSize = Math.max(6, Math.min(10, height * 0.032));
+  const labelSize = LABEL_SIZE;
   const note = labelSize * 0.95;
-  const size = view.pipeSize.replace(/\D/g, "");
-  // The main pipe in its size's legend colour; size not known: plain black (no colour that would
-  // say a size it isn't).
-  const pipeColour = SIZE_COLOUR[size] ?? INK;
-  /** The service lines are 20 mm: drawn in the 20 mm legend colour. */
-  const SERVICE = SIZE_COLOUR["20"];
+  const size = view.pipeSize.replace(/\D/g, "") as PipeSizeKey | "";
   const left = width * 0.07;
   const right = width * 0.95;
 
-  // Pipe-size legend (top left).
-  const legendX = margin + 4;
-  ["20", "32", "63", "90"].forEach((key, index) => {
-    const big = labelSize * 1.25;
-    const y = margin + big * 1.4 + index * big * 1.6;
-    shapes.push({ type: "text", x: legendX + width * 0.03, y, text: `${key} MM`, size: big, fill: INK, anchor: "start", bold: true });
-    shapes.push({ type: "line", x1: legendX + width * 0.03 + big * 4, y1: y - big * 0.35, x2: legendX + width * 0.03 + big * 7, y2: y - big * 0.35, stroke: SIZE_COLOUR[key], width: 2 });
-  });
+  objects.push({ id: id("legend"), kind: "legend", x: margin + 4 + width * 0.03, y: margin + 4 });
 
-  // The road: low on the sheet (houses above), in the middle with houses on both sides.
   const laneTop = both ? (height - laneH) / 2 : below.length ? margin + labelSize * 7 : height - margin - laneH;
   const laneBottom = laneTop + laneH;
-  shapes.push({ type: "line", x1: left, y1: laneTop, x2: right, y2: laneTop, stroke: INK, width: 1.3 });
-  shapes.push({ type: "line", x1: left, y1: laneBottom, x2: right, y2: laneBottom, stroke: INK, width: 1.3 });
-  // The main pipe just inside the edge on the houses' side, dashed in its size colour.
+  objects.push({ id: id("edge-top"), kind: "line", points: [[left, laneTop], [right, laneTop]], width: 1.3 });
+  objects.push({ id: id("edge-bottom"), kind: "line", points: [[left, laneBottom], [right, laneBottom]], width: 1.3 });
   const pipeY = below.length && !both ? laneBottom - laneH * 0.22 : laneTop + laneH * 0.22;
-  shapes.push({ type: "line", x1: left, y1: pipeY, x2: right - 8, y2: pipeY, stroke: pipeColour, width: 1.4, dash: "6 4" });
+  objects.push({ id: id("main"), kind: "pipe", points: [[left, pipeY], [right - 8, pipeY]], size });
   const textY = below.length && !both ? laneTop + laneH * 0.4 : laneTop + laneH * 0.72;
-  if (view.laneName) shapes.push({ type: "text", x: width / 2, y: textY + labelSize * 0.45, text: fit(view.laneName.toUpperCase(), width * 0.4, labelSize * 1.6), size: labelSize * 1.6, fill: INK, anchor: "middle", bold: true });
+  if (view.laneName) objects.push({ id: id("lane"), kind: "text", x: width / 2, y: textY + labelSize * 0.45, text: view.laneName.toUpperCase(), size: labelSize * 1.6, anchor: "middle" });
   if (view.flow !== "none") {
     const length = Math.min(90, width * 0.11);
-    for (const at of [0.17, 0.72]) {
+    [0.17, 0.72].forEach((at, index) => {
       const start = width * at;
       const rightward = view.flow === "right" || (view.flow === "both" && at < 0.5);
-      const [from, to] = rightward ? [start, start + length] : [start + length, start];
-      shapes.push(...arrow(from, textY, to, textY, ARROW, 1, 6));
-    }
+      objects.push({ id: id(`flow-${index}`), kind: "arrow", from: [rightward ? start : start + length, textY], to: [rightward ? start + length : start, textY] });
+    });
   }
-  // The main pipe's size with an arrow to it: inside the road, away from the houses (right).
   if (size) {
     const px = right - width * 0.07;
     const housesAbove = !(below.length && !both);
     const ty = housesAbove ? pipeY + labelSize * 2.2 : pipeY - labelSize * 1.6;
-    shapes.push({ type: "text", x: px + width * 0.012, y: ty, text: `${size} MM`, size: note, fill: INK, anchor: "start", bold: true });
-    shapes.push(...arrow(px + width * 0.01, ty + (housesAbove ? -note : note * 0.3), px - 4, pipeY + (housesAbove ? 1.5 : -1.5), ARROW, 1, 5));
+    objects.push({ id: id("main-size"), kind: "text", x: px + width * 0.012, y: ty, text: `${size} MM`, size: note, anchor: "start" });
+    objects.push({ id: id("main-size-arrow"), kind: "arrow", from: [px + width * 0.01, ty + (housesAbove ? -note : note * 0.3)], to: [px - 4, pipeY + (housesAbove ? 1.5 : -1.5)] });
   }
 
-  // Houses: spread along the road, each with its service from the pipe and its notes.
   const band = both ? laneTop - margin : below.length ? height - margin - laneBottom : laneTop - margin;
   const place = (row: typeof view.houses, side: LaneSide) => {
     if (!row.length) return;
     const single = view.houses.length === 1;
     const from = side === "above" ? left + width * 0.12 : left;
     const slot = single ? (right - from) * 0.55 : (right - from) / row.length;
-    const houseW = Math.min(slot * (single ? 0.4 : 0.62), single ? 190 : 150, (band - labelSize * 2.3 - 40) / 0.8);
-    const houseH = houseW * 0.8;
-    // No room for a house (a very small box): the road and the lane name are all that fits.
+    const houseW = Math.min(slot * (single ? 0.4 : 0.62), single ? 190 : 150, (band - labelSize * 2.3 - 40) / HOUSE_RATIO);
+    const houseH = houseW * HOUSE_RATIO;
     if (houseW < 12) return;
     row.forEach((item, index) => {
       const cx = from + slot * (index + 0.5);
       const x = cx - houseW / 2;
       const gap = Math.max(26, (band - labelSize * 2.3 - houseH) * 0.55);
       const y = side === "above" ? laneTop - gap - houseH : laneBottom + gap;
-      shapes.push(...house(x, y, houseW));
-      // One customer: its name is in the header, as on the client's sheet.
-      const lines = item.label && !single ? wrap(item.label, slot - 6, labelSize) : [];
-      const lineH = labelSize * 1.15;
-      lines.forEach((text, line) => {
-        const labelY = side === "above" ? y - 4 - (lines.length - 1 - line) * lineH : y + houseH + labelSize + 2 + line * lineH;
-        shapes.push({ type: "text", x: cx, y: labelY, text, size: labelSize, fill: INK, anchor: "middle", bold: true });
-      });
-      // Service: down from the house, across, then to the pipe (as drawn on the client's sheets).
+      const key = item.customerId;
+      objects.push({ id: id(`house-${key}`), kind: "house", x, y, w: houseW, customerId: key });
+      if (!single) {
+        const labelY = side === "above" ? y - 4 : y + houseH + labelSize + 2;
+        objects.push({ id: id(`name-${key}`), kind: "text", x: cx, y: labelY, size: labelSize, anchor: "middle", bind: { customerId: key, field: "name" }, maxWidth: slot - 6, grow: side === "above" ? "up" : "down" });
+      }
       const houseEdge = side === "above" ? y + houseH : y;
       const sx = x + houseW * 0.12;
       const ex = x + houseW * 0.92;
       const knee = (houseEdge + (side === "above" ? laneTop : laneBottom)) / 2;
-      shapes.push({ type: "line", x1: sx, y1: houseEdge, x2: sx, y2: knee, stroke: SERVICE, width: 1.6 });
-      shapes.push({ type: "line", x1: sx, y1: knee, x2: ex, y2: knee, stroke: SERVICE, width: 1.6 });
-      shapes.push({ type: "line", x1: ex, y1: knee, x2: ex, y2: pipeY, stroke: SERVICE, width: 1.6 });
-      // "1 TF" by the house, "20 MM-36 MTR" by the service, each with an arrow.
+      objects.push({ id: id(`service-${key}`), kind: "pipe", points: [[sx, houseEdge], [sx, knee], [ex, knee], [ex, pipeY]], size: "20" });
       const dir = side === "above" ? 1 : -1;
       if (item.tf) {
         const tx = sx - (single ? slot * 0.18 : Math.min(slot * 0.1, 24));
-        const ty = houseEdge + dir * (knee - houseEdge) * 0.75 * Math.abs(dir);
-        shapes.push(...arrow(sx, houseEdge, tx + note * 0.6, ty - note * 0.2, ARROW, 0.9, 5));
-        shapes.push({ type: "text", x: tx, y: ty + note * 0.35, text: `${fmt(item.tf)} TF`, size: note, fill: INK, anchor: "end", bold: true });
+        const ty = houseEdge + dir * (knee - houseEdge) * 0.75;
+        objects.push({ id: id(`tf-arrow-${key}`), kind: "arrow", from: [sx, houseEdge], to: [tx + note * 0.6, ty - note * 0.2] });
+        objects.push({ id: id(`tf-${key}`), kind: "text", x: tx, y: ty + note * 0.35, size: note, anchor: "end", bind: { customerId: key, field: "tf" } });
       }
       if (item.service) {
-        // Beside the service when there is room (as the client's sheet), else under its run.
         const text = `20 MM-${fmt(item.service)} MTR`;
         const room = slot - (ex - x) - houseW * 0.12;
         const ax = (sx + ex) / 2;
         if (room > text.length * note * 0.62 + slot * 0.25 || single) {
           const tx = ex + slot * 0.06;
           const ty = knee - dir * (knee - houseEdge) * 0.6;
-          shapes.push(...arrow(ax, knee, tx - 2, ty, ARROW, 0.9, 5));
-          shapes.push({ type: "text", x: tx, y: ty + note * 0.35, text, size: note, fill: INK, anchor: "start", bold: true });
+          objects.push({ id: id(`svc-arrow-${key}`), kind: "arrow", from: [ax, knee], to: [tx - 2, ty] });
+          objects.push({ id: id(`svc-${key}`), kind: "text", x: tx, y: ty + note * 0.35, size: note, anchor: "start", bind: { customerId: key, field: "service" } });
         } else {
           const ty = knee + dir * Math.min(note * 2.2, Math.abs(pipeY - knee) * 0.6);
-          shapes.push(...arrow(ax, ty - dir * note * 0.9, ax, knee + dir * 1, ARROW, 0.8, 4));
-          // Ends short of the drop to the pipe, so the line doesn't run through the text.
-          shapes.push({ type: "text", x: ex - 4, y: ty + (dir > 0 ? note * 0.2 : note * 0.9), text: fit(text, slot - 8, note), size: note * 0.9, fill: INK, anchor: "end", bold: true });
+          objects.push({ id: id(`svc-arrow-${key}`), kind: "arrow", from: [ax, ty - dir * note * 0.9], to: [ax, knee + dir] });
+          objects.push({ id: id(`svc-${key}`), kind: "text", x: ex - 4, y: ty + (dir > 0 ? note * 0.2 : note * 0.9), size: note * 0.9, anchor: "end", bind: { customerId: key, field: "service" } });
         }
       }
     });
   };
   place(above, "above");
   place(below, "below");
+  return objects;
+}
+
+/** What a bound text says now, from the report's customers ("" when the customer left the report). */
+export function boundText(bind: SketchBind, view: LaneSketchView) {
+  const house = view.houses.find((item) => item.customerId === bind.customerId);
+  if (!house) return "";
+  if (bind.field === "name") return house.label;
+  if (bind.field === "tf") return house.tf ? `${fmt(house.tf)} TF` : "";
+  return house.service ? `20 MM-${fmt(house.service)} MTR` : "";
+}
+
+/** A text object's words: typed, else from its customer. */
+export const textOf = (object: Extract<SketchObject, { kind: "text" }>, view: LaneSketchView) => (object.text != null ? object.text : object.bind ? boundText(object.bind, view) : "");
+
+/** The objects as shapes, scaled from SKETCH_BOX into a `width` x `height` box. */
+export function objectsToShapes(objects: SketchObject[], view: LaneSketchView, width: number, height: number): LaneShape[] {
+  const s = Math.min(width / SKETCH_BOX.width, height / SKETCH_BOX.height);
+  const ox = (width - SKETCH_BOX.width * s) / 2;
+  const oy = (height - SKETCH_BOX.height * s) / 2;
+  const X = (value: number) => ox + value * s;
+  const Y = (value: number) => oy + value * s;
+  const shapes: LaneShape[] = [];
+  for (const object of objects) {
+    switch (object.kind) {
+      case "house":
+        shapes.push(...house(X(object.x), Y(object.y), object.w * s));
+        break;
+      case "pipe": {
+        const colour = SIZE_COLOUR[object.size] ?? INK;
+        for (let index = 1; index < object.points.length; index++) {
+          const [a, b] = [object.points[index - 1], object.points[index]];
+          shapes.push({ type: "line", x1: X(a[0]), y1: Y(a[1]), x2: X(b[0]), y2: Y(b[1]), stroke: colour, width: 1.6 * s, dash: object.size && object.size !== "20" ? `${6 * s} ${4 * s}` : undefined });
+        }
+        break;
+      }
+      case "line":
+        for (let index = 1; index < object.points.length; index++) {
+          const [a, b] = [object.points[index - 1], object.points[index]];
+          shapes.push({ type: "line", x1: X(a[0]), y1: Y(a[1]), x2: X(b[0]), y2: Y(b[1]), stroke: object.colour ?? INK, width: (object.width ?? 1) * s, dash: object.dashed ? `${6 * s} ${4 * s}` : undefined });
+        }
+        break;
+      case "arrow":
+        shapes.push(...arrowShapes(X(object.from[0]), Y(object.from[1]), X(object.to[0]), Y(object.to[1]), ARROW, 1 * s, 5 * s));
+        break;
+      case "text": {
+        const text = textOf(object, view);
+        if (!text) break;
+        const size = object.size ?? LABEL_SIZE;
+        const lines = object.maxWidth ? wrap(text, object.maxWidth, size) : [text];
+        const lineH = size * 1.15;
+        lines.forEach((line, index) => {
+          const y = object.grow === "up" ? object.y - (lines.length - 1 - index) * lineH : object.y + index * lineH;
+          shapes.push({ type: "text", x: X(object.x), y: Y(y), text: line, size: size * s, fill: INK, anchor: object.anchor ?? "middle", bold: true, rotate: object.rotate });
+        });
+        break;
+      }
+      case "legend": {
+        const big = LABEL_SIZE * 1.25 * s;
+        LEGEND_SIZES.forEach((key, index) => {
+          const y = Y(object.y) + big * 1.4 + index * big * 1.6;
+          shapes.push({ type: "text", x: X(object.x), y, text: `${key} MM`, size: big, fill: INK, anchor: "start", bold: true });
+          shapes.push({ type: "line", x1: X(object.x) + big * 4, y1: y - big * 0.35, x2: X(object.x) + big * 7, y2: y - big * 0.35, stroke: SIZE_COLOUR[key], width: 2 * s });
+        });
+        break;
+      }
+      case "image": {
+        const symbol = uploadedSymbol(object.symbolId);
+        if (symbol) shapes.push({ type: "image", x: X(object.x), y: Y(object.y), w: object.w * s, h: object.h * s, href: symbol.fileUrl });
+        break;
+      }
+    }
+  }
   return shapes;
+}
+
+/** The sketch's shapes in a `width` x `height` box: the edited objects, else the automatic layout. */
+export function layoutLaneSketch(view: LaneSketchView, width: number, height: number): LaneShape[] {
+  return objectsToShapes(view.objects ?? autoObjects(view), view, width, height);
+}
+
+// ---------------------------------------------------------------- editing helpers
+
+/** An object's box in SKETCH_BOX units (for picking and handles). */
+export function objectBounds(object: SketchObject, view: LaneSketchView): { x: number; y: number; w: number; h: number } {
+  const ofPoints = (points: Point[], pad: number) => {
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    return { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad, w: Math.max(...xs) - Math.min(...xs) + 2 * pad, h: Math.max(...ys) - Math.min(...ys) + 2 * pad };
+  };
+  switch (object.kind) {
+    case "house":
+      return { x: object.x, y: object.y, w: object.w, h: object.w * HOUSE_RATIO };
+    case "pipe":
+    case "line":
+      return ofPoints(object.points, 4);
+    case "arrow":
+      return ofPoints([object.from, object.to], 4);
+    case "text": {
+      const text = textOf(object, view) || "TEXT";
+      const size = object.size ?? LABEL_SIZE;
+      const w = text.length * size * 0.62;
+      const anchor = object.anchor ?? "middle";
+      const x = anchor === "start" ? object.x : anchor === "end" ? object.x - w : object.x - w / 2;
+      return { x, y: object.y - size, w, h: size * 1.2 };
+    }
+    case "legend":
+      return { x: object.x - 4, y: object.y, w: LEGEND_BOX.w, h: LEGEND_BOX.h };
+    case "image":
+      return { x: object.x, y: object.y, w: object.w, h: object.h };
+  }
+}
+
+/** The object moved by (dx, dy). */
+export function moveObject<T extends SketchObject>(object: T, dx: number, dy: number): T {
+  const shift = (p: Point): Point => [p[0] + dx, p[1] + dy];
+  switch (object.kind) {
+    case "pipe":
+    case "line":
+      return { ...object, points: object.points.map(shift) };
+    case "arrow":
+      return { ...object, from: shift(object.from), to: shift(object.to) };
+    default:
+      return { ...object, x: object.x + dx, y: object.y + dy };
+  }
 }

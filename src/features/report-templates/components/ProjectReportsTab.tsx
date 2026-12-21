@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { FilePdfIcon, FileXlsIcon, FloppyDiskIcon, NotePencilIcon, TrashIcon } from "@phosphor-icons/react";
+import Link from "next/link";
+import { FilePdfIcon, FileXlsIcon, FloppyDiskIcon, NotePencilIcon, PencilSimpleLineIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { FormField } from "@/components/shared/FormField";
 import { SectionCard } from "@/components/shared/SectionCard";
@@ -15,7 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Project, ProjectReportSettings } from "@/features/projects/types/project.types";
@@ -149,6 +150,11 @@ function GroupReportsCard({ project }: { project: Project }) {
                   {batch.createdByName ? ` · ${batch.createdByName}` : ""}
                 </p>
               </div>
+              {batch.kind === "gc_pe" ? (
+                <Link href={`/projects/${project.id}/reports/${batch.id}/sketch`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  <PencilSimpleLineIcon size={14} /> Edit sketch
+                </Link>
+              ) : null}
               {batch.kind === "gc_pe" ? (
                 <Button type="button" size="sm" variant="outline" disabled={exporting === batch.id} onClick={() => void exportGc(batch)}>
                   <FileXlsIcon size={14} /> {exporting === batch.id ? "Preparing..." : "GC sheet (Excel)"}

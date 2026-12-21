@@ -1,8 +1,8 @@
-import { layoutLaneSketch, type LaneSketchView } from "./lane-sketch";
+import { layoutLaneSketch, type LaneShape, type LaneSketchView } from "./lane-sketch";
 
 /** The lane sketch on screen (same shapes as the PDF). */
-export function LaneSketchSvg({ view, width, height, className }: { view: LaneSketchView; width: number; height: number; className?: string }) {
-  const shapes = layoutLaneSketch(view, width, height);
+export function LaneSketchSvg({ view, width, height, className, shapes: given }: { view: LaneSketchView; width: number; height: number; className?: string; shapes?: LaneShape[] }) {
+  const shapes = given ?? layoutLaneSketch(view, width, height);
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className={className} role="img" aria-label="Lane sketch" fontFamily="Helvetica, Arial, sans-serif">
       <rect width={width} height={height} fill="#ffffff" />
@@ -18,10 +18,12 @@ export function LaneSketchSvg({ view, width, height, className }: { view: LaneSk
             return <circle key={index} cx={shape.cx} cy={shape.cy} r={shape.r} fill={shape.fill} />;
           case "text":
             return (
-              <text key={index} x={shape.x} y={shape.y} fontSize={shape.size} fill={shape.fill} textAnchor={shape.anchor} fontWeight={shape.bold ? 700 : 400}>
+              <text key={index} x={shape.x} y={shape.y} fontSize={shape.size} fill={shape.fill} textAnchor={shape.anchor} fontWeight={shape.bold ? 700 : 400} transform={shape.rotate ? `rotate(${shape.rotate} ${shape.x} ${shape.y})` : undefined}>
                 {shape.text}
               </text>
             );
+          case "image":
+            return <image key={index} href={shape.href} x={shape.x} y={shape.y} width={shape.w} height={shape.h} preserveAspectRatio="xMidYMid meet" />;
         }
       })}
     </svg>
