@@ -291,7 +291,8 @@ export function resolveBatchReportData(batch: Pick<ReportBatchRecord, "name" | "
   Object.assign(values, {
     "gc.bpNo": only?.bpNo || values["batch.layingType"] || "",
     "gc.name": only?.name || batch.name,
-    "gc.address": only?.address || values["batch.location"] || batch.name,
+    // One customer: its address with its GPS under it (LAT / LONG).
+    "gc.address": only ? [only.address || values["batch.location"] || batch.name, only.lat ? `LAT ${only.lat}   LONG ${only.lng}` : ""].filter(Boolean).join("\n") : values["batch.location"] || batch.name,
     "gc.date": values["batch.date"] || only?.installationDate || "",
     "gc.meterNo": values["batch.meterNo"] || only?.meterNo || "",
     "gc.pipe20": two(gc.pipe20),

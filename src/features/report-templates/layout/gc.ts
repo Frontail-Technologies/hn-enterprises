@@ -1,4 +1,5 @@
 import type { Customer } from "@/features/customers/types/customer.types";
+import { customerGps } from "../lane-sketch/lane-sketch";
 
 /**
  * The client's GC sheet ("GC & Laying details", references: JYADUL GC workbook), one row per
@@ -30,6 +31,9 @@ export type GcRow = {
   paver: number;
   hardRock: number;
   malwa: number;
+  /** The customer's survey GPS, as printed ("26.16877" / "91.78650"). */
+  lat: string;
+  lng: string;
 };
 
 export const GC_DEFAULT_PCC = 10;
@@ -52,6 +56,7 @@ export function gcRow(customer: Customer, options: { locality?: string; defaultP
   const tf = num(lmc.tfHalfInch) + num(lmc.tfOneInch);
   const fallback = options.defaultPcc != null && Number.isFinite(options.defaultPcc) ? options.defaultPcc : GC_DEFAULT_PCC;
   const pcc = typed(lmc.pcc) ? num(lmc.pcc) : fallback;
+  const gps = customerGps(customer);
   const date = (records.map((record) => record.testingDate || record.purgingDate).filter(Boolean).sort().at(-1) as string | undefined) ?? "";
   return {
     bpNo: customer.customerConnection.trBpNo ?? "",
@@ -74,6 +79,8 @@ export function gcRow(customer: Customer, options: { locality?: string; defaultP
     paver: round(num(lmc.paverBlocks)),
     hardRock: round(pcc * 1 * 0.4),
     malwa: round(num(lmc.malua)),
+    lat: gps ? gps.lat.toFixed(5) : "",
+    lng: gps ? gps.lng.toFixed(5) : "",
   };
 }
 

@@ -397,8 +397,12 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
   // Each page takes [from, to); the last page also takes its end and anything beyond it.
   const lastPage = page.index === pbgPages(rows, rodLength).length - 1;
   const onPage = shot.plan.landmarks.filter((item) => (page.index === 0 || item.atMetres >= page.fromMetres - 1e-6) && (lastPage || item.atMetres < page.toMetres - 1e-6));
-  const above = placeSide(onPage, "above", toX);
-  const below = placeSide(onPage, "below", toX);
+  // Named landmarks get an arrow and a label; an offset typed with no name is a reading, printed
+  // at the road edge of its side instead.
+  const named = onPage.filter((item) => item.label.trim() || item.kind === "road");
+  const readings = onPage.filter((item) => !item.label.trim() && item.kind !== "road" && item.offsetMetres != null && Number.isFinite(item.offsetMetres));
+  const above = placeSide(named, "above", toX);
+  const below = placeSide(named, "below", toX);
   const roads = onPage.filter((item) => item.kind === "road");
   const cross = shot.plan.crossAtMetres;
   const crossing = cross != null && Number.isFinite(cross) && cross > 0;
@@ -536,6 +540,20 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
         );
       })}
 
+      {/* Offsets with no name: the number at the road edge, with a tick. */}
+      {readings.map((item) => {
+        const x = toX(item.atMetres);
+        const up = item.side === "above";
+        const edge = up ? roadTop : roadBottom;
+        return (
+          <g key={item.id} fontSize={6.5} fontWeight={700} textAnchor="middle">
+            <line x1={x} y1={edge - (up ? 5 : -5)} x2={x} y2={edge + (up ? 5 : -5)} stroke={INK} strokeWidth={0.8} />
+            <text x={x} y={up ? edge + 13 : edge - 7}>
+              {String(Math.round(item.offsetMetres! * 100) / 100)}
+            </text>
+          </g>
+        );
+      })}
       {roadName ? (
         <text x={(PLOT.left + PLOT.right) / 2} y={nameY} textAnchor="middle" fontSize={10} fontWeight={700}>
           {roadName}

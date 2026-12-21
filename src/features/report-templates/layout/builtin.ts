@@ -273,7 +273,7 @@ const jmr: ReportTemplateLayoutDefinition = {
   id: "jmr-customer-consent",
   kind: "jmr",
   level: "customer",
-  title: "JMR Sheet / Customer Consent Form",
+  title: "Customer Consent Form",
   category: "JMR",
   description: "Customer consent, meter and regulator, GI measurements, joint meter reading and signatures.",
   layout: {
@@ -328,7 +328,7 @@ const conversion: ReportTemplateLayoutDefinition = {
   id: "conversion-report",
   kind: "conversion",
   level: "customer",
-  title: "NG Conversion Report",
+  title: "JMR Sheet",
   category: "Conversion",
   description: "Gas conversion: customer, meter and regulator, testing, safety checklist, customer signature.",
   layout: {
@@ -607,9 +607,9 @@ const gcPe: ReportTemplateLayoutDefinition = {
   id: "gc-report",
   kind: "gc_pe",
   level: "batch",
-  title: "GCD PE Report",
+  title: "Ground Connection Report",
   category: "GC",
-  description: "GCD PE report as the client's GC sheet: header with the customers' totals by the sheet's formulas (20 mm = under + above GC, RCC = TF, hard rock = PCC x 0.4), the lane sketch, signatures.",
+  description: "Ground Connection (GCD PE) report as the client's GC sheet, with the customer's GPS: header with the customers' totals by the sheet's formulas (20 mm = under + above GC, RCC = TF, hard rock = PCC x 0.4), the lane sketch, signatures.",
   inputs: [
     { key: "reportNo", label: "Report no.", type: "text", hint: "e.g. GC-DJB-HN-1" },
     { key: "location", label: "Address / lane", type: "text" },

@@ -29,12 +29,12 @@ import { fetchBatchCustomers, getReportTemplateById, reportTemplates } from "../
 import { BatchReportDialog, BatchReportPreview, ImagePick } from "./BatchReport";
 
 const KINDS: { kind: ReportKind; label: string }[] = [
-  { kind: "jmr", label: "JMR / Consent" },
+  { kind: "jmr", label: "Customer Consent Form" },
   { kind: "job_card", label: "Job Card" },
-  { kind: "conversion", label: "Conversion" },
+  { kind: "conversion", label: "JMR Sheet" },
   { kind: "testing", label: "Testing Report MDPE" },
   { kind: "pre_commissioning", label: "Pre-Commissioning" },
-  { kind: "gc_pe", label: "GCD PE" },
+  { kind: "gc_pe", label: "Ground Connection" },
 ];
 
 const GROUPS = [...new Set(REPORT_SETTING_FIELDS.map((field) => field.group))];
@@ -135,7 +135,7 @@ export function GroupReportsCard({ project, customerId, title = "Group reports" 
   return (
     <SectionCard title={title}>
       <p className="mb-3 text-xs text-muted-foreground">
-        Testing Report MDPE, Pre-Commissioning and GCD PE cover several customers. Tick them in the Customers list and use &quot;Make report&quot;.
+        Testing Report MDPE, Pre-Commissioning and Ground Connection cover several customers. Tick them in the Customers list and use &quot;Make report&quot;.
         {customerId ? " A GC report's lane sketch is edited with \"Edit sketch\"." : ""}
       </p>
       {isLoading ? (

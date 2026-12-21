@@ -11,10 +11,12 @@ import { paperDate } from "./resolve";
 const HEADERS = [
   "REPORT NO", "TR. NO.", "COSTOMER NAME", "LOCALITY", "ADDRESS", "METER NO", "MOBILE NO", "INSTALLATION DATE", "TESTING/PURGING DATE", "COMISSNING DATE",
   "4MTR UNDER GC", "4MTR ABOUVE GC", "TOTAL 20MM LAYING", "32MM", "63MM", 'TF (1/2" 1" )', "PCC", "RCC/NALA CROSSING", "PAVER BLOCKS", "HARD ROCK",
+  // Ours, after the client's columns: the customer's GPS.
+  "LAT", "LONG",
 ];
 /** The client's column numbers in row 1 (ADDRESS has none). */
-const NUMBERS = ["1", "2", "3", "4", "", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"];
-const WIDTHS = [15, 12.6, 39.9, 66.7, 13, 17.4, 25.4, 12.3, 12, 11.1, 14.4, 13.1, 14, 11.6, 8.3, 9.9, 11.6, 11.6, 9.9, 10.4];
+const NUMBERS = ["1", "2", "3", "4", "", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21"];
+const WIDTHS = [15, 12.6, 39.9, 66.7, 13, 17.4, 25.4, 12.3, 12, 11.1, 14.4, 13.1, 14, 11.6, 8.3, 9.9, 11.6, 11.6, 9.9, 10.4, 11, 11];
 
 export async function downloadGcSheet(options: { reportNo: string; lane: string; customers: Customer[]; project?: Project; fileName: string }) {
   const mod = await import("exceljs");
@@ -41,6 +43,7 @@ export async function downloadGcSheet(options: { reportNo: string; lane: string;
     sheet.addRow([
       options.reportNo, row.bpNo, row.name, row.locality, row.address, row.meterNo, row.mobile, row.installationDate, row.testingDate, row.commissioningDate,
       row.underGc, row.aboveGc, { formula: `K${r}+L${r}` }, row.pipe32, row.pipe63, row.tf, row.pcc, { formula: `P${r}` }, row.paver, { formula: `Q${r}*1*0.4` },
+      row.lat, row.lng,
     ]);
   });
   const last = first + options.customers.length - 1;
@@ -56,7 +59,7 @@ export async function downloadGcSheet(options: { reportNo: string; lane: string;
       cell.border = border;
     });
   }
-  sheet.pageSetup.printArea = `A1:T${total.number}`;
+  sheet.pageSetup.printArea = `A1:V${total.number}`;
   const buffer = await workbook.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   const link = document.createElement("a");
