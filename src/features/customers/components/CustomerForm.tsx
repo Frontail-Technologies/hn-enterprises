@@ -55,7 +55,6 @@ import { CustomerDeleteOptions, DEFAULT_CUSTOMER_DELETE_CHOICES, type CustomerDe
 
 /** Tabs that were merged: an old ?tab= opens the tab its section is in now. */
 const TAB_ALIASES: Record<string, string> = {
-  survey: "customer",
   isolation: "gi",
   fittings: "gi",
   lmc: "gc",
@@ -174,7 +173,7 @@ function CustomerFormFields({
   // The open tab is kept in the address (?tab=...), so refresh and links keep it.
   // Old tab names (links, bookmarks) open the tab their section is in now.
   const formTabValues = [
-    "customer", "gi", "gc", "commissioning", "reports", "images", "notes", "history",
+    "customer", "survey", "gi", "gc", "commissioning", "reports", "images", "notes", "history",
     ...Object.keys(TAB_ALIASES),
     ...Object.keys(customFieldGroups).map((group) => `custom-${group}`),
   ];
@@ -247,6 +246,7 @@ function CustomerFormFields({
     {
       items: [
         { id: "customer", label: "Customer" },
+        { id: "survey", label: "Survey" },
         { id: "gi", label: "GI" },
         { id: "gc", label: "GC" },
         { id: "commissioning", label: "Meter" },
@@ -319,8 +319,11 @@ function CustomerFormFields({
                   plumbers={plumbers}
                   customerConnectionFields={customerConnectionFields}
                 />
-                <CustomerSurveySection customerId={customerId} requiredFields={completion?.survey.requiredFields} />
                 </div>
+              </TabsContent>
+
+              <TabsContent value="survey">
+                <CustomerSurveySection customerId={customerId} requiredFields={completion?.survey.requiredFields} />
               </TabsContent>
 
               <TabsContent value="gi">
