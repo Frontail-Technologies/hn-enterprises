@@ -16,7 +16,7 @@ import { exportRowsToExcel, type ExportColumn } from "@/lib/export-excel";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { billingTabs } from "../data/bills.data";
 import type { BillingView } from "../types/commercial.types";
-import type { Bill, BillStatus } from "../types/bill.types";
+import type { Bill, BillStatus, BillType } from "../types/bill.types";
 import { useBillsPageQuery, useBillsSummaryQuery } from "../hooks/useBills";
 import { billsApi } from "../services/bills.service";
 import { formatDate, money } from "../utils/format";
@@ -99,23 +99,25 @@ export function BillingPage() {
     // Keyed: each tab has its own search, filters and page.
     <BillsView
       key={view}
-      royaltyMode={view === "hn"}
+      billType={view === "hn" ? "hn" : view === "client" ? "client" : "standard"}
       tabs={<UnderlineTabs items={billingTabs} active={view} onChange={(id) => setView(id as BillingView)} />}
     />
   );
 }
 
-function BillsView({ royaltyMode, tabs }: { royaltyMode: boolean; tabs: ReactNode }) {
-  const basePath = royaltyMode ? "/billing/hn" : "/billing";
+/** The same bills screen for each kind: ours, HN's own (royalty instead of TDS on GST), the client's. */
+function BillsView({ billType, tabs }: { billType: BillType; tabs: ReactNode }) {
+  const royaltyMode = billType === "hn";
+  const basePath = billType === "hn" ? "/billing/hn" : billType === "client" ? "/billing/client" : "/billing";
   const urlProjectId = useSearchParams().get("projectId");
-  const list = useListState({ pageSize: 50, storageKey: royaltyMode ? "hn-bills" : "bills", initialFilters: urlProjectId ? { project: urlProjectId } : {} });
+  const list = useListState({ pageSize: 50, storageKey: billType === "hn" ? "hn-bills" : billType === "client" ? "client-bills" : "bills", initialFilters: urlProjectId ? { project: urlProjectId } : {} });
   const [isExporting, setIsExporting] = useState(false);
 
   const listParams = {
     search: list.debouncedSearch || undefined,
     status: (list.filters.status as BillStatus | undefined) || undefined,
     projectId: list.filters.project || undefined,
-    billingType: royaltyMode ? "hn" as const : "standard" as const,
+    billingType: billType,
   };
 
   const { data: pageResult, isLoading, isError, refetch } = useBillsPageQuery({ ...listParams, page: list.page, limit: list.pageSize });
@@ -143,7 +145,7 @@ function BillsView({ royaltyMode, tabs }: { royaltyMode: boolean; tabs: ReactNod
     try {
       // Exports ALL bills matching the current filters, not just the loaded page.
       const { data: allRows } = await billsApi.listPage({ ...listParams, page: 1, limit: Math.max(total, 1) });
-      await exportRowsToExcel(royaltyMode ? "hn-bills.xlsx" : "bills.xlsx", exportColumns, allRows);
+      await exportRowsToExcel(billType === "hn" ? "hn-bills.xlsx" : billType === "client" ? "client-bills.xlsx" : "bills.xlsx", exportColumns, allRows);
     } finally {
       setIsExporting(false);
     }
@@ -158,7 +160,7 @@ function BillsView({ royaltyMode, tabs }: { royaltyMode: boolean; tabs: ReactNod
           triggerLabel="Create Bill"
           defaultProjectId={list.filters.project || undefined}
           tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
-          billingType={royaltyMode ? "hn" : "standard"}
+          billingType={billType}
         />
       }
     >

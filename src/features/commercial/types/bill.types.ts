@@ -1,7 +1,7 @@
 import type { ImagePreviewItem } from "@/components/shared/ImageUploadPreview";
 
 export type BillStatus = "Draft" | "Submitted" | "Completed" | "Overdue";
-export type BillType = "standard" | "hn";
+export type BillType = "standard" | "hn" | "client";
 export type BillPaymentStatus = "Pending" | "Cleared" | "Bounced";
 export type PaymentMode = string;
 

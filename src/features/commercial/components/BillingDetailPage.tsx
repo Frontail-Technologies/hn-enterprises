@@ -31,13 +31,16 @@ export function BillingDetailPage({
   id,
   basePath = "/billing",
   royaltyMode = false,
+  client = false,
 }: {
   id: string;
   basePath?: string;
   royaltyMode?: boolean;
+  /** A bill raised to the client (Billing → Client Billing). */
+  client?: boolean;
 }) {
   const router = useRouter();
-  const billingType = royaltyMode ? "hn" : "standard";
+  const billingType = royaltyMode ? "hn" : client ? "client" : "standard";
   const { data: bill, isLoading, isError } = useBillQuery(id, billingType);
   const {
     data: payments = [],
@@ -61,7 +64,7 @@ export function BillingDetailPage({
         illustration="error"
         title="Couldn't load this bill"
         description="It may have been removed, or the connection failed."
-        action={{ label: `Back to ${royaltyMode ? "HN Billing" : "billing"}`, onClick: () => router.push(basePath) }}
+        action={{ label: `Back to ${royaltyMode ? "HN Billing" : client ? "Client Billing" : "billing"}`, onClick: () => router.push(basePath) }}
       />
     );
   }

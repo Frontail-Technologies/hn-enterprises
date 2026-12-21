@@ -8,4 +8,4 @@ export type InventoryTab =
   | "plumberBalance"
   | "plumberConsumption";
 
-export type BillingView = "bills" | "hn";
+export type BillingView = "bills" | "hn" | "client";
