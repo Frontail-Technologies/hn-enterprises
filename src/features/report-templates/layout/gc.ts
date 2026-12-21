@@ -5,8 +5,8 @@ import { customerGps } from "../lane-sketch/lane-sketch";
  * The client's GC sheet ("GC & Laying details", references: JYADUL GC workbook), one row per
  * customer, with its formulas kept as they are:
  *   TOTAL 20MM LAYING = 4MTR UNDER GC + 4MTR ABOVE GC
- *   RCC / NALA CROSSING = TF (1/2" 1")
- *   HARD ROCK = PCC x 1 x 0.4
+ *   RCC / NALA CROSSING = TF (1/2" 1")      (unless typed in GC Work)
+ *   HARD ROCK = PCC x 1 x 0.4                (unless typed in GC Work)
  * PCC is typed per connection (10 on the client's sheet): the project's "PCC per connection (GC)"
  * setting, else 10, fills a customer whose PCC is blank.
  */
@@ -30,6 +30,9 @@ export type GcRow = {
   rcc: number;
   paver: number;
   hardRock: number;
+  /** RCC / hard rock typed in GC Work (else worked out by the sheet's formulas). */
+  rccTyped: boolean;
+  hardRockTyped: boolean;
   malwa: number;
   /** The customer's survey GPS, as printed ("26.16877" / "91.78650"). */
   lat: string;
@@ -75,9 +78,11 @@ export function gcRow(customer: Customer, options: { locality?: string; defaultP
     pipe63: round(bySize("63 mm")),
     tf: round(tf),
     pcc: round(pcc),
-    rcc: round(tf),
+    rcc: round(typed(lmc.rccNalaCrossing) ? num(lmc.rccNalaCrossing) : tf),
     paver: round(num(lmc.paverBlocks)),
-    hardRock: round(pcc * 1 * 0.4),
+    hardRock: round(typed(lmc.hardRock) ? num(lmc.hardRock) : pcc * 1 * 0.4),
+    rccTyped: typed(lmc.rccNalaCrossing),
+    hardRockTyped: typed(lmc.hardRock),
     malwa: round(num(lmc.malua)),
     lat: gps ? gps.lat.toFixed(5) : "",
     lng: gps ? gps.lng.toFixed(5) : "",

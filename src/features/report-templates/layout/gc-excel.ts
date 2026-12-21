@@ -42,7 +42,9 @@ export async function downloadGcSheet(options: { reportNo: string; lane: string;
     const r = first + index;
     sheet.addRow([
       options.reportNo, row.bpNo, row.name, row.locality, row.address, row.meterNo, row.mobile, row.installationDate, row.testingDate, row.commissioningDate,
-      row.underGc, row.aboveGc, { formula: `K${r}+L${r}` }, row.pipe32, row.pipe63, row.tf, row.pcc, { formula: `P${r}` }, row.paver, { formula: `Q${r}*1*0.4` },
+      row.underGc, row.aboveGc, { formula: `K${r}+L${r}` }, row.pipe32, row.pipe63, row.tf, row.pcc,
+      // The sheet's formulas, unless the value was typed in GC Work.
+      row.rccTyped ? row.rcc : { formula: `P${r}` }, row.paver, row.hardRockTyped ? row.hardRock : { formula: `Q${r}*1*0.4` },
       row.lat, row.lng,
     ]);
   });

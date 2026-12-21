@@ -34,6 +34,7 @@ import { customersApi } from "../api/customers.api";
 import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
 import { CustomerBasicSection } from "./form/CustomerBasicSection";
 import { CustomerFieldGroupSection } from "./form/CustomerFieldGroupSection";
+import { GcReportValues } from "./form/GcReportValues";
 import { CustomerFittingsSection, CustomerMdpeFittingsSection } from "../fittings/CustomerFittingsSection";
 import { CustomerSurveySection } from "./form/CustomerSurveySection";
 import { LmcPipelineForm } from "./lmc/LmcPipelineForm";
@@ -340,6 +341,9 @@ function CustomerFormFields({
                   pick={pickCivilFields}
                   merge={(value, next) => ({ ...value, ...next })}
                 />
+                <div className="mt-5">
+                  <GcReportValues />
+                </div>
               </TabsContent>
 
               <TabsContent value="mdpe">

@@ -337,18 +337,18 @@ export const baseCustomerMasterSheetColumns: CustomerMasterSheetColumn[] = [
   },
   {
     key: "fourMetresUnderGc",
-    label: "4 Metres Under GC",
+    label: "4 MTR Under GC",
     group: "LMC",
     width: 160,
   },
   {
     key: "fourMetresAboveGc",
-    label: "4 Metres Above GC",
+    label: "4 MTR Above GC",
     group: "LMC",
     width: 160,
   },
-  { key: "tfHalfInch", label: "TF 1/2 inch", group: "LMC", width: 130 },
-  { key: "tfOneInch", label: "TF 1 inch", group: "LMC", width: 120 },
+  { key: "tfHalfInch", label: 'TF 1/2"', group: "LMC", width: 130 },
+  { key: "tfOneInch", label: 'TF 1"', group: "LMC", width: 120 },
   { key: "pcc", label: "PCC", group: "Civil", width: 100 },
   {
     key: "rccNalaCrossing",
@@ -357,8 +357,8 @@ export const baseCustomerMasterSheetColumns: CustomerMasterSheetColumn[] = [
     width: 170,
   },
   { key: "paverBlocks", label: "Paver Blocks", group: "Civil", width: 140 },
-  { key: "malua", label: "Malua", group: "Civil", width: 110 },
-  { key: "hardRock", label: "Hard Rock", group: "Civil", width: 120 },
+  { key: "malua", label: "Malwa", group: "Civil", width: 110 },
+  { key: "hardRock", label: "Hard Rock (Cu M)", group: "Civil", width: 120 },
   {
     key: "saddle90To32Mm",
     label: "Saddle 90-32 mm",
