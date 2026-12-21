@@ -37,9 +37,10 @@ import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { apiRequest } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useDraftHistory } from "@/features/drawing/useDraftHistory";
-import { useSaveReportBatch } from "../hooks/useReportBatches";
-import { resolveBatchReportData, type ReportBatchRecord } from "../layout/resolve";
-import { fetchBatchCustomers, reportBatchesApi } from "../services/report-templates.service";
+import { useReportBatches, useSaveReportBatch } from "../hooks/useReportBatches";
+import { customersApi } from "@/features/customers/api/customers.api";
+import { customerLane, resolveBatchReportData, type ReportBatchRecord } from "../layout/resolve";
+import { GC_DRAWING_KIND, fetchBatchCustomers, gcDrawingOf, reportBatchesApi } from "../services/report-templates.service";
 import {
   LABEL_SIZE,
   SIZE_COLOUR,
@@ -92,10 +93,61 @@ export function LaneSketchEditorPage({ projectId, batchId }: { projectId: string
 
   if (batchQuery.isLoading || customersQuery.isLoading) return <PageLoading />;
   if (!batch || !customersQuery.data) return <p className="p-4 text-sm text-destructive">Unable to load this report.</p>;
-  return <Workspace key={batch.updatedAt} batch={batch} customers={customersQuery.data} project={project} />;
+  return <Workspace key={batch.updatedAt} batch={batch} customers={customersQuery.data} project={project} title="Lane sketch" backHref={`/projects/${batch.projectId}?tab=reports`} />;
 }
 
-function Workspace({ batch, customers, project }: { batch: ReportBatchRecord; customers: Customer[]; project?: ReturnType<typeof useProjectQuery>["data"] }) {
+/**
+ * `/customers/[id]/gc-drawing`: the customer's GC drawing (the sketch on their GC report), drawn by
+ * hand over the automatic one. Kept as a hidden one-customer batch (kind gc_drawing); made on first save.
+ */
+export function GcDrawingEditorPage({ customerId }: { customerId: string }) {
+  const customerQuery = useQuery({ queryKey: ["customer", customerId, "gc-drawing"], queryFn: () => customersApi.get(customerId) });
+  const customer = customerQuery.data;
+  const projectId = customer?.projectId ?? "";
+  const { data: project } = useProjectQuery(projectId);
+  const batches = useReportBatches(projectId);
+  useBreadcrumbLabel(customerId, customer?.customerConnection.customerName);
+  useDrawingRegistry();
+
+  if (customerQuery.isLoading || batches.isLoading) return <PageLoading />;
+  if (!customer) return <p className="p-4 text-sm text-destructive">Unable to load this customer.</p>;
+  const stored = gcDrawingOf(batches.data, customer.id);
+  const batch: ReportBatchRecord = stored ?? {
+    id: "",
+    projectId,
+    templateId: "gc-report",
+    kind: GC_DRAWING_KIND,
+    name: customerLane(customer),
+    customerIds: [customer.id],
+    inputs: {},
+    createdAt: "",
+    updatedAt: "new",
+  };
+  return (
+    <Workspace
+      key={batch.updatedAt}
+      batch={{ ...batch, name: customerLane(customer) }}
+      customers={[customer]}
+      project={project}
+      title="GC Drawing"
+      backHref={`/customers/${customer.id}/edit?tab=reports`}
+    />
+  );
+}
+
+function Workspace({
+  batch,
+  customers,
+  project,
+  title,
+  backHref,
+}: {
+  batch: ReportBatchRecord;
+  customers: Customer[];
+  project?: ReturnType<typeof useProjectQuery>["data"];
+  title: string;
+  backHref: string;
+}) {
   const saved = useMemo(() => (batch.inputs?.laneSketch as LaneSketch | undefined) ?? {}, [batch.inputs]);
   // The report's data as it prints, with the automatic layout (the customers, names, lengths, TF).
   const view: LaneSketchView = useMemo(() => {
@@ -285,7 +337,7 @@ function Workspace({ batch, customers, project }: { batch: ReportBatchRecord; cu
 
   const submit = async () => {
     const laneSketch: LaneSketch = { ...saved, mode: "edited", objects };
-    const stored = await save.mutateAsync({ id: batch.id, templateId: batch.templateId, kind: batch.kind, name: batch.name, customerIds: batch.customerIds, inputs: { ...batch.inputs, laneSketch } });
+    const stored = await save.mutateAsync({ id: batch.id || undefined, templateId: batch.templateId, kind: batch.kind, name: batch.name, customerIds: batch.customerIds, inputs: { ...batch.inputs, laneSketch } });
     // The page re-keys on the saved report, so what was saved is now the baseline.
     queryClient.setQueryData(["report-batch", batch.id], stored);
     toast.success("Sketch saved");
@@ -295,9 +347,9 @@ function Workspace({ batch, customers, project }: { batch: ReportBatchRecord; cu
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Lane sketch"
+        title={title}
         eyebrow={[project?.name, batch.name].filter(Boolean).join(" · ")}
-        backHref={`/projects/${batch.projectId}?tab=reports`}
+        backHref={backHref}
         actions={
           <>
             <Button type="button" variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>

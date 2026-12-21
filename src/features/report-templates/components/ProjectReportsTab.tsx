@@ -126,7 +126,7 @@ function ReportSettingsCard({ project }: { project: Project }) {
 export function GroupReportsCard({ project, customerId, title = "Group reports" }: { project: Project; customerId?: string; title?: string }) {
   const { data: all = [], isLoading } = useReportBatches(project.id);
   // GC and GI are customer reports now (Customer → Reports); old group ones of those kinds are not listed.
-  const groupOnly = all.filter((batch) => batch.kind !== "gc_pe" && batch.kind !== "gi_summary");
+  const groupOnly = all.filter((batch) => batch.kind !== "gc_pe" && batch.kind !== "gi_summary" && batch.kind !== "gc_drawing");
   const batches = customerId ? groupOnly.filter((batch) => batch.customerIds.includes(customerId)) : groupOnly;
   const remove = useDeleteReportBatch(project.id);
   const [open, setOpen] = useState<ReportBatchRecord | null>(null);

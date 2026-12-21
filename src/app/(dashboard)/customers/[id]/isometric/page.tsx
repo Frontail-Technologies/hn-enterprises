@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { IsometricPage } from "@/features/customers/isometric/IsometricPage";
 
-export const metadata: Metadata = { title: "GC Drawing" };
+export const metadata: Metadata = { title: "Isometric Drawing" };
 
 export default async function Page({
   params,

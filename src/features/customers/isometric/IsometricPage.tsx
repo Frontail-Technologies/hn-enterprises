@@ -323,7 +323,7 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
   return (
     <div className="space-y-4">
       <PageHeader
-        title="GC Drawing"
+        title="Isometric Drawing"
         eyebrow={[info.customerName, info.bpNo].filter(Boolean).join(" · ")}
         backHref={`/customers/${customer.id}`}
         actions={actions}

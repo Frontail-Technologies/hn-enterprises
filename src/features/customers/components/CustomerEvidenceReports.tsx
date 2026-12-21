@@ -3,6 +3,8 @@
 import { PdfFrame } from "@/features/report-templates/components/pdf/PdfFrame";
 import { GroupReportsCard } from "@/features/report-templates/components/ProjectReportsTab";
 import { downloadGcSheet } from "@/features/report-templates/layout/gc-excel";
+import { useReportBatches } from "@/features/report-templates/hooks/useReportBatches";
+import type { LaneSketch } from "@/features/report-templates/lane-sketch/lane-sketch";
 import { downloadGiSheet } from "@/features/report-templates/layout/gi-excel";
 import { toast } from "sonner";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
@@ -50,6 +52,7 @@ import {
 } from "@/components/shared/ImageUploadPreview";
 import {
   customerReportTemplates,
+  gcDrawingOf,
   resolveReportTemplateDataFromCustomer,
 } from "@/features/report-templates/services/report-templates.service";
 import { useQuery } from "@tanstack/react-query";
@@ -503,7 +506,9 @@ function CustomerReportPreview({
     queryFn: () => projectsApi.get(customer.projectId),
     enabled: Boolean(customer.projectId),
   });
-  const data = resolveReportTemplateDataFromCustomer(template.id, customer, project);
+  const { data: batches } = useReportBatches(customer.projectId);
+  const gcDrawing = gcDrawingOf(batches, customer.id)?.inputs?.laneSketch as LaneSketch | undefined;
+  const data = resolveReportTemplateDataFromCustomer(template.id, customer, project, { gcDrawing });
   const document = <ReportPdfDocument templateId={template.id} data={data} />;
   const [exporting, setExporting] = useState(false);
   const connection = customer.customerConnection;

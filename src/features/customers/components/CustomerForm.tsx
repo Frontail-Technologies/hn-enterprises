@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { TrashIcon, CubeIcon, LockSimpleIcon } from "@phosphor-icons/react";
+import { TrashIcon, CubeIcon, HouseLineIcon, LockSimpleIcon } from "@phosphor-icons/react";
 import { LockToggle, type LockState } from "@/components/shared/RecordLock";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -266,7 +266,13 @@ function CustomerFormFields({
                 href={`/customers/${customerId}/isometric`}
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
-                <CubeIcon /> GC Drawing
+                <CubeIcon /> Isometric Drawing
+              </Link>
+              <Link
+                href={`/customers/${customerId}/gc-drawing`}
+                className={buttonVariants({ variant: "outline", size: "default" })}
+              >
+                <HouseLineIcon /> GC Drawing
               </Link>
             </>
           ) : undefined

@@ -111,8 +111,14 @@ function fittingsWithDrawing(fittings: FittingsAccessories, drawing: IsometricDr
   return { ...fittings, ...legacyFittingFields(materials), materials };
 }
 
-/** One customer's report data. */
-export function resolveCustomerReportData(customer: Customer, project?: Project): ReportData {
+/** The lane a customer's GC drawing names (site area, else the address up to its first comma). */
+export function customerLane(customer: Customer) {
+  const connection = customer.customerConnection;
+  return customer.siteArea || connection.fullAddress.split(",")[0] || connection.customerName;
+}
+
+/** One customer's report data (`gcDrawing`: the customer's GC drawing as edited, else drawn from the data). */
+export function resolveCustomerReportData(customer: Customer, project?: Project, extras: { gcDrawing?: LaneSketch } = {}): ReportData {
   const base = projectValues(project);
   const connection = customer.customerConnection;
   const meter = customer.commissioningConversion;
@@ -221,9 +227,8 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
   const signature = (meter as { customerSignature?: CustomerSignature | null }).customerSignature ?? null;
   // GC report and GI summary sheet are made per customer: the same data as a one-customer group report
   // (GC sheet formulas, lane sketch, the GI row + TOTAL), its report nos. from the customer.
-  const lane = customer.siteArea || connection.fullAddress.split(",")[0] || connection.customerName;
   const single = resolveBatchReportData(
-    { name: lane, inputs: { reportNo: connection.reportNoGc || connection.reportNoGi || "", sheetNo: "01" } },
+    { name: customerLane(customer), inputs: { reportNo: connection.reportNoGc || connection.reportNoGi || "", sheetNo: "01", ...(extras.gcDrawing ? { laneSketch: extras.gcDrawing } : {}) } },
     [customer],
     project,
   );

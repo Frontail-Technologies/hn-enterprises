@@ -10,7 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { projectsApi } from "@/features/projects/services/projects.service";
 import type { Project } from "@/features/projects/types/project.types";
 import { useEffectiveReportTemplates } from "@/features/report-templates/hooks/useReportTemplateOverrides";
-import { resolveReportTemplateDataFromCustomer } from "@/features/report-templates/services/report-templates.service";
+import { gcDrawingOf, reportBatchesApi, resolveReportTemplateDataFromCustomer } from "@/features/report-templates/services/report-templates.service";
+import type { ReportBatchRecord } from "@/features/report-templates/layout/resolve";
+import type { LaneSketch } from "@/features/report-templates/lane-sketch/lane-sketch";
 import { customersApi } from "../../api/customers.api";
 import type { Customer } from "../../types/customer.types";
 
@@ -78,12 +80,17 @@ export function BulkPdfDialog({
         customers.push(...(await customersApi.getByIds(customerIds.slice(index, index + FETCH_CHUNK))));
       }
       const projects = new Map<string, Project | undefined>();
+      // Each project's reports, for the customers' GC drawings as edited.
+      const batches = new Map<string, ReportBatchRecord[]>();
       for (const projectId of new Set(customers.map((customer) => customer.projectId).filter(Boolean))) {
         projects.set(projectId, await projectsApi.get(projectId).catch(() => undefined));
+        batches.set(projectId, await reportBatchesApi.list(projectId).catch(() => []));
       }
 
       const dataFor = (template: (typeof selectedTemplates)[number], customer: Customer) => ({
-        ...resolveReportTemplateDataFromCustomer(template.id, customer, projects.get(customer.projectId)),
+        ...resolveReportTemplateDataFromCustomer(template.id, customer, projects.get(customer.projectId), {
+          gcDrawing: gcDrawingOf(batches.get(customer.projectId), customer.id)?.inputs?.laneSketch as LaneSketch | undefined,
+        }),
         fieldLabels: template.fieldLabels,
       });
       const today = new Date().toISOString().slice(0, 10);

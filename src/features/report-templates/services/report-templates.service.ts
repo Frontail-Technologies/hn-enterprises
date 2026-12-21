@@ -6,6 +6,7 @@ import { apiRequest } from "@/lib/api-client";
 import { BUILTIN_REPORT_TEMPLATES } from "../layout/builtin";
 import { blankReportData, resolveBatchReportData, resolveCustomerReportData, type ReportBatchRecord } from "../layout/resolve";
 import type { ReportKind } from "../layout/types";
+import type { LaneSketch } from "../lane-sketch/lane-sketch";
 import type { ReportTemplateData, ReportTemplateDefinition, ReportTemplateId } from "../types/report-template.types";
 
 /** All templates (today: the built-in set laid out like the client's paper forms). */
@@ -30,8 +31,8 @@ export async function resolveReportTemplateData(_templateId: ReportTemplateId, c
   return resolveCustomerReportData(customer, project);
 }
 
-export function resolveReportTemplateDataFromCustomer(_templateId: ReportTemplateId, customer: Customer, project?: Project): ReportTemplateData {
-  return resolveCustomerReportData(customer, project);
+export function resolveReportTemplateDataFromCustomer(_templateId: ReportTemplateId, customer: Customer, project?: Project, extras?: { gcDrawing?: LaneSketch }): ReportTemplateData {
+  return resolveCustomerReportData(customer, project, extras);
 }
 
 /** Blank paper form (no customer): same layout, values left empty. */
@@ -61,6 +62,11 @@ export async function fetchBatchCustomers(ids: string[]) {
   }
   return customers;
 }
+
+/** A customer's GC drawing is kept as a hidden one-customer "batch" of this kind (inputs.laneSketch). */
+export const GC_DRAWING_KIND = "gc_drawing";
+export const gcDrawingOf = (batches: ReportBatchRecord[] | undefined, customerId: string) =>
+  batches?.find((batch) => batch.kind === GC_DRAWING_KIND && batch.customerIds[0] === customerId);
 
 /** A saved batch report's data: its customers and project fetched, totals worked out. */
 export async function resolveBatchData(batch: ReportBatchRecord): Promise<ReportTemplateData> {

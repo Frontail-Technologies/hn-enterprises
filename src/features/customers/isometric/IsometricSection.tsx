@@ -20,7 +20,7 @@ export function IsometricSection({ customer, canEdit }: { customer: Customer; ca
 
   return (
     <SectionCard
-      title="GC Drawing"
+      title="Isometric Drawing"
       action={
         hasDrawing || canEdit ? (
           <Button size="sm" variant={hasDrawing ? "outline" : "default"} render={<Link href={href} />} nativeButton={false}>
