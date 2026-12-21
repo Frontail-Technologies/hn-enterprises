@@ -8,7 +8,8 @@ import type { Customer } from "@/features/customers/types/customer.types";
  */
 
 export type LaneSide = "above" | "below";
-export type LaneFlow = "right" | "left" | "none";
+/** "both": the client's GC sheets - left arrow to the right, right arrow to the left. */
+export type LaneFlow = "right" | "left" | "both" | "none";
 
 export type LaneSketch = {
   /** auto = drawn by the system; upload = the photo / scan in `inputs.sketch`. */
@@ -22,7 +23,8 @@ export type LaneSketch = {
 
 /** What is drawn: the sketch with every customer placed and labelled. */
 export type LaneSketchView = {
-  houses: { customerId: string; side: LaneSide; label: string }[];
+  /** `service`: the customer's 20 mm (4 m under + above GC, as the client's GC sheet); `tf`: TF count. */
+  houses: { customerId: string; side: LaneSide; label: string; service: number; tf: number }[];
   flow: LaneFlow;
   laneName: string;
   pipeSize: string;
@@ -75,6 +77,13 @@ export function orderByGps(customers: Customer[]) {
   return [...[...withGps].sort((p, q) => along(p.gps) - along(q.gps)).map((item) => item.customer), ...without];
 }
 
+const amount = (value: unknown) => Number(String(value ?? "").replace(/,/g, "")) || 0;
+/** The customer's service on the sketch: 20 mm (4 m under + above GC) and TF count. */
+const service = (customer: Customer) => {
+  const lmc = customer.lmcPipelineWork;
+  return { service: Math.round((amount(lmc?.fourMetresUnderGc) + amount(lmc?.fourMetresAboveGc)) * 100) / 100, tf: amount(lmc?.tfHalfInch) + amount(lmc?.tfOneInch) };
+};
+
 /** Sides when nothing is saved: all above, or alternating when there are many houses. */
 const defaultSide = (index: number, count: number): LaneSide => (count > ONE_SIDE_MAX && index % 2 ? "below" : "above");
 
@@ -86,12 +95,12 @@ export function laneSketchView(saved: LaneSketch | undefined, customers: Custome
   const added = orderByGps(customers.filter((customer) => !keptIds.has(customer.id)));
   const count = kept.length + added.length;
   const houses = [
-    ...kept.map((house, index) => ({ customerId: house.customerId, side: house.side ?? defaultSide(index, count), label: house.label ?? customerLabel(byId.get(house.customerId)!) })),
-    ...added.map((customer, index) => ({ customerId: customer.id, side: defaultSide(kept.length + index, count), label: customerLabel(customer) })),
+    ...kept.map((house, index) => ({ customerId: house.customerId, side: house.side ?? defaultSide(index, count), label: house.label ?? customerLabel(byId.get(house.customerId)!), ...service(byId.get(house.customerId)!) })),
+    ...added.map((customer, index) => ({ customerId: customer.id, side: defaultSide(kept.length + index, count), label: customerLabel(customer), ...service(customer) })),
   ];
   return {
     houses,
-    flow: saved?.flow ?? "right",
+    flow: saved?.flow ?? "both",
     laneName: (saved?.laneName?.trim() || defaults.laneName).trim(),
     pipeSize: (saved?.pipeSize?.trim() || defaults.pipeSize).trim(),
   };
@@ -113,33 +122,43 @@ export type LaneShape =
   | { type: "text"; x: number; y: number; text: string; size: number; fill: string; anchor: "start" | "middle" | "end"; bold?: boolean };
 
 const INK = "#111111";
-const PIPE = "#16a34a";
-const ARROW = "#2563eb";
-const ROOF = "#e07b39";
-const ROOF_DARK = "#b85c22";
-const WALL = "#f6ead0";
-const WALL_LINE = "#8a6a45";
-const DOOR = "#9a5b2e";
-const GLASS = "#cfe3f5";
+const ARROW = "#4472c4";
+/** Pipe colours of the client's sheets by size (20 mm cyan, 32 mm purple...). */
+const SIZE_COLOUR: Record<string, string> = { "20": "#00b0f0", "32": "#7030a0", "63": "#00b050", "90": "#0070c0", "125": "#ffc000" };
+const ROOF = "#2f5f8f";
+const ROOF_DARK = "#1f3f60";
+const WALL = "#f4ecd2";
+const WALL_LINE = "#8a7a55";
+const DOOR = "#c0272d";
+const GLASS = "#dde8f2";
+const FRAME = "#1f2b3a";
 
-/** Our house (two storeys, hip roofs), in a box `w` wide and `0.8 w` high. */
+/** Our house (two storeys, blue roofs, cream walls), in a box `w` wide and `0.8 w` high. */
 function house(x: number, y: number, w: number): LaneShape[] {
   const s = w / 100;
   const X = (value: number) => x + value * s;
   const Y = (value: number) => y + value * s;
-  const line = { stroke: WALL_LINE, width: Math.max(0.4, 0.8 * s) };
+  const line = { stroke: WALL_LINE, width: Math.max(0.4, 0.7 * s) };
+  const windowAt = (wx: number, wy: number, ww: number, wh: number): LaneShape[] => [
+    { type: "rect", x: X(wx), y: Y(wy), w: ww * s, h: wh * s, fill: GLASS, stroke: FRAME, width: line.width },
+    { type: "line", x1: X(wx + ww / 2), y1: Y(wy), x2: X(wx + ww / 2), y2: Y(wy + wh), stroke: FRAME, width: line.width },
+  ];
   return [
-    { type: "rect", x: X(30), y: Y(14), w: 40 * s, h: 16 * s, fill: WALL, ...line },
-    { type: "rect", x: X(44), y: Y(18), w: 12 * s, h: 8 * s, fill: GLASS, ...line },
-    { type: "polygon", points: [[X(25), Y(15)], [X(36), Y(4)], [X(64), Y(4)], [X(75), Y(15)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
-    { type: "rect", x: X(10), y: Y(42), w: 80 * s, h: 38 * s, fill: WALL, ...line },
-    { type: "polygon", points: [[X(2), Y(44)], [X(18), Y(28)], [X(82), Y(28)], [X(98), Y(44)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
-    { type: "rect", x: X(44), y: Y(56), w: 12 * s, h: 24 * s, fill: DOOR, ...line },
-    { type: "rect", x: X(18), y: Y(52), w: 15 * s, h: 12 * s, fill: GLASS, ...line },
-    { type: "rect", x: X(67), y: Y(52), w: 15 * s, h: 12 * s, fill: GLASS, ...line },
+    // Upper storey and its roof.
+    { type: "rect", x: X(14), y: Y(20), w: 72 * s, h: 22 * s, fill: WALL, ...line },
+    { type: "polygon", points: [[X(8), Y(22)], [X(34), Y(4)], [X(66), Y(4)], [X(92), Y(22)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
+    ...windowAt(22, 26, 12, 12),
+    ...windowAt(44, 26, 12, 12),
+    ...windowAt(66, 26, 12, 12),
+    // Ground floor, porch roof, door and windows.
+    { type: "rect", x: X(10), y: Y(48), w: 80 * s, h: 32 * s, fill: WALL, ...line },
+    { type: "polygon", points: [[X(4), Y(50)], [X(12), Y(42)], [X(88), Y(42)], [X(96), Y(50)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
+    { type: "rect", x: X(45), y: Y(58), w: 10 * s, h: 22 * s, fill: DOOR, stroke: FRAME, width: line.width },
+    ...windowAt(18, 56, 16, 14),
+    ...windowAt(66, 56, 16, 14),
+    { type: "line", x1: X(6), y1: Y(80), x2: X(94), y2: Y(80), stroke: WALL_LINE, width: line.width * 1.5 },
   ];
 }
-
 /** An arrow from (x1, y1) with its head at (x2, y2). */
 function arrow(x1: number, y1: number, x2: number, y2: number, colour: string, width: number, head: number): LaneShape[] {
   const angle = Math.atan2(y2 - y1, x2 - x1);
@@ -170,64 +189,119 @@ function wrap(text: string, width: number, size: number): string[] {
   return [first, fit(words.join(" "), width, size)].filter(Boolean);
 }
 
-/** The sketch's shapes in a `width` x `height` box. */
+const fmt = (value: number) => String(Math.round(value * 100) / 100);
+
+/**
+ * The sketch's shapes in a `width` x `height` box, as the client's GC sheets draw it: the pipe-size
+ * legend, the road (two edges) with the main pipe dashed in its size colour along the houses' edge
+ * and the lane name in it, each house with its 20 mm service from the pipe (an elbowed line) and
+ * the notes "1 TF" and "20 MM-36 MTR" with arrows, the main pipe's size, the flow.
+ */
 export function layoutLaneSketch(view: LaneSketchView, width: number, height: number): LaneShape[] {
   const shapes: LaneShape[] = [];
   const margin = Math.max(8, height * 0.03);
   const above = view.houses.filter((item) => item.side === "above");
   const below = view.houses.filter((item) => item.side === "below");
   const both = above.length > 0 && below.length > 0;
-  const laneH = Math.min(70, height * 0.2);
+  const laneH = Math.min(62, height * 0.2);
   const labelSize = Math.max(6, Math.min(10, height * 0.032));
+  const note = labelSize * 0.95;
+  const size = view.pipeSize.replace(/\D/g, "");
+  const pipeColour = SIZE_COLOUR[size] ?? SIZE_COLOUR["32"];
+  const left = width * 0.07;
+  const right = width * 0.95;
 
-  // The lane: in the middle with houses on both sides, else along the edge away from the houses.
-  const laneTop = both ? (height - laneH) / 2 : below.length ? margin : height - margin - laneH;
+  // Pipe-size legend (top left).
+  const legendX = margin + 4;
+  ["20", "32", "63", "90"].forEach((key, index) => {
+    const big = labelSize * 1.25;
+    const y = margin + big * 1.4 + index * big * 1.6;
+    shapes.push({ type: "text", x: legendX + width * 0.03, y, text: `${key} MM`, size: big, fill: INK, anchor: "start", bold: true });
+    shapes.push({ type: "line", x1: legendX + width * 0.03 + big * 4, y1: y - big * 0.35, x2: legendX + width * 0.03 + big * 7, y2: y - big * 0.35, stroke: SIZE_COLOUR[key], width: 2 });
+  });
+
+  // The road: low on the sheet (houses above), in the middle with houses on both sides.
+  const laneTop = both ? (height - laneH) / 2 : below.length ? margin + labelSize * 7 : height - margin - laneH;
   const laneBottom = laneTop + laneH;
-  const left = margin;
-  const right = width - margin;
-  const pipeY = both ? laneTop + laneH * 0.3 : below.length ? laneBottom - laneH * 0.3 : laneTop + laneH * 0.3;
-  shapes.push({ type: "line", x1: left, y1: laneTop, x2: right, y2: laneTop, stroke: INK, width: 1 });
-  shapes.push({ type: "line", x1: left, y1: laneBottom, x2: right, y2: laneBottom, stroke: INK, width: 1 });
-  shapes.push({ type: "line", x1: left + 12, y1: pipeY, x2: right - 30, y2: pipeY, stroke: PIPE, width: 2 });
-  if (view.pipeSize) {
-    shapes.push({ type: "text", x: left + 14, y: pipeY - 3, text: `Ø${view.pipeSize.replace(/\s*mm$/i, "")} MM MDPE`, size: labelSize * 0.85, fill: PIPE, anchor: "start", bold: true });
-  }
-
-  // Lane name and flow arrows in the lane, on the side away from the pipe.
-  const textY = both || !below.length ? laneTop + laneH * 0.78 : laneTop + laneH * 0.38;
-  if (view.laneName) shapes.push({ type: "text", x: width / 2, y: textY + labelSize * 0.35, text: fit(view.laneName.toUpperCase(), width * 0.4, labelSize * 1.1), size: labelSize * 1.1, fill: INK, anchor: "middle", bold: true });
+  shapes.push({ type: "line", x1: left, y1: laneTop, x2: right, y2: laneTop, stroke: INK, width: 1.3 });
+  shapes.push({ type: "line", x1: left, y1: laneBottom, x2: right, y2: laneBottom, stroke: INK, width: 1.3 });
+  // The main pipe just inside the edge on the houses' side, dashed in its size colour.
+  const pipeY = below.length && !both ? laneBottom - laneH * 0.22 : laneTop + laneH * 0.22;
+  shapes.push({ type: "line", x1: left, y1: pipeY, x2: right - 8, y2: pipeY, stroke: pipeColour, width: 1.4, dash: "6 4" });
+  const textY = below.length && !both ? laneTop + laneH * 0.4 : laneTop + laneH * 0.72;
+  if (view.laneName) shapes.push({ type: "text", x: width / 2, y: textY + labelSize * 0.45, text: fit(view.laneName.toUpperCase(), width * 0.4, labelSize * 1.6), size: labelSize * 1.6, fill: INK, anchor: "middle", bold: true });
   if (view.flow !== "none") {
-    const length = Math.min(70, width * 0.08);
-    for (const at of [0.2, 0.75]) {
+    const length = Math.min(90, width * 0.11);
+    for (const at of [0.17, 0.72]) {
       const start = width * at;
-      const [from, to] = view.flow === "right" ? [start, start + length] : [start + length, start];
+      const rightward = view.flow === "right" || (view.flow === "both" && at < 0.5);
+      const [from, to] = rightward ? [start, start + length] : [start + length, start];
       shapes.push(...arrow(from, textY, to, textY, ARROW, 1, 6));
     }
   }
+  // The main pipe's size with an arrow to it (right).
+  if (size) {
+    const px = right - width * 0.1;
+    const ty = below.length && !both ? pipeY + labelSize * 3 : pipeY - labelSize * 3.2;
+    shapes.push({ type: "text", x: px + width * 0.012, y: ty, text: `${size} MM`, size: note, fill: INK, anchor: "start", bold: true });
+    shapes.push(...arrow(px - 4, pipeY, px + width * 0.015, ty + (ty < pipeY ? labelSize * 0.4 : -labelSize), ARROW, 1, 5));
+  }
 
-  // Houses on one side: spread along the lane, an arrow from the pipe to each.
+  // Houses: spread along the road, each with its service from the pipe and its notes.
   const band = both ? laneTop - margin : height - 2 * margin - laneH;
   const place = (row: typeof view.houses, side: LaneSide) => {
     if (!row.length) return;
-    const slot = (right - left - 20) / row.length;
-    const houseW = Math.min(slot * 0.78, 120, (band - labelSize * 2.3 - 26) / 0.8);
+    const single = view.houses.length === 1;
+    const from = side === "above" ? left + width * 0.12 : left;
+    const slot = single ? (right - from) * 0.55 : (right - from) / row.length;
+    const houseW = Math.min(slot * (single ? 0.4 : 0.62), single ? 190 : 150, (band - labelSize * 2.3 - 40) / 0.8);
     const houseH = houseW * 0.8;
     row.forEach((item, index) => {
-      const cx = left + 10 + slot * (index + 0.5);
+      const cx = from + slot * (index + 0.5);
       const x = cx - houseW / 2;
-      // Above: label on top, house, then the arrow down to the lane; below: the mirror.
-      const gap = Math.max(14, (band - labelSize * 2.3 - houseH) * 0.45);
+      const gap = Math.max(26, (band - labelSize * 2.3 - houseH) * 0.55);
       const y = side === "above" ? laneTop - gap - houseH : laneBottom + gap;
       shapes.push(...house(x, y, houseW));
-      // Above: the label's last line just over the roof; below: its first line under the house.
-      const lines = item.label ? wrap(item.label, slot - 6, labelSize) : [];
+      // One customer: its name is in the header, as on the client's sheet.
+      const lines = item.label && !single ? wrap(item.label, slot - 6, labelSize) : [];
       const lineH = labelSize * 1.15;
       lines.forEach((text, line) => {
         const labelY = side === "above" ? y - 4 - (lines.length - 1 - line) * lineH : y + houseH + labelSize + 2 + line * lineH;
         shapes.push({ type: "text", x: cx, y: labelY, text, size: labelSize, fill: INK, anchor: "middle", bold: true });
       });
-      shapes.push({ type: "circle", cx, cy: pipeY, r: 1.8, fill: PIPE });
-      shapes.push(...arrow(cx, pipeY, cx, side === "above" ? y + houseH + 1 : y - 1, ARROW, 0.9, 5));
+      // Service: down from the house, across, then to the pipe (as drawn on the client's sheets).
+      const houseEdge = side === "above" ? y + houseH : y;
+      const sx = x + houseW * 0.12;
+      const ex = x + houseW * 0.92;
+      const knee = (houseEdge + (side === "above" ? laneTop : laneBottom)) / 2;
+      shapes.push({ type: "line", x1: sx, y1: houseEdge, x2: sx, y2: knee, stroke: INK, width: 1.4 });
+      shapes.push({ type: "line", x1: sx, y1: knee, x2: ex, y2: knee, stroke: INK, width: 1.4 });
+      shapes.push({ type: "line", x1: ex, y1: knee, x2: ex, y2: pipeY, stroke: INK, width: 1.4 });
+      // "1 TF" by the house, "20 MM-36 MTR" by the service, each with an arrow.
+      const dir = side === "above" ? 1 : -1;
+      if (item.tf) {
+        const tx = sx - (single ? slot * 0.18 : Math.min(slot * 0.1, 24));
+        const ty = houseEdge + dir * (knee - houseEdge) * 0.75 * Math.abs(dir);
+        shapes.push(...arrow(sx, houseEdge, tx + note * 0.6, ty - note * 0.2, ARROW, 0.9, 5));
+        shapes.push({ type: "text", x: tx, y: ty + note * 0.35, text: `${fmt(item.tf)} TF`, size: note, fill: INK, anchor: "end", bold: true });
+      }
+      if (item.service) {
+        // Beside the service when there is room (as the client's sheet), else under its run.
+        const text = `20 MM-${fmt(item.service)} MTR`;
+        const room = slot - (ex - x) - houseW * 0.12;
+        const ax = (sx + ex) / 2;
+        if (room > text.length * note * 0.62 + slot * 0.25 || single) {
+          const tx = ex + slot * 0.06;
+          const ty = knee - dir * (knee - houseEdge) * 0.6;
+          shapes.push(...arrow(ax, knee, tx - 2, ty, ARROW, 0.9, 5));
+          shapes.push({ type: "text", x: tx, y: ty + note * 0.35, text, size: note, fill: INK, anchor: "start", bold: true });
+        } else {
+          const ty = knee + dir * Math.min(note * 2.2, Math.abs(pipeY - knee) * 0.6);
+          shapes.push(...arrow(ax, ty - dir * note * 0.9, ax, knee + dir * 1, ARROW, 0.8, 4));
+          // Ends short of the drop to the pipe, so the line doesn't run through the text.
+          shapes.push({ type: "text", x: ex - 4, y: ty + (dir > 0 ? note * 0.2 : note * 0.9), text: fit(text, slot - 8, note), size: note * 0.9, fill: INK, anchor: "end", bold: true });
+        }
+      }
     });
   };
   place(above, "above");

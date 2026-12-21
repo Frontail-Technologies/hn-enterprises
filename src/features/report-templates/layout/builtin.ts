@@ -577,12 +577,12 @@ const preCommissioning: ReportTemplateLayoutDefinition = {
 
 // ---------------------------------------------------------------- GCD PE report (batch: lane)
 /*
- * Cell for cell as the client's GC sheet (JYADUL GC workbook, "GC-DJB-HN-N"): columns A (2.7) and
- * B-BB (13 each), its merged cells, row heights (x 0.88, its print scale), fonts and wording.
+ * Cell for cell as the client's GC sheet (JYADUL GC workbook, "GC-DJB-HN-N"): its column widths
+ * (2.66 each, AL 4.33), merged cells, row heights and font sizes (x 0.88, its print scale), wording.
  */
 const letter = (index: number): string => (index < 26 ? String.fromCharCode(65 + index) : letter(Math.floor(index / 26) - 1) + String.fromCharCode(65 + (index % 26)));
 const GC_LETTERS = Array.from({ length: 54 }, (_, index) => letter(index));
-const gcColW = (letter: string) => (letter === "A" ? 2.7 : 13);
+const gcColW = (letter: string) => (letter === "AL" ? 4.33 : 2.66);
 const gcW = (range: string) => {
   const [from, to = from] = range.split(":");
   return GC_LETTERS.slice(GC_LETTERS.indexOf(from), GC_LETTERS.indexOf(to) + 1).reduce((acc, letter) => acc + gcColW(letter), 0);
@@ -600,6 +600,8 @@ const gcx = (parent: string) => {
 };
 /** The sheet's row heights (points) at its print scale. */
 const GC_H = (points: number) => points * 0.88;
+/** The sheet's font sizes at its print scale. */
+const GC_F = (points: number) => points * 0.88;
 
 const gcPe: ReportTemplateLayoutDefinition = {
   id: "gc-report",
@@ -622,7 +624,7 @@ const gcPe: ReportTemplateLayoutDefinition = {
     pages: [
       {
         landscape: true,
-        fontSize: 8,
+        fontSize: GC_F(11),
         rowH: GC_H(22),
         blocks: [
           (() => {
@@ -631,15 +633,15 @@ const gcPe: ReportTemplateLayoutDefinition = {
             const right = gcx("AQ:BB");
             const lower = gcx("A:AA");
             const totals = gcx("AB:BB");
-            const line = (text: string, h: number) => row([mid.b("K:AP", text, { size: 9 })], GC_H(h));
+            const line = (text: string, h: number) => row([mid.b("K:AP", text, { size: GC_F(11) })], GC_H(h));
             const pair = (a: string, af: string, c: string, cf: string, e: string, ef: string, h: number) =>
               row(
                 [
-                  totals.b("AB:AD", a, { size: 7.5, align: a.startsWith("TF") ? "center" : "left" }),
+                  totals.b("AB:AD", a, { size: GC_F(10), align: a.startsWith("TF") ? "center" : "left" }),
                   totals.f("AE:AI", af),
-                  totals.b("AJ:AL", c, { size: 7, align: "center" }),
+                  totals.b("AJ:AL", c, { size: GC_F(10), align: "center" }),
                   totals.f("AM:AP", cf),
-                  totals.b("AQ:AU", e, { size: 7, align: "center" }),
+                  totals.b("AQ:AU", e, { size: GC_F(10), align: "center" }),
                   totals.f("AV:BB", ef),
                 ],
                 GC_H(h),
@@ -653,24 +655,24 @@ const gcPe: ReportTemplateLayoutDefinition = {
                     line("CONSULTANT   : {{project.consultant}}", 18),
                     line("CONTRACTOR   : {{project.contractor}}", 18.75),
                     line("RO NO & DATE-:{{settings.roNumber}}  DATED: {{settings.roDate}}", 19.5),
-                    row([mid.b("K:AP", "GCD PE REPORT", { align: "center", size: 14 })], GC_H(24)),
+                    row([mid.b("K:AP", "GCD PE REPORT", { align: "center", size: GC_F(18) })], GC_H(24)),
                   ]),
                   all.stack("AQ:BB", [
                     row([right.image("AQ:BB", "clientLogo")], GC_H(20.25 + 18 + 18.75 + 19.5)),
-                    row([right.b("AQ:AU", "REPORT NO", { align: "center" }), right.f("AV:BB", "batch.reportNo", { bold: true, size: 10 })], GC_H(24)),
+                    row([right.b("AQ:AU", "REPORT NO", { align: "center" }), right.f("AV:BB", "batch.reportNo", { bold: true, size: GC_F(14) })], GC_H(24)),
                   ]),
                 ],
                 GC_H(20.25 + 18 + 18.75 + 19.5 + 24),
               ),
               row(
                 [
-                  all.b("A:J", "BP NO-", { size: 7.5 }),
+                  all.b("A:J", "BP NO-", { size: GC_F(10) }),
                   all.f("K:Q", "gc.bpNo"),
                   all.b("R:V", "DATE", { align: "center" }),
                   all.f("W:AA", "gc.date", { bold: true }),
                   all.b("AB:AG", "METER NO", { align: "center" }),
                   all.f("AH:AP", "gc.meterNo"),
-                  all.b("AQ:AU", "PCC", { align: "center", size: 7.5 }),
+                  all.b("AQ:AU", "PCC", { align: "center", size: GC_F(10) }),
                   all.f("AV:BB", "gc.pcc"),
                 ],
                 GC_H(22.5),
