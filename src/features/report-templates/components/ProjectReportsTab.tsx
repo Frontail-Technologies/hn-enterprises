@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { FilePdfIcon, FileXlsIcon, FloppyDiskIcon, NotePencilIcon, PencilSimpleLineIcon, TrashIcon } from "@phosphor-icons/react";
-import { toast } from "sonner";
+import { FilePdfIcon, FloppyDiskIcon, NotePencilIcon, TrashIcon } from "@phosphor-icons/react";
 import { FormField } from "@/components/shared/FormField";
 import { SectionCard } from "@/components/shared/SectionCard";
 import {
@@ -16,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Project, ProjectReportSettings } from "@/features/projects/types/project.types";
@@ -24,10 +22,8 @@ import { useDeleteReportBatch, useReportBatches, useSaveReportSettings } from ".
 import { REPORT_SETTING_FIELDS } from "../layout/fields";
 import type { ReportBatchRecord } from "../layout/resolve";
 import type { ReportKind } from "../layout/types";
-import { downloadGcSheet } from "../layout/gc-excel";
-import { downloadGiSheet } from "../layout/gi-excel";
 import { LayingSheetCard } from "@/features/mdpe/LayingSheetCard";
-import { fetchBatchCustomers, getReportTemplateById, reportTemplates } from "../services/report-templates.service";
+import { getReportTemplateById, reportTemplates } from "../services/report-templates.service";
 import { BatchReportDialog, BatchReportPreview, ImagePick } from "./BatchReport";
 
 const KINDS: { kind: ReportKind; label: string }[] = [
@@ -115,43 +111,18 @@ function ReportSettingsCard({ project }: { project: Project }) {
  */
 export function GroupReportsCard({ project, customerId, title = "Group reports" }: { project: Project; customerId?: string; title?: string }) {
   const { data: all = [], isLoading } = useReportBatches(project.id);
-  const batches = customerId ? all.filter((batch) => batch.customerIds.includes(customerId)) : all;
+  // GC and GI are customer reports now (Customer → Reports); old group ones of those kinds are not listed.
+  const groupOnly = all.filter((batch) => batch.kind !== "gc_pe" && batch.kind !== "gi_summary");
+  const batches = customerId ? groupOnly.filter((batch) => batch.customerIds.includes(customerId)) : groupOnly;
   const remove = useDeleteReportBatch(project.id);
   const [open, setOpen] = useState<ReportBatchRecord | null>(null);
   const [editing, setEditing] = useState<ReportBatchRecord | null>(null);
   const [deleting, setDeleting] = useState<ReportBatchRecord | null>(null);
-  const [exporting, setExporting] = useState<string | null>(null);
-  /** The client's "GC & Laying details" sheet for the report's customers. */
-  const exportGi = async (batch: ReportBatchRecord) => {
-    setExporting(batch.id);
-    try {
-      const customers = await fetchBatchCustomers(batch.customerIds);
-      const sheetNo = typeof batch.inputs?.sheetNo === "string" && batch.inputs.sheetNo ? batch.inputs.sheetNo : "01";
-      await downloadGiSheet({ sheetNo, customers, project, fileName: `GI-summary-${sheetNo}-${batch.name}`.replace(/[^\w.-]+/g, "_") + ".xlsx" });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't make the GI sheet");
-    } finally {
-      setExporting(null);
-    }
-  };
-  const exportGc = async (batch: ReportBatchRecord) => {
-    setExporting(batch.id);
-    try {
-      const customers = await fetchBatchCustomers(batch.customerIds);
-      const reportNo = typeof batch.inputs?.reportNo === "string" && batch.inputs.reportNo ? batch.inputs.reportNo : batch.name;
-      await downloadGcSheet({ reportNo, lane: batch.name, customers, project, fileName: `${reportNo}`.replace(/[^\w.-]+/g, "_") + ".xlsx" });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't make the GC sheet");
-    } finally {
-      setExporting(null);
-    }
-  };
 
   return (
     <SectionCard title={title}>
       <p className="mb-3 text-xs text-muted-foreground">
-        Testing Report MDPE and Pre-Commissioning cover several customers. Ground Connection (GC) and GI Summary Sheet are made per customer (Customer → Reports). Tick them in the Customers list and use &quot;Make report&quot;.
-        {customerId ? " A GC report's lane sketch is edited with \"Edit sketch\"." : ""}
+        Testing Report MDPE and Pre-Commissioning cover several customers. Tick them in the Customers list and use &quot;Make report&quot;.
       </p>
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Loading...</p>
@@ -170,21 +141,6 @@ export function GroupReportsCard({ project, customerId, title = "Group reports" 
                   {batch.createdByName ? ` · ${batch.createdByName}` : ""}
                 </p>
               </div>
-              {batch.kind === "gc_pe" ? (
-                <Link href={`/projects/${project.id}/reports/${batch.id}/sketch`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                  <PencilSimpleLineIcon size={14} /> Edit sketch
-                </Link>
-              ) : null}
-              {batch.kind === "gc_pe" ? (
-                <Button type="button" size="sm" variant="outline" disabled={exporting === batch.id} onClick={() => void exportGc(batch)}>
-                  <FileXlsIcon size={14} /> {exporting === batch.id ? "Preparing..." : "GC sheet (Excel)"}
-                </Button>
-              ) : null}
-              {batch.kind === "gi_summary" ? (
-                <Button type="button" size="sm" variant="outline" disabled={exporting === batch.id} onClick={() => void exportGi(batch)}>
-                  <FileXlsIcon size={14} /> {exporting === batch.id ? "Preparing..." : "Excel"}
-                </Button>
-              ) : null}
               <Button type="button" size="sm" onClick={() => setOpen(batch)}>
                 Open PDF
               </Button>
