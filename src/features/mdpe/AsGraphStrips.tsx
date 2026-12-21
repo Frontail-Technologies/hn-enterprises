@@ -21,7 +21,8 @@ const STRIP = { top: 0, title: 18, centre: 50, height: 196 };
 const ELEVATION = { height: 118, gap: 14 };
 const ROW_HEIGHT = STRIP.height + 2 * (ELEVATION.height + ELEVATION.gap) + 24;
 /** Along the road (sheet units a metre): never bigger than this, and at least this before using another row. */
-const MAX_SCALE = 22;
+/** Up to this many sheet units a metre: a short line spreads across the sheet instead of sitting small in a corner. */
+const MAX_SCALE = 80;
 const READABLE_SCALE = 6;
 /** Vertical scale of the offsets in the strip (sheet units a metre). */
 const OFFSET_SCALE = 7;

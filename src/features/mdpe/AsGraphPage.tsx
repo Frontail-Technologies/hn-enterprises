@@ -19,7 +19,7 @@ import { GRAPH_SHEET, orderShots, shotLength } from "./as-graph";
 import { AsGraphSheet } from "./AsGraphSheet";
 import { metres } from "./hdd";
 import { useMdpeLine, useSaveMdpeLine } from "./useMdpe";
-import type { GraphRevision, MdpeLineGraph, MdpeLineWithShots } from "./types";
+import { STATION_MARKS, type GraphRevision, type MdpeLineGraph, type MdpeLineWithShots } from "./types";
 
 /** `/projects/[id]/mdpe/[lineId]/as-graph`: the line's AS GRAPH, with what it prints besides the shots. */
 export function AsGraphPage({ projectId, lineId }: { projectId: string; lineId: string }) {
@@ -74,7 +74,8 @@ function Workspace({ line, project }: { line: MdpeLineWithShots; project?: Retur
   const dirty = JSON.stringify(graph) !== JSON.stringify(line.graph ?? {});
   const shots = orderShots(line.shots);
   const total = shots.reduce((acc, shot) => acc + shotLength(shot), 0);
-  const stationCount = shots.reduce((acc, shot) => acc + (shot.plan?.stations?.length ?? 0), 0);
+  // Fittings on the line (stations with a fitting mark: the AS GRAPH tab's fittings list).
+  const fittingCount = shots.reduce((acc, shot) => acc + (shot.plan?.stations ?? []).filter((station) => STATION_MARKS.find((mark) => mark.value === station.mark)?.fitting).length, 0);
   const fileName = `AS-GRAPH-${line.name}`.replace(/[^\w.-]+/g, "_");
   const paper = graph.paperSize === "A0" ? A0_LANDSCAPE : A1_LANDSCAPE;
   const revisions = graph.revisions ?? [];
@@ -124,10 +125,10 @@ function Workspace({ line, project }: { line: MdpeLineWithShots; project?: Retur
           <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-muted/40 p-3 text-center">
             <Figure label="Jobs" value={String(shots.length)} />
             <Figure label="Pipe" value={`${metres(total)} m`} />
-            <Figure label="Stations" value={String(stationCount)} />
+            <Figure label="Fittings" value={String(fittingCount)} />
           </div>
           <p className="text-xs text-muted-foreground">
-            Each HDD shot of this line is a job on the sheet, in chainage order. Its offsets, depths and names come from the shot&apos;s Stations tab; the elevation from its rods.
+            Each HDD shot of this line is a job on the sheet, in chainage order. Its offsets, depths and names come from the shot&apos;s Rods tab; the elevation from its rods.
           </p>
           <FormField label="Title" helper="Blank: made from the line's size and location.">
             <Input value={graph.title ?? ""} onChange={(event) => setGraph({ ...graph, title: event.target.value })} />

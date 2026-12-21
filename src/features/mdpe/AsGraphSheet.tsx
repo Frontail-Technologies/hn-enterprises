@@ -33,7 +33,8 @@ export function AsGraphSheet({
 }) {
   const ordered = orderShots(shots);
   const size = line.pipeSize || ordered.map((shot) => shot.pipeSize).find(Boolean) || "";
-  const place = [line.location, line.area].filter(Boolean).join(", ");
+  // "NEW SACHAL PATH," + "DOWNTOWN": no doubled commas.
+  const place = [line.location, line.area].map((part) => (part ?? "").trim().replace(/[\s,]+$/, "")).filter(Boolean).join(", ");
   const title = line.graph?.title?.trim() || `MDPE GAS PIPE LINE NETWORK ${size ? `Ø${size}MM` : ""}${place ? `, LOCATION - ${place.toUpperCase()}` : ""}`;
 
   return (
