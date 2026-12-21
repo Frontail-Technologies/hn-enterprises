@@ -183,7 +183,7 @@ const jobCard: ReportTemplateLayoutDefinition = {
   id: "png-connection-job-card",
   kind: "job_card",
   level: "customer",
-  title: "PNG Connection Job Card",
+  title: "Piped Natural Gas (PNG) Connection Job Card",
   category: "Job Card",
   description: "Connection job card as the client's card (sap.xlsx): customer, dates, isometric, material details in three column groups (GI pipe and valves with the testing details under them, fittings by size, nipples and reducing fittings), and signatures.",
   layout: {
@@ -328,7 +328,7 @@ const conversion: ReportTemplateLayoutDefinition = {
   id: "conversion-report",
   kind: "conversion",
   level: "customer",
-  title: "JMR Sheet",
+  title: "Joint Measurement Record (JMR) Sheet",
   category: "Conversion",
   description: "Gas conversion: customer, meter and regulator, testing, safety checklist, customer signature.",
   layout: {
@@ -406,7 +406,7 @@ const testing: ReportTemplateLayoutDefinition = {
   id: "testing-report-mdpe-line",
   kind: "testing",
   level: "batch",
-  title: "Testing Report MDPE Line",
+  title: "Testing Report Medium Density Polyethylene (MDPE) Line",
   category: "Testing",
   description: "Pneumatic test of a pipeline section (checklist, pipe totals, result) with its pressure observation chart.",
   inputs: [
@@ -607,7 +607,7 @@ const gcPe: ReportTemplateLayoutDefinition = {
   id: "gc-report",
   kind: "gc_pe",
   level: "batch",
-  title: "Ground Connection Report",
+  title: "Ground Connection (GC) Report",
   category: "GC",
   description: "Ground Connection (GCD PE) report as the client's GC sheet, with the customer's GPS: header with the customers' totals by the sheet's formulas (20 mm = under + above GC, RCC = TF, hard rock = PCC x 0.4), the lane sketch, signatures.",
   inputs: [
@@ -716,7 +716,7 @@ const giSummary: ReportTemplateLayoutDefinition = {
   id: "gi-summary-sheet",
   kind: "gi_summary",
   level: "batch",
-  title: "GI Summary Sheet",
+  title: "Galvanised Iron (GI) Summary Sheet",
   category: "GI",
   description: "Individual summary sheet of laying & GI (1/2\" / 3/4\" / 1\" GI pipe, isolation and appliance valves, regulators, warning plates) for a group of customers, as the client's INDIVIDUAL sheet with a TOTAL row.",
   inputs: [{ key: "sheetNo", label: "Summary sheet no.", type: "text", hint: "e.g. 01 (prints INDIVIDUAL SUMMARY SHEET-01)" }],

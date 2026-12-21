@@ -32,12 +32,12 @@ import { BatchReportDialog, BatchReportPreview, ImagePick } from "./BatchReport"
 
 const KINDS: { kind: ReportKind; label: string }[] = [
   { kind: "jmr", label: "Customer Consent Form" },
-  { kind: "job_card", label: "Job Card" },
-  { kind: "conversion", label: "JMR Sheet" },
-  { kind: "testing", label: "Testing Report MDPE" },
+  { kind: "job_card", label: "Piped Natural Gas (PNG) Job Card" },
+  { kind: "conversion", label: "Joint Measurement Record (JMR) Sheet" },
+  { kind: "testing", label: "Testing Report Medium Density Polyethylene (MDPE)" },
   { kind: "pre_commissioning", label: "Pre-Commissioning" },
-  { kind: "gc_pe", label: "Ground Connection" },
-  { kind: "gi_summary", label: "GI Summary Sheet" },
+  { kind: "gc_pe", label: "Ground Connection (GC)" },
+  { kind: "gi_summary", label: "Galvanised Iron (GI) Summary Sheet" },
 ];
 
 const GROUPS = [...new Set(REPORT_SETTING_FIELDS.map((field) => field.group))];
@@ -150,7 +150,7 @@ export function GroupReportsCard({ project, customerId, title = "Group reports" 
   return (
     <SectionCard title={title}>
       <p className="mb-3 text-xs text-muted-foreground">
-        Testing Report MDPE, Pre-Commissioning, Ground Connection and the GI Summary Sheet cover several customers. Tick them in the Customers list and use &quot;Make report&quot;.
+        Testing Report MDPE, Pre-Commissioning, Ground Connection (GC) and the Galvanised Iron (GI) Summary Sheet cover several customers. Tick them in the Customers list and use &quot;Make report&quot;.
         {customerId ? " A GC report's lane sketch is edited with \"Edit sketch\"." : ""}
       </p>
       {isLoading ? (

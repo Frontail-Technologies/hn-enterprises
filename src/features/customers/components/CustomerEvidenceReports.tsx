@@ -397,7 +397,7 @@ export function CustomerReportsPanel({
     <>
       <SectionCard title="Generated Reports">
       <p className="mb-3 text-xs text-muted-foreground">
-        Testing Report, Pre-Commissioning, Ground Connection and GI Summary Sheet reports cover a group of customers: tick them in the Customers list and use
+        Testing Report, Pre-Commissioning, Ground Connection (GC) and Galvanised Iron (GI) Summary Sheet reports cover a group of customers: tick them in the Customers list and use
         &quot;Make report&quot;. They are listed below.
       </p>
       {!customerId ? (
