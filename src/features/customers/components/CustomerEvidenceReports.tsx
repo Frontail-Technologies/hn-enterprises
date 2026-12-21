@@ -1,6 +1,8 @@
 "use client";
 
 import { PdfFrame } from "@/features/report-templates/components/pdf/PdfFrame";
+import { GroupReportsCard } from "@/features/report-templates/components/ProjectReportsTab";
+import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { useState } from "react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import {
@@ -392,10 +394,11 @@ export function CustomerReportsPanel({
   }));
 
   return (
-    <SectionCard title="Generated Reports">
+    <>
+      <SectionCard title="Generated Reports">
       <p className="mb-3 text-xs text-muted-foreground">
         Testing Report, Pre-Commissioning and GCD PE reports cover a group of customers: tick them in the Customers list and use
-        &quot;Make report&quot;.
+        &quot;Make report&quot;. They are listed below.
       </p>
       {!customerId ? (
         <p className="text-sm text-muted-foreground">
@@ -449,10 +452,18 @@ export function CustomerReportsPanel({
           onClose={() => setActiveTemplate(null)}
         />
       ) : null}
-    </SectionCard>
+      </SectionCard>
+      {customer?.projectId ? <CustomerGroupReports projectId={customer.projectId} customerId={customer.id} /> : null}
+    </>
   );
 }
 
+/** The group reports (GC, testing, pre-commissioning) this customer is part of, with their actions. */
+function CustomerGroupReports({ projectId, customerId }: { projectId: string; customerId: string }) {
+  const { data: project } = useProjectQuery(projectId);
+  if (!project) return null;
+  return <GroupReportsCard project={project} customerId={customerId} title="Group reports with this customer" />;
+}
 function CustomerReportPreviewSheet({
   template,
   customer,

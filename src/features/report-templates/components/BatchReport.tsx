@@ -3,13 +3,14 @@
 import { PdfFrame } from "@/features/report-templates/components/pdf/PdfFrame";
 import { useEffect, useRef, useState } from "react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
-import { DownloadSimpleIcon, ImageIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import Link from "next/link";
+import { DownloadSimpleIcon, ImageIcon, PencilSimpleLineIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -307,6 +308,11 @@ export function BatchReportPreview({ batch, onClose }: { batch: ReportBatchRecor
                 {batch.name} · {batch.customerIds.length} customers
               </SheetDescription>
             </div>
+            {batch.kind === "gc_pe" ? (
+              <Link href={`/projects/${batch.projectId}/reports/${batch.id}/sketch`} className={buttonVariants({ variant: "outline", size: "default" })}>
+                <PencilSimpleLineIcon size={15} /> Edit sketch
+              </Link>
+            ) : null}
             {document ? (
               <PDFDownloadLink
                 document={document}

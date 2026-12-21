@@ -106,9 +106,13 @@ function ReportSettingsCard({ project }: { project: Project }) {
   );
 }
 
-/** Reports made for groups of the project's customers (lane / section / area). */
-function GroupReportsCard({ project }: { project: Project }) {
-  const { data: batches = [], isLoading } = useReportBatches(project.id);
+/**
+ * Reports made for groups of the project's customers (lane / section / area). With `customerId`,
+ * only the ones that customer is in (the customer page's Reports tab).
+ */
+export function GroupReportsCard({ project, customerId, title = "Group reports" }: { project: Project; customerId?: string; title?: string }) {
+  const { data: all = [], isLoading } = useReportBatches(project.id);
+  const batches = customerId ? all.filter((batch) => batch.customerIds.includes(customerId)) : all;
   const remove = useDeleteReportBatch(project.id);
   const [open, setOpen] = useState<ReportBatchRecord | null>(null);
   const [editing, setEditing] = useState<ReportBatchRecord | null>(null);
@@ -129,14 +133,15 @@ function GroupReportsCard({ project }: { project: Project }) {
   };
 
   return (
-    <SectionCard title="Group reports">
+    <SectionCard title={title}>
       <p className="mb-3 text-xs text-muted-foreground">
-        Testing Report MDPE, Pre-Commissioning and GCD PE cover several customers. Tick them in the Customers tab and use &quot;Make report&quot;.
+        Testing Report MDPE, Pre-Commissioning and GCD PE cover several customers. Tick them in the Customers list and use &quot;Make report&quot;.
+        {customerId ? " A GC report's lane sketch is edited with \"Edit sketch\"." : ""}
       </p>
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Loading...</p>
       ) : batches.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No group reports yet.</p>
+        <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{customerId ? "This customer is not in any group report yet." : "No group reports yet."}</p>
       ) : (
         <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
           {batches.map((batch) => (
