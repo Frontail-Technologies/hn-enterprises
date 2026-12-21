@@ -61,9 +61,9 @@ export function LayingSheetCard({ project }: { project: Project }) {
   };
 
   return (
-    <SectionCard title="MDPE laying / commissioning sheets">
+    <SectionCard title="Laying / commissioning sheets">
       <p className="mb-3 text-xs text-muted-foreground">
-        The client&apos;s mm-wise measurement sheet (32MM LAYING, 63MM COMMISNING...): one row per HDD shot of that size in the period, with the shot&apos;s report no., HDD length and fittings from its stations. From Project → MDPE.
+        The client&apos;s mm-wise measurement sheet (32MM LAYING, 63MM COMMISNING...): one row per HDD shot of that size in the period, with the shot&apos;s report no., HDD length and fittings.
       </p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
         <FormField label="Pipe size">
@@ -101,7 +101,7 @@ export function LayingSheetCard({ project }: { project: Project }) {
           <Input className="h-9" value={sheetNo} onChange={(event) => setSheetNo(event.target.value)} />
         </FormField>
         <FormField label="Bill (RO / RA)">
-          <Input className="h-9" value={billNo} placeholder="e.g. RO-01 OF RA-10" onChange={(event) => setBillNo(event.target.value)} />
+          <Input className="h-9 placeholder:text-muted-foreground/45 placeholder:italic" value={billNo} placeholder="e.g. RO-01 OF RA-10" onChange={(event) => setBillNo(event.target.value)} />
         </FormField>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">

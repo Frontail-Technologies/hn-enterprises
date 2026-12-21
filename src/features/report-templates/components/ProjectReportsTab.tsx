@@ -23,7 +23,6 @@ import { PBG_DEFAULTS } from "../layout/builtin";
 import { REPORT_SETTING_FIELDS } from "../layout/fields";
 import type { ReportBatchRecord } from "../layout/resolve";
 import type { ReportKind } from "../layout/types";
-import { LayingSheetCard } from "@/features/mdpe/LayingSheetCard";
 import { getReportTemplateById, reportTemplates } from "../services/report-templates.service";
 import { BatchReportDialog, BatchReportPreview, ImagePick } from "./BatchReport";
 
@@ -215,7 +214,6 @@ export function ProjectReportsTab({ project }: { project: Project }) {
   return (
     <div className="space-y-5">
       <GroupReportsCard project={project} />
-      <LayingSheetCard project={project} />
       <ReportSettingsCard key={JSON.stringify(project.reportSettings ?? {})} project={project} />
     </div>
   );
