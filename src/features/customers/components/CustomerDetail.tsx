@@ -175,7 +175,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       <CustomerDetailHeader customer={customer} />
 
       <SideTabs
-        groups={[{ items: sectionLinks.map((link) => ({ id: link.href.slice(1), label: link.label })) }]}
+        groups={[{ items: sectionLinks.map((link) => ({ id: link.href.slice(1), label: link.label.toUpperCase() })) }]}
         active={activeSection}
         onChange={scrollToSection}
       >

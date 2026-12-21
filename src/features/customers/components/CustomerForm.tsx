@@ -243,7 +243,7 @@ function CustomerFormFields({
   const hasRecord = Boolean(isEdit && customerId);
   const customGroups = Object.keys(customFieldGroups).sort();
   // One tab per job, in the order the work happens: GI (inside the house, the job card), GC (in the ground, the GC report), meter.
-  const formTabGroups: SideTabGroup[] = [
+  const tabGroups: SideTabGroup[] = [
     {
       items: [
         { id: "customer", label: "Customer" },
@@ -258,6 +258,8 @@ function CustomerFormFields({
       ],
     },
   ];
+  // Tab names in capitals (as GI / GC), like the client's sheets.
+  const formTabGroups: SideTabGroup[] = tabGroups.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, label: item.label.toUpperCase() })) }));
 
   useBreadcrumbLabel(customerId, values.customerConnection?.customerName);
 

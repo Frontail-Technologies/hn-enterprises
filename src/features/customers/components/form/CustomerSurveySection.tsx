@@ -200,19 +200,19 @@ function CustomerSurveyEditor({
         </div>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <FormField label="Initial Measurements">
-            <Textarea value={survey.initialMeasurements} onChange={(event) => update("initialMeasurements", event.target.value)} rows={3} />
+            <Textarea value={survey.initialMeasurements ?? ""} onChange={(event) => update("initialMeasurements", event.target.value)} rows={3} />
           </FormField>
           <FormField label="Obstacles / Remarks">
-            <Textarea value={survey.obstaclesRemarks} onChange={(event) => update("obstaclesRemarks", event.target.value)} rows={3} />
+            <Textarea value={survey.obstaclesRemarks ?? ""} onChange={(event) => update("obstaclesRemarks", event.target.value)} rows={3} />
           </FormField>
           <FormField label="Recommended Action">
-            <Textarea value={survey.recommendedAction} onChange={(event) => update("recommendedAction", event.target.value)} rows={3} />
+            <Textarea value={survey.recommendedAction ?? ""} onChange={(event) => update("recommendedAction", event.target.value)} rows={3} />
           </FormField>
           <FormField label="Survey Notes">
-            <Textarea value={survey.notes} onChange={(event) => update("notes", event.target.value)} rows={3} />
+            <Textarea value={survey.notes ?? ""} onChange={(event) => update("notes", event.target.value)} rows={3} />
           </FormField>
           <FormField label="Approval Comments">
-            <Textarea value={survey.approvalComments} onChange={(event) => update("approvalComments", event.target.value)} rows={3} />
+            <Textarea value={survey.approvalComments ?? ""} onChange={(event) => update("approvalComments", event.target.value)} rows={3} />
           </FormField>
         </div>
       </SectionCard>
