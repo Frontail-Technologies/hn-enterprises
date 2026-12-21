@@ -156,40 +156,61 @@ export type LaneShape =
 
 const INK = "#111111";
 const ARROW = "#4472c4";
-/** Pipe colours of the client's sheets by size (20 mm cyan, 32 mm purple...). */
-export const SIZE_COLOUR: Record<string, string> = { "20": "#00b0f0", "32": "#7030a0", "63": "#00b050", "90": "#0070c0", "125": "#ffc000" };
+/** Pipe colours of the client's GC sheets by size (legend: 20 mm orange, 32 mm purple, 63 mm green, 90 mm dark blue). */
+export const SIZE_COLOUR: Record<string, string> = { "20": "#f79646", "32": "#7030a0", "63": "#00b050", "90": "#1f4e79", "125": "#ffc000" };
 const ROOF = "#2f5f8f";
 const ROOF_DARK = "#1f3f60";
 const WALL = "#f4ecd2";
 const WALL_LINE = "#8a7a55";
 const DOOR = "#c0272d";
+const TRIM = "#ffffff";
+const BUSH = "#4f7f3a";
+const CHIMNEY = "#e8dcc0";
 const GLASS = "#dde8f2";
 const FRAME = "#1f2b3a";
 /** Height of a house as a part of its width. */
 export const HOUSE_RATIO = 0.8;
 
-/** Our house (two storeys, blue roofs, cream walls), in a box `w` wide and `0.8 w` high. */
+/**
+ * Our house, drawn like the client's GC sheet picture: two storeys, blue hipped roof with a gable and
+ * its window on the right, chimney, porch roof on white columns, red door, shrubs; in a box `w` wide
+ * and `0.8 w` high.
+ */
 function house(x: number, y: number, w: number): LaneShape[] {
   const s = w / 100;
   const X = (value: number) => x + value * s;
   const Y = (value: number) => y + value * s;
-  const line = { stroke: WALL_LINE, width: Math.max(0.4, 0.7 * s) };
+  const line = { stroke: WALL_LINE, width: Math.max(0.4, 0.6 * s) };
   const windowAt = (wx: number, wy: number, ww: number, wh: number): LaneShape[] => [
-    { type: "rect", x: X(wx), y: Y(wy), w: ww * s, h: wh * s, fill: GLASS, stroke: FRAME, width: line.width },
-    { type: "line", x1: X(wx + ww / 2), y1: Y(wy), x2: X(wx + ww / 2), y2: Y(wy + wh), stroke: FRAME, width: line.width },
+    { type: "rect", x: X(wx - 1), y: Y(wy - 1), w: (ww + 2) * s, h: (wh + 2) * s, fill: TRIM, stroke: WALL_LINE, width: line.width },
+    { type: "rect", x: X(wx), y: Y(wy), w: ww * s, h: wh * s, fill: FRAME },
+    { type: "line", x1: X(wx + ww / 2), y1: Y(wy), x2: X(wx + ww / 2), y2: Y(wy + wh), stroke: TRIM, width: line.width },
+    { type: "line", x1: X(wx), y1: Y(wy + wh / 2), x2: X(wx + ww), y2: Y(wy + wh / 2), stroke: TRIM, width: line.width },
   ];
   return [
-    { type: "rect", x: X(14), y: Y(20), w: 72 * s, h: 22 * s, fill: WALL, ...line },
-    { type: "polygon", points: [[X(8), Y(22)], [X(34), Y(4)], [X(66), Y(4)], [X(92), Y(22)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
-    ...windowAt(22, 26, 12, 12),
-    ...windowAt(44, 26, 12, 12),
-    ...windowAt(66, 26, 12, 12),
-    { type: "rect", x: X(10), y: Y(48), w: 80 * s, h: 32 * s, fill: WALL, ...line },
-    { type: "polygon", points: [[X(4), Y(50)], [X(12), Y(42)], [X(88), Y(42)], [X(96), Y(50)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
+    // Chimney behind the roof.
+    { type: "rect", x: X(19), y: Y(2), w: 7 * s, h: 20 * s, fill: CHIMNEY, ...line },
+    { type: "rect", x: X(18), y: Y(1), w: 9 * s, h: 2.5 * s, fill: CHIMNEY, ...line },
+    // Upper storey and its hipped roof; the gable on the right.
+    { type: "rect", x: X(14), y: Y(22), w: 72 * s, h: 24 * s, fill: WALL, ...line },
+    { type: "polygon", points: [[X(8), Y(24)], [X(30), Y(7)], [X(60), Y(7)], [X(66), Y(16)], [X(62), Y(24)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
+    { type: "polygon", points: [[X(58), Y(26)], [X(75), Y(4)], [X(94), Y(26)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
+    { type: "polygon", points: [[X(62), Y(26)], [X(75), Y(10)], [X(88), Y(26)]], fill: WALL, ...line },
+    ...windowAt(70, 15, 10, 8),
+    ...windowAt(20, 29, 9, 12),
+    ...windowAt(37, 29, 9, 12),
+    ...windowAt(68, 30, 14, 11),
+    // Ground floor under the porch roof.
+    { type: "rect", x: X(10), y: Y(51), w: 80 * s, h: 29 * s, fill: WALL, ...line },
+    { type: "polygon", points: [[X(4), Y(52)], [X(12), Y(45)], [X(88), Y(45)], [X(96), Y(52)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
+    ...windowAt(17, 57, 15, 15),
+    ...windowAt(68, 57, 15, 15),
     { type: "rect", x: X(45), y: Y(58), w: 10 * s, h: 22 * s, fill: DOOR, stroke: FRAME, width: line.width },
-    ...windowAt(18, 56, 16, 14),
-    ...windowAt(66, 56, 16, 14),
-    { type: "line", x1: X(6), y1: Y(80), x2: X(94), y2: Y(80), stroke: WALL_LINE, width: line.width * 1.5 },
+    { type: "rect", x: X(47), y: Y(60), w: 6 * s, h: 5 * s, fill: GLASS },
+    ...[12, 38, 60, 86].map((cx): LaneShape => ({ type: "rect", x: X(cx), y: Y(52), w: 2 * s, h: 28 * s, fill: TRIM, stroke: WALL_LINE, width: line.width * 0.6 })),
+    { type: "circle", cx: X(40), cy: Y(77), r: 3.2 * s, fill: BUSH },
+    { type: "circle", cx: X(60), cy: Y(77), r: 3.2 * s, fill: BUSH },
+    { type: "line", x1: X(6), y1: Y(80), x2: X(94), y2: Y(80), stroke: WALL_LINE, width: line.width * 1.6 },
   ];
 }
 
@@ -256,7 +277,16 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
   const pipeY = below.length && !both ? laneBottom - laneH * 0.22 : laneTop + laneH * 0.22;
   objects.push({ id: id("main"), kind: "pipe", points: [[left, pipeY], [right - 8, pipeY]], size });
   const textY = below.length && !both ? laneTop + laneH * 0.4 : laneTop + laneH * 0.72;
-  if (view.laneName) objects.push({ id: id("lane"), kind: "text", x: width / 2, y: textY + labelSize * 0.45, text: view.laneName.toUpperCase(), size: labelSize * 1.6, anchor: "middle" });
+  if (view.laneName) {
+    // Between the flow arrows: big when it fits, else smaller and in up to two lines (a long address).
+    const laneText = view.laneName.toUpperCase();
+    const room = width * 0.5;
+    const big = labelSize * 1.6;
+    const fits = laneText.length * big * 0.64 <= room;
+    const laneSize = fits ? big : labelSize * 1.15;
+    const twoLines = !fits && laneText.length * laneSize * 0.68 > room;
+    objects.push({ id: id("lane"), kind: "text", x: width / 2, y: textY + laneSize * (twoLines ? -0.75 : 0.45), text: laneText, size: laneSize, anchor: "middle", maxWidth: room });
+  }
   if (view.flow !== "none") {
     const length = Math.min(90, width * 0.11);
     [0.17, 0.72].forEach((at, index) => {
@@ -268,9 +298,10 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
   if (size) {
     const px = right - width * 0.07;
     const housesAbove = !(below.length && !both);
-    const ty = housesAbove ? pipeY + labelSize * 2.2 : pipeY - labelSize * 1.6;
-    objects.push({ id: id("main-size"), kind: "text", x: px + width * 0.012, y: ty, text: `${size} MM`, size: note, anchor: "start" });
-    objects.push({ id: id("main-size-arrow"), kind: "arrow", from: [px + width * 0.01, ty + (housesAbove ? -note : note * 0.3)], to: [px - 4, pipeY + (housesAbove ? 1.5 : -1.5)] });
+    // As the client's sheet: the size over the road edge, an arrow from the pipe up to it.
+    const ty = housesAbove ? laneTop - labelSize * 2.6 : laneBottom + labelSize * 3.2;
+    objects.push({ id: id("main-size"), kind: "text", x: px + width * 0.012, y: ty, text: `${size} MM`, size: note, anchor: "middle" });
+    objects.push({ id: id("main-size-arrow"), kind: "arrow", from: [px - width * 0.012, pipeY], to: [px + width * 0.01, ty + (housesAbove ? note * 0.4 : -note * 1.1)] });
   }
 
   const band = both ? laneTop - margin : below.length ? height - margin - laneBottom : laneTop - margin;
@@ -356,7 +387,7 @@ export function objectsToShapes(objects: SketchObject[], view: LaneSketchView, w
         const colour = SIZE_COLOUR[object.size] ?? INK;
         for (let index = 1; index < object.points.length; index++) {
           const [a, b] = [object.points[index - 1], object.points[index]];
-          shapes.push({ type: "line", x1: X(a[0]), y1: Y(a[1]), x2: X(b[0]), y2: Y(b[1]), stroke: colour, width: 1.6 * s, dash: object.size && object.size !== "20" ? `${6 * s} ${4 * s}` : undefined });
+          shapes.push({ type: "line", x1: X(a[0]), y1: Y(a[1]), x2: X(b[0]), y2: Y(b[1]), stroke: colour, width: 1.6 * s, dash: object.size !== "20" ? `${6 * s} ${4 * s}` : undefined });
         }
         break;
       }
@@ -385,8 +416,8 @@ export function objectsToShapes(objects: SketchObject[], view: LaneSketchView, w
         const big = LABEL_SIZE * 1.25 * s;
         LEGEND_SIZES.forEach((key, index) => {
           const y = Y(object.y) + big * 1.4 + index * big * 1.6;
-          shapes.push({ type: "text", x: X(object.x), y, text: `${key} MM`, size: big, fill: INK, anchor: "start", bold: true });
-          shapes.push({ type: "line", x1: X(object.x) + big * 4, y1: y - big * 0.35, x2: X(object.x) + big * 7, y2: y - big * 0.35, stroke: SIZE_COLOUR[key], width: 2 * s });
+          shapes.push({ type: "rect", x: X(object.x), y: y - big * 1.05, w: big * 2, h: big * 1.35, fill: SIZE_COLOUR[key] });
+          shapes.push({ type: "text", x: X(object.x) + big * 2.4, y, text: `${key} MM`, size: big, fill: INK, anchor: "start", bold: true });
         });
         break;
       }
