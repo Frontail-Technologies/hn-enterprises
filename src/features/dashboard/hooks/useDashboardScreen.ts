@@ -5,6 +5,9 @@ import { useDashboardPreferencesStore } from "@/features/dashboard/store/dashboa
 import { METRIC_ICON_BY_ID, DEFAULT_METRIC_ICON } from "@/features/dashboard/data/dashboard-metric-icons";
 import type { DashboardPeriod } from "@/features/dashboard/model/dashboard-overview.types";
 
+/** Cards hidden for now: the customer page no longer has Billing & Remarks, where these ticks were set. */
+const HIDDEN_METRIC_IDS = new Set(["jmr-done", "gi-bill-done", "gc-bill-done", "conversion-bill-done"]);
+
 const PERIOD_VALUES = ["today", "this-month", "this-year", "custom-month", "custom-year"] as const;
 
 export function useDashboardScreen() {
@@ -30,7 +33,7 @@ export function useDashboardScreen() {
   const hasCustomized = useDashboardPreferencesStore((state) => state.hasCustomized);
   const setSelectedMetricIds = useDashboardPreferencesStore((state) => state.setSelectedMetricIds);
 
-  const allMetrics = (overview?.metrics ?? []).map((metric) => ({
+  const allMetrics = (overview?.metrics ?? []).filter((metric) => !HIDDEN_METRIC_IDS.has(metric.id)).map((metric) => ({
     ...metric,
     icon: METRIC_ICON_BY_ID[metric.id] ?? DEFAULT_METRIC_ICON,
   }));
