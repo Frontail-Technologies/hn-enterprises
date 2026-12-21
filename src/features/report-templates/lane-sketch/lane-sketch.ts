@@ -207,7 +207,11 @@ export function layoutLaneSketch(view: LaneSketchView, width: number, height: nu
   const labelSize = Math.max(6, Math.min(10, height * 0.032));
   const note = labelSize * 0.95;
   const size = view.pipeSize.replace(/\D/g, "");
-  const pipeColour = SIZE_COLOUR[size] ?? SIZE_COLOUR["32"];
+  // The main pipe in its size's legend colour; size not known: plain black (no colour that would
+  // say a size it isn't).
+  const pipeColour = SIZE_COLOUR[size] ?? INK;
+  /** The service lines are 20 mm: drawn in the 20 mm legend colour. */
+  const SERVICE = SIZE_COLOUR["20"];
   const left = width * 0.07;
   const right = width * 0.95;
 
@@ -239,12 +243,13 @@ export function layoutLaneSketch(view: LaneSketchView, width: number, height: nu
       shapes.push(...arrow(from, textY, to, textY, ARROW, 1, 6));
     }
   }
-  // The main pipe's size with an arrow to it (right).
+  // The main pipe's size with an arrow to it: inside the road, away from the houses (right).
   if (size) {
-    const px = right - width * 0.1;
-    const ty = below.length && !both ? pipeY + labelSize * 3 : pipeY - labelSize * 3.2;
+    const px = right - width * 0.07;
+    const housesAbove = !(below.length && !both);
+    const ty = housesAbove ? pipeY + labelSize * 2.2 : pipeY - labelSize * 1.6;
     shapes.push({ type: "text", x: px + width * 0.012, y: ty, text: `${size} MM`, size: note, fill: INK, anchor: "start", bold: true });
-    shapes.push(...arrow(px - 4, pipeY, px + width * 0.015, ty + (ty < pipeY ? labelSize * 0.4 : -labelSize), ARROW, 1, 5));
+    shapes.push(...arrow(px + width * 0.01, ty + (housesAbove ? -note : note * 0.3), px - 4, pipeY + (housesAbove ? 1.5 : -1.5), ARROW, 1, 5));
   }
 
   // Houses: spread along the road, each with its service from the pipe and its notes.
@@ -274,9 +279,9 @@ export function layoutLaneSketch(view: LaneSketchView, width: number, height: nu
       const sx = x + houseW * 0.12;
       const ex = x + houseW * 0.92;
       const knee = (houseEdge + (side === "above" ? laneTop : laneBottom)) / 2;
-      shapes.push({ type: "line", x1: sx, y1: houseEdge, x2: sx, y2: knee, stroke: INK, width: 1.4 });
-      shapes.push({ type: "line", x1: sx, y1: knee, x2: ex, y2: knee, stroke: INK, width: 1.4 });
-      shapes.push({ type: "line", x1: ex, y1: knee, x2: ex, y2: pipeY, stroke: INK, width: 1.4 });
+      shapes.push({ type: "line", x1: sx, y1: houseEdge, x2: sx, y2: knee, stroke: SERVICE, width: 1.6 });
+      shapes.push({ type: "line", x1: sx, y1: knee, x2: ex, y2: knee, stroke: SERVICE, width: 1.6 });
+      shapes.push({ type: "line", x1: ex, y1: knee, x2: ex, y2: pipeY, stroke: SERVICE, width: 1.6 });
       // "1 TF" by the house, "20 MM-36 MTR" by the service, each with an arrow.
       const dir = side === "above" ? 1 : -1;
       if (item.tf) {

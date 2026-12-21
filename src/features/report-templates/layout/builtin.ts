@@ -616,6 +616,7 @@ const gcPe: ReportTemplateLayoutDefinition = {
     { key: "date", label: "Date", type: "date", hint: "Blank: the customer's installation date" },
     { key: "layingType", label: "BP no. / laying type", type: "text", hint: "Blank: the customer's BP no. (one customer)" },
     { key: "meterNo", label: "Meter no.", type: "text", hint: "Blank: the customer's meter no. (one customer)" },
+    { key: "mainPipe", label: "Main pipe size (mm)", type: "text", hint: "e.g. 32 or 63 (blank: from the customers' pipe records)" },
     { key: "sketch", label: "Lane sketch photo / scan (optional: else drawn from the customers)", type: "image" },
   ],
   layout: {

@@ -323,8 +323,9 @@ export function resolveBatchReportData(batch: Pick<ReportBatchRecord, "name" | "
   const raw = typeof batch.inputs?.sketch === "string" ? batch.inputs.sketch : "";
   const sketch = !raw ? undefined : raw.startsWith("data:") ? raw : resolveFileUrl(raw);
   // The lane sketch: drawn from the customers unless the report uses an uploaded picture.
-  const biggestPipe = MDPE_SIZES.find((size) => values[`totals.pipe${size.key}`] !== "0.00")?.key ?? "";
-  const laneSketch = drawsLaneSketch(batch.inputs) ? laneSketchView(batch.inputs?.laneSketch as LaneSketch | undefined, customers, { laneName: batch.name, pipeSize: biggestPipe }) : undefined;
+  // The main pipe: the biggest size the customers laid other than the 20 mm services.
+  const biggestPipe = MDPE_SIZES.find((size) => size.key !== "20" && values[`totals.pipe${size.key}`] !== "0.00")?.key ?? "";
+  const laneSketch = drawsLaneSketch(batch.inputs) ? laneSketchView(batch.inputs?.laneSketch as LaneSketch | undefined, customers, { laneName: batch.name, pipeSize: String(batch.inputs?.mainPipe ?? "").replace(/\D/g, "") || biggestPipe }) : undefined;
   return { values, lists: { readings: readingRows, customers: customerRows }, images: { ...base.images, sketch: laneSketch ? undefined : sketch }, laneSketch };
 }
 
