@@ -20,7 +20,7 @@ const SELECT_COLUMNS: Record<string, readonly string[] | MasterValueCategory> = 
 
 const YES_NO_COLUMNS = new Set(["jobCardDone", "jmrDone", "jmrSubmittedInPbg", "giBillDone", "gcBillDone", "conversionBillDone"]);
 /** Quantity / length groups of the master sheet. */
-const NUMBER_GROUPS = new Set(["GI", "Valves", "Regulators", "Fittings", "LMC", "Civil", "MDPE"]);
+const NUMBER_GROUPS = new Set(["GI", "Valves", "Regulators", "Fittings", "LMC", "Civil", "MDPE", "GC Fittings"]);
 
 const safe = <T>(promise: Promise<T[]>) => promise.catch(() => [] as T[]);
 

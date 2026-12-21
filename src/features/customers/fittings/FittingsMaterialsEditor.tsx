@@ -76,7 +76,7 @@ export function FittingsMaterialsEditor({
         </table>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {kind === "mdpe" ? "No MDPE fittings yet. Add them from the stock list." : "No fittings yet. Add them from the stock list, or fill them from the isometric drawing."}
+          {kind === "mdpe" ? "No GC fittings yet. Add them from the stock list (saddle, coupler, tee...)." : "No fittings yet. Add them from the stock list, or fill them from the isometric drawing."}
         </p>
       )}
       <SearchableSelect
