@@ -38,7 +38,8 @@ const num = (value: unknown) => {
   const parsed = Number(String(value ?? "").replace(/,/g, "").trim());
   return Number.isFinite(parsed) ? parsed : 0;
 };
-const typed = (value: unknown) => String(value ?? "").trim() !== "";
+/** A number was typed (blank, or text that isn't a number, counts as not typed). */
+const typed = (value: unknown) => String(value ?? "").trim() !== "" && Number.isFinite(Number(String(value).replace(/,/g, "").trim()));
 const round = (value: number) => Math.round(value * 100) / 100;
 
 export function gcRow(customer: Customer, options: { locality?: string; defaultPcc?: number; paperDate: (value: string) => string }): GcRow {
@@ -49,7 +50,8 @@ export function gcRow(customer: Customer, options: { locality?: string; defaultP
   const underGc = num(lmc.fourMetresUnderGc);
   const aboveGc = num(lmc.fourMetresAboveGc);
   const tf = num(lmc.tfHalfInch) + num(lmc.tfOneInch);
-  const pcc = typed(lmc.pcc) ? num(lmc.pcc) : (options.defaultPcc ?? GC_DEFAULT_PCC);
+  const fallback = options.defaultPcc != null && Number.isFinite(options.defaultPcc) ? options.defaultPcc : GC_DEFAULT_PCC;
+  const pcc = typed(lmc.pcc) ? num(lmc.pcc) : fallback;
   const date = (records.map((record) => record.testingDate || record.purgingDate).filter(Boolean).sort().at(-1) as string | undefined) ?? "";
   return {
     bpNo: customer.customerConnection.trBpNo ?? "",

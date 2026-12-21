@@ -253,7 +253,7 @@ export function layoutLaneSketch(view: LaneSketchView, width: number, height: nu
   }
 
   // Houses: spread along the road, each with its service from the pipe and its notes.
-  const band = both ? laneTop - margin : height - 2 * margin - laneH;
+  const band = both ? laneTop - margin : below.length ? height - margin - laneBottom : laneTop - margin;
   const place = (row: typeof view.houses, side: LaneSide) => {
     if (!row.length) return;
     const single = view.houses.length === 1;
@@ -261,6 +261,8 @@ export function layoutLaneSketch(view: LaneSketchView, width: number, height: nu
     const slot = single ? (right - from) * 0.55 : (right - from) / row.length;
     const houseW = Math.min(slot * (single ? 0.4 : 0.62), single ? 190 : 150, (band - labelSize * 2.3 - 40) / 0.8);
     const houseH = houseW * 0.8;
+    // No room for a house (a very small box): the road and the lane name are all that fits.
+    if (houseW < 12) return;
     row.forEach((item, index) => {
       const cx = from + slot * (index + 0.5);
       const x = cx - houseW / 2;
