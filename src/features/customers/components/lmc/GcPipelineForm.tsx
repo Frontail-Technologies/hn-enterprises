@@ -50,17 +50,17 @@ export function GcPipelineForm({ values, onChange, customerId }: { values: LmcPi
         <p className="-mt-1 mb-3 text-xs text-muted-foreground">The main pipe the connection is taken from. The 20 mm service is GC Work (4 MTR Under + Above GC).</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {SIZES.map((size) => (
-            <FormField key={size} label={`${size.replace(" mm", "")} MM length (m)`}>
+            <FormField key={size} label={`${size.replace(" mm", "")} MM LENGTH (M)`}>
               <Input type="number" min={0} step="any" inputMode="decimal" className="h-9" value={recordOf(size)?.lengthMetres ?? ""} disabled={!recordOf(size)} onChange={(event) => setLength(size, event.target.value)} />
             </FormField>
           ))}
-          <FormField label="Laying date">
+          <FormField label="LAYING DATE">
             <DatePicker value={firstDate("layingDate")} onChange={(date) => setDate("layingDate", date ?? "")} />
           </FormField>
-          <FormField label="Testing date">
+          <FormField label="TESTING DATE">
             <DatePicker value={firstDate("testingDate")} onChange={(date) => setDate("testingDate", date ?? "")} />
           </FormField>
-          <FormField label="Purging date">
+          <FormField label="PURGING DATE">
             <DatePicker value={firstDate("purgingDate")} onChange={(date) => setDate("purgingDate", date ?? "")} />
           </FormField>
         </div>

@@ -29,15 +29,15 @@ export const lmcTestingStatusOptions = ["Testing Pending", "In Progress", "Testi
 export const lmcPurgingStatusOptions = ["Not Started", "In Progress", "Purging Completed", "Not Required", "On Hold"] as const satisfies readonly LmcPipeStatus[];
 
 export const lmcPipelineFields: FieldDefinition<LmcCivilWork>[] = [
-  { key: "fourMetresUnderGc", label: "4 MTR Under GC", input: "number" },
-  { key: "fourMetresAboveGc", label: "4 MTR Above GC", input: "number" },
+  { key: "fourMetresUnderGc", label: "4 MTR UNDER GC", input: "number" },
+  { key: "fourMetresAboveGc", label: "4 MTR ABOVE GC", input: "number" },
   { key: "tfHalfInch", label: 'TF 1/2"', input: "number" },
   { key: "tfOneInch", label: 'TF 1"', input: "number" },
   { key: "pcc", label: "PCC", input: "number" },
-  { key: "rccNalaCrossing", label: "RCC / Nala Crossing", input: "number" },
-  { key: "paverBlocks", label: "Paver Blocks", input: "number" },
-  { key: "malua", label: "Malwa", input: "number" },
-  { key: "hardRock", label: "Hard Rock (Cu M)", input: "number" },
+  { key: "rccNalaCrossing", label: "RCC / NALA CROSSING", input: "number" },
+  { key: "paverBlocks", label: "PAVER BLOCKS", input: "number" },
+  { key: "malua", label: "MALWA", input: "number" },
+  { key: "hardRock", label: "HARD ROCK (Cu M)", input: "number" },
 ];
 
 export const lmcPipeRecordFields: FieldDefinition<LmcPipeEditableFields>[] = [
