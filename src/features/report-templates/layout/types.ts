@@ -60,6 +60,12 @@ export type LayoutBlock =
       totalRow?: boolean;
       /** Header font size (long column names). */
       headSize?: number;
+      /** Header row height. */
+      headH?: number;
+      /** TOTAL row: its label spans the first N columns (Excel's merged "TOTAL=" cell), in this size. */
+      totalSpan?: number;
+      totalSize?: number;
+      totalH?: number;
     }
   | {
       type: "checklist";

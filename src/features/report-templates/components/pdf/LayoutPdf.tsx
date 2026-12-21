@@ -155,11 +155,21 @@ function Block({ block, data, topBorder, page }: { block: LayoutBlock; data: Rep
           block={{
             type: "grid",
             rows: [
-              { cells: block.columns.map((column) => ({ w: column.w, text: column.text, bold: true, align: column.align ?? "center", size: block.headSize })) },
-              ...rows.map((cells, rowIndex) => ({
-                h: block.rowH,
-                cells: block.columns.map((column, index) => ({ w: column.w, text: (cells[index] ?? "").replace(/\{\{/g, ""), align: column.align, bold: Boolean(block.totalRow) && rowIndex === rows.length - 1 })),
-              })),
+              { h: block.headH, cells: block.columns.map((column) => ({ w: column.w, text: column.text, bold: true, align: "center" as const, size: block.headSize })) },
+              ...rows.map((cells, rowIndex) => {
+                const total = Boolean(block.totalRow) && rowIndex === rows.length - 1;
+                const cellsOf = block.columns.map((column, index) => ({
+                  w: column.w,
+                  text: (cells[index] ?? "").replace(/\{\{/g, ""),
+                  align: total ? ("center" as const) : column.align,
+                  bold: total,
+                  size: total ? block.totalSize : undefined,
+                }));
+                const span = total ? block.totalSpan ?? 0 : 0;
+                // The TOTAL label over the first `span` columns, as one merged cell.
+                const merged = span > 1 ? [{ ...cellsOf[0], w: cellsOf.slice(0, span).reduce((acc, cell) => acc + cell.w, 0) }, ...cellsOf.slice(span)] : cellsOf;
+                return { h: total ? block.totalH ?? block.rowH : block.rowH, cells: merged };
+              }),
             ],
           }}
         />

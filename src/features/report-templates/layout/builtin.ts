@@ -712,6 +712,14 @@ const gcPe: ReportTemplateLayoutDefinition = {
  * The client's "INDIVIDUAL SUMMARY SHEET" (SAP BILL workbook, sheet INDIVIDUAL): header lines,
  * one row per customer with GI pipe / valves / regulators / warning plate, TOTAL row. A4 landscape.
  */
+/**
+ * Column widths (A:R) after the client's INDIVIDUAL sheet (20.6, 17.9, 25.7, 56.1, 11...), with
+ * LOCALITY a little narrower so dates, meter numbers and the narrow columns fit on A4.
+ */
+const GI_COLS = [17, 15, 22, 38, 13, 13.5, 13.5, 11, 10, 10, 11, 11, 11, 11, 12, 12, 12, 10];
+const giW = (from: number, to = from) => (GI_COLS.slice(from, to + 1).reduce((acc, w) => acc + w, 0) / GI_COLS.reduce((acc, w) => acc + w, 0)) * 100;
+const GI_HEAD = (text: string, size = 8) => row([b(100, text, { size })], 11.5);
+
 const giSummary: ReportTemplateLayoutDefinition = {
   id: "gi-summary-sheet",
   kind: "gi_summary",
@@ -726,47 +734,60 @@ const giSummary: ReportTemplateLayoutDefinition = {
     pages: [
       {
         landscape: true,
-        fontSize: 7.5,
+        fontSize: 6.5,
         rowH: 14,
         blocks: [
-          {
-            type: "grid",
-            plain: true,
-            rows: [
-              row([b(100, "CLIENT               : {{project.client}}")], 13),
-              row([b(100, "CONSULTANT   : {{project.consultant}}")], 13),
-              row([b(100, "CONTRACTOR   : {{project.contractor}}")], 13),
-              row([b(100, "LOA NO & DATE : {{settings.loaNumber}}  {{settings.loaDated}}")], 13),
-              row([b(100, "RO NO & DATE : {{settings.roNumber}}  {{settings.roDated}}")], 13),
-              row([b(100, "INDIVIDUAL SUMMARY SHEET-{{batch.sheetNo}}", { align: "center", size: 9 })], 16),
-              row([b(100, 'SUMMARY OF LAYING & GI  - 1/2"/3/4"/1" GI PIPE', { align: "center", size: 9 })], 16),
-            ],
-          },
+          // As the client's sheet: MECON logo (A:B) | header lines (C:M) | client logo (N:R).
+          grid(
+            row(
+              [
+                { w: giW(0, 1), image: "consultantLogo" },
+                {
+                  w: giW(2, 12),
+                  stack: [
+                    GI_HEAD("CLIENT               : {{project.client}}"),
+                    GI_HEAD("CONSULTANT   : {{project.consultant}}"),
+                    GI_HEAD("CONTRACTOR   : {{project.contractor}}"),
+                    GI_HEAD("LOA NO & DATE {{settings.loaNumber}} {{settings.loaDated}}"),
+                    GI_HEAD("RO NO & DATE {{settings.roNumber}} {{settings.roDated}}"),
+                    row([b(100, "INDIVIDUAL SUMMARY SHEET-{{batch.sheetNo}}", { align: "center", size: 9.5 })], 13.5),
+                  ],
+                },
+                { w: giW(13, 17), image: "clientLogo" },
+              ],
+              11.5 * 5 + 13.5,
+            ),
+            row([b(100, 'SUMMARY OF LAYING & GI  - 1/2"/3/4"/1" GI PIPE LINE', { align: "center", size: 8 })], 12),
+          ),
           {
             type: "table",
             source: "gi",
             totalRow: true,
-            headSize: 5.2,
-            rowH: 15,
+            totalSpan: 7,
+            totalSize: 9.5,
+            totalH: 24,
+            headSize: 6,
+            headH: 52,
+            rowH: 14,
             columns: [
-              { text: "REPORT NO", w: 8 },
-              { text: "TR. NO.", w: 6 },
-              { text: "COSTOMER NAME", w: 10, align: "left" },
-              { text: "LOCALITY", w: 12.4, align: "left" },
-              { text: "METER NO", w: 5.5 },
-              { text: "INSTALLATION DATE", w: 5.8 },
-              { text: "COMMISNING DATE", w: 5.8 },
-              { text: "TOTAL GI PIPE 1/2''", w: 4.2, align: "center" },
-              { text: "GI PIPE 3/4''", w: 4.2, align: "center" },
-              { text: "GI PIPE 1''", w: 4.2, align: "center" },
-              { text: "ISOLATION VALVE 1/2''", w: 4.2, align: "center" },
-              { text: "ISOLATION VALVE 3/4''", w: 4.2, align: "center" },
-              { text: "ISOLATION VALVE 1''", w: 4.2, align: "center" },
-              { text: "APPLIANCE VALVE 1/2", w: 4.2, align: "center" },
-              { text: "REGULATOR\n6BAR-\n100MBAR", w: 4.5, align: "center" },
-              { text: "REGULATOR\n6BAR-\n21MBAR", w: 4.5, align: "center" },
-              { text: "REGULATOR\n100MBAR-\n21MBAR", w: 4.5, align: "center" },
-              { text: "WARNING PLATE", w: 4.2, align: "center" },
+              { text: "REPORT NO", w: giW(0) },
+              { text: "TR. NO.", w: giW(1) },
+              { text: "COSTOMER NAME", w: giW(2) },
+              { text: "LOCALITY", w: giW(3) },
+              { text: "METER NO", w: giW(4) },
+              { text: "INSTALLATION\nDATE", w: giW(5) },
+              { text: "COMMISNING\nDATE", w: giW(6) },
+              { text: "TOTAL GI PIPE 1/2''", w: giW(7) },
+              { text: "GI PIPE 3/4''", w: giW(8) },
+              { text: "GI PIPE 1''", w: giW(9) },
+              { text: "ISOLATION\nVALVE 1/2''", w: giW(10) },
+              { text: "ISOLATION\nVALVE 3/4''", w: giW(11) },
+              { text: "ISOLATION\nVALVE 1''", w: giW(12) },
+              { text: "APPLIANCE\nVALVE 1/2", w: giW(13) },
+              { text: "REGULATOR\n6BAR-\n100MBAR", w: giW(14) },
+              { text: "REGULATOR\n6BAR-\n21MBAR", w: giW(15) },
+              { text: "REGULATOR\n100MBAR-\n21MBAR", w: giW(16) },
+              { text: "WARNING\nPLATE", w: giW(17) },
             ],
           },
         ],

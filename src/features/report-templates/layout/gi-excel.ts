@@ -1,14 +1,36 @@
 import type { Customer } from "@/features/customers/types/customer.types";
 import type { Project } from "@/features/projects/types/project.types";
 import { GI_HEADERS, GI_NUMBER_KEYS, giRow } from "./gi";
-import { paperDate } from "./resolve";
+import { paperDate, projectValues } from "./resolve";
 
 /** Column widths of the client's INDIVIDUAL sheet (A:R). */
-const WIDTHS = [17, 13, 24, 36, 11, 13, 13, 10, 9, 9, 10, 10, 10, 10, 11, 11, 12, 10];
+const WIDTHS = [20.6, 17.9, 25.7, 56.1, 11.0, 12.4, 11.9, 12.4, 12.4, 11.9, 11.6, 8.4, 13.0, 9.3, 9.7, 13.1, 11.4, 11.0];
+
+/** A logo as base64 PNG / JPEG for exceljs (data URL or fetched); undefined when it can't be read. */
+async function logoImage(url: string | undefined): Promise<{ base64: string; extension: "png" | "jpeg" } | undefined> {
+  if (!url) return undefined;
+  try {
+    const dataUrl = url.startsWith("data:")
+      ? url
+      : await fetch(url)
+          .then((response) => (response.ok ? response.blob() : Promise.reject(new Error("logo"))))
+          .then((blob) => new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          }));
+    const match = dataUrl.match(/^data:image\/(png|jpe?g);base64,(.*)$/);
+    return match ? { base64: match[2], extension: match[1] === "png" ? "png" : "jpeg" } : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
- * The client's "INDIVIDUAL SUMMARY SHEET" as an Excel workbook: the header lines, the sheet's
- * columns and a TOTAL row of SUM formulas, A4 landscape.
+ * The client's "INDIVIDUAL SUMMARY SHEET" as an Excel workbook, laid out as their sheet: MECON logo
+ * (A1:B6) | header lines (C1:M6) | client logo (N1:R6), the title line, the columns, one row per
+ * customer and a TOTAL row of SUM formulas (TOTAL= over A:G). A4 landscape.
  */
 export async function downloadGiSheet(options: { sheetNo: string; customers: Customer[]; project?: Project; fileName: string }) {
   const mod = await import("exceljs");
@@ -16,60 +38,86 @@ export async function downloadGiSheet(options: { sheetNo: string; customers: Cus
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("INDIVIDUAL", { pageSetup: { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
   sheet.columns = WIDTHS.map((width) => ({ width }));
+  const thin = { style: "thin" as const };
+  const border = { top: thin, left: thin, bottom: thin, right: thin };
   const settings = options.project?.reportSettings?.values ?? {};
-  const dated = (no?: string, date?: string) => [no, date ? `DATED ${date}` : ""].filter(Boolean).join(" ");
+  const dated = (date?: string) => (date ? ` DATED ${date}` : "");
   const lines = [
     `CLIENT               : ${options.project?.client ?? ""}`,
     `CONSULTANT   : ${options.project?.consultant ?? ""}`,
     `CONTRACTOR   : ${options.project?.contractor ?? ""}`,
-    `LOA NO & DATE : ${dated(settings.loaNumber, settings.loaDate)}`,
-    `RO NO & DATE : ${dated(settings.roNumber, settings.roDate)}`,
+    `LOA NO & DATE ${settings.loaNumber ?? ""}${dated(settings.loaDate)}`,
+    `RO NO & DATE ${settings.roNumber ?? ""}${dated(settings.roDate)}`,
     `INDIVIDUAL SUMMARY SHEET-${options.sheetNo}`,
   ];
-  for (const text of lines) {
-    const row = sheet.addRow([null, null, text]);
-    row.getCell(3).font = { name: "Arial", bold: true, size: 10 };
-  }
-  const title = sheet.addRow([`SUMMARY OF LAYING & GI  - 1/2"/3/4"/1" GI PIPE`]);
-  sheet.mergeCells(title.number, 1, title.number, WIDTHS.length);
-  title.getCell(1).font = { name: "Arial", bold: true, size: 11 };
-  title.getCell(1).alignment = { horizontal: "center" };
+  lines.forEach((text, index) => {
+    const r = index + 1;
+    sheet.getRow(r).height = r === 6 ? 19.5 : 16.5;
+    sheet.mergeCells(r, 3, r, 13);
+    const cell = sheet.getCell(r, 3);
+    cell.value = text;
+    cell.font = { name: "Arial", bold: true, size: r === 6 ? 14 : 12 };
+    cell.alignment = { horizontal: r === 6 ? "center" : "left", vertical: "middle" };
+    for (let c = 3; c <= 13; c++) sheet.getCell(r, c).border = border;
+  });
+  sheet.mergeCells(1, 1, 6, 2);
+  sheet.mergeCells(1, 14, 6, 18);
+  const images = projectValues(options.project).images;
+  const [left, right] = await Promise.all([logoImage(images.consultantLogo ?? "/report-logos/mecon.png"), logoImage(images.clientLogo ?? "/report-logos/pbgpl.png")]);
+  // exceljs takes fractional cell anchors at runtime; its types only list full Anchor objects.
+  type ImageRange = Parameters<typeof sheet.addImage>[1];
+  if (left) sheet.addImage(workbook.addImage(left), { tl: { col: 0.1, row: 0.1 }, br: { col: 1.9, row: 5.9 }, editAs: "oneCell" } as unknown as ImageRange);
+  if (right) sheet.addImage(workbook.addImage(right), { tl: { col: 13.3, row: 0.3 }, br: { col: 17.7, row: 5.7 }, editAs: "oneCell" } as unknown as ImageRange);
 
-  const thin = { style: "thin" as const };
-  const border = { top: thin, left: thin, bottom: thin, right: thin };
-  const head = sheet.addRow([...GI_HEADERS]);
-  head.height = 42;
+  sheet.getRow(7).height = 16.2;
+  sheet.mergeCells(7, 1, 7, 18);
+  const title = sheet.getCell(7, 1);
+  title.value = `SUMMARY OF LAYING & GI  - 1/2"/3/4"/1" GI PIPE LINE`;
+  title.font = { name: "Arial", bold: true, size: 12 };
+  title.alignment = { horizontal: "center", vertical: "middle" };
+  title.border = border;
+
+  const head = sheet.getRow(8);
+  head.values = [...GI_HEADERS];
+  head.height = 60;
   head.eachCell({ includeEmpty: true }, (cell) => {
-    cell.font = { name: "Arial", bold: true, size: 9 };
+    cell.font = { name: "Arial", bold: true, size: 11 };
     cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     cell.border = border;
   });
-  const first = head.number + 1;
-  for (const customer of options.customers) {
+
+  const first = 9;
+  options.customers.forEach((customer, index) => {
     const row = giRow(customer, { paperDate });
-    sheet.addRow([
-      row.reportNo, row.bpNo, row.name, row.locality, row.meterNo, row.installationDate, row.commissioningDate,
-      ...GI_NUMBER_KEYS.map((key) => row[key]),
-    ]);
-  }
-  const last = first + options.customers.length - 1;
-  const letters = ["H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R"];
-  const total = sheet.addRow(["TOTAL=", null, null, null, null, null, null, ...letters.map((column) => (options.customers.length ? { formula: `SUM(${column}${first}:${column}${last})` } : 0))]);
-  for (let r = first; r <= total.number; r++) {
-    sheet.getRow(r).eachCell({ includeEmpty: true }, (cell) => {
-      cell.font = { name: "Arial", size: 9, bold: r === total.number };
-      cell.alignment = { vertical: "middle", horizontal: typeof cell.value === "number" || (cell.value && typeof cell.value === "object") ? "center" : "left", wrapText: true };
+    const excelRow = sheet.getRow(first + index);
+    excelRow.values = [row.reportNo, row.bpNo, row.name, row.locality, row.meterNo, row.installationDate, row.commissioningDate, ...GI_NUMBER_KEYS.map((key) => row[key])];
+    excelRow.height = 15;
+    excelRow.eachCell({ includeEmpty: true }, (cell) => {
+      cell.font = { name: "Arial", size: 11 };
+      cell.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
       cell.border = border;
     });
-  }
-  sheet.pageSetup.printArea = `A1:R${total.number}`;
+  });
+  const last = first + options.customers.length - 1;
+  const totalRow = sheet.getRow(last + 1);
+  const letters = ["H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R"];
+  totalRow.values = ["TOTAL=", null, null, null, null, null, null, ...letters.map((column) => (options.customers.length ? { formula: `SUM(${column}${first}:${column}${last})` } : 0))];
+  totalRow.height = 41.25;
+  sheet.mergeCells(totalRow.number, 1, totalRow.number, 7);
+  totalRow.eachCell({ includeEmpty: true }, (cell) => {
+    cell.font = { name: "Arial", bold: true, size: 14 };
+    cell.alignment = { horizontal: "center", vertical: "middle" };
+    cell.border = border;
+  });
+  sheet.pageSetup.printArea = `A1:R${totalRow.number}`;
 
   const buffer = await workbook.xlsx.writeBuffer();
-  const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = options.fileName;
+  document.body.appendChild(link);
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  link.remove();
+  URL.revokeObjectURL(url);
 }
