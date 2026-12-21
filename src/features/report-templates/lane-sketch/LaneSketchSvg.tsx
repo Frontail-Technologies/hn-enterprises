@@ -34,7 +34,7 @@ export function LaneSketchSvg({ view, width, height, className, shapes: given, g
               </text>
             );
           case "image":
-            return <image key={index} href={shape.href} x={shape.x} y={shape.y} width={shape.w} height={shape.h} preserveAspectRatio="xMidYMid meet" />;
+            return <image key={index} href={shape.href} x={shape.x} y={shape.y} width={shape.w} height={shape.h} preserveAspectRatio={shape.stretch ? "none" : "xMidYMid meet"} />;
         }
       })}
     </svg>

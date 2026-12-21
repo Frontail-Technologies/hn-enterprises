@@ -50,6 +50,7 @@ import {
   newObjectId,
   objectBounds,
   objectsToShapes,
+  HOUSE_RATIO,
   sketchArea,
   textOf,
   type LaneSketch,
@@ -174,6 +175,8 @@ function Workspace({
   const [arrowStart, setArrowStart] = useState<Point | null>(null);
   const [symbolId, setSymbolId] = useState("");
   const [redrawing, setRedrawing] = useState(false);
+  /** Right-click menu: the object and where it opens (in the drawing's box, px). */
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const drag = useRef<{ kind: "move" | "vertex" | "resize"; id: string; index?: number; last: Point } | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -198,7 +201,29 @@ function Workspace({
   const duplicate = (id: string) => {
     const object = objects.find((item) => item.id === id);
     if (object) add({ ...moveObject(object, 10, 10), id: newObjectId() });
+  };  const menuObject = menu ? objects.find((object) => object.id === menu.id) ?? null : null;
+  const menuRun = (action: () => void) => () => {
+    action();
+    setMenu(null);
   };
+  // The menu closes on Esc or a click anywhere else.
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    const onDown = (event: globalThis.PointerEvent) => {
+      if (!(event.target as HTMLElement | null)?.closest("[data-sketch-menu]")) close();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown, true);
+    };
+  }, [menu]);
+
 
   /** Pointer position in sketch units. */
   const local = (event: ReactPointerEvent<SVGSVGElement>): Point => {
@@ -293,7 +318,8 @@ function Workspace({
         if (object.id !== current.id) return object;
         if (current.kind === "move") return moveObject(object, dx, dy);
         if (current.kind === "resize") {
-          if (object.kind === "house") return { ...object, w: Math.max(20, object.w + dx) };
+          // Free stretch: width and height each follow the corner.
+          if (object.kind === "house") return { ...object, w: Math.max(20, object.w + dx), h: Math.max(16, (object.h ?? object.w * HOUSE_RATIO) + dy) };
           if (object.kind === "image") return { ...object, w: Math.max(10, object.w + dx), h: Math.max(10, object.h + dy) };
           return object;
         }
@@ -452,9 +478,14 @@ function Workspace({
                       </SelectContent>
                     </Select>
                   </FormField>
-                  <FormField label="Width">
-                    <Input type="number" className="h-8" value={Math.round(selected.w)} onChange={(event) => update(selected.id, { w: Math.max(20, Number(event.target.value) || 20) } as Partial<SketchObject>)} />
-                  </FormField>
+                  <div className="grid grid-cols-2 gap-2">
+                    <FormField label="Width">
+                      <Input type="number" className="h-8" value={Math.round(selected.w)} onChange={(event) => update(selected.id, { w: Math.max(20, Number(event.target.value) || 20) } as Partial<SketchObject>)} />
+                    </FormField>
+                    <FormField label="Height">
+                      <Input type="number" className="h-8" value={Math.round(selected.h ?? selected.w * HOUSE_RATIO)} onChange={(event) => update(selected.id, { h: Math.max(16, Number(event.target.value) || 16) } as Partial<SketchObject>)} />
+                    </FormField>
+                  </div>
                 </>
               ) : null}
               {selected.kind === "pipe" ? (
@@ -588,7 +619,16 @@ function Workspace({
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerLeave={() => setGhost(null)}
-              onContextMenu={(event) => event.preventDefault()}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                // Right-click: pick what is under the pointer and open its menu there.
+                const rect = event.currentTarget.getBoundingClientRect();
+                const point: Point = [EDIT_AREA.x + ((event.clientX - rect.left) / rect.width) * EDIT_AREA.w, EDIT_AREA.y + ((event.clientY - rect.top) / rect.height) * EDIT_AREA.h];
+                const target = hit(point);
+                setSelectedId(target?.id ?? null);
+                const host = event.currentTarget.parentElement?.getBoundingClientRect();
+                setMenu(target && host ? { id: target.id, x: event.clientX - host.left, y: event.clientY - host.top } : null);
+              }}
             >
               {/* What prints: the report's sketch box, grown to the drawing (scaled down to fit). */}
               <rect x={printArea.x} y={printArea.y} width={printArea.w} height={printArea.h} fill="none" stroke="#94a3b8" strokeWidth={0.8} strokeDasharray="6 4" pointerEvents="none" />
@@ -601,6 +641,44 @@ function Workspace({
               {arrowStart && ghost ? <line x1={arrowStart[0]} y1={arrowStart[1]} x2={ghost[0]} y2={ghost[1]} stroke="#ea580c" strokeWidth={1.2} strokeDasharray="4 3" pointerEvents="none" /> : null}
             </svg>
           </div>
+          {menuObject && menu ? (
+            <div
+              data-sketch-menu
+              role="menu"
+              className="absolute z-30 w-48 space-y-1 rounded-lg border border-border bg-popover p-1.5 text-sm shadow-floating"
+              style={{ left: menu.x + 16, top: menu.y + 16 }}
+              onContextMenu={(event) => event.preventDefault()}
+            >
+              <p className="px-2 py-1 text-xs font-semibold text-muted-foreground capitalize">{menuObject.kind}</p>
+              {menuObject.kind === "pipe" ? (
+                <div className="grid grid-cols-5 gap-1 px-1 pb-1">
+                  {PIPE_SIZES.map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={menuObject.size === size}
+                      className={cn("rounded-md border border-border px-1 py-0.5 text-[11px] hover:bg-muted", menuObject.size === size && "border-primary bg-primary-soft font-semibold text-primary")}
+                      onClick={menuRun(() => update(menuObject.id, { size } as Partial<SketchObject>))}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {[
+                { label: "Duplicate", run: () => duplicate(menuObject.id) },
+                { label: "Bring to front", run: () => setDraft((current) => [...current.filter((item) => item.id !== menuObject.id), menuObject]) },
+                { label: "Send to back", run: () => setDraft((current) => [menuObject, ...current.filter((item) => item.id !== menuObject.id)]) },
+                ...(menuObject.kind === "house" && menuObject.h ? [{ label: "Reset house shape", run: () => update(menuObject.id, { h: undefined } as Partial<SketchObject>) }] : []),
+                { label: "Delete", run: () => remove(menuObject.id), danger: true },
+              ].map((item) => (
+                <button key={item.label} type="button" role="menuitem" className={cn("w-full rounded-md px-2 py-1.5 text-left hover:bg-muted", "danger" in item && item.danger && "text-destructive")} onClick={menuRun(item.run)}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <p className="mt-2 text-center text-xs text-muted-foreground">The dashed box prints on the GC report; draw outside it and the whole drawing is scaled down to fit. A house with a customer keeps that customer&apos;s name, 20 mm length and TF up to date.</p>
         </div>
       </div>

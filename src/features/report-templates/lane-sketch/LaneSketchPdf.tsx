@@ -18,7 +18,7 @@ export function LaneSketchPdf({ view, width, height }: { view: LaneSketchView; w
             return <Circle key={index} cx={shape.cx} cy={shape.cy} r={shape.r} fill={shape.fill} />;
           case "image": {
             // react-pdf's Image inside an Svg takes x / y (its types don't say so).
-            const props = { src: shape.href, x: shape.x, y: shape.y, style: { width: shape.w, height: shape.h } } as unknown as ImageProps;
+            const props = { src: shape.href, x: shape.x, y: shape.y, style: { width: shape.w, height: shape.h, objectFit: shape.stretch ? "fill" : "contain" } } as unknown as ImageProps;
             // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt.
             return <Image key={index} {...props} />;
           }

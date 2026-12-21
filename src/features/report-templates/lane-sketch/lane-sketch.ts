@@ -133,7 +133,8 @@ export type SketchBind = { customerId: string; field: "name" | "service" | "tf" 
  * (`autoObjects`), so editing starts from it and the print is the same either way.
  */
 export type SketchObject =
-  | { id: string; kind: "house"; x: number; y: number; w: number; customerId?: string }
+  /** `h`: stretched to this height (else the picture's own shape). */
+  | { id: string; kind: "house"; x: number; y: number; w: number; h?: number; customerId?: string }
   | { id: string; kind: "pipe"; points: Point[]; size: PipeSizeKey | "" }
   | { id: string; kind: "line"; points: Point[]; colour?: string; width?: number; dashed?: boolean }
   | { id: string; kind: "arrow"; from: Point; to: Point }
@@ -152,7 +153,8 @@ export type LaneShape =
   | { type: "polygon"; points: [number, number][]; fill: string; stroke?: string; width?: number }
   | { type: "circle"; cx: number; cy: number; r: number; fill: string }
   | { type: "text"; x: number; y: number; text: string; size: number; fill: string; anchor: "start" | "middle" | "end"; bold?: boolean; rotate?: number }
-  | { type: "image"; x: number; y: number; w: number; h: number; href: string };
+  /** `stretch`: fills w x h (else keeps its shape inside). */
+  | { type: "image"; x: number; y: number; w: number; h: number; href: string; stretch?: boolean };
 
 const INK = "#111111";
 const ARROW = "#4472c4";
@@ -165,8 +167,9 @@ export const HOUSE_RATIO = 0.8;
 export const HOUSE_IMAGE = "/report-logos/gc-house.png";
 const HOUSE_IMAGE_RATIO = 374 / 473;
 
-/** The house as on the client's GC sheets: their picture, standing on the box's bottom (`w` wide, `0.8 w` high). */
-function house(x: number, y: number, w: number): LaneShape[] {
+/** The house as on the client's GC sheets: their picture, standing on the box's bottom (`w` wide, `0.8 w` high), or stretched to `stretchH`. */
+function house(x: number, y: number, w: number, stretchH?: number): LaneShape[] {
+  if (stretchH) return [{ type: "image", x, y, w, h: stretchH, href: HOUSE_IMAGE, stretch: true }];
   const h = w * HOUSE_IMAGE_RATIO;
   return [{ type: "image", x, y: y + w * HOUSE_RATIO - h, w, h, href: HOUSE_IMAGE }];
 }
@@ -356,7 +359,7 @@ export function objectsToShapes(objects: SketchObject[], view: LaneSketchView, w
   for (const object of objects) {
     switch (object.kind) {
       case "house":
-        shapes.push(...house(X(object.x), Y(object.y), object.w * s));
+        shapes.push(...house(X(object.x), Y(object.y), object.w * s, object.h ? object.h * s : undefined));
         break;
       case "pipe": {
         const colour = SIZE_COLOUR[object.size] ?? INK;
@@ -398,7 +401,7 @@ export function objectsToShapes(objects: SketchObject[], view: LaneSketchView, w
       }
       case "image": {
         const symbol = uploadedSymbol(object.symbolId);
-        if (symbol) shapes.push({ type: "image", x: X(object.x), y: Y(object.y), w: object.w * s, h: object.h * s, href: symbol.fileUrl });
+        if (symbol) shapes.push({ type: "image", x: X(object.x), y: Y(object.y), w: object.w * s, h: object.h * s, href: symbol.fileUrl, stretch: true });
         break;
       }
     }
@@ -423,7 +426,7 @@ export function objectBounds(object: SketchObject, view: LaneSketchView): { x: n
   };
   switch (object.kind) {
     case "house":
-      return { x: object.x, y: object.y, w: object.w, h: object.w * HOUSE_RATIO };
+      return { x: object.x, y: object.y, w: object.w, h: object.h ?? object.w * HOUSE_RATIO };
     case "pipe":
     case "line":
       return ofPoints(object.points, 4);
