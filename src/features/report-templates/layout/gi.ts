@@ -39,6 +39,13 @@ const num = (value: unknown) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 const round = (value: number) => Math.round(value * 100) / 100;
+/** Valves / regulators / plate: typed counts ("1", "3") or the app's yes / no ("true" = 1). */
+const count = (value: unknown) => {
+  const text = String(value ?? "").trim().toLowerCase();
+  if (text === "true" || text === "yes") return 1;
+  if (text === "false" || text === "no") return 0;
+  return num(text);
+};
 
 export function giRow(customer: Customer, options: { paperDate: (value: string) => string }): GiRow {
   const gi = customer.giMeasurements;
@@ -56,14 +63,14 @@ export function giRow(customer: Customer, options: { paperDate: (value: string) 
     gi12: round(num(gi.totalGiPipeHalfInch)),
     gi34: round(num(gi.giPipeThreeQuarterInch)),
     gi1: round(num(gi.giPipeOneInch)),
-    iv12: num(valves.isolationValveHalfInch),
-    iv34: num(valves.isolationValveThreeQuarterInch),
-    iv1: num(valves.isolationValveOneInch),
-    av12: num(valves.applianceValveHalfInch),
-    reg6to100: num(valves.regulator6BarTo100Mbar),
-    reg6to21: num(valves.regulator6BarTo21Mbar),
-    reg100to21: num(valves.regulator100MbarTo21Mbar),
-    warningPlate: num(valves.warningPlate),
+    iv12: count(valves.isolationValveHalfInch),
+    iv34: count(valves.isolationValveThreeQuarterInch),
+    iv1: count(valves.isolationValveOneInch),
+    av12: count(valves.applianceValveHalfInch),
+    reg6to100: count(valves.regulator6BarTo100Mbar),
+    reg6to21: count(valves.regulator6BarTo21Mbar),
+    reg100to21: count(valves.regulator100MbarTo21Mbar),
+    warningPlate: count(valves.warningPlate),
   };
 }
 
