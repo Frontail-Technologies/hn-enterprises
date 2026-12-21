@@ -10,6 +10,7 @@ import type {
   CustomerSignature,
   CustomerSectionCompletion,
 } from "../../types/customer.types";
+import { isConversionCheckField } from "../../hooks/useCustomerFieldOptions";
 
 export function CustomerCommissioningDetail({
   commissioningConversion,
@@ -23,7 +24,12 @@ export function CustomerCommissioningDetail({
   return (
     <SectionCard title="Meter" action={<SectionStatusBadge result={completion?.commissioning} />}>
       <KeyValueGrid
-        items={itemsFromFields(commissioningConversionFields, commissioningConversion)}
+        items={itemsFromFields(commissioningConversionFields.filter((field) => !isConversionCheckField(String(field.key))), commissioningConversion)}
+        columns={2}
+      />
+      <p className="mt-5 mb-2 border-t border-border pt-4 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Conversion Checklist (JMR Sheet)</p>
+      <KeyValueGrid
+        items={itemsFromFields(commissioningConversionFields.filter((field) => isConversionCheckField(String(field.key))), commissioningConversion)}
         columns={2}
       />
       <CustomerSignatureBlock signature={(commissioningConversion as unknown as { customerSignature?: CustomerSignature | null }).customerSignature} />

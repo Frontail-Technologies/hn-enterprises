@@ -19,6 +19,9 @@ import type {
 /** Conversion checklist answers (printed on the conversion report). */
 const CHECK_ANSWERS = ["Yes", "No", "NA"] as const;
 
+/** Meter tab: the fields of the JMR sheet's conversion checklist (the RFC visit date and the checks). */
+export const isConversionCheckField = (key: string) => key === "rfcVisitDate" || key.startsWith("check");
+
 export function useCustomerFieldOptions() {
   const { data: connectionTypes = [] } = useActiveMasterValuesQuery("Connection Types");
   const { data: houseTypes = [] } = useActiveMasterValuesQuery("House Types");
@@ -65,19 +68,10 @@ export function useCustomerFieldOptions() {
     [connectionTypes, houseTypes, schemes],
   );
 
+  // Meter first (meter, regulator, dates), then the JMR sheet's conversion checklist (isConversionCheckField).
   const commissioningConversionFields = useMemo<FieldDefinition<CommissioningConversionDetails>[]>(
     () => [
       { key: "meterNo", label: "Meter No." },
-      { key: "installationDate", label: "Installation Date", input: "date" },
-      { key: "commissioningDate", label: "Commissioning Date", input: "date" },
-      { key: "conversionDate", label: "Conversion Date", input: "date" },
-      {
-        key: "regulatorPressure",
-        label: "Regulator Pressure",
-        input: "select",
-        options: regulatorPressures.map((p) => p.value),
-      },
-      { key: "regulatorNo", label: "Regulator No." },
       {
         key: "meterType",
         label: "Meter Type",
@@ -85,19 +79,29 @@ export function useCustomerFieldOptions() {
         options: meterTypes.map((t) => t.value),
       },
       { key: "meterReading", label: "Meter Reading", input: "meter", digits: 8 },
+      { key: "regulatorNo", label: "Regulator No." },
+      {
+        key: "regulatorPressure",
+        label: "Regulator Pressure",
+        input: "select",
+        options: regulatorPressures.map((p) => p.value),
+      },
+      { key: "installationDate", label: "Installation Date", input: "date" },
+      { key: "commissioningDate", label: "Commissioning Date", input: "date" },
+      { key: "conversionDate", label: "Conversion Date", input: "date" },
       {
         key: "nonConversionRemark",
         label: "Non-Conversion Remark",
         input: "textarea",
       },
       { key: "rfcVisitDate", label: "RFC Visit Date", input: "date" },
-      { key: "checkLeakTest", label: "Leak test with soap solution - no leakage", input: "select", options: CHECK_ANSWERS },
-      { key: "checkMeterFixed", label: "Meter & regulator fixed, isolation valve working", input: "select", options: CHECK_ANSWERS },
-      { key: "checkApplianceHose", label: "Appliance valve, rubber hose & clamps fitted", input: "select", options: CHECK_ANSWERS },
-      { key: "checkFlame", label: "Burner flame blue and steady", input: "select", options: CHECK_ANSWERS },
-      { key: "checkBriefed", label: "Customer briefed on safe use of PNG", input: "select", options: CHECK_ANSWERS },
-      { key: "checkEmergencyNo", label: "Emergency contact sticker given", input: "select", options: CHECK_ANSWERS },
-      { key: "checkWarningPlate", label: "Warning plate fixed", input: "select", options: CHECK_ANSWERS },
+      { key: "checkLeakTest", label: "1. Leak test with soap solution - no leakage", input: "select", options: CHECK_ANSWERS, placeholder: "Yes / No / NA" },
+      { key: "checkMeterFixed", label: "2. Meter & regulator fixed, isolation valve working", input: "select", options: CHECK_ANSWERS, placeholder: "Yes / No / NA" },
+      { key: "checkApplianceHose", label: "3. Appliance valve, rubber hose & clamps fitted", input: "select", options: CHECK_ANSWERS, placeholder: "Yes / No / NA" },
+      { key: "checkFlame", label: "4. Burner flame blue and steady", input: "select", options: CHECK_ANSWERS, placeholder: "Yes / No / NA" },
+      { key: "checkBriefed", label: "5. Customer briefed on safe use of PNG", input: "select", options: CHECK_ANSWERS, placeholder: "Yes / No / NA" },
+      { key: "checkEmergencyNo", label: "6. Emergency contact sticker given", input: "select", options: CHECK_ANSWERS, placeholder: "Yes / No / NA" },
+      // 7. Warning plate fixed: from GI Material (a warning plate counted = Yes), see resolve.ts.
     ],
     [meterTypes, regulatorPressures],
   );

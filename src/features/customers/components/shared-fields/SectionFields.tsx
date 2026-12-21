@@ -100,7 +100,7 @@ export function MasterField<T extends Record<string, string | boolean>>({
         <SearchableSelect
           value={String(value || "")}
           options={textOptions(field.options ?? [], String(value || ""))}
-          placeholder={`Select ${field.label.toLowerCase()}`}
+          placeholder={field.placeholder ?? `Select ${field.label.toLowerCase()}`}
           onValueChange={(next) => onChange(next ?? "")}
         />
       </FormField>

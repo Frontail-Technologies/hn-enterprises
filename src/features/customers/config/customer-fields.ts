@@ -13,6 +13,8 @@ export type FieldDefinition<T> = {
   options?: readonly string[];
   readOnly?: boolean;
   digits?: number;
+  /** Shown in an empty select (default "Select <label>"). */
+  placeholder?: string;
 };
 
 export const giMeasurementFields: FieldDefinition<GiMeasurements>[] = [

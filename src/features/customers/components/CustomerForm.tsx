@@ -24,7 +24,7 @@ import {
 import { lmcPipelineFields } from "../config/lmc-fields";
 import { defaultCustomerFormValues } from "../model/customer.defaults";
 import { pickCivilFields } from "../model/lmc-pipeline.rules";
-import { useCustomerFieldOptions } from "../hooks/useCustomerFieldOptions";
+import { isConversionCheckField, useCustomerFieldOptions } from "../hooks/useCustomerFieldOptions";
 import { buildCustomerFormSchema } from "../schemas/customer-form.schema";
 import { useCustomerQuery, useCustomerDeleteImpactQuery } from "../queries/useCustomersQuery";
 import { useDeleteCustomer, useSaveCustomerWithPipeRecords, useUpdateCustomer } from "../queries/useCustomerMutations";
@@ -416,12 +416,20 @@ function CustomerFormFields({
               </TabsContent>
 
               <TabsContent value="commissioning">
-                <CustomerFieldGroupSection
-                  title="Meter"
-                  name="commissioningConversion"
-                  fields={commissioningConversionFields}
-                  requiredFields={completion?.commissioning.requiredFields}
-                />
+                <div className="space-y-5">
+                  <CustomerFieldGroupSection
+                    title="Meter"
+                    name="commissioningConversion"
+                    fields={commissioningConversionFields.filter((field) => !isConversionCheckField(String(field.key)))}
+                    requiredFields={completion?.commissioning.requiredFields}
+                  />
+                  <CustomerFieldGroupSection
+                    title="Conversion Checklist (JMR Sheet)"
+                    description="Prints on the JMR Sheet's conversion checklist; a blank one prints 'Yes / No' to tick by hand. 7. Warning plate fixed comes from GI Material (a warning plate there = Yes)."
+                    name="commissioningConversion"
+                    fields={commissioningConversionFields.filter((field) => isConversionCheckField(String(field.key)))}
+                  />
+                </div>
               </TabsContent>
 
 

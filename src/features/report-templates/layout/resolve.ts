@@ -7,6 +7,7 @@ import { JC_OTHER_SLOTS, PBG_DEFAULTS } from "./builtin";
 import { MDPE_SIZES } from "./fields";
 import { GC_DEFAULT_PCC, gcRow, gcTotals } from "./gc";
 import { GI_HEADERS, giRow, giTableRows } from "./gi";
+import { valveQty } from "@/features/customers/fittings/valves";
 import { drawsLaneSketch, laneSketchView, type LaneSketch } from "../lane-sketch/lane-sketch";
 import type { ReportData, ReportTableRow } from "./types";
 
@@ -184,7 +185,8 @@ export function resolveCustomerReportData(customer: Customer, project?: Project,
     "check.flame": meter.checkFlame,
     "check.briefed": meter.checkBriefed,
     "check.emergencyNo": meter.checkEmergencyNo,
-    "check.warningPlate": meter.checkWarningPlate,
+    // Warning plate fixed: as answered, else Yes when GI Material counts a warning plate.
+    "check.warningPlate": meter.checkWarningPlate || (Number(valveQty(valves.warningPlate)) > 0 ? "Yes" : ""),
     "gi.tfToRegulator": gi.tfToRegulator,
     "gi.lateral": gi.inlet,
     "gi.outlet": gi.outlet,
