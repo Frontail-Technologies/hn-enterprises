@@ -9,9 +9,9 @@ export const REVIEW_SECTIONS = {
   giMeasurements: "GI Measurements",
   valvesRegulators: "Isolation & Regulators",
   fittingsAccessories: "Fittings & Accessories",
-  lmcPipelineWork: "LMC Civil Work",
-  mdpeFittings: "MDPE Fittings",
-  commissioningConversion: "Meter & Commissioning",
+  lmcPipelineWork: "LMC / GC Work",
+  mdpeFittings: "GC Fittings",
+  commissioningConversion: "Meter",
   billingCompletion: "Billing & Remarks",
 } as const;
 

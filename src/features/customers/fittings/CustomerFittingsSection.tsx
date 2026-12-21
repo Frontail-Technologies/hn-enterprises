@@ -56,7 +56,7 @@ export function CustomerFittingsSection({ fields }: { fields: FieldDefinition<Ex
 export function CustomerMdpeFittingsSection() {
   const { control } = useFormContext<CustomerFormValues>();
   return (
-    <SectionCard title="MDPE Fittings">
+    <SectionCard title="GC Fittings">
       <Controller
         control={control}
         name="mdpeFittings"

@@ -26,7 +26,6 @@ import { CustomerConnectionDetails } from "./detail/CustomerConnectionDetails";
 import { CustomerCustomFieldsDetail } from "./detail/CustomerCustomFieldsDetail";
 import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
 import { CustomerDetailHeader } from "./detail/CustomerDetailHeader";
-import { CustomerProgressMilestones } from "./detail/CustomerProgressMilestones";
 import { CustomerSurveyDetail } from "./detail/CustomerSurveyDetail";
 import { SectionCompletionActions } from "./detail/SectionCompletionActions";
 import { LmcPipelineDetail } from "./lmc/LmcPipelineDetail";
@@ -54,7 +53,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
   const { data: dynamicFields = [] } = useDynamicFieldsQuery("Active");
-  const { customerConnectionFields, commissioningConversionFields, billingCompletionFields } =
+  const { customerConnectionFields, commissioningConversionFields } =
     useCustomerFieldOptions();
   const visibleFieldGroups = groupVisibleDynamicFields(dynamicFields, isAdmin);
   const sectionIds = buildCustomerSectionLinks(Object.keys(visibleFieldGroups)).map((link) => link.href.slice(1));
@@ -81,7 +80,6 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   }
 
   const completion = customer.sectionCompletion;
-  const audit = customer.completionAudit;
   const sectionLinks = buildCustomerSectionLinks(Object.keys(visibleFieldGroups));
 
   const sections: Record<string, ReactNode> = {
@@ -131,8 +129,8 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
     ),
     "mdpe": (
       <SectionCard
-        title="MDPE Fittings"
-        action={<SectionCompletionActions customerId={customer.id} sectionKey="mdpeFittings" sectionLabel="MDPE Fittings" result={completion?.mdpeFittings} />}
+        title="GC Fittings"
+        action={<SectionCompletionActions customerId={customer.id} sectionKey="mdpeFittings" sectionLabel="GC Fittings" result={completion?.mdpeFittings} />}
       >
         <FittingsMaterialsList kind="mdpe" materials={customer.mdpeFittings.materials} />
       </SectionCard>
@@ -143,16 +141,6 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         commissioningConversionFields={commissioningConversionFields}
         completion={completion}
       />
-    ),
-    "progress-milestones": (
-      <SectionCard title="Progress Milestones">
-        <CustomerProgressMilestones customerId={customer.id} completion={completion} audit={audit} />
-      </SectionCard>
-    ),
-    "billing": (
-      <SectionCard title="Billing & Completion Status">
-        <KeyValueGridFor fields={billingCompletionFields} values={customer.billingCompletion} columns={2} />
-      </SectionCard>
     ),
     "notes": (
       <CustomerNotesPanel customerId={customer.id} />

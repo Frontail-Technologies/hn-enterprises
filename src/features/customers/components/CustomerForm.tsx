@@ -40,13 +40,11 @@ import { LmcPipelineForm } from "./lmc/LmcPipelineForm";
 import { CustomerEvidencePanel, CustomerReportsPanel } from "./CustomerEvidenceReports";
 import { CustomerComplaintsPanel } from "./CustomerComplaintsPanel";
 import { CustomerNotesPanel } from "./CustomerNotesPanel";
-import { CustomerProgressMilestones } from "./detail/CustomerProgressMilestones";
 import { PageLoading } from "@/components/shared/PageLoading";
-import { SectionCard } from "@/components/shared/SectionCard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StickyFormFooter } from "@/components/shared/StickyFormFooter";
 import { DeleteImpactDialog } from "@/components/shared/DeleteImpactDialog";
-import type { CustomerCompletionAudit, CustomerFormValues, CustomerSectionCompletion } from "../types/customer.types";
+import type { CustomerFormValues, CustomerSectionCompletion } from "../types/customer.types";
 import { projectOption } from "@/features/projects/utils/project-option";
 import { useUrlTab } from "@/hooks/useUrlTab";
 import { CustomerDeleteOptions, DEFAULT_CUSTOMER_DELETE_CHOICES, type CustomerDeleteChoices } from "./CustomerDeleteOptions";
@@ -74,7 +72,6 @@ export function CustomerForm({ mode, customerId }: CustomerFormProps) {
       initialValues={customer ?? defaultCustomerFormValues}
       defaultProjectId={isEdit ? undefined : defaultProjectId}
       completion={isEdit ? customer?.sectionCompletion : undefined}
-      audit={isEdit ? customer?.completionAudit : undefined}
       lock={isEdit && customer ? { isLocked: Boolean(customer.isLocked), lockedByName: customer.lockedByName ?? "" } : undefined}
     />
   );
@@ -94,7 +91,6 @@ function CustomerFormFields({
   initialValues,
   defaultProjectId,
   completion,
-  audit,
   lock,
 }: {
   mode: "create" | "edit";
@@ -102,13 +98,12 @@ function CustomerFormFields({
   initialValues: CustomerFormValues;
   defaultProjectId?: string;
   completion?: CustomerSectionCompletion;
-  audit?: CustomerCompletionAudit;
   /** Admin lock of the customer being edited. */
   lock?: LockState;
 }) {
   const router = useRouter();
   const isEdit = mode === "edit";
-  const { customerConnectionFields, commissioningConversionFields, billingCompletionFields } =
+  const { customerConnectionFields, commissioningConversionFields } =
     useCustomerFieldOptions();
   const schema = useMemo(() => buildCustomerFormSchema(mode), [mode]);
   const form = useForm<CustomerFormValues>({
@@ -163,7 +158,7 @@ function CustomerFormFields({
   // The open tab is kept in the address (?tab=...), so refresh and links keep it.
   const formTabValues = [
     "customer", "survey", "gi", "isolation", "fittings", "lmc", "civil", "mdpe", "commissioning",
-    "milestones", "billing", "notes", "images", "reports", "complaints", "activity",
+    "notes", "images", "reports", "complaints", "activity",
     ...Object.keys(customFieldGroups).map((group) => `custom-${group}`),
   ];
   const [formTab, setFormTab] = useUrlTab<string>(formTabValues, "customer");
@@ -239,11 +234,9 @@ function CustomerFormFields({
         { id: "isolation", label: "Isolation & Regulators" },
         { id: "fittings", label: "Fittings & Accessories" },
         { id: "lmc", label: "LMC Pipeline" },
-        { id: "civil", label: "Civil Work" },
-        { id: "mdpe", label: "MDPE Fittings" },
-        { id: "commissioning", label: "Meter & Commissioning" },
-        ...(hasRecord ? [{ id: "milestones", label: "Progress Milestones" }] : []),
-        { id: "billing", label: "Billing & Remarks" },
+        { id: "civil", label: "GC Work" },
+        { id: "mdpe", label: "GC Fittings" },
+        { id: "commissioning", label: "Meter" },
         ...(hasRecord ? [{ id: "notes", label: "Notes" }] : []),
         { id: "images", label: "Images / Evidence" },
         { id: "reports", label: "Reports" },
@@ -262,7 +255,7 @@ function CustomerFormFields({
         title={isEdit ? values.customerConnection?.customerName || "Edit Customer" : "Add Customer"}
         description={
           isEdit
-            ? "Update connection, field work, commissioning and billing details."
+            ? "Update connection, field work and meter details."
             : "Enter the customer's connection details; field sections can be filled in later."
         }
         actions={
@@ -273,7 +266,7 @@ function CustomerFormFields({
                 href={`/customers/${customerId}/isometric`}
                 className={buttonVariants({ variant: "outline", size: "default" })}
               >
-                <CubeIcon /> Isometric Drawing
+                <CubeIcon /> GC Drawing
               </Link>
             </>
           ) : undefined
@@ -335,7 +328,7 @@ function CustomerFormFields({
 
               <TabsContent value="civil">
                 <CustomerFieldGroupSection
-                  title="Civil / Surface Work"
+                  title="GC Work"
                   name="lmcPipelineWork"
                   fields={lmcPipelineFields}
                   pick={pickCivilFields}
@@ -349,24 +342,14 @@ function CustomerFormFields({
 
               <TabsContent value="commissioning">
                 <CustomerFieldGroupSection
-                  title="Commissioning & Conversion"
+                  title="Meter"
                   name="commissioningConversion"
                   fields={commissioningConversionFields}
                   requiredFields={completion?.commissioning.requiredFields}
                 />
               </TabsContent>
 
-              {isEdit && customerId && (
-                <TabsContent value="milestones">
-                  <SectionCard title="Progress Milestones">
-                    <CustomerProgressMilestones customerId={customerId} completion={completion} audit={audit} />
-                  </SectionCard>
-                </TabsContent>
-              )}
 
-              <TabsContent value="billing">
-                <CustomerFieldGroupSection title="Billing & Completion Status" name="billingCompletion" fields={billingCompletionFields} />
-              </TabsContent>
 
               {isEdit && customerId && (
                 <TabsContent value="notes">

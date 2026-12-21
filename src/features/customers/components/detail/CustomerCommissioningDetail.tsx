@@ -21,7 +21,7 @@ export function CustomerCommissioningDetail({
   completion?: CustomerSectionCompletion;
 }) {
   return (
-    <SectionCard title="Commissioning & Conversion" action={<SectionStatusBadge result={completion?.commissioning} />}>
+    <SectionCard title="Meter" action={<SectionStatusBadge result={completion?.commissioning} />}>
       <KeyValueGrid
         items={itemsFromFields(commissioningConversionFields, commissioningConversion)}
         columns={2}

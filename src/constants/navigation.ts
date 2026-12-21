@@ -28,7 +28,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   announcements: "Announcements",
   new: "New",
   edit: "Edit",
-  isometric: "Isometric Drawing",
+  isometric: "GC Drawing",
   mdpe: "MDPE",
   updates: "Updates",
   "as-graph": "AS GRAPH",

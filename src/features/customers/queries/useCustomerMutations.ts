@@ -61,7 +61,7 @@ export function useSaveIsometricDrawing(id: string) {
     onSuccess: (saved) => {
       queryClient.setQueryData<Customer>(customerKey(id), (current) => (current ? { ...current, isometricDrawing: saved } : current));
       queryClient.invalidateQueries({ queryKey: ["activity"] });
-      toast.success("Isometric drawing saved");
+      toast.success("GC drawing saved");
     },
     onError: (error: Error) => toast.error(error.message || "Unable to save the drawing"),
   });
