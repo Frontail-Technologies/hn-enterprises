@@ -158,60 +158,17 @@ const INK = "#111111";
 const ARROW = "#4472c4";
 /** Pipe colours of the client's GC sheets by size (legend: 20 mm orange, 32 mm purple, 63 mm green, 90 mm dark blue). */
 export const SIZE_COLOUR: Record<string, string> = { "20": "#f79646", "32": "#7030a0", "63": "#00b050", "90": "#1f4e79", "125": "#ffc000" };
-const ROOF = "#2f5f8f";
-const ROOF_DARK = "#1f3f60";
-const WALL = "#f4ecd2";
-const WALL_LINE = "#8a7a55";
-const DOOR = "#c0272d";
-const TRIM = "#ffffff";
-const BUSH = "#4f7f3a";
-const CHIMNEY = "#e8dcc0";
-const GLASS = "#dde8f2";
-const FRAME = "#1f2b3a";
 /** Height of a house as a part of its width. */
 export const HOUSE_RATIO = 0.8;
 
-/**
- * Our house, drawn like the client's GC sheet picture: two storeys, blue hipped roof with a gable and
- * its window on the right, chimney, porch roof on white columns, red door, shrubs; in a box `w` wide
- * and `0.8 w` high.
- */
+/** The client's house picture (public/report-logos/gc-house.png, 473 x 374, transparent). */
+export const HOUSE_IMAGE = "/report-logos/gc-house.png";
+const HOUSE_IMAGE_RATIO = 374 / 473;
+
+/** The house as on the client's GC sheets: their picture, standing on the box's bottom (`w` wide, `0.8 w` high). */
 function house(x: number, y: number, w: number): LaneShape[] {
-  const s = w / 100;
-  const X = (value: number) => x + value * s;
-  const Y = (value: number) => y + value * s;
-  const line = { stroke: WALL_LINE, width: Math.max(0.4, 0.6 * s) };
-  const windowAt = (wx: number, wy: number, ww: number, wh: number): LaneShape[] => [
-    { type: "rect", x: X(wx - 1), y: Y(wy - 1), w: (ww + 2) * s, h: (wh + 2) * s, fill: TRIM, stroke: WALL_LINE, width: line.width },
-    { type: "rect", x: X(wx), y: Y(wy), w: ww * s, h: wh * s, fill: FRAME },
-    { type: "line", x1: X(wx + ww / 2), y1: Y(wy), x2: X(wx + ww / 2), y2: Y(wy + wh), stroke: TRIM, width: line.width },
-    { type: "line", x1: X(wx), y1: Y(wy + wh / 2), x2: X(wx + ww), y2: Y(wy + wh / 2), stroke: TRIM, width: line.width },
-  ];
-  return [
-    // Chimney behind the roof.
-    { type: "rect", x: X(19), y: Y(2), w: 7 * s, h: 20 * s, fill: CHIMNEY, ...line },
-    { type: "rect", x: X(18), y: Y(1), w: 9 * s, h: 2.5 * s, fill: CHIMNEY, ...line },
-    // Upper storey and its hipped roof; the gable on the right.
-    { type: "rect", x: X(14), y: Y(22), w: 72 * s, h: 24 * s, fill: WALL, ...line },
-    { type: "polygon", points: [[X(8), Y(24)], [X(30), Y(7)], [X(60), Y(7)], [X(66), Y(16)], [X(62), Y(24)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
-    { type: "polygon", points: [[X(58), Y(26)], [X(75), Y(4)], [X(94), Y(26)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
-    { type: "polygon", points: [[X(62), Y(26)], [X(75), Y(10)], [X(88), Y(26)]], fill: WALL, ...line },
-    ...windowAt(70, 15, 10, 8),
-    ...windowAt(20, 29, 9, 12),
-    ...windowAt(37, 29, 9, 12),
-    ...windowAt(68, 30, 14, 11),
-    // Ground floor under the porch roof.
-    { type: "rect", x: X(10), y: Y(51), w: 80 * s, h: 29 * s, fill: WALL, ...line },
-    { type: "polygon", points: [[X(4), Y(52)], [X(12), Y(45)], [X(88), Y(45)], [X(96), Y(52)]], fill: ROOF, stroke: ROOF_DARK, width: line.width },
-    ...windowAt(17, 57, 15, 15),
-    ...windowAt(68, 57, 15, 15),
-    { type: "rect", x: X(45), y: Y(58), w: 10 * s, h: 22 * s, fill: DOOR, stroke: FRAME, width: line.width },
-    { type: "rect", x: X(47), y: Y(60), w: 6 * s, h: 5 * s, fill: GLASS },
-    ...[12, 38, 60, 86].map((cx): LaneShape => ({ type: "rect", x: X(cx), y: Y(52), w: 2 * s, h: 28 * s, fill: TRIM, stroke: WALL_LINE, width: line.width * 0.6 })),
-    { type: "circle", cx: X(40), cy: Y(77), r: 3.2 * s, fill: BUSH },
-    { type: "circle", cx: X(60), cy: Y(77), r: 3.2 * s, fill: BUSH },
-    { type: "line", x1: X(6), y1: Y(80), x2: X(94), y2: Y(80), stroke: WALL_LINE, width: line.width * 1.6 },
-  ];
+  const h = w * HOUSE_IMAGE_RATIO;
+  return [{ type: "image", x, y: y + w * HOUSE_RATIO - h, w, h, href: HOUSE_IMAGE }];
 }
 
 /** An arrow from (x1, y1) with its head at (x2, y2). */
