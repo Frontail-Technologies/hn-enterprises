@@ -2,6 +2,9 @@
 
 import { PdfFrame } from "@/features/report-templates/components/pdf/PdfFrame";
 import { GroupReportsCard } from "@/features/report-templates/components/ProjectReportsTab";
+import { downloadGcSheet } from "@/features/report-templates/layout/gc-excel";
+import { downloadGiSheet } from "@/features/report-templates/layout/gi-excel";
+import { toast } from "sonner";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { useState } from "react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
@@ -9,6 +12,7 @@ import {
   DownloadSimpleIcon,
   EyeIcon,
   FilePdfIcon,
+  FileXlsIcon,
   TrashIcon,
   UploadSimpleIcon,
 } from "@phosphor-icons/react";
@@ -397,8 +401,8 @@ export function CustomerReportsPanel({
     <>
       <SectionCard title="Generated Reports">
       <p className="mb-3 text-xs text-muted-foreground">
-        Testing Report, Pre-Commissioning, Ground Connection (GC) and GI Summary Sheet reports cover a group of customers: tick them in the Customers list and use
-        &quot;Make report&quot;. They are listed below.
+        Testing Report and Pre-Commissioning cover a group of customers: tick them in the Customers list and use &quot;Make report&quot;. They are
+        listed below.
       </p>
       {!customerId ? (
         <p className="text-sm text-muted-foreground">
@@ -501,6 +505,25 @@ function CustomerReportPreview({
   });
   const data = resolveReportTemplateDataFromCustomer(template.id, customer, project);
   const document = <ReportPdfDocument templateId={template.id} data={data} />;
+  const [exporting, setExporting] = useState(false);
+  const connection = customer.customerConnection;
+  const fileBase = (connection.trBpNo || customer.id).replace(/[^\w.-]+/g, "_");
+  /** The GC / GI report as the client's Excel sheet, for this customer. */
+  const exportExcel = async () => {
+    setExporting(true);
+    try {
+      if (template.kind === "gc_pe") {
+        const reportNo = connection.reportNoGc || connection.reportNoGi || connection.trBpNo;
+        await downloadGcSheet({ reportNo, lane: customer.siteArea || connection.fullAddress.split(",")[0] || "", customers: [customer], project, fileName: `GC-${fileBase}.xlsx` });
+      } else {
+        await downloadGiSheet({ sheetNo: "01", customers: [customer], project, fileName: `GI-summary-${fileBase}.xlsx` });
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't make the Excel sheet");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <Sheet open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
@@ -514,6 +537,11 @@ function CustomerReportPreview({
                 {customer.customerConnection.customerName}.
               </SheetDescription>
             </div>
+            {template.kind === "gc_pe" || template.kind === "gi_summary" ? (
+              <Button type="button" variant="outline" disabled={exporting} onClick={() => void exportExcel()}>
+                <FileXlsIcon size={15} /> {exporting ? "Preparing..." : "Excel"}
+              </Button>
+            ) : null}
             <PDFDownloadLink
               document={document}
               fileName={`${template.id}-${customer.customerConnection.trBpNo || customer.id}.pdf`}
@@ -753,6 +781,7 @@ function documentToEvidence(document: CustomerDocument): EvidenceItem {
 function getCustomerReportNo(templateId: ReportTemplateId, customer?: Customer) {
   if (!customer) return "-";
   const connection = customer.customerConnection;
+  if (templateId === "gc-report") return connection.reportNoGc || connection.reportNoGi || "-";
   if (templateId === "jmr-customer-consent" || templateId === "conversion-report" || templateId === "png-connection-job-card") {
     return connection.reportNoConversion || connection.reportNoGi || "-";
   }

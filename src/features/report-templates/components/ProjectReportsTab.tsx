@@ -150,7 +150,7 @@ export function GroupReportsCard({ project, customerId, title = "Group reports" 
   return (
     <SectionCard title={title}>
       <p className="mb-3 text-xs text-muted-foreground">
-        Testing Report MDPE, Pre-Commissioning, Ground Connection (GC) and the GI Summary Sheet cover several customers. Tick them in the Customers list and use &quot;Make report&quot;.
+        Testing Report MDPE and Pre-Commissioning cover several customers. Ground Connection (GC) and GI Summary Sheet are made per customer (Customer → Reports). Tick them in the Customers list and use &quot;Make report&quot;.
         {customerId ? " A GC report's lane sketch is edited with \"Edit sketch\"." : ""}
       </p>
       {isLoading ? (

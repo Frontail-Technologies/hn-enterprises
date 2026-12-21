@@ -606,7 +606,7 @@ const GC_F = (points: number) => points * 0.88;
 const gcPe: ReportTemplateLayoutDefinition = {
   id: "gc-report",
   kind: "gc_pe",
-  level: "batch",
+  level: "customer",
   title: "Ground Connection (GC) Report",
   category: "GC",
   description: "Ground Connection (GCD PE) report as the client's GC sheet, with the customer's GPS: header with the customers' totals by the sheet's formulas (20 mm = under + above GC, RCC = TF, hard rock = PCC x 0.4), the lane sketch, signatures.",
@@ -723,7 +723,7 @@ const GI_HEAD = (text: string, size = 8) => row([b(100, text, { size })], 11.5);
 const giSummary: ReportTemplateLayoutDefinition = {
   id: "gi-summary-sheet",
   kind: "gi_summary",
-  level: "batch",
+  level: "customer",
   title: "GI Summary Sheet",
   category: "GI",
   description: "Individual summary sheet of laying & GI (1/2\" / 3/4\" / 1\" GI pipe, isolation and appliance valves, regulators, warning plates) for a group of customers, as the client's INDIVIDUAL sheet with a TOTAL row.",

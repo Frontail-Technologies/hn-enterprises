@@ -219,7 +219,16 @@ export function resolveCustomerReportData(customer: Customer, project?: Project)
   values["fit.nippleThreeQuarterBy3Inch"] ||= fittings.threeQuarterInchTo3Inch ?? "";
 
   const signature = (meter as { customerSignature?: CustomerSignature | null }).customerSignature ?? null;
-  return { values, lists: {}, images: base.images, drawing, signature };
+  // GC report and GI summary sheet are made per customer: the same data as a one-customer group report
+  // (GC sheet formulas, lane sketch, the GI row + TOTAL), its report nos. from the customer.
+  const lane = customer.siteArea || connection.fullAddress.split(",")[0] || connection.customerName;
+  const single = resolveBatchReportData(
+    { name: lane, inputs: { reportNo: connection.reportNoGc || connection.reportNoGi || "", sheetNo: "01" } },
+    [customer],
+    project,
+  );
+  const own = Object.fromEntries(Object.entries(single.values).filter(([key]) => /^(gc|totals|batch)\./.test(key)));
+  return { values: { ...own, ...values }, lists: { gi: single.lists.gi ?? [] }, images: base.images, drawing, signature, laneSketch: single.laneSketch };
 }
 
 export type ReportBatchRecord = {
