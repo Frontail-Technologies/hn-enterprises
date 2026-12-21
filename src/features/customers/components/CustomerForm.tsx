@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { TrashIcon, CubeIcon, HouseLineIcon, LockSimpleIcon } from "@phosphor-icons/react";
 import { LockToggle, type LockState } from "@/components/shared/RecordLock";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { SideTabs, type SideTabGroup } from "@/components/shared/SideTabs";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
@@ -33,6 +33,7 @@ import { customersApi } from "../api/customers.api";
 import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
 import { CustomerBasicSection } from "./form/CustomerBasicSection";
 import { CustomerFieldGroupSection } from "./form/CustomerFieldGroupSection";
+import { ScrollableTabsList } from "@/components/shared/ScrollableTabsList";
 import { GcReportValues } from "./form/GcReportValues";
 import { GcPipelineForm } from "./lmc/GcPipelineForm";
 import { GiMaterialSection } from "../fittings/GiMaterialSection";
@@ -179,6 +180,9 @@ function CustomerFormFields({
   ];
   const [requestedTab, setFormTab] = useUrlTab<string>(formTabValues, "customer");
   const formTab = TAB_ALIASES[requestedTab] ?? requestedTab;
+  // GI's own tabs (?gi=...); an old ?tab=fittings / isolation opens the material.
+  const [giTabRequested, setGiTab] = useUrlTab<string>(["drawing", "pipe", "material"], customerId ? "drawing" : "pipe", "gi");
+  const giTab = requestedTab === "fittings" || requestedTab === "isolation" ? "material" : !customerId && giTabRequested === "drawing" ? "pipe" : giTabRequested;
 
   const projectOptions = projects.map(projectOption);
 
@@ -327,11 +331,25 @@ function CustomerFormFields({
               </TabsContent>
 
               <TabsContent value="gi">
-                <div className="space-y-5">
-                  {customerId ? <IsometricSection customer={{ ...values, id: customerId, createdDate: "", updatedDate: "" }} canEdit /> : null}
-                  <CustomerFieldGroupSection title="GI Pipe" name="giMeasurements" fields={giMeasurementFields} />
-                  <GiMaterialSection fields={fittingAccessoryFields} />
-                </div>
+                {/* GI's own tabs: the drawing, the pipe, the material. */}
+                <Tabs value={giTab} onValueChange={(value) => value && setGiTab(String(value))} className="gap-4">
+                  <ScrollableTabsList>
+                    {customerId ? <TabsTrigger value="drawing">ISOMETRIC DRAWING</TabsTrigger> : null}
+                    <TabsTrigger value="pipe">GI PIPE</TabsTrigger>
+                    <TabsTrigger value="material">GI MATERIAL</TabsTrigger>
+                  </ScrollableTabsList>
+                  {customerId ? (
+                    <TabsContent value="drawing">
+                      <IsometricSection customer={{ ...values, id: customerId, createdDate: "", updatedDate: "" }} canEdit />
+                    </TabsContent>
+                  ) : null}
+                  <TabsContent value="pipe">
+                    <CustomerFieldGroupSection title="GI Pipe" name="giMeasurements" fields={giMeasurementFields} />
+                  </TabsContent>
+                  <TabsContent value="material">
+                    <GiMaterialSection fields={fittingAccessoryFields} />
+                  </TabsContent>
+                </Tabs>
               </TabsContent>
 
               <TabsContent value="gc">
