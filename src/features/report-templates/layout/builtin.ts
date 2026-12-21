@@ -716,7 +716,7 @@ const gcPe: ReportTemplateLayoutDefinition = {
  * Column widths (A:R) after the client's INDIVIDUAL sheet (20.6, 17.9, 25.7, 56.1, 11...), with
  * LOCALITY a little narrower so dates, meter numbers and the narrow columns fit on A4.
  */
-const GI_COLS = [17, 15, 22, 38, 13, 13.5, 13.5, 11, 10, 10, 11, 11, 11, 11, 12, 12, 12, 10];
+const GI_COLS = [17, 15, 21, 30, 13, 15, 14, 11, 10, 10, 12.5, 12.5, 12.5, 12.5, 13, 13, 13, 11];
 const giW = (from: number, to = from) => (GI_COLS.slice(from, to + 1).reduce((acc, w) => acc + w, 0) / GI_COLS.reduce((acc, w) => acc + w, 0)) * 100;
 const GI_HEAD = (text: string, size = 8) => row([b(100, text, { size })], 11.5);
 
@@ -766,7 +766,7 @@ const giSummary: ReportTemplateLayoutDefinition = {
             totalSpan: 7,
             totalSize: 9.5,
             totalH: 24,
-            headSize: 6,
+            headSize: 5.6,
             headH: 52,
             rowH: 14,
             columns: [
