@@ -16,38 +16,29 @@ export type FieldDefinition<T> = {
 };
 
 export const giMeasurementFields: FieldDefinition<GiMeasurements>[] = [
-  { key: "tfToRegulator", label: "TF to Regulator", input: "number" },
-  { key: "inlet", label: "Inlet", input: "number" },
-  { key: "outlet", label: "Outlet", input: "number" },
-  {
-    key: "totalGiPipeHalfInch",
-    label: "Total GI Pipe 1/2 inch",
-    input: "number",
-  },
-  { key: "giPipeThreeQuarterInch", label: "GI Pipe 3/4 inch", input: "number" },
-  { key: "giPipeOneInch", label: "GI Pipe 1 inch", input: "number" },
-  {
-    key: "giPipeOneAndHalfInch",
-    label: "1.5 inch GI Pipe Measurement",
-    input: "number",
-  },
-  {
-    key: "giPipeTwoInch",
-    label: "2 inch GI Pipe Measurement",
-    input: "number",
-  },
-  { key: "giTestingDate", label: "GI Testing Date", input: "date" },
-  { key: "giTestTime1", label: "Test 1 - Time", input: "text" },
-  { key: "giTestPressure1", label: "Test 1 - Pressure", input: "text" },
-  { key: "giTestTime2", label: "Test 2 - Time", input: "text" },
-  { key: "giTestPressure2", label: "Test 2 - Pressure", input: "text" },
-  { key: "giTestTime3", label: "Test 3 - Time", input: "text" },
-  { key: "giTestPressure3", label: "Test 3 - Pressure", input: "text" },
-  { key: "giTestTime4", label: "Test 4 - Time", input: "text" },
-  { key: "giTestPressure4", label: "Test 4 - Pressure", input: "text" },
-  { key: "commonRiserLength", label: "Common Riser Length (regulator outlet to last point)", input: "number" },
-  { key: "commonRiserHouses", label: "Houses on Common Riser", input: "number" },
-  { key: "commonRiserPerHouse", label: "Common Riser Length per House", input: "number" },
+  // GI pipe in metres, as on the job card: TF to regulator, inlet, outlet; 1/2" total (blank: their sum); bigger sizes.
+  { key: "tfToRegulator", label: "TF TO REGULATOR", input: "number" },
+  { key: "inlet", label: "INLET", input: "number" },
+  { key: "outlet", label: "OUTLET", input: "number" },
+  { key: "totalGiPipeHalfInch", label: 'TOTAL GI PIPE 1/2"', input: "number" },
+  { key: "giPipeThreeQuarterInch", label: 'GI PIPE 3/4"', input: "number" },
+  { key: "giPipeOneInch", label: 'GI PIPE 1"', input: "number" },
+  { key: "giPipeOneAndHalfInch", label: 'GI PIPE 1.5"', input: "number" },
+  { key: "giPipeTwoInch", label: 'GI PIPE 2"', input: "number" },
+  // Common riser (one riser for several houses).
+  { key: "commonRiserLength", label: "COMMON RISER LENGTH (REGULATOR OUTLET TO LAST POINT)", input: "number" },
+  { key: "commonRiserHouses", label: "HOUSES ON COMMON RISER", input: "number" },
+  { key: "commonRiserPerHouse", label: "COMMON RISER LENGTH PER HOUSE", input: "number" },
+  // GI testing: the date, then each reading's time and pressure side by side.
+  { key: "giTestingDate", label: "GI TESTING DATE", input: "date" },
+  { key: "giTestTime1", label: "TEST 1 - TIME", input: "text" },
+  { key: "giTestPressure1", label: "TEST 1 - PRESSURE", input: "text" },
+  { key: "giTestTime2", label: "TEST 2 - TIME", input: "text" },
+  { key: "giTestPressure2", label: "TEST 2 - PRESSURE", input: "text" },
+  { key: "giTestTime3", label: "TEST 3 - TIME", input: "text" },
+  { key: "giTestPressure3", label: "TEST 3 - PRESSURE", input: "text" },
+  { key: "giTestTime4", label: "TEST 4 - TIME", input: "text" },
+  { key: "giTestPressure4", label: "TEST 4 - PRESSURE", input: "text" },
 ];
 
 export const isolationValveFields: FieldDefinition<ValvesRegulators>[] = [

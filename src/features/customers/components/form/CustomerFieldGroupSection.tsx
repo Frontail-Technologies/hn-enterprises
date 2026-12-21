@@ -29,6 +29,8 @@ export function CustomerFieldGroupSection<
   requiredFields,
   pick,
   merge,
+  description,
+  gridClassName,
 }: {
   title: string;
   name: TName;
@@ -36,11 +38,16 @@ export function CustomerFieldGroupSection<
   requiredFields?: string[];
   pick?: (value: FieldPathValue<CustomerFormValues, TName>) => TValue;
   merge?: (value: FieldPathValue<CustomerFormValues, TName>, next: TValue) => FieldPathValue<CustomerFormValues, TName>;
+  /** A line under the title. */
+  description?: string;
+  /** The fields' grid (default 3 across). */
+  gridClassName?: string;
 }) {
   const { control } = useFormContext<CustomerFormValues>();
 
   return (
     <SectionCard title={title}>
+      {description ? <p className="-mt-1 mb-3 text-xs text-muted-foreground">{description}</p> : null}
       <Controller
         control={control}
         name={name}
@@ -49,6 +56,7 @@ export function CustomerFieldGroupSection<
             fields={fields}
             values={pick ? pick(field.value) : (field.value as unknown as TValue)}
             requiredFields={requiredFields}
+            {...(gridClassName ? { gridClassName } : {})}
             onChange={(next) => field.onChange(merge ? merge(field.value, next) : next)}
           />
         )}

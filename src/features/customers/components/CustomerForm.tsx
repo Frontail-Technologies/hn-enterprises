@@ -54,6 +54,11 @@ import { projectOption } from "@/features/projects/utils/project-option";
 import { useUrlTab } from "@/hooks/useUrlTab";
 import { CustomerDeleteOptions, DEFAULT_CUSTOMER_DELETE_CHOICES, type CustomerDeleteChoices } from "./CustomerDeleteOptions";
 
+/** GI Pipe tab: the pipe, the common riser, the testing (the fields' keys in giMeasurementFields). */
+const GI_PIPE_FIELDS = giMeasurementFields.filter((field) => /^(tfToRegulator|inlet|outlet|totalGiPipeHalfInch|giPipe)/.test(String(field.key)));
+const GI_RISER_FIELDS = giMeasurementFields.filter((field) => String(field.key).startsWith("commonRiser"));
+const GI_TEST_FIELDS = giMeasurementFields.filter((field) => String(field.key).startsWith("giTest"));
+
 /** Tabs that were merged: an old ?tab= opens the tab its section is in now. */
 const TAB_ALIASES: Record<string, string> = {
   isolation: "gi",
@@ -347,7 +352,23 @@ function CustomerFormFields({
                     </TabsContent>
                   ) : null}
                   <TabsContent value="pipe">
-                    <CustomerFieldGroupSection title="GI Pipe" name="giMeasurements" fields={giMeasurementFields} />
+                    <div className="space-y-5">
+                      <CustomerFieldGroupSection
+                        title="GI Pipe (metres)"
+                        description='As on the job card. TOTAL GI PIPE 1/2" left blank prints TF to regulator + inlet + outlet.'
+                        name="giMeasurements"
+                        fields={GI_PIPE_FIELDS}
+                        gridClassName="grid gap-4 md:grid-cols-3 xl:grid-cols-4"
+                      />
+                      <CustomerFieldGroupSection title="Common Riser" description="One riser feeding several houses." name="giMeasurements" fields={GI_RISER_FIELDS} />
+                      <CustomerFieldGroupSection
+                        title="GI Testing"
+                        description="Testing date, then each reading's time and pressure."
+                        name="giMeasurements"
+                        fields={GI_TEST_FIELDS}
+                        gridClassName="grid gap-4 md:grid-cols-2 md:[&>*:first-child]:col-span-2 md:[&>*:first-child]:max-w-[calc(50%-0.5rem)]"
+                      />
+                    </div>
                   </TabsContent>
                   <TabsContent value="material">
                     <GiMaterialSection fields={fittingAccessoryFields} />
