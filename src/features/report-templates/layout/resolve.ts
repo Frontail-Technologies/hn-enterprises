@@ -6,7 +6,7 @@ import { countElbows, drawingMaterials, type IsometricDrawing } from "@/features
 import { JC_OTHER_SLOTS, PBG_DEFAULTS } from "./builtin";
 import { MDPE_SIZES } from "./fields";
 import { GC_DEFAULT_PCC, gcRow, gcTotals } from "./gc";
-import { giRow, giTableRows } from "./gi";
+import { GI_HEADERS, giRow, giTableRows } from "./gi";
 import { drawsLaneSketch, laneSketchView, type LaneSketch } from "../lane-sketch/lane-sketch";
 import type { ReportData, ReportTableRow } from "./types";
 
@@ -338,5 +338,7 @@ export function resolveBatchReportData(batch: Pick<ReportBatchRecord, "name" | "
 /** Blank paper form: same layout, every value empty. */
 export function blankReportData(project?: Project): ReportData {
   const base = projectValues(project);
-  return { values: base.values, lists: {}, images: base.images };
+  // The GI summary sheet as the client's blank form: 13 empty customer rows, then TOTAL.
+  const giBlank = [...Array.from({ length: 13 }, () => GI_HEADERS.map(() => "")), ["TOTAL=", ...GI_HEADERS.slice(1).map(() => "")]];
+  return { values: base.values, lists: { gi: giBlank }, images: base.images };
 }
