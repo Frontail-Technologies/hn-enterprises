@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Project, ProjectReportSettings } from "@/features/projects/types/project.types";
 import { useDeleteReportBatch, useReportBatches, useSaveReportSettings } from "../hooks/useReportBatches";
+import { PBG_DEFAULTS } from "../layout/builtin";
 import { REPORT_SETTING_FIELDS } from "../layout/fields";
 import type { ReportBatchRecord } from "../layout/resolve";
 import type { ReportKind } from "../layout/types";
@@ -35,6 +36,16 @@ const KINDS: { kind: ReportKind; label: string }[] = [
   { kind: "gc_pe", label: "Ground Connection (GC)" },
   { kind: "gi_summary", label: "GI Summary Sheet" },
 ];
+
+/**
+ * Grey hint in an empty setting: what the reports print when it is left blank ("Blank prints: MECON"),
+ * else an example ("e.g. 01.06.2026"), so it doesn't look like a saved value.
+ */
+function settingPlaceholder(key: string, example?: string) {
+  const printed = PBG_DEFAULTS[`settings.${key}`];
+  if (printed) return `Blank prints: ${printed}`;
+  return example ? `e.g. ${example}` : "";
+}
 
 const GROUPS = [...new Set(REPORT_SETTING_FIELDS.map((field) => field.group))];
 
@@ -70,7 +81,11 @@ function ReportSettingsCard({ project }: { project: Project }) {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {REPORT_SETTING_FIELDS.filter((field) => field.group === group).map((field) => (
                 <FormField key={field.key} label={field.label}>
-                  <Input className="h-9" value={values[field.key] ?? ""} placeholder={field.placeholder} onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))} />
+                  <Input
+                    className="h-9 placeholder:text-muted-foreground/45 placeholder:italic"
+                    value={values[field.key] ?? ""}
+                    placeholder={settingPlaceholder(field.key, field.placeholder)}
+                    onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))} />
                 </FormField>
               ))}
             </div>
@@ -119,16 +134,15 @@ export function GroupReportsCard({ project, customerId, title = "Group reports" 
   const [editing, setEditing] = useState<ReportBatchRecord | null>(null);
   const [deleting, setDeleting] = useState<ReportBatchRecord | null>(null);
 
+  // Only shown when there is a group report (Testing Report MDPE / Pre-Commissioning) to list.
+  if (isLoading || batches.length === 0) return null;
+
   return (
     <SectionCard title={title}>
       <p className="mb-3 text-xs text-muted-foreground">
         Testing Report MDPE and Pre-Commissioning cover several customers. Tick them in the Customers list and use &quot;Make report&quot;.
       </p>
-      {isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      ) : batches.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{customerId ? "This customer is not in any group report yet." : "No group reports yet."}</p>
-      ) : (
+      {(
         <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
           {batches.map((batch) => (
             <div key={batch.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">

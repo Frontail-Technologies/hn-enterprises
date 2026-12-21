@@ -101,7 +101,7 @@ export function LayingSheetCard({ project }: { project: Project }) {
           <Input className="h-9" value={sheetNo} onChange={(event) => setSheetNo(event.target.value)} />
         </FormField>
         <FormField label="Bill (RO / RA)">
-          <Input className="h-9" value={billNo} placeholder="RO-01 OF RA-10" onChange={(event) => setBillNo(event.target.value)} />
+          <Input className="h-9" value={billNo} placeholder="e.g. RO-01 OF RA-10" onChange={(event) => setBillNo(event.target.value)} />
         </FormField>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
