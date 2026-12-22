@@ -1,5 +1,6 @@
 "use client";
 
+import { lineRoute } from "./line-route";
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import { CircleMarker, MapContainer, Marker, Polyline, ScaleControl, Tooltip, useMap, useMapEvents } from "react-leaflet";
@@ -140,7 +141,8 @@ export function NetworkMapCanvas({
       <DrawClicks drawing={drawing} placing={placing} onAdd={(point) => onDraftChange(extend(draft ?? [], point))} onFinish={onFinish} onPlace={(point) => onPlace?.(point)} />
 
       {lines.map((line) => {
-        const route = line.graph?.route?.points ?? [];
+        // Its route, else the path through its shots' pits (solid either way).
+        const route = lineRoute(line);
         const colour = networkColour(line.pipeSize);
         const selected = line.id === selectedId;
         const label = [line.pipeSize ? `${line.pipeSize} MM` : "", line.name].filter(Boolean).join(" · ");
@@ -154,16 +156,6 @@ export function NetworkMapCanvas({
                 </Polyline>
               </>
             ) : null}
-            {/* No route yet: each shot as a dashed line from its entry to its exit pit. */}
-            {route.length < 2
-              ? (line.pits ?? []).map((pit) =>
-                  pit.entry && pit.exit ? (
-                    <Polyline key={`${line.id}-${pit.shotNo}`} positions={[pit.entry, pit.exit]} pathOptions={{ color: colour, weight: selected ? 5 : 3, dashArray: "6 6" }} eventHandlers={{ click: () => !drawing && onSelect(line.id) }}>
-                      <Tooltip sticky>{`${label} · shot ${pit.shotNo}`}</Tooltip>
-                    </Polyline>
-                  ) : null,
-                )
-              : null}
             {(line.pits ?? []).flatMap((pit) =>
               (["entry", "exit"] as const).map((end) =>
                 pit[end] ? (

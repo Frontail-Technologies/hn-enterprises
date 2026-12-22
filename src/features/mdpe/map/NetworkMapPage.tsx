@@ -1,5 +1,6 @@
 "use client";
 
+import { lineRoute, routeFromPits } from "./line-route";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
@@ -97,7 +98,7 @@ export function NetworkMapPage() {
   }, [lines]);
   const visible = lines.filter((line) => !hidden.has(line.id));
   const selected = lines.find((line) => line.id === selectedId) ?? null;
-  const routed = lines.filter((line) => routeOf(line).length > 1).length;
+  const routed = lines.filter((line) => lineRoute(line).length > 1).length;
 
   const choose = (id: string) => {
     window.localStorage.setItem(LAST_PROJECT, id);
@@ -261,7 +262,7 @@ export function NetworkMapPage() {
                       <span className="ml-auto text-xs font-normal text-muted-foreground">{items.length}</span>
                     </label>
                     {items.map((line) => {
-                      const metres = pathMetres(routeOf(line));
+                      const metres = pathMetres(lineRoute(line));
                       return (
                         <div key={line.id} className={cn("flex items-center gap-2 py-1 pr-3 pl-7 text-sm hover:bg-muted/60", line.id === selectedId && "bg-primary-soft")}>
                           <Checkbox checked={!hidden.has(line.id)} onCheckedChange={(value) => toggle([line.id], Boolean(value))} aria-label={line.name} />
@@ -269,7 +270,7 @@ export function NetworkMapPage() {
                           <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => select(line)} title={line.name}>
                             {line.name}
                           </button>
-                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{metres ? `${Math.round(metres)} m` : routeOf(line).length ? "" : "no route"}</span>
+                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{metres ? `${Math.round(metres)} m${routeFromPits(line) ? " · shots" : ""}` : "no route"}</span>
                         </div>
                       );
                     })}
@@ -297,7 +298,8 @@ export function NetworkMapPage() {
                   disabled={Boolean(mode)}
                   onClick={() => {
                     setMode({ kind: "edit", lineId: selected.id });
-                    setDraft([...routeOf(selected)]);
+                    // Editing a line shown from its shots starts from that path.
+                    setDraft([...lineRoute(selected)]);
                   }}
                 >
                   <PencilSimpleLineIcon /> {routeOf(selected).length ? "Edit route" : "Draw route"}

@@ -1,3 +1,4 @@
+import { lineRoute } from "./line-route";
 import type { Ref } from "react";
 import type { ProjectMarker } from "@/features/client-billing/types";
 import { A3_LANDSCAPE } from "@/features/drawing/sheet-export";
@@ -16,7 +17,9 @@ const TILE_UNITS = 110;
 /** Web-Mercator x / y of a point (units: radians). */
 const project = ([lat, lng]: LatLng) => [(lng * Math.PI) / 180, Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))] as const;
 
-const routedOf = (lines: MdpeLine[]) => lines.filter((line) => (line.graph?.route?.points.length ?? 0) > 1);
+/** Lines with a path: their route, else the one through their shots' pits (as `graph.route`). */
+const routedOf = (lines: MdpeLine[]) =>
+  lines.map((line) => ({ ...line, graph: { ...line.graph, route: { ...line.graph?.route, points: lineRoute(line) } } }) as MdpeLine).filter((line) => line.graph!.route!.points.length > 1);
 const markPoint = (mark: ProjectMarker): LatLng | null =>
   mark.latitude && mark.longitude && Number(mark.latitude) && Number(mark.longitude) ? [Number(mark.latitude), Number(mark.longitude)] : null;
 
