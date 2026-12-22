@@ -29,7 +29,8 @@ import { MDPE_PIPE_SIZES, type MdpeLine, type MdpePipeSize } from "../types";
 import { useMdpeLines } from "../useMdpe";
 import { ImportKmlDialog } from "./ImportKmlDialog";
 import { linesToKml } from "./kml";
-import { MarkDialog, MarksSection, useMapMarks } from "./MapMarks";
+import { MarkDialog, MarksLayer, MarkToolbar, useMapMarks } from "./MapMarks";
+import { MARK_TOOLS } from "./marks";
 import { NetworkMapSheet } from "./NetworkMapSheet";
 
 const NetworkMapCanvas = dynamic(() => import("./NetworkMapCanvas").then((module) => module.NetworkMapCanvas), {
@@ -221,7 +222,7 @@ export function NetworkMapPage() {
       />
 
       <div className="grid h-[calc(100vh-190px)] min-h-[560px] grid-cols-[320px_minmax(0,1fr)] overflow-hidden rounded-card border border-border bg-card shadow-card">
-        <aside className="flex min-h-0 flex-col border-r border-border">
+        <aside className="flex min-h-0 flex-col overflow-y-auto border-r border-border">
           <div className="space-y-2 border-b border-border p-3">
             <div className="flex flex-wrap gap-x-3 gap-y-1">
               {(Object.keys(NETWORK_COLOURS) as MdpePipeSize[]).map((size) => (
@@ -235,8 +236,8 @@ export function NetworkMapPage() {
               {lines.length} lines · {routed} on the map
             </p>
           </div>
-          <MarksSection state={marks} disabled={!projectId || Boolean(mode)} />
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="flex-1">
+            <MarksLayer state={marks} />
             {isLoading ? (
               <p className="p-3 text-sm text-muted-foreground">Loading...</p>
             ) : !lines.length ? (
@@ -344,6 +345,12 @@ export function NetworkMapPage() {
               <MapTrifoldIcon size={28} />
             </div>
           )}
+          {projectId ? <MarkToolbar state={marks} disabled={Boolean(mode)} /> : null}
+          {marks.placing ? (
+            <div className="absolute top-3 left-1/2 z-[500] -translate-x-1/2 rounded-md bg-foreground/85 px-3 py-1.5 text-xs text-white shadow-card">
+              Click on the map to place the {marks.placing.kind === "valve" && marks.placing.size ? `${marks.placing.size}mm ball valve` : (MARK_TOOLS.find((tool) => tool.kind === marks.placing?.kind)?.label ?? "mark").toLowerCase()} · Esc to stop
+            </div>
+          ) : null}
           <div className="absolute top-3 right-3 z-[500] flex overflow-hidden rounded-md border border-border bg-card text-xs shadow-card">
             {BASE_LAYERS.map((layer) => (
               <button key={layer.id} type="button" className={cn("px-2.5 py-1.5", baseLayer === layer.id ? "bg-primary text-white" : "hover:bg-muted")} onClick={() => setBaseLayer(layer.id)}>

@@ -81,10 +81,57 @@ export function useMapMarks(projectId: string, lines: MdpeLine[]) {
   return { marks, shown, placing, setPlacing, hiddenKinds, setHiddenKinds, editingId, setEditingId, place, move, refresh };
 }
 
-/** Left-panel section: the mark tools (pick one, click on the map) and the marks by type with show / hide. */
-export function MarksSection({ state, disabled }: { state: ReturnType<typeof useMapMarks>; disabled?: boolean }) {
-  const { marks, placing, setPlacing, hiddenKinds, setHiddenKinds } = state;
-  const [valveSize, setValveSize] = useState("");
+const smallIcon = (kind: MarkKind, size: string | null, px: number) => (markIcon(kind, size).options.html as string).replace(/width="26" height="26"/, `width="${px}" height="${px}"`);
+
+/**
+ * Floating toolbar on the map (under the zoom buttons), as in My Maps: pick a mark, then click on the
+ * map. A ball valve shows its sizes next to it.
+ */
+export function MarkToolbar({ state, disabled }: { state: ReturnType<typeof useMapMarks>; disabled?: boolean }) {
+  const { placing, setPlacing } = state;
+  return (
+    <div className="absolute top-[84px] left-[10px] z-[500] flex flex-col gap-1">
+      {MARK_TOOLS.map((tool) => {
+        const active = placing?.kind === tool.kind;
+        return (
+          <div key={tool.kind} className="relative flex items-center">
+            <button
+              type="button"
+              title={`${tool.label}: click, then click on the map`}
+              aria-label={tool.label}
+              disabled={disabled}
+              onClick={() => setPlacing(active ? null : { kind: tool.kind, size: "" })}
+              className={cn(
+                "grid size-[34px] place-items-center rounded-md border bg-card shadow-card disabled:opacity-40",
+                active ? "border-primary ring-2 ring-primary/40" : "border-border hover:bg-muted",
+              )}
+            >
+              <span dangerouslySetInnerHTML={{ __html: smallIcon(tool.kind, tool.kind === "valve" ? "90" : null, 20) }} />
+            </button>
+            {active && tool.sized ? (
+              <div className="absolute left-[40px] flex gap-1 rounded-md border border-border bg-card p-1 shadow-card">
+                {["", ...VALVE_SIZES].map((size) => (
+                  <button
+                    key={size || "line"}
+                    type="button"
+                    onClick={() => setPlacing({ kind: "valve", size })}
+                    className={cn("rounded px-2 py-0.5 text-xs whitespace-nowrap", placing?.size === size ? "bg-primary text-white" : "hover:bg-muted")}
+                  >
+                    {size ? `${size}` : "Line"}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Left panel: the marks as one layer (like the lines'), by type with counts, each shown / hidden. */
+export function MarksLayer({ state }: { state: ReturnType<typeof useMapMarks> }) {
+  const { marks, hiddenKinds, setHiddenKinds } = state;
   const groups = useMemo(() => {
     const map = new Map<string, { kind: MarkKind; size: string | null; count: number }>();
     for (const mark of marks) {
@@ -95,75 +142,33 @@ export function MarksSection({ state, disabled }: { state: ReturnType<typeof use
     }
     return [...map.values()].sort((a, b) => a.kind.localeCompare(b.kind) || Number(a.size ?? 0) - Number(b.size ?? 0));
   }, [marks]);
+  if (!groups.length) return null;
+  const kinds = [...new Set(groups.map((group) => group.kind))];
+  const allShown = kinds.every((kind) => !hiddenKinds.has(kind));
+  const toggle = (list: string[], show: boolean) =>
+    setHiddenKinds((current) => {
+      const next = new Set(current);
+      for (const kind of list) {
+        if (show) next.delete(kind);
+        else next.add(kind);
+      }
+      return next;
+    });
   return (
-    <div className="space-y-2 border-b border-border p-3">
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Marks</p>
-      <div className="grid grid-cols-2 gap-1.5">
-        {MARK_TOOLS.map((tool) => {
-          const active = placing?.kind === tool.kind;
-          return (
-            <button
-              key={tool.kind}
-              type="button"
-              disabled={disabled}
-              onClick={() => setPlacing(active ? null : { kind: tool.kind, size: tool.kind === "valve" ? valveSize : "" })}
-              className={cn(
-                "flex items-center gap-1.5 rounded-md border px-2 py-1 text-left text-xs disabled:opacity-50",
-                active ? "border-primary bg-primary-soft font-semibold text-primary" : "border-border hover:bg-muted",
-              )}
-            >
-              <span className="shrink-0" dangerouslySetInnerHTML={{ __html: (markIcon(tool.kind, tool.kind === "valve" ? valveSize || "90" : null).options.html as string).replace(/width="26" height="26"/, 'width="18" height="18"') }} />
-              {tool.label}
-            </button>
-          );
-        })}
-      </div>
-      <div className="flex items-center gap-2 text-xs">
-        <span className="text-muted-foreground">Valve size</span>
-        <Select
-          value={valveSize || "line"}
-          onValueChange={(value) => {
-            const size = value === "line" ? "" : String(value);
-            setValveSize(size);
-            if (placing?.kind === "valve") setPlacing({ kind: "valve", size });
-          }}
-        >
-          <SelectTrigger className="h-7 w-32 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="line">Line&apos;s size</SelectItem>
-            {VALVE_SIZES.map((size) => (
-              <SelectItem key={size} value={size}>
-                {size} mm
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {placing ? <p className="text-xs font-medium text-primary">Click on the map to place the {markLabel(placing.kind, placing.size).toLowerCase()}. Esc / click the tool again to stop.</p> : null}
-      {groups.length ? (
-        <div className="space-y-0.5 pt-1">
-          {groups.map((group) => (
-            <label key={`${group.kind}:${group.size}`} className="flex cursor-pointer items-center gap-2 text-xs">
-              <Checkbox
-                checked={!hiddenKinds.has(group.kind)}
-                onCheckedChange={(value) =>
-                  setHiddenKinds((current) => {
-                    const next = new Set(current);
-                    if (value) next.delete(group.kind);
-                    else next.add(group.kind);
-                    return next;
-                  })
-                }
-              />
-              <span dangerouslySetInnerHTML={{ __html: (markIcon(group.kind, group.size).options.html as string).replace(/width="26" height="26"/, 'width="16" height="16"') }} />
-              <span className="flex-1">{markLabel(group.kind, group.size)}</span>
-              <span className="text-muted-foreground tabular-nums">{group.count}</span>
-            </label>
-          ))}
-        </div>
-      ) : null}
+    <div className="border-b border-border/70 py-1">
+      <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm font-semibold">
+        <Checkbox checked={allShown} onCheckedChange={(value) => toggle(kinds, Boolean(value))} />
+        MARKS
+        <span className="ml-auto text-xs font-normal text-muted-foreground">{marks.length}</span>
+      </label>
+      {groups.map((group) => (
+        <label key={`${group.kind}:${group.size}`} className="flex cursor-pointer items-center gap-2 py-1 pr-3 pl-7 text-sm hover:bg-muted/60">
+          <Checkbox checked={!hiddenKinds.has(group.kind)} onCheckedChange={(value) => toggle([group.kind], Boolean(value))} />
+          <span className="shrink-0" dangerouslySetInnerHTML={{ __html: smallIcon(group.kind, group.size, 16) }} />
+          <span className="min-w-0 flex-1 truncate">{markLabel(group.kind, group.size)}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">{group.count}</span>
+        </label>
+      ))}
     </div>
   );
 }
