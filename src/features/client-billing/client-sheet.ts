@@ -78,7 +78,7 @@ export function styler(sheet: Worksheet) {
  * Rows 1-8 of a measurement sheet: logo (A:B) | header lines | logo (last column) over rows 1-6, the
  * title (row 7) and RA bill no. (A..raSpan) | MEASUREMENT SHEET (row 8). `widths` are the columns'.
  */
-export function writeSheetTop(workbook: Workbook, sheet: Worksheet, header: SheetHeader, options: { widths: number[]; title: string; raNo: string; sheetNo: string; raSpan: number }) {
+export function writeSheetTop(workbook: Workbook, sheet: Worksheet, header: SheetHeader, options: { widths: number[]; title: string; raNo: string; sheetNo: string; raSpan: number; rightText?: string }) {
   const last = options.widths.length;
   const style = styler(sheet);
   header.lines.forEach((text, index) => {
@@ -118,7 +118,8 @@ export function writeSheetTop(workbook: Workbook, sheet: Worksheet, header: Shee
   sheet.mergeCells(8, 1, 8, options.raSpan);
   style(8, 1, { bold: true, size: 12 }).value = options.raNo;
   sheet.mergeCells(8, options.raSpan + 1, 8, last);
-  style(8, options.raSpan + 1, { bold: true, size: 12 }).value = `MEASUREMENT SHEET - ${options.sheetNo}`;
+  style(8, options.raSpan + 1, { bold: true, size: 12 }).value = options.rightText ?? `MEASUREMENT SHEET - ${options.sheetNo}`;
+  for (const col of [1, options.raSpan + 1]) sheet.getCell(8, col).alignment = { horizontal: "center", vertical: "middle", wrapText: false };
 }
 
 export async function saveWorkbook(workbook: Workbook, fileName: string) {

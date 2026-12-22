@@ -13,7 +13,7 @@ import { longDate, shotHddMetres } from "./ra-bill";
 import type { HddShotLaying } from "./types";
 import { SheetExportDialog } from "./SheetExportDialog";
 
-type ApiShot = {
+export type ApiShot = {
   id: string;
   lineId: string;
   lineName: string;
@@ -26,12 +26,15 @@ type ApiShot = {
   params: HddShotParams;
   laying: HddShotLaying;
   fittingMarks: string[];
+  marks?: { mark: string; size: string }[];
+  entryLat?: string | null;
+  entryLng?: string | null;
 };
 
-type Stage = "laying" | "commissioning";
+export type Stage = "laying" | "commissioning";
 
 /** One HDD shot on one sheet: its laying row, or its commissioning row (a shot can be on both). */
-type LayingRow = {
+export type LayingRow = {
   id: string;
   shotId: string;
   lineId: string;
@@ -67,7 +70,7 @@ const two = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFr
 const round = (value: number) => Math.round(value * 100) / 100;
 
 /** The shot's rows: a typed fitting count wins, else the fittings marked along the shot are counted. */
-function rowsOf(shot: ApiShot): LayingRow[] {
+export function rowsOf(shot: ApiShot): LayingRow[] {
   const laying = shot.laying ?? {};
   const marks = (kind: string) => shot.fittingMarks.filter((mark) => mark === kind).length;
   const pick = (typed: number | undefined, kind: string) => (typed != null && Number.isFinite(Number(typed)) ? Number(typed) : marks(kind));

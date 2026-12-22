@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { useUrlTab } from "@/hooks/useUrlTab";
 import { apiRequest } from "@/lib/api-client";
+import { FinalSummaryPanel } from "./FinalSummaryPanel";
 import { GcLayingPanel } from "./GcLayingPanel";
 import { GiLayingPanel } from "./GiLayingPanel";
 import { MdpeLayingPanel } from "./MdpeLayingPanel";
@@ -42,13 +43,14 @@ import {
 } from "./useClientBilling";
 
 const LAST_PROJECT = "hn:client-billing:project";
-const VIEWS = ["gi", "gc", "mdpe", "markers", "bills", "siv", "sor", "contract", "ledger"] as const;
+const VIEWS = ["gi", "gc", "mdpe", "markers", "final", "bills", "siv", "sor", "contract", "ledger"] as const;
 type View = (typeof VIEWS)[number];
 const VIEW_TABS: { id: View; label: string }[] = [
   { id: "gi", label: "GI & Laying" },
   { id: "gc", label: "GC" },
   { id: "mdpe", label: "MDPE Laying" },
   { id: "markers", label: "Markers" },
+  { id: "final", label: "Final Summary" },
   { id: "bills", label: "RA Bills" },
   { id: "siv", label: "SIV" },
   { id: "sor", label: "Schedule of Rates" },
@@ -104,6 +106,8 @@ export function ClientBillingView({ topTabs, renderLedger }: { topTabs: ReactNod
         <GcLayingPanel projectId={projectId} />
       ) : view === "mdpe" ? (
         <MdpeLayingPanel projectId={projectId} />
+      ) : view === "final" ? (
+        <FinalSummaryPanel projectId={projectId} />
       ) : view === "bills" ? (
         <RaBillsPanel projectId={projectId} />
       ) : view === "markers" ? (
