@@ -1,5 +1,6 @@
 "use client";
 
+import { useFoldedSidebar } from "@/components/layout/useFoldedSidebar";
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import {
   ArrowClockwiseIcon,
@@ -26,7 +27,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useSidebar } from "@/components/ui/sidebar";
 import { SheetZoom } from "@/features/drawing/SheetZoom";
 import { A0_LANDSCAPE, A1_LANDSCAPE, A3_LANDSCAPE, A4_LANDSCAPE, downloadSheetDxf, downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
 import { downloadSheetPdf } from "@/features/drawing/sheet-pdf";
@@ -129,14 +129,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   const save = useSaveHddShot(shot.id);
   const sheetRef = useRef<SVGSVGElement>(null);
   // The sheet needs the width: the sidebar folds while the editor is open and comes back after.
-  const sidebar = useSidebar();
-  const sidebarWasOpen = useRef(sidebar.open);
-  const setSidebarOpen = useEffectEvent((open: boolean) => sidebar.setOpen(open));
-  useEffect(() => {
-    const wasOpen = sidebarWasOpen.current;
-    setSidebarOpen(false);
-    return () => setSidebarOpen(wasOpen);
-  }, []);
+  useFoldedSidebar();
   /** The PBG sheet's pages (one SVG each). */
   const pageRefs = useRef<(SVGSVGElement | null)[]>([]);
   // The PBG depth graph sheet (the A3 bore plan is no longer offered).

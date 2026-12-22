@@ -1,5 +1,6 @@
 "use client";
 
+import { useFoldedSidebar } from "@/components/layout/useFoldedSidebar";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   ArrowClockwiseIcon,
@@ -80,6 +81,8 @@ export function isometricSheetInfo(customer: Customer): IsometricSheetInfo {
 
 /** `/customers/[id]/isometric`: the sheet, and for admins the editor (steps left, sheet right). */
 export function IsometricPage({ customerId }: { customerId: string }) {
+  // The drawing needs the width: the sidebar folds here and comes back on leaving.
+  useFoldedSidebar();
   // The stock materials' drawing settings (symbols, picker): the sheet re-draws when they arrive.
   useDrawingRegistry();
   const { data: customer, isLoading, isError } = useCustomerQuery(customerId);

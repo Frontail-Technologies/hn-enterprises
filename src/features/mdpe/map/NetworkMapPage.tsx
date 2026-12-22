@@ -1,5 +1,6 @@
 "use client";
 
+import { useFoldedSidebar } from "@/components/layout/useFoldedSidebar";
 import { lineRoute, routeFromPits } from "./line-route";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -57,6 +58,8 @@ type Mode = { kind: "new" } | { kind: "edit"; lineId: string } | null;
  * draw or edit a line's route, route from the HDD shots' GPS, download as PDF or KML.
  */
 export function NetworkMapPage() {
+  // The map needs the width: the sidebar folds here and comes back on leaving.
+  useFoldedSidebar();
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
