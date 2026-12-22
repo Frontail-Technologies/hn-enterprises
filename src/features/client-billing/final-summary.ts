@@ -3,7 +3,7 @@ import { markerCounts } from "./shot-markers";
 import type { MarkerKey, SorItem } from "./types";
 
 /**
- * The client's FINAL MEASUREMENT SUMMARY for a period: per line and size, the metres laid and tested /
+ * The client's FINAL MEASUREMENT SUMMARY for a period: one row per size (its lines named together), the metres laid and tested /
  * commissioned (the LAYING / COMMISNING sheets), restoration PCC, and the markers, valve chambers and
  * PE valves marked on those shots; each column headed by the SOR stage it is paid under.
  */
@@ -63,13 +63,14 @@ const inPeriod = (date: string, from: string, to: string) => Boolean(date) && (!
 
 export function buildFinalSummary(shots: ApiShot[], sor: SorItem[], from: string, to: string) {
   const labels = sorLabels(sor);
-  const rows = new Map<string, FinalRow & { reports: string[] }>();
+  const rows = new Map<string, FinalRow & { reports: string[]; lines: string[] }>();
   const sizes = new Set<string>();
   for (const shot of shots) {
     const size = shot.pipeSize || shot.linePipeSize || "";
     if (!size) continue;
-    const key = `${shot.lineId}:${size}`;
-    const row = rows.get(key) ?? { id: key, location: shot.lineName.toUpperCase(), reportNo: "", size, values: {}, reports: [] };
+    // One row per size, as the client's sheet (the lines of that size named together).
+    const key = size;
+    const row = rows.get(key) ?? { id: key, location: "", reportNo: "", size, values: {}, reports: [], lines: [] as string[] };
     const add = (column: string, value: number) => (row.values[column] = (row.values[column] ?? 0) + value);
     let used = false;
     for (const item of rowsOf(shot)) {
@@ -84,6 +85,9 @@ export function buildFinalSummary(shots: ApiShot[], sor: SorItem[], from: string
       }
     }
     if (!used) continue;
+    const name = shot.lineName.toUpperCase();
+    if (!row.lines.includes(name)) row.lines.push(name);
+    row.location = row.lines.join(" / ");
     sizes.add(size);
     rows.set(key, row);
   }
@@ -104,7 +108,8 @@ export function buildFinalSummary(shots: ApiShot[], sor: SorItem[], from: string
     })),
   ];
   const list = [...rows.values()]
-    .map(({ reports, ...row }) => {
+    .map(({ reports, lines, ...row }) => {
+      void lines; // shown joined in `location`
       const sorted = [...new Set(reports)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       return { ...row, reportNo: sorted.length > 1 ? `${sorted[0]}-${sorted.at(-1)}` : (sorted[0] ?? "") };
     })
