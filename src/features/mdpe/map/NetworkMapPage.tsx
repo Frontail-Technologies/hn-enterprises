@@ -156,7 +156,7 @@ export function NetworkMapPage() {
       }
       if (points.length < 2) throw new Error("The shots need entry / exit GPS (Shot tab) for a route");
       await saveRoute(line.id, points, "shots");
-      toast.success("Route made from the HDD shots");
+      toast.success("Route set to the HDD shots' path");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't make the route");
     } finally {
@@ -304,9 +304,10 @@ export function NetworkMapPage() {
                 >
                   <PencilSimpleLineIcon /> {routeOf(selected).length ? "Edit route" : "Draw route"}
                 </Button>
-                {selected.shotCount ? (
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void routeFromShots(selected)}>
-                    <PathIcon /> From HDD shots
+                {/* The map already follows the shots when there's no route; this puts a drawn route back to the shots' path. */}
+                {selected.shotCount && routeOf(selected).length > 1 ? (
+                  <Button size="sm" variant="outline" disabled={busy} title="Replace the drawn route with the path through the HDD shots' pits" onClick={() => void routeFromShots(selected)}>
+                    <PathIcon /> Reset to shots
                   </Button>
                 ) : null}
                 {routeOf(selected).length ? (
