@@ -18,7 +18,7 @@ export type LayingSheetRow = {
 
 export type LayingSheet = { size: string; stage: "laying" | "commissioning"; rows: LayingSheetRow[] };
 
-const WIDTHS = [7, 13, 38, 17, 11, 11, 9.5, 9.5, 9.5, 9.5, 15];
+const WIDTHS = [7, 13, 38, 17, 11.5, 11.5, 11, 11, 11, 11, 15];
 const GREEN = "FF92D050";
 const thin = { style: "thin" as const };
 const BORDER = { top: thin, left: thin, bottom: thin, right: thin };
@@ -130,8 +130,10 @@ export async function downloadLayingSheets(options: { sheets: LayingSheet[]; pro
     style(8, 5, { bold: true, size: 12 }).value = `MEASUREMENT SHEET - ${options.sheetNo}`;
 
     // Rows 9-10: the two-row heading
+    // Row 10 holds Excel's filter buttons (bottom-right of each cell): it is taller and its text sits
+    // at the top, so the buttons never cover "32 MM", CUPLER, SADDLE...
     sheet.getRow(9).height = 18;
-    sheet.getRow(10).height = 18;
+    sheet.getRow(10).height = 32;
     const both = (col: number, text: string) => {
       sheet.mergeCells(9, col, 10, col);
       style(9, col, { bold: true }).value = text;
@@ -149,6 +151,8 @@ export async function downloadLayingSheets(options: { sheets: LayingSheet[]; pro
     ["CUPLER", "TEE", "SADDLE", "ENDCAP"].forEach((text, index) => (style(10, 7 + index, { bold: true }).value = text));
     style(9, 11, { bold: true }).value = "RESTORATION";
     style(10, 11, { bold: true }).value = "PCC";
+    for (let c = 5; c <= 11; c++) sheet.getCell(10, c).alignment = { horizontal: "center", vertical: "top", wrapText: true };
+    for (let c = 1; c <= 4; c++) sheet.getCell(9, c).alignment = { horizontal: "center", vertical: "top", wrapText: true };
 
     // One row per shot
     const first = 11;
