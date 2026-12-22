@@ -1,6 +1,5 @@
 import L from "leaflet";
 import type { MarkKind, MarkerKey } from "@/features/client-billing/types";
-import { networkColour } from "../colours";
 
 /** The marks that can be put on the Network Map, as the client's My Maps has them (and our sheets count them). */
 export const MARK_TOOLS: { kind: Exclude<MarkKind, "marker">; label: string; sized?: boolean }[] = [
@@ -30,11 +29,12 @@ function svgIcon(svg: string, anchor: [number, number] = [13, 13]) {
   return L.divIcon({ className: "", html: svg.replace('width="26" height="26"', `width="${ICON}" height="${ICON}"`), iconSize: [ICON, ICON], iconAnchor: [anchor[0] * SCALE, anchor[1] * SCALE] });
 }
 
-/** My Maps style icons: ✕ circle for a ball valve (size colour), red pin for a note, squares for chambers... */
+/** My Maps style icons: red ✕ circle for a ball valve, red pin for a note, squares for chambers... */
 export function markIcon(kind: MarkKind, size?: string | null, selected = false) {
   const ring = selected ? '<circle cx="13" cy="13" r="12.5" fill="none" stroke="#111827" stroke-width="2"/>' : "";
   if (kind === "valve") {
-    const colour = networkColour(size ?? "");
+    // Red like the client's My Maps cross; the size is in its name and the panel.
+    const colour = "#dc2626";
     return svgIcon(
       `<svg width="26" height="26" viewBox="0 0 26 26">${ring}<circle cx="13" cy="13" r="10" fill="${colour}" stroke="#fff" stroke-width="2"/><path d="M9 9 L17 17 M17 9 L9 17" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>`,
     );
