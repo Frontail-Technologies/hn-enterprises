@@ -6,6 +6,18 @@ export type ChangelogEntry = { version: string; date: string; items: { title: st
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.45",
+    date: "2026-12-22",
+    items: [
+      { title: "Network Map: share a view-only link", detail: "Share makes a link (7 days to 1 year) that anyone can open without login: lines and marks only." },
+      { title: "Network Map: lines from the HDD shots", detail: "A line without a drawn route is drawn solid through its shots' pits; Reset to shots puts a drawn route back." },
+      { title: "Network Map: marks as rows, undo, pipe dialog", detail: "Each mark is a row (with its tick) under its line or area; Undo / Ctrl+Z for routes and marks; a click on a pipe opens its dialog; new mark icons; Draw line in the map toolbar; the sidebar folds on the map and the isometric drawing." },
+      { title: "Billing Markers from the map", detail: "The Markers and Final Summary tabs count the marks placed on the Network Map." },
+      { title: "MDPE lines: road name + area", detail: "The line form has Road name and Area; LOA no. comes from the project (Reports tab); shot rows show the pits' lat / long." },
+      { title: "Flat white buttons", detail: "Header buttons without borders, as the rest of the app." },
+    ],
+  },
+  {
     version: "0.2.44",
     date: "2026-12-22",
     items: [
