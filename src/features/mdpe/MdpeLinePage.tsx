@@ -1,5 +1,7 @@
 "use client";
 
+import { projectLoa } from "./project-loa";
+import type { Project } from "@/features/projects/types/project.types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -37,10 +39,10 @@ export function MdpeLinePage({ projectId, lineId }: { projectId: string; lineId:
 
   if (isLoading) return <PageLoading />;
   if (isError || !line) return <p className="p-4 text-sm text-destructive">Unable to load this MDPE line.</p>;
-  return <LineView line={line} projectName={project?.name} />;
+  return <LineView line={line} projectName={project?.name} project={project} />;
 }
 
-function LineView({ line, projectName }: { line: MdpeLineWithShots; projectName?: string }) {
+function LineView({ line, projectName, project }: { line: MdpeLineWithShots; projectName?: string; project?: Pick<Project, "reportSettings"> }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [deletingLine, setDeletingLine] = useState(false);
@@ -73,7 +75,7 @@ function LineView({ line, projectName }: { line: MdpeLineWithShots; projectName?
     ["Area", line.area],
     ["Total length", line.totalLengthMetres ? `${Number(line.totalLengthMetres)} m` : ""],
     ["HDD length", line.hddLengthMetres ? `${Number(line.hddLengthMetres)} m` : ""],
-    ["PO", [line.poNumber, paperDate(line.poDate)].filter(Boolean).join(" dated ")],
+    ["LOA no. (project)", projectLoa(project, line)],
   ] as const;
 
   return (

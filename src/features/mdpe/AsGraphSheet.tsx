@@ -1,3 +1,4 @@
+import { projectLoa } from "./project-loa";
 import type { ReactNode, Ref } from "react";
 import type { Project } from "@/features/projects/types/project.types";
 import { GRAPH_SHEET, PIPE_COLOURS, billOfMaterials, orderShots, shotSize, type BomRow } from "./as-graph";
@@ -27,7 +28,7 @@ export function AsGraphSheet({
 }: {
   line: MdpeLine;
   shots: HddShot[];
-  project?: Pick<Project, "name" | "client" | "consultant" | "contractor">;
+  project?: Pick<Project, "name" | "client" | "consultant" | "contractor" | "reportSettings">;
   svgRef?: Ref<SVGSVGElement>;
   className?: string;
 }) {
@@ -321,7 +322,7 @@ function TitleBlock({
   place,
 }: {
   line: MdpeLine;
-  project?: Pick<Project, "name" | "client" | "consultant" | "contractor">;
+  project?: Pick<Project, "name" | "client" | "consultant" | "contractor" | "reportSettings">;
   size: string;
   place: string;
 }) {
@@ -450,7 +451,7 @@ function TitleBlock({
         cells={[
           ["DWG. NO.", graph.drawingNo || "", 0.12],
           ["AG/AB", graph.agAb || "", 0.1],
-          ["P.O.NO.", line.poNumber || "", 0.16],
+          ["P.O.NO.", projectLoa(project, line), 0.16],
           ["CONTRACT NO.", graph.contractNo || "", 0.16],
           ["AREA", (line.area || "").toUpperCase(), 0.16],
           ["SUB-AREA", (graph.subArea || "").toUpperCase(), 0.14],

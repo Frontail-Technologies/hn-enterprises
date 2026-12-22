@@ -8,7 +8,7 @@ export const REPORT_SETTING_FIELDS: { key: string; label: string; placeholder?: 
   { key: "subtitle", label: "Client sub-title", placeholder: "(A JVC of AGCL, OIL & GAIL Gas)", group: "Header" },
   { key: "roNumber", label: "RO / work order no.", placeholder: "PBGPL/GA-9.03/C&P/LMCWORKS/PKG/RO-02/24/011", group: "Header" },
   { key: "roDate", label: "RO date", placeholder: "01.06.2026", group: "Header" },
-  { key: "loaNumber", label: "LOA no. (summary sheets)", placeholder: "PBGPL/GA-9.03/C&P/GI-PE_RANGIA/LOA-01", group: "Header" },
+  { key: "loaNumber", label: "LOA no. (all sheets: summaries, HDD, AS GRAPH)", placeholder: "PBGPL/GA-9.03/C&P/GI-PE_RANGIA/LOA-01", group: "Header" },
   { key: "loaDate", label: "LOA date", placeholder: "01.06.2026", group: "Header" },
   { key: "consultantShort", label: "Consultant (signature box)", placeholder: "MECON", group: "Header" },
   { key: "clientShort", label: "Client (signature box)", placeholder: "PBG", group: "Header" },

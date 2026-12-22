@@ -1,5 +1,6 @@
 "use client";
 
+import { projectLoa } from "./project-loa";
 import { useEffect, useState, type Ref } from "react";
 import type { Project } from "@/features/projects/types/project.types";
 import { PBG_DEFAULTS } from "@/features/report-templates/layout/builtin";
@@ -127,7 +128,7 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, s
       ["ENTRY PIT GPS LOC", coordinate(shot.entryLat, shot.entryLng)],
     ],
     [
-      ["LOA NO", line?.poNumber ?? ""],
+      ["LOA NO", projectLoa(project, line)],
       ["DATE", paperDate(shot.date)],
       ["EXIT PIT GPS LOC", coordinate(shot.exitLat, shot.exitLng)],
     ],
