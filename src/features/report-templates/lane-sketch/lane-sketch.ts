@@ -91,6 +91,11 @@ const service = (customer: Customer) => {
 
 /** Sides when nothing is saved: all above, or alternating when there are many houses. */
 const defaultSide = (index: number, count: number): LaneSide => (count > ONE_SIDE_MAX && index % 2 ? "below" : "above");
+/** The side typed in the customer's GC Work (HOUSE SIDE), if any. */
+const customerSide = (customer: Customer): LaneSide | undefined => {
+  const side = String((customer.lmcPipelineWork as { gcHouseSide?: string } | undefined)?.gcHouseSide ?? "").toLowerCase();
+  return side.startsWith("below") ? "below" : side.startsWith("above") ? "above" : undefined;
+};
 
 /** The saved sketch with today's customers: removed ones dropped, new ones added in GPS order. */
 export function laneSketchView(saved: LaneSketch | undefined, customers: Customer[], defaults: { laneName: string; pipeSize: string }): LaneSketchView {
@@ -101,7 +106,7 @@ export function laneSketchView(saved: LaneSketch | undefined, customers: Custome
   const count = kept.length + added.length;
   const houses = [
     ...kept.map((house, index) => ({ customerId: house.customerId, side: house.side ?? defaultSide(index, count), label: house.label ?? customerLabel(byId.get(house.customerId)!), ...service(byId.get(house.customerId)!) })),
-    ...added.map((customer, index) => ({ customerId: customer.id, side: defaultSide(kept.length + index, count), label: customerLabel(customer), ...service(customer) })),
+    ...added.map((customer, index) => ({ customerId: customer.id, side: customerSide(customer) ?? defaultSide(kept.length + index, count), label: customerLabel(customer), ...service(customer) })),
   ];
   return {
     houses,
@@ -230,7 +235,8 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
 
   objects.push({ id: id("legend"), kind: "legend", x: margin + 4 + width * 0.03, y: margin + 4 });
 
-  const laneTop = both ? (height - laneH) / 2 : below.length ? margin + labelSize * 7 : height - margin - laneH;
+  // Houses below only: the road high up, but under the legend (top-left).
+  const laneTop = both ? (height - laneH) / 2 : below.length ? Math.max(margin + labelSize * 7, margin + 4 + LEGEND_BOX.h + 10) : height - margin - laneH;
   const laneBottom = laneTop + laneH;
   objects.push({ id: id("edge-top"), kind: "line", points: [[left, laneTop], [right, laneTop]], width: 1.3 });
   objects.push({ id: id("edge-bottom"), kind: "line", points: [[left, laneBottom], [right, laneBottom]], width: 1.3 });
@@ -302,7 +308,8 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
         const ax = (sx + ex) / 2;
         if (room > text.length * note * 0.62 + slot * 0.25 || single) {
           const tx = ex + slot * 0.06;
-          const ty = knee - dir * (knee - houseEdge) * 0.6;
+          // Between the knee and the house, on either side of the road (clear of the road edge).
+          const ty = knee + (houseEdge - knee) * 0.6;
           objects.push({ id: id(`svc-arrow-${key}`), kind: "arrow", from: [ax, knee], to: [tx - 2, ty] });
           objects.push({ id: id(`svc-${key}`), kind: "text", x: tx, y: ty + note * 0.35, size: note, anchor: "start", bind: { customerId: key, field: "service" } });
         } else {

@@ -72,6 +72,9 @@ export function pickCivilFields(values: LmcPipelineWork): LmcCivilWork {
     paverBlocks: values.paverBlocks,
     malua: values.malua,
     hardRock: values.hardRock,
+    gcRoadName: values.gcRoadName ?? "",
+    gcMainPipeSize: values.gcMainPipeSize ?? "",
+    gcHouseSide: values.gcHouseSide ?? "",
   };
 }
 

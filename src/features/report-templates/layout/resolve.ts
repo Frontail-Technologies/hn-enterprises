@@ -115,7 +115,7 @@ function fittingsWithDrawing(fittings: FittingsAccessories, drawing: IsometricDr
 /** The lane a customer's GC drawing names (site area, else the address up to its first comma). */
 export function customerLane(customer: Customer) {
   const connection = customer.customerConnection;
-  return customer.siteArea || connection.fullAddress.split(",")[0] || connection.customerName;
+  return customer.lmcPipelineWork?.gcRoadName?.trim() || customer.siteArea || connection.fullAddress.split(",")[0] || connection.customerName;
 }
 
 /** One customer's report data (`gcDrawing`: the customer's GC drawing as edited, else drawn from the data). */
@@ -230,7 +230,7 @@ export function resolveCustomerReportData(customer: Customer, project?: Project,
   // GC report and GI summary sheet are made per customer: the same data as a one-customer group report
   // (GC sheet formulas, lane sketch, the GI row + TOTAL), its report nos. from the customer.
   const single = resolveBatchReportData(
-    { name: customerLane(customer), inputs: { reportNo: connection.reportNoGc || connection.reportNoGi || "", sheetNo: "01", ...(extras.gcDrawing ? { laneSketch: extras.gcDrawing } : {}) } },
+    { name: customerLane(customer), inputs: { reportNo: connection.reportNoGc || connection.reportNoGi || "", sheetNo: "01", mainPipe: customer.lmcPipelineWork?.gcMainPipeSize ?? "", ...(extras.gcDrawing ? { laneSketch: extras.gcDrawing } : {}) } },
     [customer],
     project,
   );
@@ -345,7 +345,9 @@ export function resolveBatchReportData(batch: Pick<ReportBatchRecord, "name" | "
   const sketch = !raw ? undefined : raw.startsWith("data:") ? raw : resolveFileUrl(raw);
   // The lane sketch: drawn from the customers unless the report uses an uploaded picture.
   // The main pipe: the biggest size the customers laid other than the 20 mm services.
-  const biggestPipe = MDPE_SIZES.find((size) => size.key !== "20" && values[`totals.pipe${size.key}`] !== "0.00")?.key ?? "";
+  // The main pipe: typed on the report, else the customers' MAIN PIPE SIZE (GC Work), else the biggest size laid (not 20).
+  const typedMain = customers.map((customer) => customer.lmcPipelineWork?.gcMainPipeSize?.replace(/\D/g, "")).find(Boolean) ?? "";
+  const biggestPipe = typedMain || (MDPE_SIZES.find((size) => size.key !== "20" && values[`totals.pipe${size.key}`] !== "0.00")?.key ?? "");
   const laneSketch = drawsLaneSketch(batch.inputs) ? laneSketchView(batch.inputs?.laneSketch as LaneSketch | undefined, customers, { laneName: batch.name, pipeSize: String(batch.inputs?.mainPipe ?? "").replace(/\D/g, "") || biggestPipe }) : undefined;
   const giRows = giTableRows(customers.map((customer) => giRow(customer, { paperDate })));
   return { values, lists: { readings: readingRows, customers: customerRows, gi: giRows }, images: { ...base.images, sketch: laneSketch ? undefined : sketch }, laneSketch };

@@ -203,6 +203,10 @@ export type LmcPipelineWork = {
   paverBlocks: string;
   malua: string;
   hardRock: string;
+  /** GC drawing: the road / lane as printed in the road, the main pipe the connection is taken from (32 / 63 / 90 / 125), the house's side of the road. */
+  gcRoadName?: string;
+  gcMainPipeSize?: string;
+  gcHouseSide?: string;
   civilRemarks?: string;
   approvalStatus?: string;
   approvalComments?: string;

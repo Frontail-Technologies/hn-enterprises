@@ -28,7 +28,14 @@ export const lmcLayingStatusOptions = ["Not Started", "In Progress", "Laying Com
 export const lmcTestingStatusOptions = ["Testing Pending", "In Progress", "Testing Passed", "Testing Failed", "Not Required", "On Hold"] as const satisfies readonly LmcPipeStatus[];
 export const lmcPurgingStatusOptions = ["Not Started", "In Progress", "Purging Completed", "Not Required", "On Hold"] as const satisfies readonly LmcPipeStatus[];
 
+/** GC drawing: the house's side of the road (stored as typed; "Below the road" draws it under the road). */
+export const GC_HOUSE_SIDES = ["Above the road", "Below the road"] as const;
+
 export const lmcPipelineFields: FieldDefinition<LmcCivilWork>[] = [
+  // For the GC drawing (and the GC report's road name).
+  { key: "gcRoadName", label: "ROAD / LANE NAME", input: "text" },
+  { key: "gcMainPipeSize", label: "MAIN PIPE SIZE (MM)", input: "select", options: ["32", "63", "90", "125"], placeholder: "32 / 63 / 90 / 125" },
+  { key: "gcHouseSide", label: "HOUSE SIDE (ON THE DRAWING)", input: "select", options: GC_HOUSE_SIDES, placeholder: "Above / below the road" },
   { key: "fourMetresUnderGc", label: "4 MTR UNDER GC", input: "number" },
   { key: "fourMetresAboveGc", label: "4 MTR ABOVE GC", input: "number" },
   { key: "tfHalfInch", label: 'TF 1/2"', input: "number" },

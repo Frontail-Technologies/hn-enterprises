@@ -11,6 +11,9 @@ export type LmcCivilWork = Pick<
   | "paverBlocks"
   | "malua"
   | "hardRock"
+  | "gcRoadName"
+  | "gcMainPipeSize"
+  | "gcHouseSide"
   | "approvalStatus"
   | "approvalComments"
 >;
