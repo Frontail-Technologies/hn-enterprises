@@ -8,6 +8,7 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -144,20 +145,32 @@ export function MarkToolbar({ state, disabled }: { state: ReturnType<typeof useM
 }
 
 /** A mark as a row in the left panel (as in My Maps): its icon and name; a click shows it and opens it. */
-export function MarkRow({ mark, selected, onOpen, indent = "pl-[52px]" }: { mark: ProjectMarker; selected?: boolean; onOpen: (mark: ProjectMarker) => void; indent?: string }) {
+export function MarkRow({
+  mark,
+  selected,
+  shown,
+  onShownChange,
+  onOpen,
+  indent = "pl-[52px]",
+}: {
+  mark: ProjectMarker;
+  selected?: boolean;
+  shown: boolean;
+  onShownChange: (shown: boolean) => void;
+  onOpen: (mark: ProjectMarker) => void;
+  indent?: string;
+}) {
   const kind = mark.kind === "marker" ? "note" : mark.kind;
   const name = kind === "note" ? mark.remarks?.trim() || "Note" : markLabel(kind, mark.size);
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(mark)}
-      className={cn("flex w-full items-center gap-2 py-1 pr-3 text-left text-[13px] hover:bg-muted/60", indent, selected && "bg-primary-soft")}
-      title={name}
-    >
-      <span className="shrink-0" dangerouslySetInnerHTML={{ __html: smallIcon(kind, kind === "valve" ? mark.size : null, 15) }} />
-      <span className="min-w-0 flex-1 truncate">{name}</span>
-      {mark.date ? <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{mark.date.slice(0, 10).split("-").reverse().join(".")}</span> : null}
-    </button>
+    <div className={cn("flex w-full items-center gap-2 py-1 pr-3 text-[13px] hover:bg-muted/60", indent, selected && "bg-primary-soft")}>
+      <Checkbox checked={shown} onCheckedChange={(value) => onShownChange(Boolean(value))} aria-label={name} />
+      <button type="button" onClick={() => onOpen(mark)} className="flex min-w-0 flex-1 items-center gap-2 text-left" title={name}>
+        <span className="shrink-0" dangerouslySetInnerHTML={{ __html: smallIcon(kind, kind === "valve" ? mark.size : null, 15) }} />
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        {mark.date ? <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{mark.date.slice(0, 10).split("-").reverse().join(".")}</span> : null}
+      </button>
+    </div>
   );
 }
 

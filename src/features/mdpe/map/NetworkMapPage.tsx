@@ -74,6 +74,8 @@ export function NetworkMapPage() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focus, setFocus] = useState<LatLng[] | null>(null);
+  /** Marks hidden by their own tick in the left panel. */
+  const [hiddenMarks, setHiddenMarks] = useState<Set<string>>(new Set());
   const [baseLayer, setBaseLayer] = useState<BaseLayer>("names");
   const [importing, setImporting] = useState(false);
   const [mode, setMode] = useState<Mode>(null);
@@ -99,7 +101,14 @@ export function NetworkMapPage() {
   }, [lines]);
   const visible = lines.filter((line) => !hidden.has(line.id));
   // Marks go with their line (hidden with it); marks off the lines are listed on their own.
-  const shownMarks = marks.marks.filter((mark) => !mark.lineId || !hidden.has(mark.lineId));
+  const shownMarks = marks.marks.filter((mark) => !hiddenMarks.has(mark.id) && (!mark.lineId || !hidden.has(mark.lineId)));
+  const showMark = (id: string, shown: boolean) =>
+    setHiddenMarks((current) => {
+      const next = new Set(current);
+      if (shown) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const marksByLine = new Map<string, ProjectMarker[]>();
   for (const mark of marks.marks) if (mark.lineId && lines.some((line) => line.id === mark.lineId)) marksByLine.set(mark.lineId, [...(marksByLine.get(mark.lineId) ?? []), mark]);
   // A mark off the lines goes in the layer (area) of the nearest line.
@@ -284,7 +293,7 @@ export function NetworkMapPage() {
                     </label>
                     {/* Marks in this area that aren't on a line. */}
                     {(looseByLayer.get(layer) ?? []).map((mark) => (
-                      <MarkRow key={mark.id} mark={mark} selected={mark.id === marks.editingId} onOpen={openMark} indent="pl-7" />
+                      <MarkRow key={mark.id} mark={mark} selected={mark.id === marks.editingId} shown={!hiddenMarks.has(mark.id)} onShownChange={(shown) => showMark(mark.id, shown)} onOpen={openMark} indent="pl-7" />
                     ))}
                     {items.map((line) => {
                       const metres = pathMetres(lineRoute(line));
@@ -300,7 +309,7 @@ export function NetworkMapPage() {
                           </div>
                           {/* Its marks, one row each (as in My Maps). */}
                           {(marksByLine.get(line.id) ?? []).map((mark) => (
-                            <MarkRow key={mark.id} mark={mark} selected={mark.id === marks.editingId} onOpen={openMark} />
+                            <MarkRow key={mark.id} mark={mark} selected={mark.id === marks.editingId} shown={!hiddenMarks.has(mark.id) && !hidden.has(line.id)} onShownChange={(shown) => showMark(mark.id, shown)} onOpen={openMark} />
                           ))}
                         </div>
                       );
