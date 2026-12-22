@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { useUrlTab } from "@/hooks/useUrlTab";
 import { apiRequest } from "@/lib/api-client";
+import { GiLayingPanel } from "./GiLayingPanel";
 import { importBillWorkbook, type ImportedWorkbook } from "./import-workbook";
 import { MEASURES, longDate } from "./ra-bill";
 import { SheetTable, qty, rupees } from "./sheet-ui";
@@ -41,9 +42,10 @@ import {
 } from "./useClientBilling";
 
 const LAST_PROJECT = "hn:client-billing:project";
-const VIEWS = ["bills", "markers", "siv", "sor", "contract", "ledger"] as const;
+const VIEWS = ["gi", "bills", "markers", "siv", "sor", "contract", "ledger"] as const;
 type View = (typeof VIEWS)[number];
 const VIEW_TABS: { id: View; label: string }[] = [
+  { id: "gi", label: "GI & Laying" },
   { id: "bills", label: "RA Bills" },
   { id: "markers", label: "Markers" },
   { id: "siv", label: "SIV" },
@@ -63,7 +65,7 @@ export function ClientBillingView({ topTabs, renderLedger }: { topTabs: ReactNod
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: projects = [] } = useProjectsQuery();
-  const [view, setView] = useUrlTab<View>(VIEWS, "bills", "cb");
+  const [view, setView] = useUrlTab<View>(VIEWS, "gi", "cb");
   const fromUrl = searchParams.get("projectId") ?? "";
   // The last project chosen here (read once, on the client).
   const [stored] = useState(() => (typeof window === "undefined" ? "" : (window.localStorage.getItem(LAST_PROJECT) ?? "")));
@@ -95,6 +97,8 @@ export function ClientBillingView({ topTabs, renderLedger }: { topTabs: ReactNod
     >
       {!projectId ? (
         <p className="rounded-card border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">Pick the project (contract) to bill.</p>
+      ) : view === "gi" ? (
+        <GiLayingPanel projectId={projectId} />
       ) : view === "bills" ? (
         <RaBillsPanel projectId={projectId} />
       ) : view === "markers" ? (

@@ -84,6 +84,11 @@ function formatCellValue(value: string | number | boolean | null | undefined) {
 
 interface EnterpriseDataGridProps<T extends { id: string }> {
   columns: EnterpriseColumn<T>[];
+  /**
+   * A totals row kept at the bottom (sticky, like Excel's frozen total row): column key -> what to
+   * show, worked out from the rows left after the column filters.
+   */
+  footer?: (visibleRows: T[]) => Record<string, ReactNode>;
   data: T[];
   emptyTitle?: string;
   emptyIllustration?: EmptyIllustrationName;
@@ -179,6 +184,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
   fullView: externalFullView,
   onFullViewChange,
   showSummaryBar = true,
+  footer,
 }: EnterpriseDataGridProps<T>) {
   const [internalFullView, setInternalFullView] = useState(false);
   const isExternalFullView = externalFullView !== undefined && onFullViewChange !== undefined;
@@ -790,7 +796,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                                 />
                               ) : (
                                 <span
-                                  className="block max-w-full truncate"
+                                  className="block w-full max-w-full truncate"
                                   title={String(cell.getValue() ?? "")}
                                 >
                                   {table.FlexRender({ cell })}
@@ -803,6 +809,32 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                     );
                   })}
                 </div>
+                {footer && table.getHeaderGroups()[0] ? (
+                  <div className="sticky bottom-0 z-20 flex">
+                    {(() => {
+                      const values = footer(rows.map((row) => row.original));
+                      return arrangeSlots(table.getHeaderGroups()[0].headers, (entry) => entry.column.id).map(({ key, item: header, spacerWidth }) => {
+                        if (!header) return <div key={key} aria-hidden="true" style={{ width: spacerWidth, flexShrink: 0 }} className={cn(tableDensity.rowHeight, "border-t-2 border-border bg-muted")} />;
+                        if (header.id === ACTIONS_COLUMN_ID) return <div key={header.id} style={actionsStyle(rowActionsWidth)} className={cn(tableDensity.rowHeight, "z-30 border-t-2 border-l border-border bg-muted")} />;
+                        const pinned = header.column.getIsPinned();
+                        return (
+                          <div
+                            key={header.id}
+                            style={{ ...pinnedStyle(header.column, pinned), flexGrow: growOf(header.column, columnSizing) }}
+                            className={cn(
+                              tableDensity.rowHeight,
+                              tableDensity.cellPaddingX,
+                              "flex shrink-0 items-center justify-end truncate border-r border-t-2 border-border bg-muted text-[13px] font-bold text-foreground tabular-nums",
+                              pinned && "z-30",
+                            )}
+                          >
+                            {values[header.id]}
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                ) : null}
                 {filteredToNothing ? (
                   <div className="sticky left-0 w-full max-w-3xl">
                     <EmptyState
