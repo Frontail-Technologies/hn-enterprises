@@ -210,6 +210,7 @@ export function buildRaBill(data: BillData): RaBillView {
   const from = bill.periodFrom.slice(0, 10);
   const to = bill.periodTo.slice(0, 10);
   const contract = project.contract ?? {};
+  const settings = project.reportSettings?.values ?? {};
   const overrides = bill.overrides ?? {};
   const previous: BillSnapshot | null = data.previous?.snapshot ?? null;
 
@@ -373,8 +374,9 @@ export function buildRaBill(data: BillData): RaBillView {
       client: project.client ?? "",
       consultant: project.consultant ?? "",
       contractor: company.name || project.contractor || "",
-      loa: [contract.loaNo, contract.loaDate ? `DATED ${longDate(contract.loaDate)}` : ""].filter(Boolean).join(" "),
-      ro: [contract.roNo, contract.roDate ? `DATED ${longDate(contract.roDate)}` : ""].filter(Boolean).join(" "),
+      // LOA / RO as the project's reports have them (Project → Reports), else the contract details.
+      loa: [settings.loaNumber || contract.loaNo, settings.loaDate ? `DATED ${settings.loaDate}` : contract.loaDate ? `DATED ${longDate(contract.loaDate)}` : ""].filter(Boolean).join(" "),
+      ro: [settings.roNumber || contract.roNo, settings.roDate ? `DATED ${settings.roDate}` : contract.roDate ? `DATED ${longDate(contract.roDate)}` : ""].filter(Boolean).join(" "),
       natureOfWork: contract.natureOfWork ?? "",
       workLocation: contract.workLocation ?? project.city ?? "",
       clientAddress: contract.clientAddress ?? "",

@@ -33,6 +33,8 @@ export type BillProject = {
   contractor: string | null;
   contractValue: string | null;
   contract: ProjectContract | null;
+  /** Project → Reports: LOA / RO numbers and dates (loaNumber, loaDate, roNumber, roDate) used on every report. */
+  reportSettings?: { values?: Record<string, string> } | null;
 };
 
 export type HddShotLaying = {

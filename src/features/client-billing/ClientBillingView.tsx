@@ -630,10 +630,6 @@ function SorPanel({ projectId }: { projectId: string }) {
 // ---------------------------------------------------------------- Contract + company
 
 const CONTRACT_FIELDS: { key: keyof ProjectContract; label: string; type?: "date" | "number"; wide?: boolean }[] = [
-  { key: "loaNo", label: "LOA no.", wide: true },
-  { key: "loaDate", label: "LOA date", type: "date" },
-  { key: "roNo", label: "RO no.", wide: true },
-  { key: "roDate", label: "RO date", type: "date" },
   { key: "natureOfWork", label: "Nature of work", wide: true },
   { key: "workLocation", label: "Work location (covering letter)" },
   { key: "contractValueInclGst", label: "Total contract value incl. GST (MOP)", type: "number" },
@@ -698,7 +694,7 @@ function ContractPanel({ projectId }: { projectId: string }) {
             </FormField>
           ))}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Client, consultant and contractor names come from the project. CGST / SGST default 9 % each, TDS 1 % and 2 %.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Client, consultant, contractor, LOA and RO come from the project (Project → edit / Reports). CGST / SGST default 9 % each, TDS 1 % and 2 %.</p>
       </SectionCard>
       <SectionCard
         title="Our company (contractor) — same on every project's bills"

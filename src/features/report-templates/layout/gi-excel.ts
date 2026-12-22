@@ -1,6 +1,6 @@
 import type { Customer } from "@/features/customers/types/customer.types";
 import type { Project } from "@/features/projects/types/project.types";
-import { GI_HEADERS, GI_NUMBER_KEYS, giRow } from "./gi";
+import { GI_HEADERS, GI_NUMBER_KEYS, giRow, type GiRow } from "./gi";
 import { paperDate, projectValues } from "./resolve";
 
 /** Column widths of the client's INDIVIDUAL sheet (A:R). */
@@ -33,6 +33,11 @@ async function logoImage(url: string | undefined): Promise<{ base64: string; ext
  * customer and a TOTAL row of SUM formulas (TOTAL= over A:G). A4 landscape.
  */
 export async function downloadGiSheet(options: { sheetNo: string; customers: Customer[]; project?: Project; fileName: string }) {
+  return downloadGiSheetRows({ ...options, rows: options.customers.map((customer) => giRow(customer, { paperDate })) });
+}
+
+/** The same sheet from rows already worked out (Client Billing → GI & Laying). */
+export async function downloadGiSheetRows(options: { sheetNo: string; rows: GiRow[]; project?: Project; fileName: string }) {
   const mod = await import("exceljs");
   const ExcelJS = (mod.default ?? mod) as typeof import("exceljs");
   const workbook = new ExcelJS.Workbook();
@@ -87,8 +92,7 @@ export async function downloadGiSheet(options: { sheetNo: string; customers: Cus
   });
 
   const first = 9;
-  options.customers.forEach((customer, index) => {
-    const row = giRow(customer, { paperDate });
+  options.rows.forEach((row, index) => {
     const excelRow = sheet.getRow(first + index);
     excelRow.values = [row.reportNo, row.bpNo, row.name, row.locality, row.meterNo, row.installationDate, row.commissioningDate, ...GI_NUMBER_KEYS.map((key) => row[key])];
     excelRow.height = 15;
@@ -98,10 +102,10 @@ export async function downloadGiSheet(options: { sheetNo: string; customers: Cus
       cell.border = border;
     });
   });
-  const last = first + options.customers.length - 1;
+  const last = first + options.rows.length - 1;
   const totalRow = sheet.getRow(last + 1);
   const letters = ["H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R"];
-  totalRow.values = ["TOTAL=", null, null, null, null, null, null, ...letters.map((column) => (options.customers.length ? { formula: `SUM(${column}${first}:${column}${last})` } : 0))];
+  totalRow.values = ["TOTAL=", null, null, null, null, null, null, ...letters.map((column) => (options.rows.length ? { formula: `SUM(${column}${first}:${column}${last})` } : 0))];
   totalRow.height = 41.25;
   sheet.mergeCells(totalRow.number, 1, totalRow.number, 7);
   totalRow.eachCell({ includeEmpty: true }, (cell) => {
