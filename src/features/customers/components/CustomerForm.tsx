@@ -30,6 +30,8 @@ import { useCustomerQuery, useCustomerDeleteImpactQuery } from "../queries/useCu
 import { useDeleteCustomer, useSaveCustomerWithPipeRecords, useUpdateCustomer } from "../queries/useCustomerMutations";
 import { useCreateCustomerDocument } from "../queries/useCustomerDocuments";
 import { customersApi } from "../api/customers.api";
+import { customerKey } from "../queries/customer.query-keys";
+import { useQueryClient } from "@tanstack/react-query";
 import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
 import { CustomerBasicSection } from "./form/CustomerBasicSection";
 import { CustomerFieldGroupSection } from "./form/CustomerFieldGroupSection";
@@ -132,6 +134,7 @@ function CustomerFormFields({
     defaultValues: initialValues,
   });
   const { control, handleSubmit, setValue } = form;
+  const queryClient = useQueryClient();
   const [uploadError, setUploadError] = useState<string | null>(null);
   const { data: projects = [] } = useProjectsQuery();
 
@@ -225,7 +228,15 @@ function CustomerFormFields({
         await createDocument.mutateAsync(doc);
       }
 
-      router.push(`/customers/${saved.id}`);
+      // Stay on the same page and tab after saving. Edit: reload the saved customer into the form
+      // (uploaded photos get their links). New: open the new customer's edit page on the same tab.
+      if (isEdit) {
+        const fresh = await customersApi.get(saved.id);
+        queryClient.setQueryData(customerKey(saved.id), fresh);
+        form.reset(fresh);
+      } else {
+        router.replace(`/customers/${saved.id}/edit${window.location.search}`);
+      }
     } catch (error) {
       console.error("[CustomerForm] save failed", { customerId, error });
       setUploadError(error instanceof Error ? error.message : "Unable to save customer");
