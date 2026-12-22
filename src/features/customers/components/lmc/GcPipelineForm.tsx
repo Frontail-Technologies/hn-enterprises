@@ -1,30 +1,41 @@
 "use client";
 
-import { useState } from "react";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { SectionCard } from "@/components/shared/SectionCard";
-import { Button } from "@/components/ui/button";
+import { ImageUploadPreview, type ImagePreviewItem } from "@/components/shared/ImageUploadPreview";
 import { Input } from "@/components/ui/input";
 import type { LmcPipeSize, LmcPipeSizeRecord, LmcPipelineWork } from "../../types/customer.types";
-import { LmcPipelineForm } from "./LmcPipelineForm";
+import { evidenceFilesToFormImages, formImagesToEvidenceFiles } from "../../mappers/evidence.mapper";
 
-/** The main pipe sizes a customer's connection is taken from (90 / 125 mm are MDPE lines). */
-const SIZES: LmcPipeSize[] = ["32 mm", "63 mm"];
+/** The main pipe sizes laid for a customer's connection (20 mm is GC Work). */
+const SIZES: LmcPipeSize[] = ["32 mm", "63 mm", "90 mm", "125 mm"];
 const filled = (record: LmcPipeSizeRecord) => Boolean(String(record.lengthMetres ?? "").trim());
 
 /**
- * GC → Pipeline: the 32 / 63 mm laid for the connection and one laying / testing / purging date
- * (stored in the pipe records as before; the stages follow the dates). Other sizes and each
- * record's own dates / photos stay under "All pipe records".
+ * GC → Pipeline: the 32 / 63 / 90 / 125 mm laid for the connection, one laying / testing / purging
+ * date and the photos (stored in the pipe records as before; the stages follow the dates).
  */
 export function GcPipelineForm({ values, onChange, customerId }: { values: LmcPipelineWork; onChange: (values: LmcPipelineWork) => void; customerId?: string }) {
   const records = values.pipeRecords ?? [];
   const recordOf = (size: LmcPipeSize) => records.find((record) => record.pipeSize === size);
   const withLength = records.filter(filled);
   const firstDate = (key: "layingDate" | "testingDate" | "purgingDate") => (withLength.find((record) => record[key]) ?? records.find((record) => record[key]))?.[key] ?? "";
-  const others = records.filter((record) => !SIZES.includes(record.pipeSize) && (filled(record) || record.evidence.length));
-  const [showAll, setShowAll] = useState(false);
+  const others = records.filter((record) => !SIZES.includes(record.pipeSize) && filled(record));
+  // Photos: every record's shown together; new ones go on the first size laid (else 32 mm).
+  const holder = records.find((record) => SIZES.includes(record.pipeSize) && filled(record)) ?? recordOf("32 mm") ?? records[0];
+  const photos = records.flatMap((record) => evidenceFilesToFormImages(record.evidence));
+  const setPhotos = (images: ImagePreviewItem[]) => {
+    const known = new Set(records.flatMap((record) => record.evidence.map((file) => file.id)));
+    const added = images.filter((image) => !known.has(image.id));
+    onChange({
+      ...values,
+      pipeRecords: records.map((record) => {
+        const own = images.filter((image) => record.evidence.some((file) => file.id === image.id));
+        return { ...record, evidence: formImagesToEvidenceFiles(record.id === holder?.id ? [...own, ...added] : own) };
+      }),
+    });
+  };
 
   const stagesOf = (record: LmcPipeSizeRecord): LmcPipeSizeRecord => ({
     ...record,
@@ -48,7 +59,7 @@ export function GcPipelineForm({ values, onChange, customerId }: { values: LmcPi
     <div className="space-y-4">
       <SectionCard title="GC Pipeline">
         <p className="-mt-1 mb-3 text-xs text-muted-foreground">The main pipe the connection is taken from. The 20 mm service is GC Work (4 MTR Under + Above GC).</p>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {SIZES.map((size) => (
             <FormField key={size} label={`${size.replace(" mm", "")} MM LENGTH (M)`}>
               <Input type="number" min={0} step="any" inputMode="decimal" className="h-9" value={recordOf(size)?.lengthMetres ?? ""} disabled={!recordOf(size)} onChange={(event) => setLength(size, event.target.value)} />
@@ -65,14 +76,13 @@ export function GcPipelineForm({ values, onChange, customerId }: { values: LmcPi
           </FormField>
         </div>
         {!withLength.length ? <p className="mt-2 text-xs text-muted-foreground">Fill a length first; the dates go on the sizes laid.</p> : null}
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {others.length ? <span>Also on record: {others.map((record) => `${record.pipeSize}${filled(record) ? ` ${record.lengthMetres} m` : ""}`).join(", ")}.</span> : null}
-          <Button type="button" size="sm" variant="ghost" className="ml-auto" onClick={() => setShowAll((current) => !current)}>
-            {showAll ? "Hide all pipe records" : "All pipe records (each size, photos)"}
-          </Button>
+        {others.length ? <p className="mt-2 text-xs text-muted-foreground">Also on record: {others.map((record) => `${record.pipeSize} ${record.lengthMetres} m`).join(", ")}.</p> : null}
+        <div className="mt-4">
+          <FormField label="GC PIPELINE PHOTOS">
+            <ImageUploadPreview className="min-w-0" images={photos} onChange={setPhotos} module="customers" recordId={customerId} />
+          </FormField>
         </div>
       </SectionCard>
-      {showAll ? <LmcPipelineForm values={values} onChange={onChange} customerId={customerId} /> : null}
     </div>
   );
 }
