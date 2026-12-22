@@ -67,6 +67,8 @@ export async function downloadGiSheetRows(options: { sheetNo: string; rows: GiRo
   });
   sheet.mergeCells(1, 1, 6, 2);
   sheet.mergeCells(1, 14, 6, 18);
+  // The logo boxes are framed, as on the client's sheet.
+  for (let r = 1; r <= 6; r++) for (const c of [1, 2, 14, 15, 16, 17, 18]) sheet.getCell(r, c).border = border;
   const images = projectValues(options.project).images;
   const [left, right] = await Promise.all([logoImage(images.consultantLogo ?? "/report-logos/mecon.png"), logoImage(images.clientLogo ?? "/report-logos/pbgpl.png")]);
   // exceljs takes fractional cell anchors at runtime; its types only list full Anchor objects.
@@ -84,9 +86,9 @@ export async function downloadGiSheetRows(options: { sheetNo: string; rows: GiRo
 
   const head = sheet.getRow(8);
   head.values = [...GI_HEADERS];
-  head.height = 60;
+  head.height = 96;
   head.eachCell({ includeEmpty: true }, (cell) => {
-    cell.font = { name: "Arial", bold: true, size: 11 };
+    cell.font = { name: "Calibri", bold: true, size: 10 };
     cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     cell.border = border;
   });
@@ -97,7 +99,7 @@ export async function downloadGiSheetRows(options: { sheetNo: string; rows: GiRo
     excelRow.values = [row.reportNo, row.bpNo, row.name, row.locality, row.meterNo, row.installationDate, row.commissioningDate, ...GI_NUMBER_KEYS.map((key) => row[key])];
     excelRow.height = 15;
     excelRow.eachCell({ includeEmpty: true }, (cell, column) => {
-      cell.font = { name: "Arial", size: 11 };
+      cell.font = { name: "Calibri", size: 10 };
       // One line per customer as the client's sheet (no wrapping into the rows below);
       // quantities with two decimals (0.10, 3.00), left-aligned as theirs.
       const quantity = column >= 8;
@@ -113,10 +115,17 @@ export async function downloadGiSheetRows(options: { sheetNo: string; rows: GiRo
   totalRow.height = 41.25;
   sheet.mergeCells(totalRow.number, 1, totalRow.number, 7);
   totalRow.eachCell({ includeEmpty: true }, (cell, column) => {
-    cell.font = { name: "Arial", bold: true, size: 14 };
+    cell.font = { name: "Calibri", bold: true, size: 14 };
     cell.alignment = { horizontal: "center", vertical: "middle" };
     if (column >= 8) cell.numFmt = "0.00";
     cell.border = border;
+  });
+  // As the client's sheet: the commissioning date column (G) is kept but hidden, the header row has
+  // Excel's filter buttons, and the TOTAL row is shaded.
+  sheet.getColumn(7).hidden = true;
+  sheet.autoFilter = { from: { row: 8, column: 1 }, to: { row: 8, column: 18 } };
+  totalRow.eachCell({ includeEmpty: true }, (cell) => {
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCE6F1" } };
   });
   sheet.pageSetup.printArea = `A1:R${totalRow.number}`;
 
