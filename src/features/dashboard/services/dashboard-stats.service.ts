@@ -137,11 +137,6 @@ export const dashboardStatDefinitions: DashboardStatDefinition[] = [
     helperText: "Connection marked complete",
   },
   {
-    key: "site-expenses-done",
-    title: "Site Expenses Done",
-    helperText: "Site expenses marked complete",
-  },
-  {
     key: "laying-done",
     title: "Laying",
     helperText: "All LMC pipe laying complete",

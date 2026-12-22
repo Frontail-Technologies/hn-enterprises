@@ -22,7 +22,6 @@ export const MAP_STAGES: { key: string; label: string }[] = [
   { key: "commissioning", label: "Commissioning" },
   { key: "conversion-done", label: "Conversion" },
   { key: "connection-done", label: "Connection" },
-  { key: "site-expenses-done", label: "Site Expenses" },
 ];
 
 /**
