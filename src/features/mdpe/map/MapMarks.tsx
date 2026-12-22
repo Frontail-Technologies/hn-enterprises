@@ -96,7 +96,7 @@ export function useMapMarks(projectId: string, lines: MdpeLine[]) {
   return { marks, shown, placing, setPlacing, hiddenAreas, setHiddenAreas, editingId, setEditingId, place, move, refresh };
 }
 
-const smallIcon = (kind: MarkKind, size: string | null, px: number) => (markIcon(kind, size).options.html as string).replace(/width="26" height="26"/, `width="${px}" height="${px}"`);
+const smallIcon = (kind: MarkKind, size: string | null, px: number) => (markIcon(kind, size).options.html as string).replace(/width="\d+" height="\d+"/, `width="${px}" height="${px}"`);
 
 /**
  * Floating toolbar on the map (under the zoom buttons), as in My Maps: pick a mark, then click on the
@@ -163,12 +163,12 @@ export function MarkRow({
   const kind = mark.kind === "marker" ? "note" : mark.kind;
   const name = kind === "note" ? mark.remarks?.trim() || "Note" : markLabel(kind, mark.size);
   return (
-    <div className={cn("flex w-full items-center gap-2 py-1 pr-3 text-[13px] hover:bg-muted/60", indent, selected && "bg-primary-soft")}>
+    <div className={cn("flex w-full items-center gap-2 py-1.5 pr-3 text-sm hover:bg-muted/60", indent, selected && "bg-primary-soft")}>
       <Checkbox checked={shown} onCheckedChange={(value) => onShownChange(Boolean(value))} aria-label={name} />
       <button type="button" onClick={() => onOpen(mark)} className="flex min-w-0 flex-1 items-center gap-2 text-left" title={name}>
-        <span className="shrink-0" dangerouslySetInnerHTML={{ __html: smallIcon(kind, kind === "valve" ? mark.size : null, 15) }} />
+        <span className="shrink-0" dangerouslySetInnerHTML={{ __html: smallIcon(kind, kind === "valve" ? mark.size : null, 20) }} />
         <span className="min-w-0 flex-1 truncate">{name}</span>
-        {mark.date ? <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{mark.date.slice(0, 10).split("-").reverse().join(".")}</span> : null}
+        {mark.date ? <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{mark.date.slice(0, 10).split("-").reverse().join(".")}</span> : null}
       </button>
     </div>
   );

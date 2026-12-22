@@ -109,7 +109,7 @@ export async function loadSheetTiles(lines: MdpeLine[], marks: ProjectMarker[], 
 
 /** A mark's icon (the map's own SVG) at the given size, centred on x / y. */
 function MarkGlyph({ mark, x, y, size }: { mark: Pick<ProjectMarker, "kind" | "size">; x: number; y: number; size: number }) {
-  const html = (markIcon(mark.kind, mark.kind === "valve" ? mark.size : null).options.html as string).replace(/width="26" height="26"/, `width="${size}" height="${size}" x="${x - size / 2}" y="${y - size / 2}"`);
+  const html = (markIcon(mark.kind, mark.kind === "valve" ? mark.size : null).options.html as string).replace(/width="\d+" height="\d+"/, `width="${size}" height="${size}" x="${x - size / 2}" y="${y - size / 2}"`);
   return <g dangerouslySetInnerHTML={{ __html: html }} />;
 }
 

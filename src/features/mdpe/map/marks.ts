@@ -23,12 +23,14 @@ export function markCounts(kind: MarkKind, size?: string | null): Partial<Record
   return {};
 }
 
-const ICON = 26;
-function svgIcon(svg: string, anchor: [number, number] = [ICON / 2, ICON / 2]) {
-  return L.divIcon({ className: "", html: svg, iconSize: [ICON, ICON], iconAnchor: anchor });
+/** Drawn on a 26-unit grid, shown at 32 px on the map. */
+const ICON = 32;
+const SCALE = ICON / 26;
+function svgIcon(svg: string, anchor: [number, number] = [13, 13]) {
+  return L.divIcon({ className: "", html: svg.replace('width="26" height="26"', `width="${ICON}" height="${ICON}"`), iconSize: [ICON, ICON], iconAnchor: [anchor[0] * SCALE, anchor[1] * SCALE] });
 }
 
-/** My Maps style icons: ✕ circle for a ball valve (size colour), blue pin for a note, squares for chambers... */
+/** My Maps style icons: ✕ circle for a ball valve (size colour), red pin for a note, squares for chambers... */
 export function markIcon(kind: MarkKind, size?: string | null, selected = false) {
   const ring = selected ? '<circle cx="13" cy="13" r="12.5" fill="none" stroke="#111827" stroke-width="2"/>' : "";
   if (kind === "valve") {
@@ -39,7 +41,7 @@ export function markIcon(kind: MarkKind, size?: string | null, selected = false)
   }
   if (kind === "note" || kind === "marker") {
     return svgIcon(
-      `<svg width="26" height="26" viewBox="0 0 26 26"><path d="M13 25 C13 25 4 15.5 4 10 a9 9 0 0 1 18 0 c0 5.5 -9 15 -9 15z" fill="${selected ? "#0b5cad" : "#1a73e8"}" stroke="#fff" stroke-width="1.5"/><circle cx="13" cy="10" r="3.4" fill="#fff"/></svg>`,
+      `<svg width="26" height="26" viewBox="0 0 26 26"><path d="M13 25 C13 25 4 15.5 4 10 a9 9 0 0 1 18 0 c0 5.5 -9 15 -9 15z" fill="${selected ? "#991b1b" : "#dc2626"}" stroke="#fff" stroke-width="1.5"/><circle cx="13" cy="10" r="3.4" fill="#fff"/></svg>`,
       [13, 25],
     );
   }
@@ -50,7 +52,7 @@ export function markIcon(kind: MarkKind, size?: string | null, selected = false)
     );
   }
   if (kind === "routeMarker") {
-    return svgIcon(`<svg width="26" height="26" viewBox="0 0 26 26">${ring}<path d="M13 3 L22 21 L4 21 Z" fill="#be185d" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`);
+    return svgIcon(`<svg width="26" height="26" viewBox="0 0 26 26">${ring}<path d="M13 3 L22 21 L4 21 Z" fill="#dc2626" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`);
   }
   // pole marker: a pole with a plate
   return svgIcon(
