@@ -5,9 +5,8 @@ import { lineRoute, routeFromPits } from "./line-route";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowCounterClockwiseIcon, ArrowSquareOutIcon, DownloadSimpleIcon, FilePdfIcon, MapTrifoldIcon, PathIcon, PencilSimpleLineIcon, TrashIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, DownloadSimpleIcon, FilePdfIcon, MapTrifoldIcon, PencilSimpleLineIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FormField } from "@/components/shared/FormField";
@@ -32,6 +31,7 @@ import { MDPE_PIPE_SIZES, type MdpeLine, type MdpePipeSize } from "../types";
 import { useMdpeLines } from "../useMdpe";
 import { ImportKmlDialog } from "./ImportKmlDialog";
 import { linesToKml } from "./kml";
+import { LineMapDialog } from "./LineMapDialog";
 import { MarkDialog, MarkRow, MarkToolbar, useMapMarks } from "./MapMarks";
 import { MARK_TOOLS } from "./marks";
 import type { ProjectMarker } from "@/features/client-billing/types";
@@ -83,6 +83,8 @@ export function NetworkMapPage() {
   const [importing, setImporting] = useState(false);
   const [mode, setMode] = useState<Mode>(null);
   const [draft, setDraft] = useState<LatLng[] | null>(null);
+  /** The pipe whose dialog is open. */
+  const [lineDialogId, setLineDialogId] = useState<string | null>(null);
   /** The route's earlier versions while drawing / editing it (Undo goes back one). */
   const [draftHistory, setDraftHistory] = useState<LatLng[][]>([]);
   const changeDraft = (next: LatLng[]) => {
@@ -156,7 +158,7 @@ export function NetworkMapPage() {
     if (mark.latitude && mark.longitude) setFocus([[Number(mark.latitude), Number(mark.longitude)]]);
     marks.setEditingId(mark.id);
   };
-  const selected = lines.find((line) => line.id === selectedId) ?? null;
+  const lineDialog = lines.find((line) => line.id === lineDialogId) ?? null;
   const routed = lines.filter((line) => lineRoute(line).length > 1).length;
 
   const choose = (id: string) => {
@@ -175,6 +177,8 @@ export function NetworkMapPage() {
     });
   const select = (line: MdpeLine) => {
     setSelectedId(line.id);
+    // As a mark does: a click on a pipe (on the map or in the list) opens it.
+    setLineDialogId(line.id);
     const points = routeOf(line).length > 1 ? routeOf(line) : (line.pits ?? []).flatMap((pit) => [pit.entry, pit.exit].filter((point): point is LatLng => Boolean(point)));
     if (points.length) setFocus([...points]);
   };
@@ -348,54 +352,6 @@ export function NetworkMapPage() {
               })
             )}
           </div>
-          {selected ? (
-            <div className="space-y-2 border-t border-border p-3 text-sm">
-              <p className="font-semibold">
-                <span className="mr-2 inline-block h-1.5 w-5 rounded-full align-middle" style={{ background: networkColour(selected.pipeSize) }} />
-                {selected.name}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {[selected.pipeSize ? `${selected.pipeSize} mm` : "size not set", routeOf(selected).length > 1 ? `${Math.round(pathMetres(routeOf(selected)))} m on the map` : "no route", selected.totalLengthMetres ? `line length ${selected.totalLengthMetres} m` : "", `${selected.shotCount ?? 0} shots`].filter(Boolean).join(" · ")}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                <Button size="sm" variant="outline" render={<Link href={`/projects/${selected.projectId}/mdpe/${selected.id}`} />} nativeButton={false}>
-                  <ArrowSquareOutIcon /> Open line
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={Boolean(mode)}
-                  onClick={() => {
-                    setMode({ kind: "edit", lineId: selected.id });
-                    // Editing a line shown from its shots starts from that path.
-                    setDraft([...lineRoute(selected)]);
-                    setDraftHistory([]);
-                  }}
-                >
-                  <PencilSimpleLineIcon /> {routeOf(selected).length ? "Edit route" : "Draw route"}
-                </Button>
-                {/* The map already follows the shots when there's no route; this puts a drawn route back to the shots' path. */}
-                {selected.shotCount && routeOf(selected).length > 1 ? (
-                  <Button size="sm" variant="outline" disabled={busy} title="Replace the drawn route with the path through the HDD shots' pits" onClick={() => void routeFromShots(selected)}>
-                    <PathIcon /> Reset to shots
-                  </Button>
-                ) : null}
-                {routeOf(selected).length ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      void saveRoute(selected.id, [], "drawn")
-                        .then(() => toast.success("Route removed"))
-                        .catch((error: Error) => toast.error(error.message))
-                    }
-                  >
-                    <TrashIcon className="text-destructive" /> Remove route
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
         </aside>
 
         <div className="relative isolate min-h-0">
@@ -498,6 +454,28 @@ export function NetworkMapPage() {
               toast.error(error instanceof Error ? error.message : "Couldn't save the line");
             }
           }}
+        />
+      ) : null}
+      {lineDialog && !mode ? (
+        <LineMapDialog
+          key={lineDialog.id}
+          line={lineDialog}
+          busy={busy}
+          onClose={() => setLineDialogId(null)}
+          onSaved={refresh}
+          onEditRoute={() => {
+            setLineDialogId(null);
+            setMode({ kind: "edit", lineId: lineDialog.id });
+            // Editing a line shown from its shots starts from that path.
+            setDraft([...lineRoute(lineDialog)]);
+            setDraftHistory([]);
+          }}
+          onResetToShots={() => void routeFromShots(lineDialog)}
+          onRemoveRoute={() =>
+            void saveRoute(lineDialog.id, [], "drawn")
+              .then(() => toast.success("Route removed"))
+              .catch((error: Error) => toast.error(error.message))
+          }
         />
       ) : null}
       {editingMark ? <MarkDialog key={editingMark.id} mark={editingMark} lines={lines} onClose={() => marks.setEditingId(null)} onSaved={marks.refresh} /> : null}
