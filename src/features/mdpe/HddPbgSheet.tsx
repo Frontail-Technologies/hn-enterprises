@@ -550,16 +550,14 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
         );
       })}
 
-      {/* Offsets with no name: the number at the road edge, with a tick. */}
+      {/* Offsets with no name: only the number, on the road just inside its edge (no line, no arrow). */}
       {readings.map((item) => {
         const x = toX(item.atMetres);
         const up = item.side === "above";
         const edge = up ? roadTop : roadBottom;
         return (
           <g key={item.id} fontSize={6.5} fontWeight={700} textAnchor="middle">
-            <line x1={x} y1={edge - (up ? 5 : -5)} x2={x} y2={edge + (up ? 5 : -5)} stroke={INK} strokeWidth={0.8} />
-            {/* Beside its tick, inside the road (clear of the depths under the pipe). */}
-            <text x={x + 3} y={up ? edge + 9 : edge - 3} textAnchor="start">
+            <text x={x} y={up ? edge + 9 : edge - 3} textAnchor="middle">
               {String(Math.round(item.offsetMetres! * 100) / 100)}
             </text>
           </g>
