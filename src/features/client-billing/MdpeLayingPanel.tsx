@@ -3,19 +3,15 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
-import { toast } from "sonner";
-import { FormField } from "@/components/shared/FormField";
 import { ListTable, useClientRows, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import type { HddRod, HddShotParams, MdpePipeSize } from "@/features/mdpe/types";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { apiRequest } from "@/lib/api-client";
 import { downloadLayingSheets, type LayingSheet } from "./mdpe-laying-excel";
 import { longDate, shotHddMetres } from "./ra-bill";
 import type { HddShotLaying } from "./types";
-import { useRaBills } from "./useClientBilling";
+import { SheetExportDialog } from "./SheetExportDialog";
 
 type ApiShot = {
   id: string;
@@ -197,9 +193,10 @@ export function MdpeLayingPanel({ projectId }: { projectId: string }) {
         }
       />
       {exporting ? (
-        <ExportDialog
+        <SheetExportDialog
           projectId={projectId}
-          sheets={sheets}
+          title="Export laying sheets"
+          description={sheets.map((sheet) => `${sheet.size}MM ${sheet.stage === "laying" ? "LAYING" : "COMMISNING"}`).join(", ")}
           onClose={() => setExporting(false)}
           onExport={(raNo, sheetNo) =>
             downloadLayingSheets({ sheets, project, raNo, sheetNo, fileName: `${(project?.name ?? "project").replace(/[^\w.-]+/g, "_")}-MDPE-LAYING.xlsx` })
@@ -207,50 +204,5 @@ export function MdpeLayingPanel({ projectId }: { projectId: string }) {
         />
       ) : null}
     </div>
-  );
-}
-
-/** Asks for the RA bill no. and measurement sheet no. printed above the columns. */
-function ExportDialog({ projectId, sheets, onClose, onExport }: { projectId: string; sheets: LayingSheet[]; onClose: () => void; onExport: (raNo: string, sheetNo: string) => Promise<void> }) {
-  const { data: bills = [] } = useRaBills(projectId);
-  const [raNo, setRaNo] = useState<string | null>(null);
-  const [sheetNo, setSheetNo] = useState("01");
-  const [busy, setBusy] = useState(false);
-  const shown = raNo ?? bills[0]?.raNo ?? "";
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Export laying sheets</DialogTitle>
-          <DialogDescription>{sheets.map((sheet) => `${sheet.size}MM ${sheet.stage === "laying" ? "LAYING" : "COMMISNING"}`).join(", ")}</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px]">
-          <FormField label="RA bill no.">
-            <Input className="h-9" value={shown} placeholder="RO-01 OF RA-10" onChange={(event) => setRaNo(event.target.value)} />
-          </FormField>
-          <FormField label="Measurement sheet">
-            <Input className="h-9" value={sheetNo} onChange={(event) => setSheetNo(event.target.value)} />
-          </FormField>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              onExport(shown.trim(), sheetNo.trim() || "01")
-                .then(onClose)
-                .catch((error: Error) => toast.error(error.message || "Couldn't make the Excel file"))
-                .finally(() => setBusy(false));
-            }}
-          >
-            {busy ? "Exporting..." : "Export"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

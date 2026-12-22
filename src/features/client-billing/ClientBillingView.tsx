@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BuildingsIcon, FileArrowUpIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { BuildingsIcon, DownloadSimpleIcon, FileArrowUpIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FileDropzone } from "@/components/shared/FileDropzone";
@@ -16,12 +16,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
+import { useProjectQuery, useProjectsQuery } from "@/features/projects/hooks/useProjects";
+import { ListTable, useClientRows, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
 import { useUrlTab } from "@/hooks/useUrlTab";
 import { apiRequest } from "@/lib/api-client";
 import { GcLayingPanel } from "./GcLayingPanel";
 import { GiLayingPanel } from "./GiLayingPanel";
 import { MdpeLayingPanel } from "./MdpeLayingPanel";
+import { downloadMarkerSheet } from "./markers-excel";
+import { SheetExportDialog } from "./SheetExportDialog";
 import { importBillWorkbook, type ImportedWorkbook } from "./import-workbook";
 import { MEASURES, longDate } from "./ra-bill";
 import { SheetTable, qty, rupees } from "./sheet-ui";
@@ -44,14 +47,14 @@ import {
 } from "./useClientBilling";
 
 const LAST_PROJECT = "hn:client-billing:project";
-const VIEWS = ["gi", "gc", "mdpe", "bills", "markers", "siv", "sor", "contract", "ledger"] as const;
+const VIEWS = ["gi", "gc", "mdpe", "markers", "bills", "siv", "sor", "contract", "ledger"] as const;
 type View = (typeof VIEWS)[number];
 const VIEW_TABS: { id: View; label: string }[] = [
   { id: "gi", label: "GI & Laying" },
   { id: "gc", label: "GC" },
   { id: "mdpe", label: "MDPE Laying" },
-  { id: "bills", label: "RA Bills" },
   { id: "markers", label: "Markers" },
+  { id: "bills", label: "RA Bills" },
   { id: "siv", label: "SIV" },
   { id: "sor", label: "Schedule of Rates" },
   { id: "contract", label: "Contract" },
@@ -333,40 +336,89 @@ function RowActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => 
   );
 }
 
+const MARKER_COLUMNS: ListColumn<ProjectMarker>[] = [
+  { id: "date", header: "Date", width: 110, value: (row) => row.date, cell: (row) => longDate(row.date) || "—", sortable: true },
+  { id: "location", header: "Location", width: 260, grow: true, isTitle: true, value: (row) => row.location, sortable: true },
+  ...MARKER_KEYS.filter((key) => key.startsWith("chamber") || key.startsWith("valve")).map((key) => ({
+    id: key,
+    // The client's headings: 1000X1000, 600X600, 32VALVE...
+    header: key.startsWith("chamber") ? `${key.slice(7)}×${key.slice(7)}` : `${key.slice(5)} valve`,
+    align: "end" as const,
+    width: 120,
+    value: (row: ProjectMarker) => row.counts?.[key] ?? 0,
+    cell: (row: ProjectMarker) => two.format(row.counts?.[key] ?? 0),
+    sortable: true,
+  })),
+  { id: "latLng", header: "Latitude & longitude", width: 190, value: (row) => (row.latitude && row.longitude ? `${row.latitude}, ${row.longitude}` : null) },
+  { id: "poleMarker", header: "Pole marker", align: "end", width: 110, value: (row) => row.counts?.poleMarker ?? 0, cell: (row) => two.format(row.counts?.poleMarker ?? 0), sortable: true },
+  { id: "routeMarker", header: "Route marker", align: "end", width: 120, value: (row) => row.counts?.routeMarker ?? 0, cell: (row) => two.format(row.counts?.routeMarker ?? 0), sortable: true },
+  { id: "pcc", header: "PCC", align: "end", width: 100, value: (row) => Number(row.pcc ?? 0), cell: (row) => two.format(Number(row.pcc ?? 0)), sortable: true },
+];
+const MARKER_FILTERS: ListFilter[] = [{ type: "dateRange", id: "date", toId: "dateTo", label: "Date" }];
+const two = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Client Billing → Markers: the client's POLE & ROUTE MARKER / VALVE CHAMBER summary, entered here. */
 function MarkersPanel({ projectId }: { projectId: string }) {
-  const { data: markers = [], isLoading } = useMarkers(projectId);
+  const { data: markers = [], isLoading, isError, refetch } = useMarkers(projectId);
   const remove = useDeleteMarker(projectId);
   const [editing, setEditing] = useState<ProjectMarker | "new" | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const { data: project } = useProjectQuery(projectId);
+  const state = useListState({ pageSize: 100, storageKey: "client-billing-markers" });
+  const sorted = useMemo(() => [...markers].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")), [markers]);
+  const { rows, pageRows, total } = useClientRows(sorted, state, { columns: MARKER_COLUMNS, filters: MARKER_FILTERS });
+  const footer = useMemo(
+    () => ({
+      __serial__: "TOTAL",
+      ...Object.fromEntries(
+        MARKER_COLUMNS.filter((column) => column.align === "end").map((column) => [column.id, two.format(rows.reduce((sum, row) => sum + Number(column.value?.(row) ?? 0), 0))]),
+      ),
+    }),
+    [rows],
+  );
   return (
-    <SectionCard
-      title="Route / pole markers, valve chambers, PE valves"
-      action={
-        <Button type="button" size="sm" onClick={() => setEditing("new")}>
-          <PlusIcon /> Add
-        </Button>
-      }
-    >
-      <SheetTable
-        empty={isLoading ? "Loading..." : "No markers yet."}
-        columns={[
-          { key: "date", label: "Date" },
-          { key: "location", label: "Location" },
-          ...MARKER_KEYS.map((key) => ({ key, label: MARKER_LABELS[key], align: "right" as const })),
-          { key: "pcc", label: "PCC", align: "right" },
-          { key: "latLng", label: "Lat / long" },
-          { key: "actions", label: "", align: "right" },
+    <>
+      <ListTable
+        itemLabel="entry"
+        rows={pageRows}
+        total={total}
+        columns={MARKER_COLUMNS}
+        state={state}
+        filters={MARKER_FILTERS}
+        searchPlaceholder="Search location..."
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
+        empty={{ title: "No markers, chambers or valves entered yet", illustration: "records" }}
+        maxHeightClassName="max-h-[calc(100vh-380px)]"
+        footer={footer}
+        onRowClick={(row) => setEditing(row)}
+        rowActions={(row) => [
+          { id: "edit", label: "Edit", icon: PencilSimpleIcon, onSelect: () => setEditing(row) },
+          { id: "delete", label: "Delete", icon: TrashIcon, danger: true, onSelect: () => remove.mutate(row.id) },
         ]}
-        rows={markers.map((marker) => ({
-          date: longDate(marker.date),
-          location: marker.location,
-          ...Object.fromEntries(MARKER_KEYS.map((key) => [key, qty(marker.counts?.[key] ?? 0, true)])),
-          pcc: marker.pcc ? qty(Number(marker.pcc)) : "",
-          latLng: marker.latitude && marker.longitude ? `${marker.latitude}, ${marker.longitude}` : "",
-          actions: <RowActions onEdit={() => setEditing(marker)} onDelete={() => remove.mutate(marker.id)} />,
-        }))}
+        actions={
+          <>
+            <Button variant="outline" size="compact" disabled={!rows.length} onClick={() => setExporting(true)}>
+              <DownloadSimpleIcon size={14} /> Export
+            </Button>
+            <Button size="compact" onClick={() => setEditing("new")}>
+              <PlusIcon size={14} /> Add
+            </Button>
+          </>
+        }
       />
       {editing ? <MarkerDialog projectId={projectId} marker={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
-    </SectionCard>
+      {exporting ? (
+        <SheetExportDialog
+          projectId={projectId}
+          title="Export marker summary"
+          description="SUMMARY OF POLE MARKER & ROUTE MARKER VALVE CHAMBER"
+          onClose={() => setExporting(false)}
+          onExport={(raNo, sheetNo) => downloadMarkerSheet({ markers: rows, project, raNo, sheetNo, fileName: `${(project?.name ?? "project").replace(/[^\w.-]+/g, "_")}-MARKER-SUMMARY.xlsx` })}
+        />
+      ) : null}
+    </>
   );
 }
 
