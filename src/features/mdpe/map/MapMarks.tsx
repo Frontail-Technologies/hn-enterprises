@@ -117,14 +117,14 @@ export function MarkToolbar({ state, disabled }: { state: ReturnType<typeof useM
               disabled={disabled}
               onClick={() => setPlacing(active ? null : { kind: tool.kind, size: "" })}
               className={cn(
-                "grid size-[34px] place-items-center rounded-md border bg-card shadow-card disabled:opacity-40",
-                active ? "border-primary ring-2 ring-primary/40" : "border-border hover:bg-muted",
+                "grid size-[34px] place-items-center rounded-md bg-card shadow-floating disabled:opacity-40",
+                active ? "ring-2 ring-primary" : "hover:bg-muted",
               )}
             >
               <span dangerouslySetInnerHTML={{ __html: smallIcon(tool.kind, tool.kind === "valve" ? "90" : null, 20) }} />
             </button>
             {active && tool.sized ? (
-              <div className="absolute left-[40px] flex gap-1 rounded-md border border-border bg-card p-1 shadow-card">
+              <div className="absolute left-[40px] flex gap-1 rounded-md bg-card p-1 shadow-floating">
                 {["", ...VALVE_SIZES].map((size) => (
                   <button
                     key={size || "line"}

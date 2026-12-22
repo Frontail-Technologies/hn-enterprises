@@ -359,7 +359,7 @@ export function NetworkMapPage() {
               Click on the map to place the {marks.placing.kind === "valve" && marks.placing.size ? `${marks.placing.size}mm ball valve` : (MARK_TOOLS.find((tool) => tool.kind === marks.placing?.kind)?.label ?? "mark").toLowerCase()} · Esc to stop
             </div>
           ) : null}
-          <div className="absolute top-3 right-3 z-[500] flex overflow-hidden rounded-md border border-border bg-card text-xs shadow-card">
+          <div className="absolute top-3 right-3 z-[500] flex overflow-hidden rounded-md bg-card text-xs shadow-floating">
             {BASE_LAYERS.map((layer) => (
               <button key={layer.id} type="button" className={cn("px-2.5 py-1.5", baseLayer === layer.id ? "bg-primary text-white" : "hover:bg-muted")} onClick={() => setBaseLayer(layer.id)}>
                 {layer.label}

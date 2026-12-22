@@ -90,7 +90,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
               <span className="text-2xl leading-tight font-bold tracking-tight text-foreground tabular-nums">{project.contractValue}</span>
             </div>
           ) : null}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flat-controls flex flex-wrap items-center gap-2">
             <LockToggle full type="project" id={project.id} record={lock} />
             {lock.isLocked ? null : (
               <Link href={`/projects/${project.id}/edit`} className={buttonVariants({ variant: "default" })}>
