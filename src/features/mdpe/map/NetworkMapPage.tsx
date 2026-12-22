@@ -1,5 +1,6 @@
 "use client";
 
+import { shotMapMarks, type ShotMapMark } from "./line-route";
 import { lineRoute, routeFromPits } from "./line-route";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -32,7 +33,8 @@ import { useMdpeLines } from "../useMdpe";
 import { ImportKmlDialog } from "./ImportKmlDialog";
 import { linesToKml } from "./kml";
 import { MarkDialog, MarksLayer, MarkToolbar, useMapMarks } from "./MapMarks";
-import { MARK_TOOLS } from "./marks";
+import { MARK_TOOLS, markIcon, markLabel } from "./marks";
+import type { ProjectMarker } from "@/features/client-billing/types";
 import { NetworkMapSheet, SHEET_CREDIT, loadSheetTiles, type SheetBackground, type SheetTile } from "./NetworkMapSheet";
 
 const NetworkMapCanvas = dynamic(() => import("./NetworkMapCanvas").then((module) => module.NetworkMapCanvas), {
@@ -46,6 +48,41 @@ const NetworkMapCanvas = dynamic(() => import("./NetworkMapCanvas").then((module
 
 const LAST_PROJECT = "hn:mdpe:project";
 const routeOf = (line: MdpeLine) => line.graph?.route?.points ?? [];
+
+/** A shot's mark as the print sheet's mark (drawn with the map marks). */
+const asSheetMark = (mark: ShotMapMark) =>
+  ({ id: `shot-${mark.id}`, projectId: "", date: null, location: "", kind: mark.kind, size: mark.size, lineId: mark.lineId, latitude: String(mark.point[0]), longitude: String(mark.point[1]), counts: {}, pcc: null, remarks: null }) satisfies ProjectMarker;
+
+/** Left panel: how many marks the shots' AS GRAPH put on the map, by type (edited in the shots). */
+function ShotMarksSummary({ lines }: { lines: MdpeLine[] }) {
+  const groups = new Map<string, { kind: ShotMapMark["kind"]; size: string | null; count: number }>();
+  for (const mark of lines.flatMap(shotMapMarks)) {
+    const key = `${mark.kind}:${mark.size ?? ""}`;
+    const entry = groups.get(key) ?? { kind: mark.kind, size: mark.size, count: 0 };
+    entry.count += 1;
+    groups.set(key, entry);
+  }
+  if (!groups.size) return null;
+  const total = [...groups.values()].reduce((sum, group) => sum + group.count, 0);
+  return (
+    <div className="border-b border-border/70 py-1">
+      <div className="flex items-center gap-2 px-3 py-1.5 text-sm font-semibold">
+        FROM HDD SHOTS
+        <span className="ml-auto text-xs font-normal text-muted-foreground">{total}</span>
+      </div>
+      {[...groups.values()]
+        .sort((a, b) => a.kind.localeCompare(b.kind) || Number(a.size ?? 0) - Number(b.size ?? 0))
+        .map((group) => (
+          <div key={`${group.kind}:${group.size}`} className="flex items-center gap-2 py-0.5 pr-3 pl-7 text-xs text-muted-foreground">
+            <span className="shrink-0 opacity-80" dangerouslySetInnerHTML={{ __html: (markIcon(group.kind, group.size).options.html as string).replace(/width="26" height="26"/, 'width="14" height="14"') }} />
+            <span className="min-w-0 flex-1 truncate">{markLabel(group.kind, group.size)}</span>
+            <span className="tabular-nums">{group.count}</span>
+          </div>
+        ))}
+      <p className="px-3 pt-0.5 pb-1 text-[11px] text-muted-foreground">Placed along their shot; change them in the shot&apos;s AS GRAPH.</p>
+    </div>
+  );
+}
 const layerOf = (line: MdpeLine) => line.area?.trim() || line.graph?.route?.layer || "Other lines";
 
 type Mode = { kind: "new" } | { kind: "edit"; lineId: string } | null;
@@ -247,6 +284,7 @@ export function NetworkMapPage() {
           </div>
           <div className="flex-1">
             <MarksLayer state={marks} />
+            <ShotMarksSummary lines={visible} />
             {isLoading ? (
               <p className="p-3 text-sm text-muted-foreground">Loading...</p>
             ) : !lines.length ? (
@@ -350,6 +388,7 @@ export function NetworkMapPage() {
               onPlace={(point) => void marks.place(point)}
               onMarkClick={(id) => marks.setEditingId(id)}
               onMarkMove={(id, point) => void marks.move(id, point)}
+              onShotMarkClick={(mark) => mark.shotId && router.push(`/projects/${projectId}/mdpe/${mark.lineId}/${mark.shotId}`)}
             />
           ) : (
             <div className="grid h-full place-items-center text-sm text-muted-foreground">
@@ -388,7 +427,7 @@ export function NetworkMapPage() {
 
       {/* The print sheet (hidden), drawn from the coordinates. */}
       <div className="pointer-events-none fixed -left-[10000px] top-0 w-[1587px]" aria-hidden>
-        <NetworkMapSheet svgRef={sheetRef} title={`MDPE NETWORK MAP${project ? ` - ${project.name.toUpperCase()}` : ""}`} subtitle={[project?.client, project?.city].filter(Boolean).join(" · ")} lines={visible} marks={marks.shown} tiles={sheetTiles.tiles} credit={sheetTiles.credit} />
+        <NetworkMapSheet svgRef={sheetRef} title={`MDPE NETWORK MAP${project ? ` - ${project.name.toUpperCase()}` : ""}`} subtitle={[project?.client, project?.city].filter(Boolean).join(" · ")} lines={visible} marks={[...marks.shown, ...visible.flatMap(shotMapMarks).map(asSheetMark)]} tiles={sheetTiles.tiles} credit={sheetTiles.credit} />
       </div>
 
       {projectId ? <ImportKmlDialog projectId={projectId} lines={lines} open={importing} onOpenChange={setImporting} /> : null}

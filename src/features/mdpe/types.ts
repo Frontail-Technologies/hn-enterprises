@@ -234,7 +234,16 @@ export type MdpeLine = {
   shotCount?: number;
   drilledMetres?: number;
   /** In the list: each shot's entry / exit pit GPS (for the network map). */
-  pits?: { shotNo: string; entry: [number, number] | null; exit: [number, number] | null }[];
+  pits?: {
+    shotId?: string;
+    shotNo: string;
+    pipeSize?: string | null;
+    entry: [number, number] | null;
+    exit: [number, number] | null;
+    lengthMetres?: number;
+    /** AS GRAPH station marks (valve, stoneMarker, poleMarker, chamber600 / 1000) and how far from the entry pit. */
+    marks?: { mark: string; size: string; atMetres: number }[];
+  }[];
 };
 
 /** The shot's row on the client's LAYING / COMMISSIONING sheets (Client Billing). */
