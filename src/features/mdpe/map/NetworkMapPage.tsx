@@ -396,7 +396,18 @@ export function NetworkMapPage() {
               <MapTrifoldIcon size={28} />
             </div>
           )}
-          {projectId ? <MarkToolbar state={marks} disabled={Boolean(mode)} /> : null}
+          {projectId ? (
+            <MarkToolbar
+              state={marks}
+              disabled={Boolean(mode)}
+              drawingLine={mode?.kind === "new"}
+              onDrawLine={() => {
+                setMode({ kind: "new" });
+                setDraft([]);
+                setSelectedId(null);
+              }}
+            />
+          ) : null}
           {marks.placing ? (
             <div className="absolute top-3 left-1/2 z-[500] -translate-x-1/2 rounded-md bg-foreground/85 px-3 py-1.5 text-xs text-white shadow-card">
               Click on the map to place the {marks.placing.kind === "valve" && marks.placing.size ? `${marks.placing.size}mm ball valve` : (MARK_TOOLS.find((tool) => tool.kind === marks.placing?.kind)?.label ?? "mark").toLowerCase()} · Esc to stop

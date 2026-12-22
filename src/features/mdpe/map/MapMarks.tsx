@@ -102,10 +102,41 @@ const smallIcon = (kind: MarkKind, size: string | null, px: number) => (markIcon
  * Floating toolbar on the map (under the zoom buttons), as in My Maps: pick a mark, then click on the
  * map. A ball valve shows its sizes next to it.
  */
-export function MarkToolbar({ state, disabled }: { state: ReturnType<typeof useMapMarks>; disabled?: boolean }) {
+export function MarkToolbar({
+  state,
+  disabled,
+  drawingLine,
+  onDrawLine,
+}: {
+  state: ReturnType<typeof useMapMarks>;
+  disabled?: boolean;
+  /** A new line is being drawn (the line tool shows as picked). */
+  drawingLine?: boolean;
+  /** The line tool: start drawing a new line (click points on the map). */
+  onDrawLine?: () => void;
+}) {
   const { placing, setPlacing } = state;
   return (
     <div className="absolute top-[84px] left-[10px] z-[500] flex flex-col gap-1">
+      {onDrawLine ? (
+        <button
+          type="button"
+          title="Draw line: click along the road, then Finish"
+          aria-label="Draw line"
+          disabled={disabled && !drawingLine}
+          onClick={() => {
+            setPlacing(null);
+            if (!drawingLine) onDrawLine();
+          }}
+          className={cn("grid size-[34px] place-items-center rounded-md bg-card shadow-floating disabled:opacity-40", drawingLine ? "ring-2 ring-primary" : "hover:bg-muted")}
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden>
+            <path d="M3 16 L8 9 L12 12 L17 4" fill="none" stroke="#dc2626" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="3" cy="16" r="2" fill="#fff" stroke="#111827" strokeWidth="1.2" />
+            <circle cx="17" cy="4" r="2" fill="#fff" stroke="#111827" strokeWidth="1.2" />
+          </svg>
+        </button>
+      ) : null}
       {MARK_TOOLS.map((tool) => {
         const active = placing?.kind === tool.kind;
         return (
