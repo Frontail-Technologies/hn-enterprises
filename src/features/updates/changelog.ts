@@ -6,6 +6,19 @@ export type ChangelogEntry = { version: string; date: string; items: { title: st
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.43",
+    date: "2026-12-22",
+    items: [
+      { title: "Client Billing in the client's sheets", detail: "Tabs GI & Laying, GC, MDPE Laying, Markers and Final Summary, each a list with totals at the bottom and Export in the client's Excel format." },
+      { title: "Network Map marks", detail: "Ball valves (by size), note pins, valve chambers, route and pole markers on the map, area-wise; they feed the Markers sheet. Lines can be extended from either end and bent." },
+      { title: "Network Map PDF", detail: "Street or satellite map behind the lines, marks with their icons and counts, line names along the lines." },
+      { title: "Better free maps", detail: "Clean, Detailed, All names and Satellite with labels." },
+      { title: "Import GC data per project", detail: "Project → Import GC data: download the template with the project's customers, or upload the client's GC sheet; check what changes, then import." },
+      { title: "GI / GC / pre-commissioning done by themselves", detail: "GI done when the GI pipe is filled, GC done when 4 MTR under / above GC is filled." },
+      { title: "Smaller fixes", detail: "Meter tab before GI; GC Pipeline 32 / 63 / 90 / 125 mm; customer Save stays on the page; table headings in capitals; no Billed stage." },
+    ],
+  },
+  {
     version: "0.2.42",
     date: "2026-12-22",
     items: [
