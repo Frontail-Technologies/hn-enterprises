@@ -3,46 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import L from "leaflet";
-import { MapContainer, Marker, Popup, ScaleControl, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, Marker, Popup, ScaleControl, useMap } from "react-leaflet";
 import { MAP_STAGES, type CustomerMapPoint } from "../customer-map.types";
+import { BaseMapLayer, type BaseLayer } from "./BaseMap";
 import { clusterPin, customerPin } from "./map-pins";
 
-export type BaseLayer = "clean" | "street" | "satellite";
-
-export const BASE_LAYERS: { id: BaseLayer; label: string }[] = [
-  { id: "clean", label: "Clean" },
-  { id: "street", label: "Detailed" },
-  { id: "satellite", label: "Satellite" },
-];
+export { BASE_LAYERS, type BaseLayer } from "./BaseMap";
 
 const INDIA_CENTER: [number, number] = [22.5, 80];
 /** Shown when there are no pins to fit. */
 const INDIA_BOUNDS = L.latLngBounds([5.5, 67.5], [37.8, 98]);
-
-type Tiles = { url: string; attribution: string; maxZoom: number; labels?: string };
-
-const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
-
-export const TILES: Record<BaseLayer, Tiles> = {
-  // Light grey roads and areas with only main place names: the pins stand out.
-  clean: {
-    url: `${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
-    labels: `${ESRI}/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,
-    attribution: "Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors",
-    maxZoom: 16,
-  },
-  // Every road, shop and building name (busy, but best to find a house).
-  street: {
-    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    maxZoom: 19,
-  },
-  satellite: {
-    url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
-    attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics",
-    maxZoom: 19,
-  },
-};
 
 /** Fits the view to the pins whenever `fitKey` changes (filters, "Fit all" button). */
 function FitToPoints({ points, fitKey }: { points: CustomerMapPoint[]; fitKey: string }) {
@@ -115,7 +85,6 @@ export function CustomerMapCanvas({
   resizeKey: unknown;
 }) {
   const markers = useRef(new Map<string, L.Marker>());
-  const tiles = TILES[baseLayer];
 
   return (
     <MapContainer
@@ -125,8 +94,7 @@ export function CustomerMapCanvas({
       minZoom={3}
       worldCopyJump
       scrollWheelZoom zoomControl={false} className="h-full w-full">
-      <TileLayer key={baseLayer} url={tiles.url} attribution={tiles.attribution} maxZoom={tiles.maxZoom} maxNativeZoom={tiles.maxZoom} />
-      {tiles.labels ? <TileLayer key={`${baseLayer}-labels`} url={tiles.labels} maxNativeZoom={tiles.maxZoom} zIndex={2} /> : null}
+      <BaseMapLayer layer={baseLayer} />
       <ScaleControl position="bottomleft" imperial={false} />
       <ZoomButtons />
       <FitToPoints points={points} fitKey={fitKey} />

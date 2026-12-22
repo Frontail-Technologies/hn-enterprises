@@ -2,8 +2,8 @@
 
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
-import { CircleMarker, MapContainer, Marker, Polyline, ScaleControl, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
-import { TILES, type BaseLayer } from "@/features/map/components/CustomerMapCanvas";
+import { CircleMarker, MapContainer, Marker, Polyline, ScaleControl, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { BaseMapLayer, type BaseLayer } from "@/features/map/components/BaseMap";
 import { networkColour } from "../colours";
 import { boundsOf, type LatLng } from "../geo";
 import type { MdpeLine, MdpePinKind } from "../types";
@@ -95,7 +95,6 @@ export function NetworkMapCanvas({
   onFinish: () => void;
   resizeKey?: unknown;
 }) {
-  const tiles = TILES[baseLayer];
   const all = useMemo(
     () => lines.flatMap((line) => [...(line.graph?.route?.points ?? []), ...(line.pits ?? []).flatMap((pit) => [pit.entry, pit.exit].filter((point): point is LatLng => Boolean(point)))]),
     [lines],
@@ -103,8 +102,7 @@ export function NetworkMapCanvas({
 
   return (
     <MapContainer center={[22.5, 80]} zoom={5} className="h-full w-full" preferCanvas={false} zoomControl>
-      <TileLayer key={baseLayer} url={tiles.url} attribution={tiles.attribution} maxZoom={19} maxNativeZoom={tiles.maxZoom} />
-      {tiles.labels ? <TileLayer key={`${baseLayer}-labels`} url={tiles.labels} maxNativeZoom={tiles.maxZoom} zIndex={2} /> : null}
+      <BaseMapLayer layer={baseLayer} />
       <ScaleControl position="bottomleft" imperial={false} />
       <FitTo points={all} fitKey={fitKey} />
       <FlyTo points={focus} />

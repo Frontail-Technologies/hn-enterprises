@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { A3_LANDSCAPE } from "@/features/drawing/sheet-export";
 import { downloadSheetPdf } from "@/features/drawing/sheet-pdf";
-import { BASE_LAYERS, type BaseLayer } from "@/features/map/components/CustomerMapCanvas";
+import { BASE_LAYERS, type BaseLayer } from "@/features/map/components/BaseMap";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { cn } from "@/lib/utils";
 import { orderShots } from "../as-graph";
@@ -69,7 +69,7 @@ export function NetworkMapPage() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focus, setFocus] = useState<LatLng[] | null>(null);
-  const [baseLayer, setBaseLayer] = useState<BaseLayer>("street");
+  const [baseLayer, setBaseLayer] = useState<BaseLayer>("clean");
   const [importing, setImporting] = useState(false);
   const [mode, setMode] = useState<Mode>(null);
   const [draft, setDraft] = useState<LatLng[] | null>(null);
