@@ -7,7 +7,7 @@ import { paperDate, projectValues } from "./resolve";
 const WIDTHS = [20.6, 17.9, 25.7, 56.1, 11.0, 12.4, 11.9, 12.4, 12.4, 11.9, 11.6, 8.4, 13.0, 9.3, 9.7, 13.1, 11.4, 11.0];
 
 /** A logo as base64 PNG / JPEG for exceljs (data URL or fetched); undefined when it can't be read. */
-async function logoImage(url: string | undefined): Promise<{ base64: string; extension: "png" | "jpeg" } | undefined> {
+export async function logoImage(url: string | undefined): Promise<{ base64: string; extension: "png" | "jpeg" } | undefined> {
   if (!url) return undefined;
   try {
     const dataUrl = url.startsWith("data:")

@@ -21,6 +21,7 @@ import { useUrlTab } from "@/hooks/useUrlTab";
 import { apiRequest } from "@/lib/api-client";
 import { GcLayingPanel } from "./GcLayingPanel";
 import { GiLayingPanel } from "./GiLayingPanel";
+import { MdpeLayingPanel } from "./MdpeLayingPanel";
 import { importBillWorkbook, type ImportedWorkbook } from "./import-workbook";
 import { MEASURES, longDate } from "./ra-bill";
 import { SheetTable, qty, rupees } from "./sheet-ui";
@@ -43,11 +44,12 @@ import {
 } from "./useClientBilling";
 
 const LAST_PROJECT = "hn:client-billing:project";
-const VIEWS = ["gi", "gc", "bills", "markers", "siv", "sor", "contract", "ledger"] as const;
+const VIEWS = ["gi", "gc", "mdpe", "bills", "markers", "siv", "sor", "contract", "ledger"] as const;
 type View = (typeof VIEWS)[number];
 const VIEW_TABS: { id: View; label: string }[] = [
   { id: "gi", label: "GI & Laying" },
   { id: "gc", label: "GC" },
+  { id: "mdpe", label: "MDPE Laying" },
   { id: "bills", label: "RA Bills" },
   { id: "markers", label: "Markers" },
   { id: "siv", label: "SIV" },
@@ -103,6 +105,8 @@ export function ClientBillingView({ topTabs, renderLedger }: { topTabs: ReactNod
         <GiLayingPanel projectId={projectId} />
       ) : view === "gc" ? (
         <GcLayingPanel projectId={projectId} />
+      ) : view === "mdpe" ? (
+        <MdpeLayingPanel projectId={projectId} />
       ) : view === "bills" ? (
         <RaBillsPanel projectId={projectId} />
       ) : view === "markers" ? (
