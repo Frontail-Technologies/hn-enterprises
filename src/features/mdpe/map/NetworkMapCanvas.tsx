@@ -5,7 +5,7 @@ import L from "leaflet";
 import { CircleMarker, MapContainer, Marker, Polyline, ScaleControl, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import { BaseMapLayer, type BaseLayer } from "@/features/map/components/BaseMap";
 import { networkColour } from "../colours";
-import { boundsOf, type LatLng } from "../geo";
+import { boundsOf, distanceMetres, type LatLng } from "../geo";
 import type { MdpeLine, MdpePinKind } from "../types";
 import type { ProjectMarker } from "@/features/client-billing/types";
 import { markIcon, markLabel } from "./marks";
@@ -16,8 +16,21 @@ const INDIA: [LatLng, LatLng] = [
   [37.8, 98],
 ];
 
-/** A route point's handle while drawing / editing: a small white square. */
+/** A route point's handle while drawing / editing: a small white square (the ends a little bigger). */
 const handleIcon = L.divIcon({ className: "", html: '<div style="width:10px;height:10px;background:#fff;border:2px solid #ea580c;transform:translate(-5px,-5px)"></div>', iconSize: [0, 0] });
+const endIcon = L.divIcon({ className: "", html: '<div style="width:14px;height:14px;background:#ea580c;border:2px solid #fff;border-radius:3px;box-shadow:0 0 0 1px #ea580c;transform:translate(-7px,-7px)"></div>', iconSize: [0, 0] });
+/** Mid-segment handle: drag (or click) it to put a new bend there. */
+const midIcon = L.divIcon({
+  className: "",
+  html: '<div style="width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.9);border:1.5px solid #ea580c;color:#ea580c;font:700 12px/11px Arial;text-align:center;transform:translate(-7px,-7px);cursor:grab">+</div>',
+  iconSize: [0, 0],
+});
+
+/** A click while drawing extends the route at the nearer end: before the start, or after the end. */
+function extend(draft: LatLng[], point: LatLng): LatLng[] {
+  if (draft.length >= 2 && distanceMetres(point, draft[0]) < distanceMetres(point, draft[draft.length - 1])) return [point, ...draft];
+  return [...draft, point];
+}
 
 function FitTo({ points, fitKey }: { points: LatLng[]; fitKey: string }) {
   const map = useMap();
@@ -124,7 +137,7 @@ export function NetworkMapCanvas({
       <FitTo points={all} fitKey={fitKey} />
       <FlyTo points={focus} />
       <InvalidateOnResize watch={resizeKey} />
-      <DrawClicks drawing={drawing} placing={placing} onAdd={(point) => onDraftChange([...(draft ?? []), point])} onFinish={onFinish} onPlace={(point) => onPlace?.(point)} />
+      <DrawClicks drawing={drawing} placing={placing} onAdd={(point) => onDraftChange(extend(draft ?? [], point))} onFinish={onFinish} onPlace={(point) => onPlace?.(point)} />
 
       {lines.map((line) => {
         const route = line.graph?.route?.points ?? [];
@@ -197,11 +210,35 @@ export function NetworkMapCanvas({
       {draft ? (
         <>
           {draft.length > 1 ? <Polyline positions={draft} pathOptions={{ color: "#ea580c", weight: 4, dashArray: "8 6" }} /> : null}
+          {/* Middle of each segment: drag or click the + to add a bend there. */}
+          {draft.slice(1).map((point, index) => {
+            const from = draft[index];
+            const middle: LatLng = [(from[0] + point[0]) / 2, (from[1] + point[1]) / 2];
+            const insert = (at: LatLng) => onDraftChange([...draft.slice(0, index + 1), at, ...draft.slice(index + 1)]);
+            return (
+              <Marker
+                key={`mid-${index}-${middle[0]}-${middle[1]}`}
+                position={middle}
+                icon={midIcon}
+                draggable
+                eventHandlers={{
+                  click: (event) => {
+                    L.DomEvent.stopPropagation(event);
+                    insert(middle);
+                  },
+                  dragend: (event) => {
+                    const at = (event.target as L.Marker).getLatLng();
+                    insert([Math.round(at.lat * 1e7) / 1e7, Math.round(at.lng * 1e7) / 1e7]);
+                  },
+                }}
+              />
+            );
+          })}
           {draft.map((point, index) => (
             <Marker
               key={`${index}-${point[0]}-${point[1]}`}
               position={point}
-              icon={handleIcon}
+              icon={index === 0 || index === draft.length - 1 ? endIcon : handleIcon}
               draggable
               eventHandlers={{
                 dragend: (event) => {

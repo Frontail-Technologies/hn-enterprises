@@ -354,7 +354,7 @@ export function NetworkMapPage() {
           {mode ? (
             <div className="absolute bottom-6 left-1/2 z-[500] flex -translate-x-1/2 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-floating">
               <span className="text-muted-foreground">
-                {mode.kind === "edit" ? "Edit the route: " : "Draw a line: "}click to add points, drag a point to move it, right-click to remove · {draft?.length ?? 0} points
+                {mode.kind === "edit" ? "Edit the route: " : "Draw a line: "}click to extend it at the nearer end, drag a + to add a bend, drag a point to move it, right-click to remove · {draft?.length ?? 0} points
                 {draft && draft.length > 1 ? ` · ${Math.round(pathMetres(draft))} m` : ""}
               </span>
               <Button size="sm" variant="outline" onClick={() => (setMode(null), setDraft(null))}>
