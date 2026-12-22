@@ -95,8 +95,7 @@ export function GiLayingPanel({ projectId }: { projectId: string }) {
 
   const footer = useMemo(
     () => (visible: GiSummaryRow[]) => ({
-      locality: "TOTAL=",
-      installationDate: `${visible.length} customers`,
+      reportNo: `TOTAL= (${visible.length})`,
       ...Object.fromEntries(QUANTITIES.map(({ key }) => [key, two.format(sum(visible, key))])),
     }),
     [],

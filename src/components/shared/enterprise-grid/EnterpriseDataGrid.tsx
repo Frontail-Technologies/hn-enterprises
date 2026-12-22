@@ -813,7 +813,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                   <div className="sticky bottom-0 z-20 flex">
                     {(() => {
                       const values = footer(rows.map((row) => row.original));
-                      return arrangeSlots(table.getHeaderGroups()[0].headers, (entry) => entry.column.id).map(({ key, item: header, spacerWidth }) => {
+                      return arrangeSlots(table.getHeaderGroups()[0].headers, (entry) => entry.column.id).map(({ key, item: header, spacerWidth }, slotIndex) => {
                         if (!header) return <div key={key} aria-hidden="true" style={{ width: spacerWidth, flexShrink: 0 }} className={cn(tableDensity.rowHeight, "border-t-2 border-border bg-muted")} />;
                         if (header.id === ACTIONS_COLUMN_ID) return <div key={header.id} style={actionsStyle(rowActionsWidth)} className={cn(tableDensity.rowHeight, "z-30 border-t-2 border-l border-border bg-muted")} />;
                         const pinned = header.column.getIsPinned();
@@ -824,7 +824,9 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                             className={cn(
                               tableDensity.rowHeight,
                               tableDensity.cellPaddingX,
-                              "flex shrink-0 items-center justify-end truncate border-r border-t-2 border-border bg-muted text-[13px] font-bold text-foreground tabular-nums",
+                              // The first column holds the label ("TOTAL="), the others their totals.
+                              "flex shrink-0 items-center truncate border-r border-t-2 border-border bg-muted text-[13px] font-bold text-foreground tabular-nums",
+                              slotIndex === 0 ? "justify-start" : "justify-end",
                               pinned && "z-30",
                             )}
                           >
