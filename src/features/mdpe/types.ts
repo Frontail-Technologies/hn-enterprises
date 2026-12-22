@@ -163,7 +163,15 @@ export type MdpeLineGraph = {
   /** The title block's revision rows (up to 3). */
   revisions?: GraphRevision[];
   notes?: string[];
+  /** Network map: where the line runs ([lat, lng] points, as drawn / imported from Google My Maps / from the shots' GPS). */
+  route?: MdpeRoute;
+  /** Network map: pins on the line (valves, chambers, markers...). */
+  pins?: MdpePin[];
 };
+
+export type MdpeRoute = { points: [number, number][]; source?: "kml" | "drawn" | "shots"; layer?: string };
+export type MdpePinKind = "valve" | "chamber" | "marker" | "pit" | "other";
+export type MdpePin = { id: string; lat: number; lng: number; name?: string; kind?: MdpePinKind };
 
 export type GraphRevision = {
   rev?: string;
@@ -221,6 +229,8 @@ export type MdpeLine = {
   /** In the list: how many shots and metres drilled. */
   shotCount?: number;
   drilledMetres?: number;
+  /** In the list: each shot's entry / exit pit GPS (for the network map). */
+  pits?: { shotNo: string; entry: [number, number] | null; exit: [number, number] | null }[];
 };
 
 export type HddShot = {

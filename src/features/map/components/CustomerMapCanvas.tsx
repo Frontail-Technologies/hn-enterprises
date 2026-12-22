@@ -23,7 +23,7 @@ type Tiles = { url: string; attribution: string; maxZoom: number; labels?: strin
 
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 
-const TILES: Record<BaseLayer, Tiles> = {
+export const TILES: Record<BaseLayer, Tiles> = {
   // Light grey roads and areas with only main place names: the pins stand out.
   clean: {
     url: `${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`,

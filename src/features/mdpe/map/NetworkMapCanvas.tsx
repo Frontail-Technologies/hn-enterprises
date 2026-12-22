@@ -1,0 +1,180 @@
+"use client";
+
+import { Fragment, useEffect, useMemo, useRef } from "react";
+import L from "leaflet";
+import { CircleMarker, MapContainer, Marker, Polyline, ScaleControl, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { TILES, type BaseLayer } from "@/features/map/components/CustomerMapCanvas";
+import { networkColour } from "../colours";
+import { boundsOf, type LatLng } from "../geo";
+import type { MdpeLine, MdpePinKind } from "../types";
+
+const PIN_COLOURS: Record<MdpePinKind, string> = { valve: "#0f766e", chamber: "#a16207", marker: "#be185d", pit: "#111827", other: "#475569" };
+const INDIA: [LatLng, LatLng] = [
+  [5.5, 67.5],
+  [37.8, 98],
+];
+
+/** A route point's handle while drawing / editing: a small white square. */
+const handleIcon = L.divIcon({ className: "", html: '<div style="width:10px;height:10px;background:#fff;border:2px solid #ea580c;transform:translate(-5px,-5px)"></div>', iconSize: [0, 0] });
+
+function FitTo({ points, fitKey }: { points: LatLng[]; fitKey: string }) {
+  const map = useMap();
+  const latest = useRef(points);
+  useEffect(() => {
+    latest.current = points;
+  }, [points]);
+  useEffect(() => {
+    const bounds = boundsOf(latest.current);
+    map.fitBounds(bounds ?? INDIA, { padding: [40, 40], maxZoom: 18 });
+  }, [map, fitKey]);
+  return null;
+}
+
+function FlyTo({ points }: { points: LatLng[] | null }) {
+  const map = useMap();
+  useEffect(() => {
+    const bounds = points ? boundsOf(points) : null;
+    if (bounds) map.flyToBounds(bounds, { padding: [60, 60], maxZoom: 18, duration: 0.6 });
+  }, [map, points]);
+  return null;
+}
+
+/** Clicks add a point while drawing; a double-click finishes. */
+function DrawClicks({ drawing, onAdd, onFinish }: { drawing: boolean; onAdd: (point: LatLng) => void; onFinish: () => void }) {
+  const map = useMapEvents({
+    click(event) {
+      if (drawing) onAdd([Math.round(event.latlng.lat * 1e7) / 1e7, Math.round(event.latlng.lng * 1e7) / 1e7]);
+    },
+    dblclick() {
+      if (drawing) onFinish();
+    },
+  });
+  useEffect(() => {
+    if (drawing) map.doubleClickZoom.disable();
+    else map.doubleClickZoom.enable();
+    map.getContainer().style.cursor = drawing ? "crosshair" : "";
+  }, [map, drawing]);
+  return null;
+}
+
+function InvalidateOnResize({ watch }: { watch: unknown }) {
+  const map = useMap();
+  useEffect(() => {
+    const timer = setTimeout(() => map.invalidateSize(), 120);
+    return () => clearTimeout(timer);
+  }, [map, watch]);
+  return null;
+}
+
+/**
+ * The project's MDPE network on the map: each line's route in its size colour, HDD shots without
+ * a route as dashed entry -> exit, pins and pits; drawing / editing a route with handles.
+ */
+export function NetworkMapCanvas({
+  lines,
+  selectedId,
+  onSelect,
+  baseLayer,
+  fitKey,
+  focus,
+  draft,
+  drawing,
+  onDraftChange,
+  onFinish,
+  resizeKey,
+}: {
+  lines: MdpeLine[];
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  baseLayer: BaseLayer;
+  fitKey: string;
+  focus: LatLng[] | null;
+  draft: LatLng[] | null;
+  drawing: boolean;
+  onDraftChange: (points: LatLng[]) => void;
+  onFinish: () => void;
+  resizeKey?: unknown;
+}) {
+  const tiles = TILES[baseLayer];
+  const all = useMemo(
+    () => lines.flatMap((line) => [...(line.graph?.route?.points ?? []), ...(line.pits ?? []).flatMap((pit) => [pit.entry, pit.exit].filter((point): point is LatLng => Boolean(point)))]),
+    [lines],
+  );
+
+  return (
+    <MapContainer center={[22.5, 80]} zoom={5} className="h-full w-full" preferCanvas={false} zoomControl>
+      <TileLayer key={baseLayer} url={tiles.url} attribution={tiles.attribution} maxZoom={19} maxNativeZoom={tiles.maxZoom} />
+      {tiles.labels ? <TileLayer key={`${baseLayer}-labels`} url={tiles.labels} maxNativeZoom={tiles.maxZoom} zIndex={2} /> : null}
+      <ScaleControl position="bottomleft" imperial={false} />
+      <FitTo points={all} fitKey={fitKey} />
+      <FlyTo points={focus} />
+      <InvalidateOnResize watch={resizeKey} />
+      <DrawClicks drawing={drawing} onAdd={(point) => onDraftChange([...(draft ?? []), point])} onFinish={onFinish} />
+
+      {lines.map((line) => {
+        const route = line.graph?.route?.points ?? [];
+        const colour = networkColour(line.pipeSize);
+        const selected = line.id === selectedId;
+        const label = [line.pipeSize ? `${line.pipeSize} MM` : "", line.name].filter(Boolean).join(" · ");
+        return (
+          <Fragment key={line.id}>
+            {route.length > 1 && !(drawing && selected) ? (
+              <>
+                {selected ? <Polyline positions={route} pathOptions={{ color: "#111827", weight: 10, opacity: 0.35 }} /> : null}
+                <Polyline positions={route} pathOptions={{ color: colour, weight: selected ? 6 : 4, opacity: 0.95 }} eventHandlers={{ click: () => !drawing && onSelect(line.id) }}>
+                  <Tooltip sticky>{label}</Tooltip>
+                </Polyline>
+              </>
+            ) : null}
+            {/* No route yet: each shot as a dashed line from its entry to its exit pit. */}
+            {route.length < 2
+              ? (line.pits ?? []).map((pit) =>
+                  pit.entry && pit.exit ? (
+                    <Polyline key={`${line.id}-${pit.shotNo}`} positions={[pit.entry, pit.exit]} pathOptions={{ color: colour, weight: selected ? 5 : 3, dashArray: "6 6" }} eventHandlers={{ click: () => !drawing && onSelect(line.id) }}>
+                      <Tooltip sticky>{`${label} · shot ${pit.shotNo}`}</Tooltip>
+                    </Polyline>
+                  ) : null,
+                )
+              : null}
+            {(line.pits ?? []).flatMap((pit) =>
+              (["entry", "exit"] as const).map((end) =>
+                pit[end] ? (
+                  <CircleMarker key={`${line.id}-${pit.shotNo}-${end}`} center={pit[end]!} radius={3.5} pathOptions={{ color: "#111827", fillColor: "#fff", fillOpacity: 1, weight: 1.5 }}>
+                    <Tooltip>{`${line.name} · shot ${pit.shotNo} ${end === "entry" ? "ENTRY" : "EXIT"} PIT`}</Tooltip>
+                  </CircleMarker>
+                ) : null,
+              ),
+            )}
+            {(line.graph?.pins ?? []).map((pin) => (
+              <CircleMarker key={pin.id} center={[pin.lat, pin.lng]} radius={5} pathOptions={{ color: "#fff", fillColor: PIN_COLOURS[pin.kind ?? "other"], fillOpacity: 1, weight: 1.5 }}>
+                <Tooltip>{pin.name || pin.kind || "Pin"}</Tooltip>
+              </CircleMarker>
+            ))}
+          </Fragment>
+        );
+      })}
+
+      {/* The route being drawn / edited: drag a handle to move it, right-click it to remove it. */}
+      {draft ? (
+        <>
+          {draft.length > 1 ? <Polyline positions={draft} pathOptions={{ color: "#ea580c", weight: 4, dashArray: "8 6" }} /> : null}
+          {draft.map((point, index) => (
+            <Marker
+              key={`${index}-${point[0]}-${point[1]}`}
+              position={point}
+              icon={handleIcon}
+              draggable
+              eventHandlers={{
+                dragend: (event) => {
+                  const at = (event.target as L.Marker).getLatLng();
+                  onDraftChange(draft.map((item, itemIndex) => (itemIndex === index ? ([at.lat, at.lng] as LatLng) : item)));
+                },
+                contextmenu: () => onDraftChange(draft.filter((_, itemIndex) => itemIndex !== index)),
+              }}
+            />
+          ))}
+        </>
+      ) : null}
+    </MapContainer>
+  );
+}

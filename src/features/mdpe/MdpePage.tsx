@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
-import { PlusIcon } from "@phosphor-icons/react";
+import Link from "next/link";
+import { MapTrifoldIcon, PlusIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { MdpeLineDialog } from "./MdpeLineDialog";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
@@ -65,6 +66,13 @@ export function MdpePage() {
                 searchPlaceholder="Search project..."
               />
             </div>
+            <Button
+              variant="outline"
+              render={<Link href={project ? `/mdpe/map?project=${project.id}` : "/mdpe/map"} />}
+              nativeButton={false}
+            >
+              <MapTrifoldIcon /> Network Map
+            </Button>
             <Button
               type="button"
               disabled={!project}
