@@ -61,7 +61,7 @@ export async function downloadGiSheetRows(options: { sheetNo: string; rows: GiRo
     sheet.mergeCells(r, 3, r, 13);
     const cell = sheet.getCell(r, 3);
     cell.value = text;
-    cell.font = { name: "Arial", bold: true, size: r === 6 ? 14 : 12 };
+    cell.font = { name: "Calibri", bold: true, size: r === 6 ? 13 : 11 };
     cell.alignment = { horizontal: r === 6 ? "center" : "left", vertical: "middle" };
     for (let c = 3; c <= 13; c++) sheet.getCell(r, c).border = border;
   });
@@ -80,7 +80,7 @@ export async function downloadGiSheetRows(options: { sheetNo: string; rows: GiRo
   sheet.mergeCells(7, 1, 7, 18);
   const title = sheet.getCell(7, 1);
   title.value = `SUMMARY OF LAYING & GI  - 1/2"/3/4"/1" GI PIPE LINE`;
-  title.font = { name: "Arial", bold: true, size: 12 };
+  title.font = { name: "Calibri", bold: true, size: 11 };
   title.alignment = { horizontal: "center", vertical: "middle" };
   title.border = border;
 
@@ -96,7 +96,9 @@ export async function downloadGiSheetRows(options: { sheetNo: string; rows: GiRo
   const first = 9;
   options.rows.forEach((row, index) => {
     const excelRow = sheet.getRow(first + index);
-    excelRow.values = [row.reportNo, row.bpNo, row.name, row.locality, row.meterNo, row.installationDate, row.commissioningDate, ...GI_NUMBER_KEYS.map((key) => row[key])];
+    // A meter / TR no. of digits only goes in as a number (no "number stored as text" marks).
+    const digits = (value: string) => (/^\d{1,15}$/.test(value.trim()) ? Number(value.trim()) : value);
+    excelRow.values = [row.reportNo, digits(row.bpNo), row.name, row.locality, digits(row.meterNo), row.installationDate, row.commissioningDate, ...GI_NUMBER_KEYS.map((key) => row[key])];
     excelRow.height = 15;
     excelRow.eachCell({ includeEmpty: true }, (cell, column) => {
       cell.font = { name: "Calibri", size: 10 };
