@@ -3,7 +3,7 @@
 // which the row virtualizer uses to position rows.
 export const tableDensity = {
   rowHeight: "h-9.5",
-  headerText: "text-xs",
+  headerText: "text-xs uppercase",
   bodyText: "text-[13px]",
   cellPaddingX: "px-3",
   cellPaddingY: "py-2",

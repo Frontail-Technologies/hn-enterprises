@@ -635,7 +635,8 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                                   disabled={!canSort}
                                   onClick={header.column.getToggleSortingHandler()}
                                   className={cn(
-                                    "flex min-w-0 flex-1 items-center gap-1 truncate text-left",
+                                    // Buttons don't inherit text-transform: the heading's capitals are set here too.
+                                    "flex min-w-0 flex-1 items-center gap-1 truncate text-left uppercase",
                                     canSort && "cursor-pointer",
                                   )}
                                 >
