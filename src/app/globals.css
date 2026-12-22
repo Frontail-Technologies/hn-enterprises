@@ -520,3 +520,22 @@ html[data-desktop] .app-drag-strip {
   isolation: isolate;
   z-index: 0;
 }
+
+/* Client Billing: "Print" prints only the open sheet of an RA bill. */
+@media print {
+  body:has(.ra-print-area) * {
+    visibility: hidden;
+  }
+  .ra-print-area,
+  .ra-print-area * {
+    visibility: visible;
+  }
+  .ra-print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+  .ra-print-area input {
+    border: none;
+  }
+}

@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowCounterClockwiseIcon, CheckCircleIcon, FloppyDiskIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CheckCircleIcon, FileXlsIcon, FloppyDiskIcon, PrinterIcon, TrashIcon } from "@phosphor-icons/react";
+import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { FormField } from "@/components/shared/FormField";
@@ -16,6 +17,7 @@ import { useUrlTab } from "@/hooks/useUrlTab";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { buildRaBill, longDate, snapshotOf, type RaBillView } from "./ra-bill";
 import { AbstractSheet, CheckListSheet, CoveringLetter, FimSheet, FinalSummarySheet, GstInvoiceSheet, LayingSheets, MarkerSheet, MopSheet, SivSheet, StickerSheet } from "./RaBillSheets";
+import { downloadRaBillWorkbook } from "./ra-excel";
 import { rupees } from "./sheet-ui";
 import type { BillData, RaBillOverrides } from "./types";
 import { useRaBillActions, useRaBillData } from "./useClientBilling";
@@ -103,6 +105,22 @@ export function RaBillPage({ id }: { id: string }) {
         backHref={back}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {view && !imported ? (
+              <>
+                <Button type="button" variant="outline" onClick={() => window.print()} title="Print the open sheet">
+                  <PrinterIcon /> Print
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    void downloadRaBillWorkbook(view, `${bill.raNo.replace(/[^\w.-]+/g, "_")}.xlsx`).catch((error: Error) => toast.error(error.message || "Couldn't make the workbook"))
+                  }
+                >
+                  <FileXlsIcon /> Excel
+                </Button>
+              </>
+            ) : null}
             <span className={editable ? "text-xs font-semibold text-warning-foreground" : "text-xs font-semibold text-success"}>{imported ? "Imported from Excel" : editable ? "Draft" : `Submitted ${longDate(bill.submittedAt)}`}</span>
             {editable ? (
               <>
@@ -177,7 +195,7 @@ export function RaBillPage({ id }: { id: string }) {
       {view && !imported ? (
         <div className="rounded-card border border-border bg-card p-4 shadow-card">
           <UnderlineTabs items={SHEET_TABS} active={sheet} onChange={(next) => setSheet(next as Sheet)} />
-          <div className="pt-4">
+          <div className="ra-print-area pt-4">
             {sheet === "laying" || sheet === "commissioning" ? <LayingSheets view={view} kind={sheet} /> : null}
             {sheet === "markers" ? <MarkerSheet view={view} /> : null}
             {sheet === "final" ? <FinalSummarySheet view={view} /> : null}

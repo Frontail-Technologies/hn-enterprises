@@ -5,43 +5,9 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { MEASURES, longDate, shortDate, type AomItem, type LayingSheet, type MopRow, type RaBillView } from "./ra-bill";
 import { SheetTable, qty, rupees } from "./sheet-ui";
+import { CHECK_LIST } from "./check-list";
 import { MARKER_KEYS, MARKER_LABELS, SIV_MATERIALS } from "./types";
 
-/** The client's bill check list (BILL CHK LIST sheet). */
-export const CHECK_LIST = [
-  "Covering Letter",
-  "Tax Invoice",
-  "E Invoice declaration",
-  "MOP",
-  "AOP",
-  "AOM",
-  "F I M",
-  "SIV Summary",
-  "SIV",
-  "Final Summary",
-  "PE measurement summary",
-  "Commissioning Report",
-  "Testing Report",
-  "PE Report",
-  "Pressure Gauge Certificate",
-  "Annexure-9",
-  "Annexure-8",
-  "EPFO & ESIC",
-  "Wage Register",
-  "Attendance Register",
-  "Cancel Cheque",
-  "BOCW Certificate",
-  "Labour licence undertaking",
-  "Marine Policy",
-  "EAR Policy",
-  "WCP Policy",
-  "Bank Guarantee",
-  "Contract Agreement",
-  "Indemnity Bond",
-  "Indemnity Bond Material Supply",
-  "GST Certificate",
-  "RO",
-];
 
 const MEASURE_LABEL = Object.fromEntries(MEASURES.map((measure) => [measure.key, measure.label]));
 
