@@ -83,6 +83,11 @@ export type ListTableProps<T extends { id: string }> = {
    */
   rowSelection?: RowSelectionState;
   onRowSelectionChange?: (next: RowSelectionState) => void;
+  /**
+   * A totals row kept at the bottom of the grid (column id -> content; the Sr. No. column is
+   * "__serial__"). Work it out from all the rows the search / filters leave, not just this page.
+   */
+  footer?: Record<string, ReactNode>;
   className?: string;
 };
 
@@ -239,6 +244,7 @@ export function ListTable<T extends { id: string }>({
   onVisibleRowsChange,
   rowSelection: externalRowSelection,
   onRowSelectionChange: onExternalRowSelectionChange,
+  footer,
   className,
 }: ListTableProps<T>) {
   const offset = (state.page - 1) * state.pageSize;
@@ -384,6 +390,7 @@ export function ListTable<T extends { id: string }>({
             (actionLists ? (row) => <RowActions row={row} actions={actionLists.get(row.id) ?? []} inline={inline} /> : undefined)
           }
           rowActionsWidth={rowActionsWidth ?? (inline ? 16 + widestInline * 32 : 52)}
+          footer={footer ? () => footer : undefined}
         />
 
         {!isLoading && !isError && total > Math.min(...pageSizes) ? <ListPagination state={state} total={total} pageSizes={pageSizes} /> : null}

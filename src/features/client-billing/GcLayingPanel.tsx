@@ -2,12 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileXlsIcon } from "@phosphor-icons/react";
+import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import { DatePicker } from "@/components/shared/DatePicker";
-import { EnterpriseDataGrid } from "@/components/shared/enterprise-grid/EnterpriseDataGrid";
-import type { EnterpriseColumn } from "@/components/shared/enterprise-grid/types";
-import { FormField } from "@/components/shared/FormField";
+import { ListTable, useClientRows, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
 import { Button } from "@/components/ui/button";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { apiRequest } from "@/lib/api-client";
@@ -51,86 +48,93 @@ export function gcFigures(row: GcSummaryRow) {
 type FigureKey = keyof ReturnType<typeof gcFigures>;
 
 const QUANTITIES: { key: FigureKey; label: string }[] = [
-  { key: "underGc", label: "4MTR UNDER GC" },
-  { key: "aboveGc", label: "4MTR ABOVE GC" },
-  { key: "total20", label: "TOTAL 20MM LAYING" },
-  { key: "pipe32", label: "32MM" },
+  { key: "underGc", label: "4 mtr under GC" },
+  { key: "aboveGc", label: "4 mtr above GC" },
+  { key: "total20", label: "Total 20 mm laying" },
+  { key: "pipe32", label: "32 mm" },
   { key: "tf", label: 'TF (1/2" 1")' },
   { key: "pcc", label: "PCC" },
-  { key: "rcc", label: "RCC/NALA CROSSING" },
-  { key: "paver", label: "PAVER BLOCKS" },
-  { key: "hardRock", label: "HARD ROCK" },
+  { key: "rcc", label: "RCC / nala crossing" },
+  { key: "paver", label: "Paver blocks" },
+  { key: "hardRock", label: "Hard rock" },
 ];
 
 const two = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const COLUMNS: EnterpriseColumn<GcSummaryRow>[] = [
-  { key: "reportNo", label: "REPORT NO", width: 150, pin: true, getValue: (row) => row.reportNo },
-  { key: "trNo", label: "TR. NO.", width: 120, getValue: (row) => row.trNo },
-  { key: "name", label: "CUSTOMER NAME", width: 200, getValue: (row) => row.name },
-  { key: "locality", label: "LOCALITY", width: 300, grow: true, getValue: (row) => row.locality },
-  { key: "installationDate", label: "INSTALLATION DATE", width: 185, getValue: (row) => longDate(row.installationDate) },
-  { key: "testingDate", label: "TESTING/PURGING/COMMISSIONING DATE", width: 300, getValue: (row) => longDate(row.testingDate) },
+const COLUMNS: ListColumn<GcSummaryRow>[] = [
+  { id: "reportNo", header: "Report no", isTitle: true, width: 160, value: (row) => row.reportNo || null, sortable: true },
+  { id: "trNo", header: "TR. no.", width: 130, value: (row) => row.trNo, sortable: true },
+  { id: "name", header: "Customer name", width: 200, value: (row) => row.name, sortable: true },
+  { id: "locality", header: "Locality", width: 300, grow: true, value: (row) => row.locality },
+  { id: "installationDate", header: "Installation date", width: 140, value: (row) => row.installationDate || null, cell: (row) => longDate(row.installationDate) || "—", sortable: true },
+  { id: "testingDate", header: "Testing / purging / commissioning date", width: 260, value: (row) => row.testingDate || null, cell: (row) => longDate(row.testingDate) || "—", sortable: true },
   ...QUANTITIES.map(({ key, label }) => ({
-    key,
-    label,
-    width: Math.max(120, label.length * 8 + 44),
-    getValue: (row: GcSummaryRow) => gcFigures(row)[key],
-    render: (row: GcSummaryRow) => <span className="block w-full text-right tabular-nums">{two.format(gcFigures(row)[key])}</span>,
+    id: key,
+    header: label,
+    align: "end" as const,
+    width: Math.max(120, label.length * 8 + 30),
+    value: (row: GcSummaryRow) => gcFigures(row)[key],
+    cell: (row: GcSummaryRow) => two.format(gcFigures(row)[key]),
+    sortable: true,
   })),
 ];
 
+const FILTERS: ListFilter[] = [{ type: "dateRange", id: "installationDate", toId: "installationTo", label: "Installation date" }];
+
 /**
  * Client Billing → GC: the client's "GC & Laying details" sheet for the project, one row per customer
- * whose 20 mm service is laid (GC Work), totals kept at the bottom; Export gives their sheet.
+ * whose 20 mm service is laid (GC Work), in the standard list with the totals kept at the bottom;
+ * Export gives their sheet with their formulas.
  */
 export function GcLayingPanel({ projectId }: { projectId: string }) {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
   const { data: fetched, isLoading, isError, refetch } = useQuery({
-    queryKey: ["client-billing", "gc-summary", projectId, from, to],
-    queryFn: () => apiRequest<GcSummaryRow[]>(`/client-billing/projects/${projectId}/gc-summary?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
+    queryKey: ["client-billing", "gc-summary", projectId],
+    queryFn: () => apiRequest<GcSummaryRow[]>(`/client-billing/projects/${projectId}/gc-summary`),
     enabled: Boolean(projectId),
   });
   // Report no. order as in the sheet (GC-PKG-HN-9 before GC-PKG-HN-10).
-  const rows = useMemo(() => [...(fetched ?? [])].sort((a, b) => a.reportNo.localeCompare(b.reportNo, undefined, { numeric: true }) || a.name.localeCompare(b.name)), [fetched]);
+  const all = useMemo(() => [...(fetched ?? [])].sort((a, b) => a.reportNo.localeCompare(b.reportNo, undefined, { numeric: true }) || a.name.localeCompare(b.name)), [fetched]);
+  const state = useListState({ pageSize: 100, storageKey: "client-billing-gc" });
+  const { rows, pageRows, total } = useClientRows(all, state, { columns: COLUMNS, filters: FILTERS });
   const { data: project } = useProjectQuery(projectId);
+  const [exporting, setExporting] = useState(false);
 
   const footer = useMemo(
-    () => (visible: GcSummaryRow[]) => ({
-      reportNo: `TOTAL= (${visible.length})`,
-      ...Object.fromEntries(QUANTITIES.map(({ key }) => [key, two.format(visible.reduce((sum, row) => sum + gcFigures(row)[key], 0))])),
-    }),
-    [],
+    () => ({ __serial__: "TOTAL=", ...Object.fromEntries(QUANTITIES.map(({ key }) => [key, two.format(rows.reduce((sum, row) => sum + gcFigures(row)[key], 0))])) }),
+    [rows],
   );
 
-  const download = () =>
-    downloadGcSummarySheet(rows, `${(project?.name ?? "project").replace(/[^\w.-]+/g, "_")}-GC-LAYING-DETAILS.xlsx`).catch((error: Error) => toast.error(error.message || "Couldn't make the Excel file"));
+  const download = async () => {
+    setExporting(true);
+    try {
+      await downloadGcSummarySheet(rows, `${(project?.name ?? "project").replace(/[^\w.-]+/g, "_")}-GC-LAYING-DETAILS.xlsx`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't make the Excel file");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
-    <div className="flex min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap items-end justify-end gap-2">
-        <FormField label="Installation from" className="w-40">
-          <DatePicker value={from} onChange={setFrom} />
-        </FormField>
-        <FormField label="to" className="w-40">
-          <DatePicker value={to} onChange={setTo} />
-        </FormField>
-        <Button type="button" variant="outline" disabled={!rows.length} onClick={() => void download()}>
-          <FileXlsIcon /> Export
+    <ListTable
+      itemLabel="customer"
+      rows={pageRows}
+      total={total}
+      columns={COLUMNS}
+      state={state}
+      filters={FILTERS}
+      searchPlaceholder="Search report no, TR no, customer, locality..."
+      isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
+      empty={{ title: "No customer with GC laid in this project", illustration: "records" }}
+      maxHeightClassName="max-h-[calc(100vh-380px)]"
+      footer={footer}
+      actions={
+        <Button variant="outline" size="compact" disabled={!rows.length || exporting} onClick={() => void download()}>
+          <DownloadSimpleIcon size={14} /> {exporting ? "Exporting..." : "Export"}
         </Button>
-      </div>
-      <EnterpriseDataGrid
-        columns={COLUMNS}
-        data={rows}
-        isLoading={isLoading}
-        isError={isError}
-        onRetry={() => void refetch()}
-        itemLabel="customer"
-        emptyTitle="No customer with GC laid in this project"
-        maxHeightClassName="h-[calc(100vh-330px)] min-h-[360px]"
-        footer={footer}
-      />
-    </div>
+      }
+    />
   );
 }

@@ -2,12 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileXlsIcon } from "@phosphor-icons/react";
+import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import { DatePicker } from "@/components/shared/DatePicker";
-import { EnterpriseDataGrid } from "@/components/shared/enterprise-grid/EnterpriseDataGrid";
-import type { EnterpriseColumn } from "@/components/shared/enterprise-grid/types";
-import { FormField } from "@/components/shared/FormField";
+import { ListTable, useClientRows, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
 import { Button } from "@/components/ui/button";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { downloadGiSheetRows } from "@/features/report-templates/layout/gi-excel";
@@ -42,117 +39,120 @@ type NumberKey = Exclude<keyof GiSummaryRow, "id" | "reportNo" | "trNo" | "name"
 
 /** The sheet's quantity columns, in the client's order. */
 const QUANTITIES: { key: NumberKey; label: string }[] = [
-  { key: "giHalf", label: 'TOTAL GI PIPE 1/2"' },
-  { key: "giThreeQuarter", label: 'GI PIPE 3/4"' },
-  { key: "giOne", label: 'GI PIPE 1"' },
-  { key: "isolationHalf", label: 'ISOLATION VALVE 1/2"' },
-  { key: "isolationThreeQuarter", label: 'ISOLATION VALVE 3/4"' },
-  { key: "isolationOne", label: 'ISOLATION VALVE 1"' },
-  { key: "applianceHalf", label: "APPLIANCE VALVE 1/2" },
-  { key: "reg6to100", label: "REGULATOR 6BAR-100MBAR" },
-  { key: "reg6to21", label: "REGULATOR 6BAR-21MBAR" },
-  { key: "reg100to21", label: "REGULATOR 100MBAR-21MBAR" },
-  { key: "warningPlate", label: "WARNING PLATE" },
+  { key: "giHalf", label: 'Total GI pipe 1/2"' },
+  { key: "giThreeQuarter", label: 'GI pipe 3/4"' },
+  { key: "giOne", label: 'GI pipe 1"' },
+  { key: "isolationHalf", label: 'Isolation valve 1/2"' },
+  { key: "isolationThreeQuarter", label: 'Isolation valve 3/4"' },
+  { key: "isolationOne", label: 'Isolation valve 1"' },
+  { key: "applianceHalf", label: "Appliance valve 1/2" },
+  { key: "reg6to100", label: "Regulator 6bar-100mbar" },
+  { key: "reg6to21", label: "Regulator 6bar-21mbar" },
+  { key: "reg100to21", label: "Regulator 100mbar-21mbar" },
+  { key: "warningPlate", label: "Warning plate" },
 ];
 
 const two = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const sum = (rows: GiSummaryRow[], key: NumberKey) => rows.reduce((total, row) => total + row[key], 0);
 
-const COLUMNS: EnterpriseColumn<GiSummaryRow>[] = [
-  { key: "reportNo", label: "REPORT NO", width: 150, pin: true, getValue: (row) => row.reportNo },
-  { key: "trNo", label: "TR. NO.", width: 120, getValue: (row) => row.trNo },
-  { key: "name", label: "CUSTOMER NAME", width: 200, getValue: (row) => row.name },
-  { key: "locality", label: "LOCALITY", width: 300, grow: true, getValue: (row) => row.locality },
-  { key: "meterNo", label: "METER NO", width: 110, getValue: (row) => row.meterNo },
-  { key: "installationDate", label: "INSTALLATION DATE", width: 185, getValue: (row) => longDate(row.installationDate) },
+const COLUMNS: ListColumn<GiSummaryRow>[] = [
+  { id: "reportNo", header: "Report no", isTitle: true, width: 160, value: (row) => row.reportNo || null, sortable: true },
+  { id: "trNo", header: "TR. no.", width: 130, value: (row) => row.trNo, sortable: true },
+  { id: "name", header: "Customer name", width: 200, value: (row) => row.name, sortable: true },
+  { id: "locality", header: "Locality", width: 300, grow: true, value: (row) => row.locality },
+  { id: "meterNo", header: "Meter no", width: 120, value: (row) => row.meterNo || null },
+  { id: "installationDate", header: "Installation date", width: 140, value: (row) => row.installationDate || null, cell: (row) => longDate(row.installationDate) || "—", sortable: true },
   ...QUANTITIES.map(({ key, label }) => ({
-    key,
-    label,
-    // Wide enough for the client's header text.
-    width: Math.max(120, label.length * 8 + 44),
-    getValue: (row: GiSummaryRow) => row[key],
-    render: (row: GiSummaryRow) => <span className="block w-full text-right tabular-nums">{two.format(row[key])}</span>,
+    id: key,
+    header: label,
+    align: "end" as const,
+    width: Math.max(130, label.length * 8 + 30),
+    value: (row: GiSummaryRow) => row[key],
+    cell: (row: GiSummaryRow) => two.format(row[key]),
+    sortable: true,
   })),
 ];
 
+const FILTERS: ListFilter[] = [{ type: "dateRange", id: "installationDate", toId: "installationTo", label: "Installation date" }];
+
 /**
  * Client Billing → GI & Laying: the client's INDIVIDUAL SUMMARY SHEET for the project, one row per
- * customer whose GI is measured, from the customers' GI pipe, GI material and meter details, with the
- * totals kept at the bottom (of the rows the column filters leave). Downloadable as Excel.
+ * customer whose GI is measured, in the standard list (search, date filter, columns, export) with the
+ * totals kept at the bottom. Export gives their sheet (logos, project header, TOTAL row).
  */
 export function GiLayingPanel({ projectId }: { projectId: string }) {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
   const { data: fetched, isLoading, isError, refetch } = useQuery({
-    queryKey: ["client-billing", "gi-summary", projectId, from, to],
-    queryFn: () => apiRequest<GiSummaryRow[]>(`/client-billing/projects/${projectId}/gi-summary?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`),
+    queryKey: ["client-billing", "gi-summary", projectId],
+    queryFn: () => apiRequest<GiSummaryRow[]>(`/client-billing/projects/${projectId}/gi-summary`),
     enabled: Boolean(projectId),
   });
   // Report no. order as in the sheet (PKG/HN/9 before PKG/HN/10).
-  const rows = useMemo(() => [...(fetched ?? [])].sort((a, b) => a.reportNo.localeCompare(b.reportNo, undefined, { numeric: true }) || a.name.localeCompare(b.name)), [fetched]);
-  // The project gives the sheet's header (client, consultant, LOA / RO from Project → Reports) and logos.
+  const all = useMemo(() => [...(fetched ?? [])].sort((a, b) => a.reportNo.localeCompare(b.reportNo, undefined, { numeric: true }) || a.name.localeCompare(b.name)), [fetched]);
+  const state = useListState({ pageSize: 100, storageKey: "client-billing-gi" });
+  const { rows, pageRows, total } = useClientRows(all, state, { columns: COLUMNS, filters: FILTERS });
   const { data: project } = useProjectQuery(projectId);
+  const [exporting, setExporting] = useState(false);
 
   const footer = useMemo(
-    () => (visible: GiSummaryRow[]) => ({
-      reportNo: `TOTAL= (${visible.length})`,
-      ...Object.fromEntries(QUANTITIES.map(({ key }) => [key, two.format(sum(visible, key))])),
-    }),
-    [],
+    () => ({ __serial__: "TOTAL=", ...Object.fromEntries(QUANTITIES.map(({ key }) => [key, two.format(rows.reduce((sum, row) => sum + row[key], 0))])) }),
+    [rows],
   );
 
-  /** The client's INDIVIDUAL SUMMARY SHEET (logos, header, columns, TOTAL row), the rows shown. */
-  const download = () =>
-    downloadGiSheetRows({
-      sheetNo: "01",
-      project,
-      fileName: `${(project?.name ?? "project").replace(/[^\w.-]+/g, "_")}-INDIVIDUAL-SUMMARY.xlsx`,
-      rows: rows.map((row) => ({
-        reportNo: row.reportNo,
-        bpNo: row.trNo,
-        name: row.name,
-        locality: row.locality,
-        meterNo: row.meterNo,
-        installationDate: paperDate(row.installationDate),
-        commissioningDate: paperDate(row.commissioningDate),
-        gi12: row.giHalf,
-        gi34: row.giThreeQuarter,
-        gi1: row.giOne,
-        iv12: row.isolationHalf,
-        iv34: row.isolationThreeQuarter,
-        iv1: row.isolationOne,
-        av12: row.applianceHalf,
-        reg6to100: row.reg6to100,
-        reg6to21: row.reg6to21,
-        reg100to21: row.reg100to21,
-        warningPlate: row.warningPlate,
-      })),
-    }).catch((error: Error) => toast.error(error.message || "Couldn't make the Excel file"));
+  /** The client's INDIVIDUAL SUMMARY SHEET of the rows the search / filters leave. */
+  const download = async () => {
+    setExporting(true);
+    try {
+      await downloadGiSheetRows({
+        sheetNo: "01",
+        project,
+        fileName: `${(project?.name ?? "project").replace(/[^\w.-]+/g, "_")}-INDIVIDUAL-SUMMARY.xlsx`,
+        rows: rows.map((row) => ({
+          reportNo: row.reportNo,
+          bpNo: row.trNo,
+          name: row.name,
+          locality: row.locality,
+          meterNo: row.meterNo,
+          installationDate: paperDate(row.installationDate),
+          commissioningDate: paperDate(row.commissioningDate),
+          gi12: row.giHalf,
+          gi34: row.giThreeQuarter,
+          gi1: row.giOne,
+          iv12: row.isolationHalf,
+          iv34: row.isolationThreeQuarter,
+          iv1: row.isolationOne,
+          av12: row.applianceHalf,
+          reg6to100: row.reg6to100,
+          reg6to21: row.reg6to21,
+          reg100to21: row.reg100to21,
+          warningPlate: row.warningPlate,
+        })),
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't make the Excel file");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
-    <div className="flex min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap items-end justify-end gap-2">
-        <FormField label="Installation from" className="w-40">
-          <DatePicker value={from} onChange={setFrom} />
-        </FormField>
-        <FormField label="to" className="w-40">
-          <DatePicker value={to} onChange={setTo} />
-        </FormField>
-        <Button type="button" variant="outline" disabled={!rows.length} onClick={() => void download()}>
-          <FileXlsIcon /> Export
+    <ListTable
+      itemLabel="customer"
+      rows={pageRows}
+      total={total}
+      columns={COLUMNS}
+      state={state}
+      filters={FILTERS}
+      searchPlaceholder="Search report no, TR no, customer, locality..."
+      isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
+      empty={{ title: "No customer with GI measured in this project", illustration: "records" }}
+      maxHeightClassName="max-h-[calc(100vh-380px)]"
+      footer={footer}
+      actions={
+        <Button variant="outline" size="compact" disabled={!rows.length || exporting} onClick={() => void download()}>
+          <DownloadSimpleIcon size={14} /> {exporting ? "Exporting..." : "Export"}
         </Button>
-      </div>
-      <EnterpriseDataGrid
-        columns={COLUMNS}
-        data={rows}
-        isLoading={isLoading}
-        isError={isError}
-        onRetry={() => void refetch()}
-        itemLabel="customer"
-        emptyTitle="No customer with GI measured in this project"
-        maxHeightClassName="h-[calc(100vh-330px)] min-h-[360px]"
-        footer={footer}
-      />
-    </div>
+      }
+    />
   );
 }
