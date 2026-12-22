@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowSquareOutIcon, DownloadSimpleIcon, FilePdfIcon, MapTrifoldIcon, PathIcon, PencilSimpleLineIcon, TrashIcon, UploadSimpleIcon } from "@phosphor-icons/react";
@@ -31,7 +32,7 @@ import { ImportKmlDialog } from "./ImportKmlDialog";
 import { linesToKml } from "./kml";
 import { MarkDialog, MarksLayer, MarkToolbar, useMapMarks } from "./MapMarks";
 import { MARK_TOOLS } from "./marks";
-import { NetworkMapSheet } from "./NetworkMapSheet";
+import { NetworkMapSheet, SHEET_CREDIT, loadSheetTiles, type SheetBackground, type SheetTile } from "./NetworkMapSheet";
 
 const NetworkMapCanvas = dynamic(() => import("./NetworkMapCanvas").then((module) => module.NetworkMapCanvas), {
   ssr: false,
@@ -78,6 +79,7 @@ export function NetworkMapPage() {
   const [finishing, setFinishing] = useState(false);
   const [busy, setBusy] = useState(false);
   const sheetRef = useRef<SVGSVGElement>(null);
+  const [sheetTiles, setSheetTiles] = useState<{ tiles: SheetTile[]; credit?: string }>({ tiles: [] });
   const marks = useMapMarks(projectId, lines);
   const editingMark = marks.marks.find((mark) => mark.id === marks.editingId) ?? null;
   // Esc stops placing a mark.
@@ -173,6 +175,12 @@ export function NetworkMapPage() {
     if (!sheetRef.current) return;
     setBusy(true);
     try {
+      // The map behind the network: satellite when the map shows satellite, else streets.
+      const background: SheetBackground = baseLayer === "satellite" ? "satellite" : "streets";
+      const tiles = await loadSheetTiles(visible, marks.shown, background);
+      flushSync(() => setSheetTiles({ tiles, credit: SHEET_CREDIT[background] }));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (!sheetRef.current) return;
       await downloadSheetPdf(sheetRef.current, `${(project?.name ?? "mdpe").replace(/[^\w.-]+/g, "_")}-network-map.pdf`, A3_LANDSCAPE);
     } finally {
       setBusy(false);
@@ -377,7 +385,7 @@ export function NetworkMapPage() {
 
       {/* The print sheet (hidden), drawn from the coordinates. */}
       <div className="pointer-events-none fixed -left-[10000px] top-0 w-[1587px]" aria-hidden>
-        <NetworkMapSheet svgRef={sheetRef} title={`MDPE NETWORK MAP${project ? ` - ${project.name.toUpperCase()}` : ""}`} subtitle={[project?.client, project?.city].filter(Boolean).join(" · ")} lines={visible} />
+        <NetworkMapSheet svgRef={sheetRef} title={`MDPE NETWORK MAP${project ? ` - ${project.name.toUpperCase()}` : ""}`} subtitle={[project?.client, project?.city].filter(Boolean).join(" · ")} lines={visible} marks={marks.shown} tiles={sheetTiles.tiles} credit={sheetTiles.credit} />
       </div>
 
       {projectId ? <ImportKmlDialog projectId={projectId} lines={lines} open={importing} onOpenChange={setImporting} /> : null}
