@@ -72,7 +72,7 @@ export function NetworkMapPage() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focus, setFocus] = useState<LatLng[] | null>(null);
-  const [baseLayer, setBaseLayer] = useState<BaseLayer>("clean");
+  const [baseLayer, setBaseLayer] = useState<BaseLayer>("names");
   const [importing, setImporting] = useState(false);
   const [mode, setMode] = useState<Mode>(null);
   const [draft, setDraft] = useState<LatLng[] | null>(null);
@@ -325,7 +325,7 @@ export function NetworkMapPage() {
           ) : null}
         </aside>
 
-        <div className="relative min-h-0">
+        <div className="relative isolate min-h-0">
           {projectId ? (
             <NetworkMapCanvas
               lines={visible}

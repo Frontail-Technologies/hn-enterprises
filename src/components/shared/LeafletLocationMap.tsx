@@ -28,7 +28,7 @@ export function LeafletLocationMap({
   const position: [number, number] = [latitude, longitude];
 
   return (
-    <div className={`overflow-hidden rounded-lg border border-border ${heightClassName}`}>
+    <div className={`isolate overflow-hidden rounded-lg border border-border ${heightClassName}`}>
       <MapContainer
         center={position}
         zoom={15}

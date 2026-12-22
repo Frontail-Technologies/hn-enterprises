@@ -6,6 +6,14 @@ export type ChangelogEntry = { version: string; date: string; items: { title: st
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.44",
+    date: "2026-12-22",
+    items: [
+      { title: "Billing location as the client writes it", detail: "MDPE Laying, Markers and Final Summary show ROAD,AREA (e.g. RUPKONWAR PATH,DOWNTOWN); new map marks take the same." },
+      { title: "Maps open on All names", detail: "Map tools and layer buttons no longer show over dialogs." },
+    ],
+  },
+  {
     version: "0.2.43",
     date: "2026-12-22",
     items: [

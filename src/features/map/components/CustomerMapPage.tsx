@@ -45,7 +45,7 @@ export function CustomerMapPage() {
   const [showDone, setShowDone] = useState(true);
   const [showPending, setShowPending] = useState(true);
   const [search, setSearch] = useState("");
-  const [baseLayer, setBaseLayer] = useState<BaseLayer>("clean");
+  const [baseLayer, setBaseLayer] = useState<BaseLayer>("names");
   const [selectedId, setSelectedId] = useState<string>();
   const [manualFit, setManualFit] = useState(0);
   const [fullScreen, setFullScreen] = useState(false);
@@ -190,7 +190,7 @@ export function CustomerMapPage() {
         </aside>
       ) : null}
 
-      <div className="relative min-w-0 flex-1">
+      <div className="relative isolate min-w-0 flex-1">
         {isLoading ? (
           <Skeleton className="h-full w-full rounded-none" />
         ) : (
