@@ -73,13 +73,10 @@ function LineForm({ projectId, line, onDone }: { projectId: string; line?: MdpeL
         <DialogTitle>{line ? "Edit MDPE line" : "Add MDPE line"}</DialogTitle>
       </DialogHeader>
       <div className="grid grid-cols-2 gap-3">
-        <FormField label="Road / section name" required className="col-span-2">
-          <Input autoFocus value={form.name} placeholder="e.g. VIP Road, Six Mile" onChange={(event) => set({ name: event.target.value })} />
+        <FormField label="Road name" required helper="Without the area, e.g. RUPKONWAR PATH">
+          <Input autoFocus value={form.name} placeholder="e.g. VIP Road" onChange={(event) => set({ name: event.target.value })} />
         </FormField>
-        <FormField label="Location">
-          <Input value={form.location} onChange={(event) => set({ location: event.target.value })} />
-        </FormField>
-        <FormField label="Area">
+        <FormField label="Area" helper="e.g. DOWNTOWN">
           <Input value={form.area} onChange={(event) => set({ area: event.target.value })} />
         </FormField>
         <FormField label="Pipe size">

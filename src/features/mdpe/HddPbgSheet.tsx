@@ -1,5 +1,6 @@
 "use client";
 
+import { linePlace } from "./line-place";
 import { projectLoa } from "./project-loa";
 import { useEffect, useState, type Ref } from "react";
 import type { Project } from "@/features/projects/types/project.types";
@@ -133,7 +134,7 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, s
       ["EXIT PIT GPS LOC", coordinate(shot.exitLat, shot.exitLng)],
     ],
   ];
-  const site = [line?.location, line?.area].filter(Boolean).join(", ").toUpperCase();
+  const site = linePlace(line).toUpperCase();
 
   if (workOnly) {
     return (

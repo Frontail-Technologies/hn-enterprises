@@ -1,3 +1,4 @@
+import { linePlace } from "./line-place";
 import type { ReactNode, Ref } from "react";
 import type { Project } from "@/features/projects/types/project.types";
 import {
@@ -1052,7 +1053,7 @@ function TitleBlock({
   const w = RIGHT.w;
   const top = 822;
   const bottom = SHEET.height - M;
-  const where = [line?.name, line?.location, line?.area].filter(Boolean).join(", ");
+  const where = linePlace(line);
   const rows: { label: string; value: string; h: number }[] = [
     { label: "CLIENT:", value: project?.client || "", h: 34 },
     { label: "TPIA / PMC:", value: project?.consultant || "", h: 34 },

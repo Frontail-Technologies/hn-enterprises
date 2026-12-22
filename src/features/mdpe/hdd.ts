@@ -1,3 +1,4 @@
+import { linePlace } from "./line-place";
 import type { HddLandmark, HddRoadBend, HddRod, HddShot, MdpeLine } from "./types";
 
 /**
@@ -219,11 +220,11 @@ export function pbgPages(rows: ProfileRow[], rodLength: number, rodsPerPage = PB
 export const metres = (value: number, places = 2) => (Number.isFinite(value) ? value.toFixed(places) : "");
 
 /** The sheet's title lines: typed, or made from the line and shot. */
-export function sheetTitle(shot: Pick<HddShot, "sheet" | "pipeSize" | "chainageFrom" | "chainageTo">, line: Pick<MdpeLine, "name" | "location" | "pipeSize"> | undefined) {
+export function sheetTitle(shot: Pick<HddShot, "sheet" | "pipeSize" | "chainageFrom" | "chainageTo">, line: Pick<MdpeLine, "name" | "area" | "pipeSize"> | undefined) {
   const typed = shot.sheet.title?.trim();
   if (typed) return typed.split(/\r?\n/).filter(Boolean);
   const size = shot.pipeSize || line?.pipeSize;
-  const where = line?.location || line?.name;
+  const where = linePlace(line);
   const crossing = shot.sheet.crossing === "across" ? "ROAD CROSSING" : "ROAD PARALLEL CROSSING";
   return [
     `${shot.sheet.stage === "as_built" ? "AS-BUILT " : "PROPOSED "}BORE PLAN OF ${crossing}`,

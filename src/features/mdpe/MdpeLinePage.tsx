@@ -71,7 +71,6 @@ function LineView({ line, projectName, project }: { line: MdpeLineWithShots; pro
 
   const details = [
     ["Pipe size", line.pipeSize ? `${line.pipeSize} mm` : ""],
-    ["Location", line.location],
     ["Area", line.area],
     ["Total length", line.totalLengthMetres ? `${Number(line.totalLengthMetres)} m` : ""],
     ["HDD length", line.hddLengthMetres ? `${Number(line.hddLengthMetres)} m` : ""],

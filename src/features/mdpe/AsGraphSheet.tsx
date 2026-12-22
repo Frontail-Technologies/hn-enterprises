@@ -1,4 +1,5 @@
 import { projectLoa } from "./project-loa";
+import { linePlace } from "./line-place";
 import type { ReactNode, Ref } from "react";
 import type { Project } from "@/features/projects/types/project.types";
 import { GRAPH_SHEET, PIPE_COLOURS, billOfMaterials, orderShots, shotSize, type BomRow } from "./as-graph";
@@ -34,8 +35,7 @@ export function AsGraphSheet({
 }) {
   const ordered = orderShots(shots);
   const size = line.pipeSize || ordered.map((shot) => shot.pipeSize).find(Boolean) || "";
-  // "NEW SACHAL PATH," + "DOWNTOWN": no doubled commas.
-  const place = [line.location, line.area].map((part) => (part ?? "").trim().replace(/[\s,]+$/, "")).filter(Boolean).join(", ");
+  const place = linePlace(line);
   const title = line.graph?.title?.trim() || `MDPE GAS PIPE LINE NETWORK ${size ? `Ø${size}MM` : ""}${place ? `, LOCATION - ${place.toUpperCase()}` : ""}`;
 
   return (

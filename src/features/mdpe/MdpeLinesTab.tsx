@@ -47,7 +47,7 @@ export function MdpeLinesList({ project }: { project: Project }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{line.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {[line.pipeSize && `${line.pipeSize} mm`, line.location, line.area].filter(Boolean).join(" · ") || "—"}
+                  {[line.pipeSize && `${line.pipeSize} mm`, line.area].filter(Boolean).join(" · ") || "—"}
                 </p>
               </div>
               <div className="text-right text-xs text-muted-foreground">
