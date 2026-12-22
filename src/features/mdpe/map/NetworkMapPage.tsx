@@ -316,11 +316,19 @@ export function NetworkMapPage() {
               <p className="p-3 text-sm text-muted-foreground">No MDPE lines yet. Import the client&apos;s My Maps or draw a line.</p>
             ) : (
               layers.map(([layer, items]) => {
-                const allShown = items.every((line) => !hidden.has(line.id));
+                // The area's tick: its lines (their marks go with them) and its marks off the lines.
+                const loose = looseByLayer.get(layer) ?? [];
+                const allShown = items.every((line) => !hidden.has(line.id)) && loose.every((mark) => !hiddenMarks.has(mark.id));
                 return (
                   <div key={layer} className="border-b border-border/70 py-1">
                     <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm font-semibold">
-                      <Checkbox checked={allShown} onCheckedChange={(value) => toggle(items.map((line) => line.id), Boolean(value))} />
+                      <Checkbox
+                        checked={allShown}
+                        onCheckedChange={(value) => {
+                          toggle(items.map((line) => line.id), Boolean(value));
+                          for (const mark of [...loose, ...items.flatMap((line) => marksByLine.get(line.id) ?? [])]) showMark(mark.id, Boolean(value));
+                        }}
+                      />
                       {layer}
                       <span className="ml-auto text-xs font-normal text-muted-foreground">{items.length}</span>
                     </label>

@@ -29,7 +29,7 @@ function svgIcon(svg: string, anchor: [number, number] = [13, 13]) {
   return L.divIcon({ className: "", html: svg.replace('width="26" height="26"', `width="${ICON}" height="${ICON}"`), iconSize: [ICON, ICON], iconAnchor: [anchor[0] * SCALE, anchor[1] * SCALE] });
 }
 
-/** My Maps style icons: red ✕ circle for a ball valve, red pin for a note, squares for chambers... */
+/** Icons: red ✕ circle for a ball valve (as the client's My Maps), red pin for a note, and the site look of a valve chamber cover, a route marker post and a pole marker plate. */
 export function markIcon(kind: MarkKind, size?: string | null, selected = false) {
   const ring = selected ? '<circle cx="13" cy="13" r="12.5" fill="none" stroke="#111827" stroke-width="2"/>' : "";
   if (kind === "valve") {
@@ -46,16 +46,25 @@ export function markIcon(kind: MarkKind, size?: string | null, selected = false)
     );
   }
   if (kind === "chamber600" || kind === "chamber1000") {
+    // A valve chamber as on site: a square cast cover with its grid (1000×1000 drawn bigger).
     const big = kind === "chamber1000";
+    const [o, w] = big ? [2.5, 21] : [5.5, 15];
+    const step = w / 3;
+    const grid = [1, 2].map((i) => `<path d="M${o + step * i} ${o + 2} V${o + w - 2} M${o + 2} ${o + step * i} H${o + w - 2}" stroke="#9ca3af" stroke-width="1.1"/>`).join("");
     return svgIcon(
-      `<svg width="26" height="26" viewBox="0 0 26 26">${ring}<rect x="${big ? 3 : 5}" y="${big ? 3 : 5}" width="${big ? 20 : 16}" height="${big ? 20 : 16}" rx="3" fill="#a16207" stroke="#fff" stroke-width="2"/><text x="13" y="17" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="Arial">${big ? "I" : "II"}</text></svg>`,
+      `<svg width="26" height="26" viewBox="0 0 26 26">${ring}<rect x="${o}" y="${o}" width="${w}" height="${w}" rx="2" fill="#4b5563" stroke="#fff" stroke-width="2"/>${grid}<rect x="${o + 1.6}" y="${o + 1.6}" width="${w - 3.2}" height="${w - 3.2}" rx="1" fill="none" stroke="#facc15" stroke-width="1.3"/></svg>`,
     );
   }
   if (kind === "routeMarker") {
-    return svgIcon(`<svg width="26" height="26" viewBox="0 0 26 26">${ring}<path d="M13 3 L22 21 L4 21 Z" fill="#dc2626" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`);
+    // A route marker as on site: a concrete post in the ground with its yellow "GAS" cap.
+    return svgIcon(
+      `<svg width="26" height="26" viewBox="0 0 26 26">${ring}<path d="M8.5 9 H17.5 L18.5 23 H7.5 Z" fill="#9ca3af" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 3.5 H18 L17.5 10 H8.5 Z" fill="#facc15" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 6.8 H16" stroke="#dc2626" stroke-width="2"/></svg>`,
+      [13, 23],
+    );
   }
-  // pole marker: a pole with a plate
+  // Pole marker as on site: a yellow plate with a red band ("GAS PIPELINE") on a pole.
   return svgIcon(
-    `<svg width="26" height="26" viewBox="0 0 26 26">${ring}<rect x="11.5" y="6" width="3" height="18" fill="#374151"/><rect x="5" y="3" width="16" height="9" rx="1.5" fill="#f59e0b" stroke="#fff" stroke-width="1.5"/></svg>`,
+    `<svg width="26" height="26" viewBox="0 0 26 26">${ring}<rect x="11.8" y="9" width="2.4" height="15" fill="#1f2937"/><rect x="4" y="2.5" width="18" height="10" rx="1.5" fill="#facc15" stroke="#fff" stroke-width="1.5"/><rect x="5.2" y="6.2" width="15.6" height="2.8" fill="#dc2626"/></svg>`,
+    [13, 24],
   );
 }
