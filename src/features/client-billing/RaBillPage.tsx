@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowCounterClockwiseIcon, CheckCircleIcon, FileXlsIcon, FloppyDiskIcon, PrinterIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
@@ -10,35 +10,16 @@ import { FormField } from "@/components/shared/FormField";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { SectionCard } from "@/components/shared/SectionCard";
-import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useUrlTab } from "@/hooks/useUrlTab";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { buildRaBill, longDate, snapshotOf, type RaBillView } from "./ra-bill";
-import { AbstractSheet, CheckListSheet, CoveringLetter, FimSheet, FinalSummarySheet, GstInvoiceSheet, LayingSheets, MarkerSheet, MopSheet, SivSheet, StickerSheet } from "./RaBillSheets";
-import { downloadRaBillWorkbook } from "./ra-excel";
+import { WorkbookView } from "./WorkbookView";
+import { buildRaBillWorkbook, downloadRaBillWorkbook, type EditableCell } from "./ra-excel";
+import type { Workbook } from "exceljs";
 import { rupees } from "./sheet-ui";
 import type { BillData, RaBillOverrides } from "./types";
 import { useRaBillActions, useRaBillData } from "./useClientBilling";
-
-const SHEETS = ["laying", "commissioning", "markers", "final", "aom", "aop", "mop", "invoice", "siv", "fim", "letter", "checklist", "sticker"] as const;
-type Sheet = (typeof SHEETS)[number];
-const SHEET_TABS: { id: Sheet; label: string }[] = [
-  { id: "laying", label: "Laying" },
-  { id: "commissioning", label: "Commissioning" },
-  { id: "markers", label: "Marker Summary" },
-  { id: "final", label: "Final Summary" },
-  { id: "aom", label: "AOM" },
-  { id: "aop", label: "AOP" },
-  { id: "mop", label: "MOP" },
-  { id: "invoice", label: "GST Invoice" },
-  { id: "siv", label: "SIV" },
-  { id: "fim", label: "FIM" },
-  { id: "letter", label: "Covering Letter" },
-  { id: "checklist", label: "Check List" },
-  { id: "sticker", label: "Sticker" },
-];
 
 type Draft = { raNo: string; periodFrom: string; periodTo: string; invoiceNo: string; invoiceDate: string; overrides: RaBillOverrides };
 
@@ -46,7 +27,7 @@ type Draft = { raNo: string; periodFrom: string; periodTo: string; invoiceNo: st
 export function RaBillPage({ id }: { id: string }) {
   const router = useRouter();
   const { data, isLoading, isError } = useRaBillData(id);
-  const [sheet, setSheet] = useUrlTab<Sheet>(SHEETS, "laying", "sheet");
+  const [sheet, setSheet] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const actions = useRaBillActions(id, data?.bill.projectId ?? "");
   useBreadcrumbLabel(id, data?.bill.raNo);
@@ -67,6 +48,17 @@ export function RaBillPage({ id }: { id: string }) {
     const live: BillData = { ...data, bill: { ...data.bill, ...shown, invoiceNo: shown.invoiceNo || null, invoiceDate: shown.invoiceDate || null } };
     return buildRaBill(live);
   }, [data, shown]);
+
+  // The bill as the client's workbook (rebuilt as the draft changes); shown Excel-style below.
+  const [book, setBook] = useState<{ workbook: Workbook; editable: Record<string, EditableCell> } | null>(null);
+  const imported0 = Boolean(data?.bill.snapshot?.imported);
+  useEffect(() => {
+    let live = true;
+    if (view && !imported0) void buildRaBillWorkbook(view).then((built) => live && setBook(built));
+    return () => {
+      live = false;
+    };
+  }, [view, imported0]);
 
   if (isLoading) return <PageLoading />;
   if (isError || !data || !bill || !shown) return <p className="p-6 text-sm text-destructive">Couldn&apos;t load this RA bill.</p>;
@@ -192,23 +184,16 @@ export function RaBillPage({ id }: { id: string }) {
         {!data.sor.length ? <p className="mt-3 text-sm text-warning-foreground">This project has no schedule of rates yet: import it (Client Billing → Schedule of Rates) before submitting.</p> : null}
       </SectionCard>
 
-      {view && !imported ? (
-        <div className="rounded-card border border-border bg-card p-4 shadow-card">
-          <UnderlineTabs items={SHEET_TABS} active={sheet} onChange={(next) => setSheet(next as Sheet)} />
-          <div className="ra-print-area pt-4">
-            {sheet === "laying" || sheet === "commissioning" ? <LayingSheets view={view} kind={sheet} /> : null}
-            {sheet === "markers" ? <MarkerSheet view={view} /> : null}
-            {sheet === "final" ? <FinalSummarySheet view={view} /> : null}
-            {sheet === "aom" || sheet === "aop" ? <AbstractSheet view={view} kind={sheet} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={typeQty} /> : null}
-            {sheet === "mop" ? <MopSheet view={view} /> : null}
-            {sheet === "invoice" ? <GstInvoiceSheet view={view} /> : null}
-            {sheet === "siv" ? <SivSheet view={view} /> : null}
-            {sheet === "fim" ? <FimSheet view={view} /> : null}
-            {sheet === "letter" ? <CoveringLetter view={view} /> : null}
-            {sheet === "checklist" ? <CheckListSheet view={view} /> : null}
-            {sheet === "sticker" ? <StickerSheet view={view} /> : null}
-          </div>
-        </div>
+      {book && !imported ? (
+        <WorkbookView
+          className="h-[calc(100vh-150px)] min-h-[560px]"
+          workbook={book.workbook}
+          sheet={sheet}
+          onSheet={setSheet}
+          editable={editable ? book.editable : {}}
+          typed={shown.overrides.currentQty ?? {}}
+          onType={editable ? typeQty : undefined}
+        />
       ) : imported ? (
         <p className="rounded-card border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">This is the last bill made in Excel, kept for its cumulative figures (the next bill&apos;s &quot;previous&quot;). Its sheets stay in the Excel file.</p>
       ) : null}

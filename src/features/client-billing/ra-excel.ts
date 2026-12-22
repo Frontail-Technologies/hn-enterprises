@@ -73,13 +73,16 @@ function titleBlock(sheet: Worksheet, view: RaBillView, title: string, span: num
 
 function headerRow(sheet: Worksheet, row: number, labels: string[]) {
   put(sheet, row, labels, { bold: true, border: true, fill: "FFF2F2F2" });
-  sheet.getRow(row).height = 30;
+  sheet.getRow(row).height = 42;
   return row + 1;
 }
 
+/** A cell of the workbook where the bill's current quantity of a payment stage is typed (AOM column J). */
+export type EditableCell = { breakupId: string; from: "measure" | "typed" | "none" };
+
 /** Downloads the bill's workbook. */
 export async function downloadRaBillWorkbook(view: RaBillView, fileName: string) {
-  const workbook = await buildRaBillWorkbook(view);
+  const { workbook } = await buildRaBillWorkbook(view);
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   const url = URL.createObjectURL(blob);
@@ -90,7 +93,9 @@ export async function downloadRaBillWorkbook(view: RaBillView, fileName: string)
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-export async function buildRaBillWorkbook(view: RaBillView): Promise<Workbook> {
+/** The workbook, and which AOM cells hold a stage's current quantity ("AOM!J12" -> stage). */
+export async function buildRaBillWorkbook(view: RaBillView): Promise<{ workbook: Workbook; editable: Record<string, EditableCell> }> {
+  const editable: Record<string, EditableCell> = {};
   const mod = await import("exceljs");
   const ExcelJS = (mod.default ?? mod) as typeof import("exceljs");
   const workbook = new ExcelJS.Workbook();
@@ -210,7 +215,7 @@ export async function buildRaBillWorkbook(view: RaBillView): Promise<Workbook> {
     [aom, "ABSTRACT OF MESUREMENT"],
     [aop, "ABSTRACT OF PAYMENT"],
   ] as const) {
-    put(sheet, 1, [title], { bold: true, size: 12 });
+    put(sheet, 1, [title], { bold: true, size: 12, wrap: false });
     put(sheet, 2, [`PROJECT : ${h.projectName}`], { wrap: false });
     put(sheet, 3, [`NATURE OF WORK : ${h.natureOfWork}`], { wrap: false });
     put(sheet, 4, [`CLIENT : ${h.client}`], { wrap: false });
@@ -230,6 +235,7 @@ export async function buildRaBillWorkbook(view: RaBillView): Promise<Workbook> {
       const first = index === 0;
       const rateCell = `$F$${row - index}`;
       const current: Cell = line.currentFrom === "measure" && line.breakup.measure && measureCell[line.breakup.measure] ? f(measureCell[line.breakup.measure], line.current) : line.current;
+      editable[`AOM!J${row}`] = { breakupId: line.breakup.id, from: line.currentFrom };
       put(aom, row, [null, line.breakup.label, first ? (entry.item.unit ?? "") : null, first ? Number(entry.item.sorQty ?? 0) || null : null, first ? Number(entry.item.roQty ?? 0) || null : null, first ? entry.rate : null, line.breakup.percent, f(`${rateCell}*G${row}`, line.breakupRate), line.previous, current, f(`I${row}+J${row}`, line.cumulative)], { border: true });
       put(
         aop,
@@ -273,8 +279,8 @@ export async function buildRaBillWorkbook(view: RaBillView): Promise<Workbook> {
   // ---- MOP ----
   const mop = sheetOf(workbook, "MOP ", [6, 52, 3, 18, 18, 18], false);
   const m = view.mop;
-  put(mop, 1, [h.client.toUpperCase()], { bold: true, size: 12 });
-  put(mop, 2, ["MEMORANDUM OF PAYMENT (MOP)"], { bold: true });
+  put(mop, 1, [h.client.toUpperCase()], { bold: true, size: 12, wrap: false });
+  put(mop, 2, ["MEMORANDUM OF PAYMENT (MOP)"], { bold: true, wrap: false });
   put(mop, 3, [null, null, f(`"RA BILL NO. "&${HEAD}!$D$13`, `RA BILL NO. ${h.raNo}`)], { bold: true, wrap: false });
   put(mop, 4, [f(`"MEASUREMENT PERIOD.- "&${HEAD}!$D$12`, `MEASUREMENT PERIOD.- ${h.periodText}`)], { wrap: false });
   const info: [string, string, Cell][] = [
@@ -288,7 +294,11 @@ export async function buildRaBillWorkbook(view: RaBillView): Promise<Workbook> {
     ["9", "Total ARC Contract Value (Inc GST)", m.contractValue],
   ];
   row = 5;
-  for (const [no, label, value] of info) put(mop, row++, [no, label, ":", value], { border: true, number: NUM });
+  for (const [no, label, value] of info) {
+    // The value spans D:F, as on the client's MOP.
+    mop.mergeCells(row, 4, row, 6);
+    put(mop, row++, [no, label, ":", value], { border: true, number: NUM, wrap: false });
+  }
   const doneRow = row;
   put(mop, row++, ["10", "Total ARC Work done Value (Inc GST)", ":", null], { border: true, number: NUM });
   put(mop, row, ["11", "Percentage of Work Done (ARC)", ":", f(`IF(D${doneRow - 1}=0,0,D${doneRow}/D${doneRow - 1})`, m.workDonePercent)], { border: true });
@@ -296,34 +306,41 @@ export async function buildRaBillWorkbook(view: RaBillView): Promise<Workbook> {
   row += 1;
   put(mop, row++, ["Sl.No.", "Description", ":", "Upto Previous Bill (Rs.)", "In This Bill (Rs.)", "Cum.till Date (Rs.)"], { bold: true, border: true, fill: "FFF2F2F2" });
   const at: Record<string, number> = {};
-  const line = (key: string, no: string, label: string, previous: Cell, current: Cell, cumulative?: Cell) => {
+  /** A MOP row: previous / this bill typed or by formula, cumulative = D + E (with the app's figures as results). */
+  const line = (key: string, no: string, label: string, figures: { previous: number; current: number; cumulative: number }, previousFormula?: string, currentFormula?: string) => {
     at[key] = row;
-    put(mop, row, [no, label, ":", previous, current, cumulative ?? f(`D${row}+E${row}`)], { border: true, number: NUM });
+    put(
+      mop,
+      row,
+      [no, label, ":", previousFormula ? f(previousFormula, figures.previous) : figures.previous, currentFormula ? f(currentFormula, figures.current) : figures.current, f(`D${row}+E${row}`, figures.cumulative)],
+      { border: true, number: NUM },
+    );
     row += 1;
   };
-  line("work", "1", "Value of Work Done Excluding GST", m.workDone.previous, f(`AOP!M${totalRow}`, m.workDone.current));
-  line("extra", "2", "Value of extra Work Done Excluding GST", m.extraWork.previous, m.extraWork.current);
-  line("total", "3", "Total Value of Work Done Excluding GST (1+2)", f(`SUM(D${at.work}:D${at.extra})`), f(`SUM(E${at.work}:E${at.extra})`));
-  line("sgst", "4", `SGST @ ${h.gstPercent}% on above amount of sr. 3`, f(`D${at.total}*${gstRate}`), f(`E${at.total}*${gstRate}`));
-  line("cgst", "5", `CGST @ ${h.gstPercent}% on above amount of sr. 3`, f(`D${at.total}*${gstRate}`), f(`E${at.total}*${gstRate}`));
-  line("incl", "6", "Total Value of Work Done value including GST (3+4+5)", f(`D${at.total}+D${at.sgst}+D${at.cgst}`), f(`E${at.total}+E${at.sgst}+E${at.cgst}`));
+  line("work", "1", "Value of Work Done Excluding GST", m.workDone, undefined, `AOP!M${totalRow}`);
+  line("extra", "2", "Value of extra Work Done Excluding GST", m.extraWork);
+  line("total", "3", "Total Value of Work Done Excluding GST (1+2)", m.totalWork, `SUM(D${at.work}:D${at.extra})`, `SUM(E${at.work}:E${at.extra})`);
+  line("sgst", "4", `SGST @ ${h.gstPercent}% on above amount of sr. 3`, m.sgst, `D${at.total}*${gstRate}`, `E${at.total}*${gstRate}`);
+  line("cgst", "5", `CGST @ ${h.gstPercent}% on above amount of sr. 3`, m.cgst, `D${at.total}*${gstRate}`, `E${at.total}*${gstRate}`);
+  line("incl", "6", "Total Value of Work Done value including GST (3+4+5)", m.totalInclGst, `D${at.total}+D${at.sgst}+D${at.cgst}`, `E${at.total}+E${at.sgst}+E${at.cgst}`);
   put(mop, row++, ["7", "DEDUCTION"], { bold: true, border: true });
   const itRate = m.totalWork.current ? m.incomeTaxTds.current / m.totalWork.current : m.totalWork.previous ? m.incomeTaxTds.previous / m.totalWork.previous : 0.01;
   const gstTdsRate = m.totalWork.current ? m.gstTds.current / m.totalWork.current : m.totalWork.previous ? m.gstTds.previous / m.totalWork.previous : 0.02;
-  line("it", "8", `Income Tax TDS @${Math.round(itRate * 10000) / 100}% on Sr. 3`, f(`D${at.total}*${itRate}`), f(`E${at.total}*${itRate}`));
-  line("gtds", "9", `GST TDS @${Math.round(gstTdsRate * 10000) / 100}% on Sr. 3`, f(`D${at.total}*${gstTdsRate}`), f(`E${at.total}*${gstTdsRate}`));
-  line("ded", "10", "Total Deduction Amount (8+9)", f(`D${at.it}+D${at.gtds}`), f(`E${at.it}+E${at.gtds}`));
+  line("it", "8", `Income Tax TDS @${Math.round(itRate * 10000) / 100}% on Sr. 3`, m.incomeTaxTds, `D${at.total}*${itRate}`, `E${at.total}*${itRate}`);
+  line("gtds", "9", `GST TDS @${Math.round(gstTdsRate * 10000) / 100}% on Sr. 3`, m.gstTds, `D${at.total}*${gstTdsRate}`, `E${at.total}*${gstTdsRate}`);
+  line("ded", "10", "Total Deduction Amount (8+9)", m.totalDeduction, `D${at.it}+D${at.gtds}`, `E${at.it}+E${at.gtds}`);
   put(mop, row++, ["11", "RETENTION"], { bold: true, border: true });
-  line("ret", "13", "Total Retention Amount", m.retention.previous, m.retention.current);
-  line("rel", "16", "Retention Release-BOCW", m.retentionRelease.previous, m.retentionRelease.current);
-  line("net", "18", "Net Payable Amount (sr. 6-10-13-16)", f(`D${at.incl}-D${at.ded}-D${at.ret}-D${at.rel}`), f(`E${at.incl}-E${at.ded}-E${at.ret}-E${at.rel}`));
+  line("ret", "13", "Total Retention Amount", m.retention);
+  line("rel", "16", "Retention Release-BOCW", m.retentionRelease);
+  line("net", "18", "Net Payable Amount (sr. 6-10-13-16)", m.netPayable, `D${at.incl}-D${at.ded}-D${at.ret}-D${at.rel}`, `E${at.incl}-E${at.ded}-E${at.ret}-E${at.rel}`);
   mop.getCell(doneRow, 4).value = { formula: `F${at.incl}`, result: m.totalInclGst.cumulative } as never;
+  mop.getCell(doneRow, 4).numFmt = NUM;
   put(mop, row + 1, ["Net Amount Payable (In Words)", view.netWords], { bold: true });
   put(mop, row + 4, ["Contractor's Representative", null, null, `${h.consultant}'s Representative`, null, `${h.client}'s Representative`], { bold: true, wrap: false });
 
   // ---- GST INVOICE (the header every sheet reads) ----
   const invoice = sheetOf(workbook, "GST INVOICE", [6, 30, 3, 56, 6, 20], false);
-  put(invoice, 7, [null, "TAX INVOICE"], { bold: true, size: 13 });
+  put(invoice, 7, [null, "TAX INVOICE"], { bold: true, size: 13, wrap: false });
   const pairs: [number, string, string][] = [
     [8, "LOA NO. & DATE", h.loa],
     [9, "RO NO. & DATE", h.ro],
@@ -389,5 +406,5 @@ export async function buildRaBillWorkbook(view: RaBillView): Promise<Workbook> {
   ].forEach(([label, value], index) => put(sticker, 4 + index, [label, value], { bold: index === 0, border: true }));
   put(sticker, 7, ["BILL NO", f(`${HEAD}!D13`, h.raNo)], { border: true });
 
-  return workbook;
+  return { workbook, editable };
 }
