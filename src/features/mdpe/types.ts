@@ -89,7 +89,9 @@ export type HddStationMark =
   | "drain"
   | "stoneMarker"
   | "plateMarker"
-  | "poleMarker";
+  | "poleMarker"
+  | "chamber600"
+  | "chamber1000";
 
 export const STATION_MARKS: { value: HddStationMark; label: string; fitting?: boolean }[] = [
   { value: "coupler", label: "Coupler (C)", fitting: true },
@@ -108,6 +110,8 @@ export const STATION_MARKS: { value: HddStationMark; label: string; fitting?: bo
   { value: "stoneMarker", label: "Stone marker" },
   { value: "plateMarker", label: "Plate marker" },
   { value: "poleMarker", label: "Pole marker" },
+  { value: "chamber600", label: "Valve chamber 600×600" },
+  { value: "chamber1000", label: "Valve chamber 1000×1000" },
 ];
 
 /** An as-built measurement along the shot (about every 10 m), printed as written. */
@@ -233,6 +237,18 @@ export type MdpeLine = {
   pits?: { shotNo: string; entry: [number, number] | null; exit: [number, number] | null }[];
 };
 
+/** The shot's row on the client's LAYING / COMMISSIONING sheets (Client Billing). */
+export type HddShotLaying = {
+  reportNo?: string;
+  openCutMetres?: number;
+  coupler?: number;
+  tee?: number;
+  saddle?: number;
+  endcap?: number;
+  pcc?: number;
+  commissioningDate?: string;
+};
+
 export type HddShot = {
   id: string;
   lineId: string;
@@ -251,6 +267,7 @@ export type HddShot = {
   params: HddShotParams;
   plan: HddShotPlan;
   sheet: HddShotSheet;
+  laying?: HddShotLaying;
   createdByName: string | null;
   updatedByName: string | null;
   createdAt: string;
@@ -276,6 +293,7 @@ export type HddShotInput = {
   params?: HddShotParams;
   plan?: HddShotPlan;
   sheet?: HddShotSheet;
+  laying?: HddShotLaying;
 };
 
 export type MdpeLineInput = {

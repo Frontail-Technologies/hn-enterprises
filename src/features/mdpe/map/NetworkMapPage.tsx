@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowSquareOutIcon, DownloadSimpleIcon, FilePdfIcon, MapTrifoldIcon, PathIcon, PencilSimpleLineIcon, TrashIcon, UploadSimpleIcon } from "@phosphor-icons/react";
@@ -29,7 +30,9 @@ import { MDPE_PIPE_SIZES, type MdpeLine, type MdpePipeSize } from "../types";
 import { useMdpeLines } from "../useMdpe";
 import { ImportKmlDialog } from "./ImportKmlDialog";
 import { linesToKml } from "./kml";
-import { NetworkMapSheet } from "./NetworkMapSheet";
+import { MarkDialog, MarksLayer, MarkToolbar, useMapMarks } from "./MapMarks";
+import { MARK_TOOLS } from "./marks";
+import { NetworkMapSheet, SHEET_CREDIT, loadSheetTiles, type SheetBackground, type SheetTile } from "./NetworkMapSheet";
 
 const NetworkMapCanvas = dynamic(() => import("./NetworkMapCanvas").then((module) => module.NetworkMapCanvas), {
   ssr: false,
@@ -76,6 +79,16 @@ export function NetworkMapPage() {
   const [finishing, setFinishing] = useState(false);
   const [busy, setBusy] = useState(false);
   const sheetRef = useRef<SVGSVGElement>(null);
+  const [sheetTiles, setSheetTiles] = useState<{ tiles: SheetTile[]; credit?: string }>({ tiles: [] });
+  const marks = useMapMarks(projectId, lines);
+  const editingMark = marks.marks.find((mark) => mark.id === marks.editingId) ?? null;
+  // Esc stops placing a mark.
+  useEffect(() => {
+    if (!marks.placing) return;
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && marks.setPlacing(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [marks]);
 
   const layers = useMemo(() => {
     const groups = new Map<string, MdpeLine[]>();
@@ -162,6 +175,12 @@ export function NetworkMapPage() {
     if (!sheetRef.current) return;
     setBusy(true);
     try {
+      // The map behind the network: satellite when the map shows satellite, else streets.
+      const background: SheetBackground = baseLayer === "satellite" ? "satellite" : "streets";
+      const tiles = await loadSheetTiles(visible, marks.shown, background);
+      flushSync(() => setSheetTiles({ tiles, credit: SHEET_CREDIT[background] }));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (!sheetRef.current) return;
       await downloadSheetPdf(sheetRef.current, `${(project?.name ?? "mdpe").replace(/[^\w.-]+/g, "_")}-network-map.pdf`, A3_LANDSCAPE);
     } finally {
       setBusy(false);
@@ -211,7 +230,7 @@ export function NetworkMapPage() {
       />
 
       <div className="grid h-[calc(100vh-190px)] min-h-[560px] grid-cols-[320px_minmax(0,1fr)] overflow-hidden rounded-card border border-border bg-card shadow-card">
-        <aside className="flex min-h-0 flex-col border-r border-border">
+        <aside className="flex min-h-0 flex-col overflow-y-auto border-r border-border">
           <div className="space-y-2 border-b border-border p-3">
             <div className="flex flex-wrap gap-x-3 gap-y-1">
               {(Object.keys(NETWORK_COLOURS) as MdpePipeSize[]).map((size) => (
@@ -225,7 +244,8 @@ export function NetworkMapPage() {
               {lines.length} lines · {routed} on the map
             </p>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="flex-1">
+            <MarksLayer state={marks} />
             {isLoading ? (
               <p className="p-3 text-sm text-muted-foreground">Loading...</p>
             ) : !lines.length ? (
@@ -321,12 +341,24 @@ export function NetworkMapPage() {
               drawing={Boolean(mode)}
               onDraftChange={setDraft}
               onFinish={finish}
+              marks={marks.shown}
+              placing={Boolean(marks.placing)}
+              selectedMarkId={marks.editingId}
+              onPlace={(point) => void marks.place(point)}
+              onMarkClick={(id) => marks.setEditingId(id)}
+              onMarkMove={(id, point) => void marks.move(id, point)}
             />
           ) : (
             <div className="grid h-full place-items-center text-sm text-muted-foreground">
               <MapTrifoldIcon size={28} />
             </div>
           )}
+          {projectId ? <MarkToolbar state={marks} disabled={Boolean(mode)} /> : null}
+          {marks.placing ? (
+            <div className="absolute top-3 left-1/2 z-[500] -translate-x-1/2 rounded-md bg-foreground/85 px-3 py-1.5 text-xs text-white shadow-card">
+              Click on the map to place the {marks.placing.kind === "valve" && marks.placing.size ? `${marks.placing.size}mm ball valve` : (MARK_TOOLS.find((tool) => tool.kind === marks.placing?.kind)?.label ?? "mark").toLowerCase()} · Esc to stop
+            </div>
+          ) : null}
           <div className="absolute top-3 right-3 z-[500] flex overflow-hidden rounded-md border border-border bg-card text-xs shadow-card">
             {BASE_LAYERS.map((layer) => (
               <button key={layer.id} type="button" className={cn("px-2.5 py-1.5", baseLayer === layer.id ? "bg-primary text-white" : "hover:bg-muted")} onClick={() => setBaseLayer(layer.id)}>
@@ -337,7 +369,7 @@ export function NetworkMapPage() {
           {mode ? (
             <div className="absolute bottom-6 left-1/2 z-[500] flex -translate-x-1/2 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-floating">
               <span className="text-muted-foreground">
-                {mode.kind === "edit" ? "Edit the route: " : "Draw a line: "}click to add points, drag a point to move it, right-click to remove · {draft?.length ?? 0} points
+                {mode.kind === "edit" ? "Edit the route: " : "Draw a line: "}click to extend it at the nearer end, drag a + to add a bend, drag a point to move it, right-click to remove · {draft?.length ?? 0} points
                 {draft && draft.length > 1 ? ` · ${Math.round(pathMetres(draft))} m` : ""}
               </span>
               <Button size="sm" variant="outline" onClick={() => (setMode(null), setDraft(null))}>
@@ -353,7 +385,7 @@ export function NetworkMapPage() {
 
       {/* The print sheet (hidden), drawn from the coordinates. */}
       <div className="pointer-events-none fixed -left-[10000px] top-0 w-[1587px]" aria-hidden>
-        <NetworkMapSheet svgRef={sheetRef} title={`MDPE NETWORK MAP${project ? ` - ${project.name.toUpperCase()}` : ""}`} subtitle={[project?.client, project?.city].filter(Boolean).join(" · ")} lines={visible} />
+        <NetworkMapSheet svgRef={sheetRef} title={`MDPE NETWORK MAP${project ? ` - ${project.name.toUpperCase()}` : ""}`} subtitle={[project?.client, project?.city].filter(Boolean).join(" · ")} lines={visible} marks={marks.shown} tiles={sheetTiles.tiles} credit={sheetTiles.credit} />
       </div>
 
       {projectId ? <ImportKmlDialog projectId={projectId} lines={lines} open={importing} onOpenChange={setImporting} /> : null}
@@ -380,6 +412,7 @@ export function NetworkMapPage() {
           }}
         />
       ) : null}
+      {editingMark ? <MarkDialog key={editingMark.id} mark={editingMark} lines={lines} onClose={() => marks.setEditingId(null)} onSaved={marks.refresh} /> : null}
     </div>
   );
 }

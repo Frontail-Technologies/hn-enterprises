@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { NotePencilIcon, UploadSimpleIcon } from "@phosphor-icons/react";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { GcImportDialog } from "@/features/customers/import/GcImportDialog";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageLoading } from "@/components/shared/PageLoading";
@@ -41,6 +42,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
   const { data: project, isLoading, isError } = useProjectQuery(projectId);
   const router = useRouter();
   const isSuperAdmin = useIsSuperAdmin();
+  const [gcImport, setGcImport] = useState(false);
   const searchParams = useSearchParams();
 
   useBreadcrumbLabel(projectId, project?.name);
@@ -102,11 +104,18 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
                 Import customers
               </Link>
             ) : null}
+            {isSuperAdmin ? (
+              <Button type="button" variant="outline" onClick={() => setGcImport(true)}>
+                <UploadSimpleIcon size={15} />
+                Import GC data
+              </Button>
+            ) : null}
           </div>
         </div>
       </div>
 
       <ProjectTabs project={project} />
+      {gcImport ? <GcImportDialog projectId={project.id} projectName={project.name} open onOpenChange={setGcImport} /> : null}
     </div>
   );
 }

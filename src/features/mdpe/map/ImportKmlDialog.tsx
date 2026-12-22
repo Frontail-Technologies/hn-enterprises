@@ -11,7 +11,9 @@ import { networkColour } from "../colours";
 import { distanceToPath, pathMetres } from "../geo";
 import { mdpeApi } from "../mdpe.api";
 import type { MdpeLine, MdpePin } from "../types";
-import { parseKml, readKmlText, type KmlDocument, type KmlLine } from "./kml";
+import { clientBillingApi } from "@/features/client-billing/client-billing.api";
+import { parseKml, readKmlText, sizeFromName, type KmlDocument, type KmlLine, type KmlPin } from "./kml";
+import { markCounts } from "./marks";
 
 /** Line names compared without case, spaces or punctuation ("Adrani Path" = "ADRANI-PATH"). */
 const key = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -31,6 +33,8 @@ export function ImportKmlDialog({ projectId, lines, open, onOpenChange }: { proj
   const [doc, setDoc] = useState<KmlDocument | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [unplaced, setUnplaced] = useState(0);
+  /** Every pin of the file; saved as the project's marks (ball valves, notes). */
+  const [allPins, setAllPins] = useState<{ pin: KmlPin; rowId: string | null }[]>([]);
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const existing = useMemo(() => new Map(lines.map((line) => [key(line.name), line])), [lines]);
@@ -48,13 +52,17 @@ export function ImportKmlDialog({ projectId, lines, open, onOpenChange }: { proj
         return { ...line, id: `kml-${index}`, name, take: true, matchId: existing.get(key(name))?.id ?? null, pins: [] };
       });
       let left = 0;
+      const pins: { pin: KmlPin; rowId: string | null }[] = [];
       parsed.pins.forEach((pin, index) => {
         const near = built
           .map((row) => ({ row, metres: distanceToPath([pin.lat, pin.lng], row.points) }))
           .sort((a, b) => a.metres - b.metres)[0];
-        if (near && near.metres <= PIN_REACH) near.row.pins.push({ id: `pin-${index}-${Date.now().toString(36)}`, lat: pin.lat, lng: pin.lng, name: pin.name, kind: pin.kind });
+        const onLine = near && near.metres <= PIN_REACH;
+        if (onLine) near.row.pins.push({ id: `pin-${index}-${Date.now().toString(36)}`, lat: pin.lat, lng: pin.lng, name: pin.name, kind: pin.kind });
         else left += 1;
+        pins.push({ pin, rowId: onLine ? near.row.id : null });
       });
+      setAllPins(pins);
       setDoc(parsed);
       setRows(built);
       setUnplaced(left);
@@ -72,18 +80,42 @@ export function ImportKmlDialog({ projectId, lines, open, onOpenChange }: { proj
     let made = 0;
     let updated = 0;
     try {
+      const lineOf = new Map<string, { id: string; name: string }>();
       for (const row of chosen) {
-        const graphPart = { route: { points: row.points, source: "kml" as const, layer: row.layer }, pins: row.pins };
+        // Pins are saved as the project's marks below (not on the line).
+        const graphPart = { route: { points: row.points, source: "kml" as const, layer: row.layer }, pins: [] };
         if (row.matchId) {
           const line = lines.find((item) => item.id === row.matchId);
           await mdpeApi.updateLine(row.matchId, { ...(row.size && !line?.pipeSize ? { pipeSize: row.size } : {}), graph: { ...(line?.graph ?? {}), ...graphPart } });
+          lineOf.set(row.id, { id: row.matchId, name: row.name });
           updated += 1;
         } else {
-          await mdpeApi.createLine(projectId, { name: row.name, area: row.layer || undefined, pipeSize: row.size, graph: graphPart });
+          const created = await mdpeApi.createLine(projectId, { name: row.name, area: row.layer || undefined, pipeSize: row.size, graph: graphPart });
+          lineOf.set(row.id, { id: created.id, name: row.name });
           made += 1;
         }
       }
-      toast.success(`${made} line${made === 1 ? "" : "s"} added, ${updated} updated`);
+      // Pins: "...ball valve" / "...valve" -> a ball valve of the size in its name; anything else -> a note pin.
+      let marks = 0;
+      for (const { pin, rowId } of allPins) {
+        const line = rowId ? lineOf.get(rowId) : undefined;
+        const valve = /valve/i.test(pin.name);
+        const size = valve ? sizeFromName(pin.name).size || null : null;
+        await clientBillingApi.createMarker(projectId, {
+          date: new Date().toISOString().slice(0, 10),
+          location: line?.name.toUpperCase() ?? "",
+          kind: valve ? "valve" : "note",
+          size,
+          lineId: line?.id ?? null,
+          latitude: pin.lat,
+          longitude: pin.lng,
+          remarks: valve ? "" : pin.name,
+          counts: markCounts(valve ? "valve" : "note", size),
+        });
+        marks += 1;
+      }
+      await queryClient.invalidateQueries({ queryKey: ["client-billing", "markers", projectId] });
+      toast.success(`${made} line${made === 1 ? "" : "s"} added, ${updated} updated${marks ? `, ${marks} marks` : ""}`);
       await queryClient.invalidateQueries({ queryKey: ["mdpe-lines", projectId] });
       setDoc(null);
       setRows([]);
