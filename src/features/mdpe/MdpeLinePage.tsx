@@ -30,6 +30,10 @@ const paperDate = (value: string | null) => {
   return year && month && day ? `${day}.${month}.${year}` : value;
 };
 
+/** A pit's GPS as "26.139600, 91.794200", or a dash when not typed. */
+const latLong = (lat: string | number | null | undefined, lng: string | number | null | undefined) =>
+  lat != null && lng != null && lat !== "" && lng !== "" && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}` : "—";
+
 /** `/projects/[id]/mdpe/[lineId]`: a line's details and its HDD shots. */
 export function MdpeLinePage({ projectId, lineId }: { projectId: string; lineId: string }) {
   const { data: line, isLoading, isError } = useMdpeLine(lineId);
@@ -138,6 +142,8 @@ function LineView({ line, projectName, project }: { line: MdpeLineWithShots; pro
                   <th className="px-3 py-2 text-right font-medium">Rods</th>
                   <th className="px-3 py-2 text-right font-medium">Drilled</th>
                   <th className="px-3 py-2 text-right font-medium">Max depth</th>
+                  <th className="px-3 py-2 text-left font-medium">Entry pit (lat, long)</th>
+                  <th className="px-3 py-2 text-left font-medium">Exit pit (lat, long)</th>
                   <th className="w-28" />
                 </tr>
               </thead>
@@ -156,6 +162,8 @@ function LineView({ line, projectName, project }: { line: MdpeLineWithShots; pro
                       <td className="px-3 py-2 text-right tabular-nums">{shot.rods.length}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{metres(figures.drillingLength)} m</td>
                       <td className="px-3 py-2 text-right tabular-nums">{metres(figures.maxDepth)} m</td>
+                      <td className="px-3 py-2 whitespace-nowrap tabular-nums">{latLong(shot.entryLat, shot.entryLng)}</td>
+                      <td className="px-3 py-2 whitespace-nowrap tabular-nums">{latLong(shot.exitLat, shot.exitLng)}</td>
                       <td className="px-3 py-2 text-right">
                         <Button type="button" size="sm" variant="outline" onClick={() => router.push(shotHref(shot))}>
                           Open
