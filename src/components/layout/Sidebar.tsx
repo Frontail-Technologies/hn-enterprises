@@ -136,6 +136,8 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
         tooltip={collapsed ? item.label : undefined}
         className={cn(
           "relative h-10 gap-3 rounded-lg px-3 text-[14px] font-medium text-sidebar-foreground/75 transition-colors hover:bg-white/6 hover:text-sidebar-foreground",
+          // Folded: a square button in the middle of the rail, its icon centred.
+          "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!",
           active &&
             "bg-white/12 font-semibold text-sidebar-foreground hover:bg-white/12 data-active:bg-white/12 data-active:font-semibold data-active:text-sidebar-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.75 before:rounded-full before:bg-primary group-data-[collapsible=icon]:before:hidden",
         )}
@@ -150,7 +152,7 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
             )}
           />
         )}
-        <span className="truncate leading-none">{item.label}</span>
+        <span className="truncate leading-none group-data-[collapsible=icon]:hidden">{item.label}</span>
       </SidebarMenuButton>
       {item.badge != null && item.badge > 0 && (
         <SidebarMenuBadge
@@ -182,7 +184,7 @@ function NavGroupSection({
 
   if (collapsed) {
     return (
-      <SidebarGroup className="border-t border-sidebar-border/50 pt-2 first:border-t-0 first:pt-1">
+      <SidebarGroup className="border-t border-sidebar-border/50 px-0 pt-2 first:border-t-0 first:pt-1">
         <SidebarGroupContent>
           <SidebarMenu className="gap-1">
             {group.items.map((item) => (
@@ -303,7 +305,7 @@ export function Sidebar() {
       </SidebarHeader>
 
       <SidebarContent className="px-1.5 py-2">
-        <SidebarGroup className="py-1">
+        <SidebarGroup className="py-1 group-data-[collapsible=icon]:px-0">
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
               {visibleTopItems.map((item) => (
