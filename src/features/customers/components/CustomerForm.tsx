@@ -264,15 +264,15 @@ function CustomerFormFields({
   const values = useWatch({ control }) as CustomerFormValues;
   const hasRecord = Boolean(isEdit && customerId);
   const customGroups = Object.keys(customFieldGroups).sort();
-  // One tab per job, in the order the work happens: GI (inside the house, the job card), GC (in the ground, the GC report), meter.
+  // One tab per job: Meter, then GI (inside the house, the job card) and GC (in the ground, the GC report).
   const tabGroups: SideTabGroup[] = [
     {
       items: [
         { id: "customer", label: "Customer" },
         { id: "survey", label: "Survey" },
+        { id: "commissioning", label: "Meter" },
         { id: "gi", label: "GI" },
         { id: "gc", label: "GC" },
-        { id: "commissioning", label: "Meter" },
         { id: "reports", label: "Reports" },
         { id: "images", label: "Photos" },
         ...(hasRecord ? [{ id: "notes", label: "Notes" }] : []),
