@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowCounterClockwiseIcon, DownloadSimpleIcon, FilePdfIcon, MapTrifoldIcon, PencilSimpleLineIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, DownloadSimpleIcon, FilePdfIcon, MapTrifoldIcon, PencilSimpleLineIcon, ShareNetworkIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FormField } from "@/components/shared/FormField";
@@ -32,6 +32,7 @@ import { useMdpeLines } from "../useMdpe";
 import { ImportKmlDialog } from "./ImportKmlDialog";
 import { linesToKml } from "./kml";
 import { LineMapDialog } from "./LineMapDialog";
+import { ShareMapDialog } from "./ShareMapDialog";
 import { MarkDialog, MarkRow, MarkToolbar, useMapMarks } from "./MapMarks";
 import { MARK_TOOLS } from "./marks";
 import type { ProjectMarker } from "@/features/client-billing/types";
@@ -83,6 +84,7 @@ export function NetworkMapPage() {
   const [importing, setImporting] = useState(false);
   const [mode, setMode] = useState<Mode>(null);
   const [draft, setDraft] = useState<LatLng[] | null>(null);
+  const [sharing, setSharing] = useState(false);
   /** The pipe whose dialog is open. */
   const [lineDialogId, setLineDialogId] = useState<string | null>(null);
   /** The route's earlier versions while drawing / editing it (Undo goes back one). */
@@ -269,6 +271,9 @@ export function NetworkMapPage() {
                 searchPlaceholder="Search project..."
               />
             </div>
+            <Button type="button" variant="outline" disabled={!projectId} onClick={() => setSharing(true)}>
+              <ShareNetworkIcon /> Share
+            </Button>
             <Button type="button" variant="outline" disabled={!projectId} onClick={() => setImporting(true)}>
               <UploadSimpleIcon /> Import from My Maps
             </Button>
@@ -440,6 +445,7 @@ export function NetworkMapPage() {
         <NetworkMapSheet svgRef={sheetRef} title={`MDPE NETWORK MAP${project ? ` - ${project.name.toUpperCase()}` : ""}`} subtitle={[project?.client, project?.city].filter(Boolean).join(" · ")} lines={visible} marks={shownMarks} tiles={sheetTiles.tiles} credit={sheetTiles.credit} />
       </div>
 
+      {sharing && projectId ? <ShareMapDialog projectId={projectId} projectName={project?.name ?? "the project"} onClose={() => setSharing(false)} /> : null}
       {projectId ? <ImportKmlDialog projectId={projectId} lines={lines} open={importing} onOpenChange={setImporting} /> : null}
       {finishing && draft ? (
         <NewLineDialog
