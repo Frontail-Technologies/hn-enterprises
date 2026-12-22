@@ -64,9 +64,9 @@ import { LaneSketchSvg } from "./LaneSketchSvg";
 type Tool = "select" | "pipe" | "line" | "arrow" | "text" | "house" | "tf" | "legend" | "image";
 
 const TOOLS: { value: Tool; label: string; icon: typeof CursorIcon; hint: string }[] = [
-  { value: "select", label: "Select", icon: CursorIcon, hint: "Click to pick, drag to move; drag a corner to resize, a dot to bend" },
-  { value: "pipe", label: "Pipe", icon: PathIcon, hint: "Click the bends, double-click (or Enter) to finish" },
-  { value: "line", label: "Line", icon: LineSegmentIcon, hint: "Click the bends, double-click (or Enter) to finish" },
+  { value: "select", label: "Select", icon: CursorIcon, hint: "Click to pick, drag to move; drag a corner to resize, a dot to bend. With any other tool, right-click or Esc puts it down" },
+  { value: "pipe", label: "Pipe", icon: PathIcon, hint: "Click the bends; double-click, Enter or right-click to finish" },
+  { value: "line", label: "Line", icon: LineSegmentIcon, hint: "Click the bends; double-click, Enter or right-click to finish" },
   { value: "arrow", label: "Arrow", icon: ArrowRightIcon, hint: "Press where it starts, let go at the head" },
   { value: "text", label: "Text", icon: TextTIcon, hint: "Click where the words go" },
   { value: "house", label: "House", icon: HouseLineIcon, hint: "Click where the house goes, then pick its customer" },
@@ -240,6 +240,15 @@ function Workspace({
   const finishDrawing = () => {
     if (drawing.length >= 2) add(tool === "pipe" ? { id: newObjectId(), kind: "pipe", points: drawing, size: "20" } : { id: newObjectId(), kind: "line", points: drawing, width: 1 });
     setDrawing([]);
+    // Back to Select after each pipe / line, like the other tools (no need to click Select).
+    setTool("select");
+  };
+  /** Drop the current tool: keeps a pipe / line run of two or more points, back to Select. */
+  const leaveTool = () => {
+    if (drawing.length >= 2) finishDrawing();
+    setDrawing([]);
+    setArrowStart(null);
+    setTool("select");
   };
 
   const onPointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
@@ -360,10 +369,9 @@ function Workspace({
       } else if ((event.key === "Delete" || event.key === "Backspace") && selectedId) remove(selectedId);
       else if (event.key === "Enter" && drawing.length) finishDrawing();
       else if (event.key === "Escape") {
-        setDrawing([]);
-        setArrowStart(null);
-        setSelectedId(null);
-        setTool("select");
+        // Esc first puts the tool down (keeping a run of 2+ points), then clears the selection.
+        if (tool !== "select") leaveTool();
+        else setSelectedId(null);
       }
     };
     window.addEventListener("keydown", listener);
@@ -621,6 +629,11 @@ function Workspace({
               onPointerLeave={() => setGhost(null)}
               onContextMenu={(event) => {
                 event.preventDefault();
+                // With a tool in hand, right-click just puts it down (finishing a pipe / line run).
+                if (tool !== "select") {
+                  leaveTool();
+                  return;
+                }
                 // Right-click: pick what is under the pointer and open its menu there.
                 const rect = event.currentTarget.getBoundingClientRect();
                 const point: Point = [EDIT_AREA.x + ((event.clientX - rect.left) / rect.width) * EDIT_AREA.w, EDIT_AREA.y + ((event.clientY - rect.top) / rect.height) * EDIT_AREA.h];
