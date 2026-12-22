@@ -29,6 +29,7 @@ import { MDPE_PIPE_SIZES, type MdpeLine, type MdpePipeSize } from "../types";
 import { useMdpeLines } from "../useMdpe";
 import { ImportKmlDialog } from "./ImportKmlDialog";
 import { linesToKml } from "./kml";
+import { MarkDialog, MarksSection, useMapMarks } from "./MapMarks";
 import { NetworkMapSheet } from "./NetworkMapSheet";
 
 const NetworkMapCanvas = dynamic(() => import("./NetworkMapCanvas").then((module) => module.NetworkMapCanvas), {
@@ -76,6 +77,15 @@ export function NetworkMapPage() {
   const [finishing, setFinishing] = useState(false);
   const [busy, setBusy] = useState(false);
   const sheetRef = useRef<SVGSVGElement>(null);
+  const marks = useMapMarks(projectId, lines);
+  const editingMark = marks.marks.find((mark) => mark.id === marks.editingId) ?? null;
+  // Esc stops placing a mark.
+  useEffect(() => {
+    if (!marks.placing) return;
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && marks.setPlacing(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [marks]);
 
   const layers = useMemo(() => {
     const groups = new Map<string, MdpeLine[]>();
@@ -225,6 +235,7 @@ export function NetworkMapPage() {
               {lines.length} lines · {routed} on the map
             </p>
           </div>
+          <MarksSection state={marks} disabled={!projectId || Boolean(mode)} />
           <div className="min-h-0 flex-1 overflow-y-auto">
             {isLoading ? (
               <p className="p-3 text-sm text-muted-foreground">Loading...</p>
@@ -321,6 +332,12 @@ export function NetworkMapPage() {
               drawing={Boolean(mode)}
               onDraftChange={setDraft}
               onFinish={finish}
+              marks={marks.shown}
+              placing={Boolean(marks.placing)}
+              selectedMarkId={marks.editingId}
+              onPlace={(point) => void marks.place(point)}
+              onMarkClick={(id) => marks.setEditingId(id)}
+              onMarkMove={(id, point) => void marks.move(id, point)}
             />
           ) : (
             <div className="grid h-full place-items-center text-sm text-muted-foreground">
@@ -380,6 +397,7 @@ export function NetworkMapPage() {
           }}
         />
       ) : null}
+      {editingMark ? <MarkDialog key={editingMark.id} mark={editingMark} lines={lines} onClose={() => marks.setEditingId(null)} onSaved={marks.refresh} /> : null}
     </div>
   );
 }

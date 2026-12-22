@@ -7,6 +7,8 @@ import { BaseMapLayer, type BaseLayer } from "@/features/map/components/BaseMap"
 import { networkColour } from "../colours";
 import { boundsOf, type LatLng } from "../geo";
 import type { MdpeLine, MdpePinKind } from "../types";
+import type { ProjectMarker } from "@/features/client-billing/types";
+import { markIcon, markLabel } from "./marks";
 
 const PIN_COLOURS: Record<MdpePinKind, string> = { valve: "#0f766e", chamber: "#a16207", marker: "#be185d", pit: "#111827", other: "#475569" };
 const INDIA: [LatLng, LatLng] = [
@@ -39,11 +41,13 @@ function FlyTo({ points }: { points: LatLng[] | null }) {
   return null;
 }
 
-/** Clicks add a point while drawing; a double-click finishes. */
-function DrawClicks({ drawing, onAdd, onFinish }: { drawing: boolean; onAdd: (point: LatLng) => void; onFinish: () => void }) {
+/** Clicks add a point while drawing (a double-click finishes), or place a mark while one is picked. */
+function DrawClicks({ drawing, placing, onAdd, onFinish, onPlace }: { drawing: boolean; placing: boolean; onAdd: (point: LatLng) => void; onFinish: () => void; onPlace: (point: LatLng) => void }) {
   const map = useMapEvents({
     click(event) {
-      if (drawing) onAdd([Math.round(event.latlng.lat * 1e7) / 1e7, Math.round(event.latlng.lng * 1e7) / 1e7]);
+      const point: LatLng = [Math.round(event.latlng.lat * 1e7) / 1e7, Math.round(event.latlng.lng * 1e7) / 1e7];
+      if (drawing) onAdd(point);
+      else if (placing) onPlace(point);
     },
     dblclick() {
       if (drawing) onFinish();
@@ -52,8 +56,8 @@ function DrawClicks({ drawing, onAdd, onFinish }: { drawing: boolean; onAdd: (po
   useEffect(() => {
     if (drawing) map.doubleClickZoom.disable();
     else map.doubleClickZoom.enable();
-    map.getContainer().style.cursor = drawing ? "crosshair" : "";
-  }, [map, drawing]);
+    map.getContainer().style.cursor = drawing || placing ? "crosshair" : "";
+  }, [map, drawing, placing]);
   return null;
 }
 
@@ -82,6 +86,12 @@ export function NetworkMapCanvas({
   onDraftChange,
   onFinish,
   resizeKey,
+  marks = [],
+  placing = false,
+  selectedMarkId = null,
+  onPlace,
+  onMarkClick,
+  onMarkMove,
 }: {
   lines: MdpeLine[];
   selectedId: string | null;
@@ -94,6 +104,13 @@ export function NetworkMapCanvas({
   onDraftChange: (points: LatLng[]) => void;
   onFinish: () => void;
   resizeKey?: unknown;
+  /** Ball valves, notes, chambers, markers on the map (drag to move, click to edit). */
+  marks?: ProjectMarker[];
+  placing?: boolean;
+  selectedMarkId?: string | null;
+  onPlace?: (point: LatLng) => void;
+  onMarkClick?: (id: string) => void;
+  onMarkMove?: (id: string, point: LatLng) => void;
 }) {
   const all = useMemo(
     () => lines.flatMap((line) => [...(line.graph?.route?.points ?? []), ...(line.pits ?? []).flatMap((pit) => [pit.entry, pit.exit].filter((point): point is LatLng => Boolean(point)))]),
@@ -107,7 +124,7 @@ export function NetworkMapCanvas({
       <FitTo points={all} fitKey={fitKey} />
       <FlyTo points={focus} />
       <InvalidateOnResize watch={resizeKey} />
-      <DrawClicks drawing={drawing} onAdd={(point) => onDraftChange([...(draft ?? []), point])} onFinish={onFinish} />
+      <DrawClicks drawing={drawing} placing={placing} onAdd={(point) => onDraftChange([...(draft ?? []), point])} onFinish={onFinish} onPlace={(point) => onPlace?.(point)} />
 
       {lines.map((line) => {
         const route = line.graph?.route?.points ?? [];
@@ -151,6 +168,30 @@ export function NetworkMapCanvas({
           </Fragment>
         );
       })}
+
+      {/* Marks: ball valves, notes, chambers, markers (drag to move, click to edit). */}
+      {marks
+        .filter((mark) => mark.latitude && mark.longitude)
+        .map((mark) => (
+          <Marker
+            key={mark.id}
+            position={[Number(mark.latitude), Number(mark.longitude)]}
+            icon={markIcon(mark.kind, mark.size, mark.id === selectedMarkId)}
+            draggable={!drawing && !placing}
+            eventHandlers={{
+              click: () => !drawing && !placing && onMarkClick?.(mark.id),
+              dragend: (event) => {
+                const at = (event.target as L.Marker).getLatLng();
+                onMarkMove?.(mark.id, [Math.round(at.lat * 1e7) / 1e7, Math.round(at.lng * 1e7) / 1e7]);
+              },
+            }}
+          >
+            <Tooltip direction="top" offset={[0, mark.kind === "note" ? -24 : -12]}>
+              {mark.kind === "note" ? mark.remarks || "Note" : markLabel(mark.kind, mark.size)}
+              {mark.date ? ` · ${mark.date.split("-").reverse().join(".")}` : ""}
+            </Tooltip>
+          </Marker>
+        ))}
 
       {/* The route being drawn / edited: drag a handle to move it, right-click it to remove it. */}
       {draft ? (

@@ -81,11 +81,17 @@ export const MARKER_LABELS: Record<MarkerKey, string> = {
   valve125: "PE valve 125 mm",
 };
 
+/** What a mark on the Network Map is ("marker" = an older counts-only entry). */
+export type MarkKind = "valve" | "note" | "chamber600" | "chamber1000" | "routeMarker" | "poleMarker" | "marker";
+
 export type ProjectMarker = {
   id: string;
   projectId: string;
   date: string | null;
   location: string;
+  kind: MarkKind;
+  size: string | null;
+  lineId: string | null;
   latitude: string | null;
   longitude: string | null;
   counts: Partial<Record<MarkerKey, number>>;
@@ -95,6 +101,9 @@ export type ProjectMarker = {
 export type MarkerInput = {
   date?: string;
   location: string;
+  kind?: MarkKind;
+  size?: string | null;
+  lineId?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   counts?: Partial<Record<MarkerKey, number>>;

@@ -14,6 +14,8 @@ import { longDate } from "./ra-bill";
 import { SheetExportDialog } from "./SheetExportDialog";
 import { hasMarkers, markerCounts, type ShotMark } from "./shot-markers";
 import { MARKER_KEYS, type MarkerKey } from "./types";
+import { useMarkers } from "./useClientBilling";
+import { markCounts } from "@/features/mdpe/map/marks";
 
 type ApiShot = {
   id: string;
@@ -52,7 +54,7 @@ const FILTERS: ListFilter[] = [{ type: "dateRange", id: "date", toId: "dateTo", 
 
 /**
  * Client Billing → Markers: the client's POLE & ROUTE MARKER / VALVE CHAMBER summary, worked out from the
- * marks on the HDD shots' AS GRAPH (stone marker = route marker, pole marker, valve chambers, valves):
+ * marks on the Network Map and on the HDD shots' AS GRAPH (stone marker = route marker, pole marker, valve chambers, valves):
  * one row per shot with any, its date, line and entry GPS. View and export only; marks are entered on
  * the shot (MDPE → line → shot → AS GRAPH).
  */
@@ -62,10 +64,39 @@ export function MarkersPanel({ projectId }: { projectId: string }) {
     queryFn: () => apiRequest<ApiShot[]>(`/client-billing/projects/${projectId}/mdpe-laying`),
     enabled: Boolean(projectId),
   });
-  const all = useMemo<Row[]>(
-    () =>
-      (shots ?? [])
-        .map((shot) => ({ shot, counts: markerCounts(shot.marks ?? [], shot.pipeSize || shot.linePipeSize || "") }))
+  const { data: mapMarks = [] } = useMarkers(projectId);
+  const all = useMemo<Row[]>(() => {
+    // Marks placed on the Network Map (ball valves, chambers, markers; notes aren't counted).
+    const fromMap: Row[] = mapMarks
+      .map((mark) => ({ mark, counts: { ...markerCounts([], ""), ...(mark.kind === "marker" ? mark.counts : markCounts(mark.kind, mark.size)) } as Record<MarkerKey, number> }))
+      .filter(({ counts }) => hasMarkers(counts))
+      .map(({ mark, counts }) => ({
+        id: `map:${mark.id}`,
+        shotNo: "Map",
+        href: `/mdpe/map?project=${projectId}`,
+        date: (mark.date ?? "").slice(0, 10),
+        location: mark.location || "—",
+        latLng: mark.latitude && mark.longitude ? `${Number(mark.latitude).toFixed(6)}, ${Number(mark.longitude).toFixed(6)}` : "",
+        counts,
+        pcc: Number(mark.pcc ?? 0),
+      }));
+    // A valve both on the map and marked on a shot of the same line counts once: the shot's valves of a
+    // size are reduced by the map's valves of that size on that line.
+    const mapValves = new Map<string, number>();
+    for (const mark of mapMarks) if (mark.kind === "valve" && mark.lineId) mapValves.set(`${mark.lineId}:${mark.size}`, (mapValves.get(`${mark.lineId}:${mark.size}`) ?? 0) + 1);
+    const fromShots = (shots ?? [])
+        .map((shot) => {
+          const counts = markerCounts(shot.marks ?? [], shot.pipeSize || shot.linePipeSize || "");
+          for (const size of ["32", "63", "90", "125"]) {
+            const key = `valve${size}` as MarkerKey;
+            const taken = Math.min(counts[key], mapValves.get(`${shot.lineId}:${size}`) ?? 0);
+            if (taken) {
+              counts[key] -= taken;
+              mapValves.set(`${shot.lineId}:${size}`, (mapValves.get(`${shot.lineId}:${size}`) ?? 0) - taken);
+            }
+          }
+          return { shot, counts };
+        })
         .filter(({ counts }) => hasMarkers(counts))
         .map(({ shot, counts }) => ({
           id: shot.id,
@@ -76,10 +107,9 @@ export function MarkersPanel({ projectId }: { projectId: string }) {
           latLng: shot.entryLat && shot.entryLng ? `${Number(shot.entryLat).toFixed(6)}, ${Number(shot.entryLng).toFixed(6)}` : "",
           counts,
           pcc: 0,
-        }))
-        .sort((a, b) => a.date.localeCompare(b.date)),
-    [shots, projectId],
-  );
+        }));
+    return [...fromShots, ...fromMap].sort((a, b) => a.date.localeCompare(b.date));
+  }, [shots, projectId, mapMarks]);
   const state = useListState({ pageSize: 100, storageKey: "client-billing-markers-shots" });
   const { rows, pageRows, total } = useClientRows(all, state, { columns: COLUMNS, filters: FILTERS });
   const { data: project } = useProjectQuery(projectId);
