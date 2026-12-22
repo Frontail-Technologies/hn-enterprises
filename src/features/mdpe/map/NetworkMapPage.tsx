@@ -25,14 +25,15 @@ import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { cn } from "@/lib/utils";
 import { orderShots } from "../as-graph";
 import { NETWORK_COLOURS, networkColour } from "../colours";
-import { pathMetres, type LatLng } from "../geo";
+import { distanceToPath, pathMetres, type LatLng } from "../geo";
 import { mdpeApi } from "../mdpe.api";
 import { MDPE_PIPE_SIZES, type MdpeLine, type MdpePipeSize } from "../types";
 import { useMdpeLines } from "../useMdpe";
 import { ImportKmlDialog } from "./ImportKmlDialog";
 import { linesToKml } from "./kml";
-import { MarkDialog, MarksLayer, MarkToolbar, useMapMarks } from "./MapMarks";
+import { MarkDialog, MarkRow, MarkToolbar, useMapMarks } from "./MapMarks";
 import { MARK_TOOLS } from "./marks";
+import type { ProjectMarker } from "@/features/client-billing/types";
 import { NetworkMapSheet, SHEET_CREDIT, loadSheetTiles, type SheetBackground, type SheetTile } from "./NetworkMapSheet";
 
 const NetworkMapCanvas = dynamic(() => import("./NetworkMapCanvas").then((module) => module.NetworkMapCanvas), {
@@ -97,6 +98,27 @@ export function NetworkMapPage() {
     return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [lines]);
   const visible = lines.filter((line) => !hidden.has(line.id));
+  // Marks go with their line (hidden with it); marks off the lines are listed on their own.
+  const shownMarks = marks.marks.filter((mark) => !mark.lineId || !hidden.has(mark.lineId));
+  const marksByLine = new Map<string, ProjectMarker[]>();
+  for (const mark of marks.marks) if (mark.lineId && lines.some((line) => line.id === mark.lineId)) marksByLine.set(mark.lineId, [...(marksByLine.get(mark.lineId) ?? []), mark]);
+  // A mark off the lines goes in the layer (area) of the nearest line.
+  const looseByLayer = new Map<string, ProjectMarker[]>();
+  for (const mark of marks.marks) {
+    if (mark.lineId && lines.some((line) => line.id === mark.lineId)) continue;
+    const point: LatLng | null = mark.latitude && mark.longitude ? [Number(mark.latitude), Number(mark.longitude)] : null;
+    const nearest = point
+      ? lines
+          .map((line) => ({ line, metres: lineRoute(line).length > 1 ? distanceToPath(point, lineRoute(line)) : Infinity }))
+          .sort((a, b) => a.metres - b.metres)[0]?.line
+      : undefined;
+    const layer = nearest ? layerOf(nearest) : (layers[0]?.[0] ?? "");
+    looseByLayer.set(layer, [...(looseByLayer.get(layer) ?? []), mark]);
+  }
+  const openMark = (mark: ProjectMarker) => {
+    if (mark.latitude && mark.longitude) setFocus([[Number(mark.latitude), Number(mark.longitude)]]);
+    marks.setEditingId(mark.id);
+  };
   const selected = lines.find((line) => line.id === selectedId) ?? null;
   const routed = lines.filter((line) => lineRoute(line).length > 1).length;
 
@@ -178,7 +200,7 @@ export function NetworkMapPage() {
     try {
       // The map behind the network: satellite when the map shows satellite, else streets.
       const background: SheetBackground = baseLayer === "satellite" ? "satellite" : "streets";
-      const tiles = await loadSheetTiles(visible, marks.shown, background);
+      const tiles = await loadSheetTiles(visible, shownMarks, background);
       flushSync(() => setSheetTiles({ tiles, credit: SHEET_CREDIT[background] }));
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       if (!sheetRef.current) return;
@@ -246,7 +268,6 @@ export function NetworkMapPage() {
             </p>
           </div>
           <div className="flex-1">
-            <MarksLayer state={marks} />
             {isLoading ? (
               <p className="p-3 text-sm text-muted-foreground">Loading...</p>
             ) : !lines.length ? (
@@ -261,16 +282,26 @@ export function NetworkMapPage() {
                       {layer}
                       <span className="ml-auto text-xs font-normal text-muted-foreground">{items.length}</span>
                     </label>
+                    {/* Marks in this area that aren't on a line. */}
+                    {(looseByLayer.get(layer) ?? []).map((mark) => (
+                      <MarkRow key={mark.id} mark={mark} selected={mark.id === marks.editingId} onOpen={openMark} indent="pl-7" />
+                    ))}
                     {items.map((line) => {
                       const metres = pathMetres(lineRoute(line));
                       return (
-                        <div key={line.id} className={cn("flex items-center gap-2 py-1 pr-3 pl-7 text-sm hover:bg-muted/60", line.id === selectedId && "bg-primary-soft")}>
+                        <div key={line.id}>
+                          <div className={cn("flex items-center gap-2 py-1 pr-3 pl-7 text-sm hover:bg-muted/60", line.id === selectedId && "bg-primary-soft")}>
                           <Checkbox checked={!hidden.has(line.id)} onCheckedChange={(value) => toggle([line.id], Boolean(value))} aria-label={line.name} />
                           <span className="h-1.5 w-4 shrink-0 rounded-full" style={{ background: networkColour(line.pipeSize) }} />
                           <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => select(line)} title={line.name}>
                             {line.name}
                           </button>
                           <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{metres ? `${Math.round(metres)} m${routeFromPits(line) ? " · shots" : ""}` : "no route"}</span>
+                          </div>
+                          {/* Its marks, one row each (as in My Maps). */}
+                          {(marksByLine.get(line.id) ?? []).map((mark) => (
+                            <MarkRow key={mark.id} mark={mark} selected={mark.id === marks.editingId} onOpen={openMark} />
+                          ))}
                         </div>
                       );
                     })}
@@ -344,7 +375,7 @@ export function NetworkMapPage() {
               drawing={Boolean(mode)}
               onDraftChange={setDraft}
               onFinish={finish}
-              marks={marks.shown}
+              marks={shownMarks}
               placing={Boolean(marks.placing)}
               selectedMarkId={marks.editingId}
               onPlace={(point) => void marks.place(point)}
@@ -388,7 +419,7 @@ export function NetworkMapPage() {
 
       {/* The print sheet (hidden), drawn from the coordinates. */}
       <div className="pointer-events-none fixed -left-[10000px] top-0 w-[1587px]" aria-hidden>
-        <NetworkMapSheet svgRef={sheetRef} title={`MDPE NETWORK MAP${project ? ` - ${project.name.toUpperCase()}` : ""}`} subtitle={[project?.client, project?.city].filter(Boolean).join(" · ")} lines={visible} marks={marks.shown} tiles={sheetTiles.tiles} credit={sheetTiles.credit} />
+        <NetworkMapSheet svgRef={sheetRef} title={`MDPE NETWORK MAP${project ? ` - ${project.name.toUpperCase()}` : ""}`} subtitle={[project?.client, project?.city].filter(Boolean).join(" · ")} lines={visible} marks={shownMarks} tiles={sheetTiles.tiles} credit={sheetTiles.credit} />
       </div>
 
       {projectId ? <ImportKmlDialog projectId={projectId} lines={lines} open={importing} onOpenChange={setImporting} /> : null}

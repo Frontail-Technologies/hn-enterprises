@@ -1,6 +1,8 @@
 import { lineLocation } from "./line-location";
 import { rowsOf, type ApiShot } from "./MdpeLayingPanel";
 import { markerCounts } from "./shot-markers";
+import type { ProjectMarker } from "./types";
+import { markCounts } from "@/features/mdpe/map/marks";
 import type { MarkerKey, SorItem } from "./types";
 
 /**
@@ -62,7 +64,7 @@ export function sorLabels(sor: SorItem[]) {
 
 const inPeriod = (date: string, from: string, to: string) => Boolean(date) && (!from || date >= from) && (!to || date <= to);
 
-export function buildFinalSummary(shots: ApiShot[], sor: SorItem[], from: string, to: string) {
+export function buildFinalSummary(shots: ApiShot[], sor: SorItem[], from: string, to: string, marks: ProjectMarker[] = []) {
   const labels = sorLabels(sor);
   const rows = new Map<string, FinalRow & { reports: string[]; lines: string[] }>();
   const sizes = new Set<string>();
@@ -81,8 +83,6 @@ export function buildFinalSummary(shots: ApiShot[], sor: SorItem[], from: string
       if (item.stage === "laying") {
         add("restoration.pcc", item.pcc);
         if (item.reportNo) row.reports.push(item.reportNo);
-        const counts = markerCounts(shot.marks ?? [], size);
-        for (const { key: marker } of MARKER_COLUMNS) if (counts[marker]) add(`marker.${marker}`, counts[marker]);
       }
     }
     if (!used) continue;
@@ -91,6 +91,17 @@ export function buildFinalSummary(shots: ApiShot[], sor: SorItem[], from: string
     row.location = row.lines.join(" / ");
     sizes.add(size);
     rows.set(key, row);
+  }
+  // Markers, chambers and valves: the Network Map's marks dated in the period, in the row of their
+  // line's size (a mark off the lines: a valve in its own size's row, else the first row).
+  const lineSize = new Map(shots.map((shot) => [shot.lineId, shot.linePipeSize || shot.pipeSize || ""]));
+  for (const mark of marks) {
+    if (!inPeriod((mark.date ?? "").slice(0, 10), from, to)) continue;
+    const counts = { ...markerCounts([], ""), ...(mark.kind === "marker" ? mark.counts : markCounts(mark.kind, mark.size)) } as Record<string, number>;
+    const ordered = [...rows.values()].sort((a, b) => Number(a.size) - Number(b.size));
+    const row = rows.get((mark.lineId && lineSize.get(mark.lineId)) || "") ?? (mark.kind === "valve" ? rows.get(mark.size ?? "") : undefined) ?? ordered[0];
+    if (!row) continue;
+    for (const { key: marker } of MARKER_COLUMNS) if (counts[marker]) row.values[`marker.${marker}`] = (row.values[`marker.${marker}`] ?? 0) + counts[marker];
   }
   const sizeList = ["32", "63", "90", "125", "20"].filter((size) => sizes.has(size) || ["32", "63", "90"].includes(size));
   const columns: FinalColumn[] = [

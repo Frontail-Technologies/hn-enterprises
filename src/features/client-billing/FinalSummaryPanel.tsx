@@ -15,7 +15,7 @@ import { buildFinalSummary, type FinalRow } from "./final-summary";
 import { downloadFinalSummary } from "./final-summary-excel";
 import type { ApiShot } from "./MdpeLayingPanel";
 import { longDate } from "./ra-bill";
-import { useRaBills, useSor } from "./useClientBilling";
+import { useMarkers, useRaBills, useSor } from "./useClientBilling";
 
 const two = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ALL = "all";
@@ -43,7 +43,8 @@ export function FinalSummaryPanel({ projectId }: { projectId: string }) {
   const bill = billId === ALL || custom ? null : (bills.find((item) => item.id === billId) ?? (billId === null ? bills.find((item) => !item.snapshot?.imported) ?? bills[0] : null));
   const from = custom ? customFrom : (bill?.periodFrom.slice(0, 10) ?? "");
   const to = custom ? customTo : (bill?.periodTo.slice(0, 10) ?? "");
-  const summary = useMemo(() => buildFinalSummary(shots ?? [], sor, from, to), [shots, sor, from, to]);
+  const { data: marks = [] } = useMarkers(projectId);
+  const summary = useMemo(() => buildFinalSummary(shots ?? [], sor, from, to, marks), [shots, sor, from, to, marks]);
 
   const columns = useMemo<ListColumn<FinalRow>[]>(
     () => [

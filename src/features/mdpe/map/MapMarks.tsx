@@ -8,7 +8,6 @@ import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -144,65 +143,21 @@ export function MarkToolbar({ state, disabled }: { state: ReturnType<typeof useM
   );
 }
 
-/** Left panel: the marks area-wise (as the billing sheet's location), each area with its marks by type. */
-export function MarksLayer({ state }: { state: ReturnType<typeof useMapMarks> }) {
-  const { marks, hiddenAreas, setHiddenAreas } = state;
-  const areas = useMemo(() => {
-    const byArea = new Map<string, Map<string, { kind: MarkKind; size: string | null; count: number }>>();
-    for (const mark of marks) {
-      const area = markArea(mark);
-      const groups = byArea.get(area) ?? new Map();
-      const size = mark.kind === "valve" ? mark.size : null;
-      const key = `${mark.kind}:${size ?? ""}`;
-      const entry = groups.get(key) ?? { kind: mark.kind, size, count: 0 };
-      entry.count += 1;
-      groups.set(key, entry);
-      byArea.set(area, groups);
-    }
-    return [...byArea.entries()]
-      .map(([area, groups]) => ({
-        area,
-        count: [...groups.values()].reduce((sum, group) => sum + group.count, 0),
-        groups: [...groups.values()].sort((a, b) => a.kind.localeCompare(b.kind) || Number(a.size ?? 0) - Number(b.size ?? 0)),
-      }))
-      .sort((a, b) => (a.area === "NO AREA" ? 1 : b.area === "NO AREA" ? -1 : a.area.localeCompare(b.area)));
-  }, [marks]);
-  if (!areas.length) return null;
-  const names = areas.map((item) => item.area);
-  const allShown = names.every((area) => !hiddenAreas.has(area));
-  const toggle = (list: string[], show: boolean) =>
-    setHiddenAreas((current) => {
-      const next = new Set(current);
-      for (const area of list) {
-        if (show) next.delete(area);
-        else next.add(area);
-      }
-      return next;
-    });
+/** A mark as a row in the left panel (as in My Maps): its icon and name; a click shows it and opens it. */
+export function MarkRow({ mark, selected, onOpen, indent = "pl-[52px]" }: { mark: ProjectMarker; selected?: boolean; onOpen: (mark: ProjectMarker) => void; indent?: string }) {
+  const kind = mark.kind === "marker" ? "note" : mark.kind;
+  const name = kind === "note" ? mark.remarks?.trim() || "Note" : markLabel(kind, mark.size);
   return (
-    <div className="border-b border-border/70 py-1">
-      <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm font-semibold">
-        <Checkbox checked={allShown} onCheckedChange={(value) => toggle(names, Boolean(value))} />
-        MARKS
-        <span className="ml-auto text-xs font-normal text-muted-foreground">{marks.length}</span>
-      </label>
-      {areas.map((item) => (
-        <div key={item.area} className="pb-1">
-          <label className="flex cursor-pointer items-center gap-2 py-1 pr-3 pl-7 text-sm font-medium hover:bg-muted/60">
-            <Checkbox checked={!hiddenAreas.has(item.area)} onCheckedChange={(value) => toggle([item.area], Boolean(value))} />
-            <span className={cn("min-w-0 flex-1 truncate", item.area === "NO AREA" && "text-destructive")}>{item.area}</span>
-            <span className="text-xs text-muted-foreground tabular-nums">{item.count}</span>
-          </label>
-          {item.groups.map((group) => (
-            <div key={`${group.kind}:${group.size}`} className="flex items-center gap-2 py-0.5 pr-3 pl-[52px] text-xs text-muted-foreground">
-              <span className="shrink-0" dangerouslySetInnerHTML={{ __html: smallIcon(group.kind, group.size, 14) }} />
-              <span className="min-w-0 flex-1 truncate">{markLabel(group.kind, group.size)}</span>
-              <span className="tabular-nums">{group.count}</span>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
+    <button
+      type="button"
+      onClick={() => onOpen(mark)}
+      className={cn("flex w-full items-center gap-2 py-1 pr-3 text-left text-[13px] hover:bg-muted/60", indent, selected && "bg-primary-soft")}
+      title={name}
+    >
+      <span className="shrink-0" dangerouslySetInnerHTML={{ __html: smallIcon(kind, kind === "valve" ? mark.size : null, 15) }} />
+      <span className="min-w-0 flex-1 truncate">{name}</span>
+      {mark.date ? <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{mark.date.slice(0, 10).split("-").reverse().join(".")}</span> : null}
+    </button>
   );
 }
 
