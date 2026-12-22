@@ -1,6 +1,5 @@
 "use client";
 
-import { shotMapMarks, type ShotMapMark } from "./line-route";
 import { lineRoute } from "./line-route";
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
@@ -107,7 +106,6 @@ export function NetworkMapCanvas({
   onPlace,
   onMarkClick,
   onMarkMove,
-  onShotMarkClick,
 }: {
   lines: MdpeLine[];
   selectedId: string | null;
@@ -127,8 +125,6 @@ export function NetworkMapCanvas({
   onPlace?: (point: LatLng) => void;
   onMarkClick?: (id: string) => void;
   onMarkMove?: (id: string, point: LatLng) => void;
-  /** A mark from a shot's AS GRAPH was clicked: open that shot. */
-  onShotMarkClick?: (mark: ShotMapMark) => void;
 }) {
   const all = useMemo(
     () => lines.flatMap((line) => [...(line.graph?.route?.points ?? []), ...(line.pits ?? []).flatMap((pit) => [pit.entry, pit.exit].filter((point): point is LatLng => Boolean(point)))]),
@@ -177,13 +173,6 @@ export function NetworkMapCanvas({
           </Fragment>
         );
       })}
-
-      {/* Marks from the shots' AS GRAPH, along their shot (edited in the shot: a click opens it). */}
-      {lines.flatMap(shotMapMarks).map((mark) => (
-        <Marker key={`shot-${mark.id}`} position={mark.point} icon={markIcon(mark.kind, mark.size)} opacity={0.8} eventHandlers={{ click: () => !drawing && !placing && onShotMarkClick?.(mark) }}>
-          <Tooltip direction="top" offset={[0, -12]}>{`${markLabel(mark.kind, mark.size)} · shot ${mark.shotNo} at ${Math.round(mark.atMetres)} m (from the shot)`}</Tooltip>
-        </Marker>
-      ))}
 
       {/* Marks: ball valves, notes, chambers, markers (drag to move, click to edit). */}
       {marks
