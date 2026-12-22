@@ -1,5 +1,6 @@
 "use client";
 
+import { lineLocation } from "./line-location";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -21,6 +22,7 @@ type ApiShot = {
   id: string;
   lineId: string;
   lineName: string;
+  lineArea?: string | null;
   linePipeSize: MdpePipeSize | null;
   shotNo: string;
   date: string | null;
@@ -103,7 +105,7 @@ export function MarkersPanel({ projectId }: { projectId: string }) {
           shotNo: shot.shotNo,
           href: `/projects/${projectId}/mdpe/${shot.lineId}/${shot.id}`,
           date: (shot.date ?? "").slice(0, 10),
-          location: shot.lineName.toUpperCase(),
+          location: lineLocation(shot.lineName, shot.lineArea),
           latLng: shot.entryLat && shot.entryLng ? `${Number(shot.entryLat).toFixed(6)}, ${Number(shot.entryLng).toFixed(6)}` : "",
           counts,
           pcc: 0,

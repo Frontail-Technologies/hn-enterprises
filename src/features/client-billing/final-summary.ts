@@ -1,3 +1,4 @@
+import { lineLocation } from "./line-location";
 import { rowsOf, type ApiShot } from "./MdpeLayingPanel";
 import { markerCounts } from "./shot-markers";
 import type { MarkerKey, SorItem } from "./types";
@@ -85,7 +86,7 @@ export function buildFinalSummary(shots: ApiShot[], sor: SorItem[], from: string
       }
     }
     if (!used) continue;
-    const name = shot.lineName.toUpperCase();
+    const name = lineLocation(shot.lineName, shot.lineArea);
     if (!row.lines.includes(name)) row.lines.push(name);
     row.location = row.lines.join(" / ");
     sizes.add(size);

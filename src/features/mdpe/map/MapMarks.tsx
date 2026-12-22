@@ -16,6 +16,7 @@ import { clientBillingApi } from "@/features/client-billing/client-billing.api";
 import type { MarkKind, ProjectMarker } from "@/features/client-billing/types";
 import { cbKeys, useMarkers } from "@/features/client-billing/useClientBilling";
 import { cn } from "@/lib/utils";
+import { lineLocation } from "@/features/client-billing/line-location";
 import { distanceToPath, type LatLng } from "../geo";
 import type { MdpeLine } from "../types";
 import { MARK_TOOLS, VALVE_SIZES, markCounts, markIcon, markLabel } from "./marks";
@@ -43,7 +44,11 @@ function nearestLine(point: LatLng, lines: MdpeLine[], maxMetres: number) {
 /** The line a point sits on (nearest route within 25 m): used for counting valves once per line. */
 const lineAt = (point: LatLng, lines: MdpeLine[]) => nearestLine(point, lines, ON_LINE_METRES);
 /** The area a point is in: the nearest line's name (within 300 m), as the billing sheet's location. */
-const areaAt = (point: LatLng, lines: MdpeLine[]) => nearestLine(point, lines, AREA_METRES)?.name.toUpperCase() ?? "";
+const areaAt = (point: LatLng, lines: MdpeLine[]) => {
+  const line = nearestLine(point, lines, AREA_METRES);
+  return line ? lineLocation(line.name, line.area) : "";
+};
+const lineArea = (line: MdpeLine) => lineLocation(line.name, line.area);
 /** Where a mark goes in the area-wise lists. */
 export const markArea = (mark: ProjectMarker) => mark.location?.trim().toUpperCase() || "NO AREA";
 
@@ -63,7 +68,7 @@ export function useMapMarks(projectId: string, lines: MdpeLine[]) {
     try {
       const created = await clientBillingApi.createMarker(projectId, {
         date: today(),
-        location: line?.name.toUpperCase() ?? areaAt(point, lines),
+        location: line ? lineArea(line) : areaAt(point, lines),
         kind: placing.kind,
         size,
         lineId: line?.id ?? null,
@@ -81,7 +86,7 @@ export function useMapMarks(projectId: string, lines: MdpeLine[]) {
   const move = async (id: string, point: LatLng) => {
     const line = lineAt(point, lines);
     try {
-      await clientBillingApi.updateMarker(id, { latitude: point[0], longitude: point[1], lineId: line?.id ?? null, location: line?.name.toUpperCase() ?? areaAt(point, lines) });
+      await clientBillingApi.updateMarker(id, { latitude: point[0], longitude: point[1], lineId: line?.id ?? null, location: line ? lineArea(line) : areaAt(point, lines) });
       await refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't move the mark");
@@ -209,7 +214,7 @@ export function MarkDialog({ mark, lines, onClose, onSaved }: { mark: ProjectMar
   const [remarks, setRemarks] = useState(mark.remarks ?? "");
   const [location, setLocation] = useState((mark.location ?? "").toUpperCase());
   const areaOptions = useMemo(() => {
-    const names = [...new Set([...lines.map((item) => item.name.toUpperCase()), ...(location ? [location] : [])])].sort();
+    const names = [...new Set([...lines.map((item) => lineArea(item)), ...(location ? [location] : [])])].sort();
     return names.map((name) => ({ value: name, label: name }));
   }, [lines, location]);
   const [busy, setBusy] = useState(false);

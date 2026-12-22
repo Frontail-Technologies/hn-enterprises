@@ -1,5 +1,6 @@
 "use client";
 
+import { lineLocation } from "./line-location";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
@@ -17,6 +18,7 @@ export type ApiShot = {
   id: string;
   lineId: string;
   lineName: string;
+  lineArea?: string | null;
   linePipeSize: MdpePipeSize | null;
   shotNo: string;
   date: string | null;
@@ -78,7 +80,7 @@ export function rowsOf(shot: ApiShot): LayingRow[] {
     shotId: shot.id,
     lineId: shot.lineId,
     size: shot.pipeSize || shot.linePipeSize || "",
-    location: shot.lineName.toUpperCase(),
+    location: lineLocation(shot.lineName, shot.lineArea),
     reportNo: laying.reportNo?.trim() ?? "",
     shotNo: shot.shotNo,
     openCut: round(Number(laying.openCutMetres) || 0),
