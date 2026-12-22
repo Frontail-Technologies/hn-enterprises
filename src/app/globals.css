@@ -202,6 +202,10 @@
    is given; default every border to the theme border colour instead. Explicit
    border-* colour utilities still override this. */
 @layer base {
+  /* Every table's column headings in capitals, across the platform. */
+  th {
+    text-transform: uppercase;
+  }
   *,
   ::after,
   ::before,
