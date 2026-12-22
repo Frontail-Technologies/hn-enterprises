@@ -44,6 +44,8 @@ import {
 
 const LAST_PROJECT = "hn:client-billing:project";
 const VIEWS = ["gi", "gc", "mdpe", "markers", "final", "bills", "siv", "sor", "contract", "ledger"] as const;
+/** Tabs not shown for now (RA bills, SIV, schedule of rates, contract, payments); their links still open them. */
+const HIDDEN_VIEWS = new Set<string>(["bills", "siv", "sor", "contract", "ledger"]);
 type View = (typeof VIEWS)[number];
 const VIEW_TABS: { id: View; label: string }[] = [
   { id: "gi", label: "GI & Laying" },
@@ -83,7 +85,7 @@ export function ClientBillingView({ topTabs, renderLedger }: { topTabs: ReactNod
   const tabs = (
     <div className="space-y-1">
       {topTabs}
-      <UnderlineTabs items={VIEW_TABS} active={view} onChange={(id) => setView(id as View)} />
+      <UnderlineTabs items={VIEW_TABS.filter((tab) => !HIDDEN_VIEWS.has(tab.id) || tab.id === view)} active={view} onChange={(id) => setView(id as View)} />
     </div>
   );
   if (view === "ledger") return renderLedger(tabs);

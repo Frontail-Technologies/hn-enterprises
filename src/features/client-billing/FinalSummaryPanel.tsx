@@ -5,7 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { ListTable, useClientRows, useListState, type ListColumn } from "@/components/shared/list";
+import { DatePicker } from "@/components/shared/DatePicker";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { apiRequest } from "@/lib/api-client";
@@ -17,6 +19,7 @@ import { useRaBills, useSor } from "./useClientBilling";
 
 const two = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ALL = "all";
+const CUSTOM = "custom";
 
 /**
  * Client Billing → Final Summary: the client's FINAL MEASUREMENT SUMMARY for an RA bill's measurement
@@ -33,9 +36,13 @@ export function FinalSummaryPanel({ projectId }: { projectId: string }) {
   const { data: bills = [] } = useRaBills(projectId);
   const { data: project } = useProjectQuery(projectId);
   const [billId, setBillId] = useState<string | null>(null);
-  const bill = billId === ALL ? null : (bills.find((item) => item.id === billId) ?? (billId === null ? bills.find((item) => !item.snapshot?.imported) ?? bills[0] : null));
-  const from = bill?.periodFrom.slice(0, 10) ?? "";
-  const to = bill?.periodTo.slice(0, 10) ?? "";
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
+  const [raNoTyped, setRaNoTyped] = useState("");
+  const custom = billId === CUSTOM || (billId === null && !bills.length);
+  const bill = billId === ALL || custom ? null : (bills.find((item) => item.id === billId) ?? (billId === null ? bills.find((item) => !item.snapshot?.imported) ?? bills[0] : null));
+  const from = custom ? customFrom : (bill?.periodFrom.slice(0, 10) ?? "");
+  const to = custom ? customTo : (bill?.periodTo.slice(0, 10) ?? "");
   const summary = useMemo(() => buildFinalSummary(shots ?? [], sor, from, to), [shots, sor, from, to]);
 
   const columns = useMemo<ListColumn<FinalRow>[]>(
@@ -57,12 +64,12 @@ export function FinalSummaryPanel({ projectId }: { projectId: string }) {
   const { rows, pageRows, total } = useClientRows(summary.rows, state, { columns });
   const footer = useMemo(() => ({ __serial__: "TOTAL", ...Object.fromEntries(summary.columns.map((column) => [column.key, two.format(rows.reduce((sum, row) => sum + (row.values[column.key] ?? 0), 0))])) }), [rows, summary.columns]);
   const [exporting, setExporting] = useState(false);
-  const period = bill ? `${longDate(from)} TO ${longDate(to)}` : "ALL DATES";
+  const period = from || to ? `${longDate(from)} TO ${longDate(to)}` : "ALL DATES";
 
   const download = async () => {
     setExporting(true);
     try {
-      await downloadFinalSummary({ columns: summary.columns, rows, project, raNo: bill?.raNo ?? "", period, fileName: `${(project?.name ?? "project").replace(/[^\w.-]+/g, "_")}-FINAL-SUMMARY${bill ? `-${bill.raNo.replace(/[^\w.-]+/g, "_")}` : ""}.xlsx` });
+      await downloadFinalSummary({ columns: summary.columns, rows, project, raNo: bill?.raNo ?? raNoTyped.trim(), period, fileName: `${(project?.name ?? "project").replace(/[^\w.-]+/g, "_")}-FINAL-SUMMARY${bill ? `-${bill.raNo.replace(/[^\w.-]+/g, "_")}` : ""}.xlsx` });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't make the Excel file");
     } finally {
@@ -81,13 +88,24 @@ export function FinalSummaryPanel({ projectId }: { projectId: string }) {
       isLoading={isLoading}
       isError={isError}
       onRetry={() => void refetch()}
-      empty={{ title: bill ? `No laying, testing or markers between ${longDate(from)} and ${longDate(to)}` : "No HDD shots in this project yet", illustration: "records" }}
+      empty={{ title: from || to ? `No laying, testing or markers between ${longDate(from) || "the start"} and ${longDate(to) || "today"}` : "No HDD shots in this project yet", illustration: "records" }}
       maxHeightClassName="max-h-[calc(100vh-380px)]"
       footer={footer}
       actions={
         <>
-          <Select value={bill?.id ?? ALL} onValueChange={(value) => setBillId(String(value))}>
-            <SelectTrigger className="h-8 w-64 text-[13px]">
+          {custom ? (
+            <>
+              <div className="w-36">
+                <DatePicker value={customFrom} onChange={setCustomFrom} placeholder="From" />
+              </div>
+              <div className="w-36">
+                <DatePicker value={customTo} onChange={setCustomTo} placeholder="To" />
+              </div>
+              <Input className="h-8 w-40 text-[13px]" value={raNoTyped} placeholder="RA bill no. (export)" onChange={(event) => setRaNoTyped(event.target.value)} />
+            </>
+          ) : null}
+          <Select value={custom ? CUSTOM : (bill?.id ?? ALL)} onValueChange={(value) => setBillId(String(value))}>
+            <SelectTrigger className="h-8 w-56 text-[13px]">
               <SelectValue placeholder="Measurement period" />
             </SelectTrigger>
             <SelectContent>
@@ -96,6 +114,7 @@ export function FinalSummaryPanel({ projectId }: { projectId: string }) {
                   {item.raNo} · {longDate(item.periodFrom)}–{longDate(item.periodTo)}
                 </SelectItem>
               ))}
+              <SelectItem value={CUSTOM}>Choose dates</SelectItem>
               <SelectItem value={ALL}>All dates</SelectItem>
             </SelectContent>
           </Select>
