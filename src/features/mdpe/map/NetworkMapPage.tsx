@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowSquareOutIcon, DownloadSimpleIcon, FilePdfIcon, MapTrifoldIcon, PathIcon, PencilSimpleLineIcon, TrashIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, ArrowSquareOutIcon, DownloadSimpleIcon, FilePdfIcon, MapTrifoldIcon, PathIcon, PencilSimpleLineIcon, TrashIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FormField } from "@/components/shared/FormField";
@@ -80,12 +80,37 @@ export function NetworkMapPage() {
   const [importing, setImporting] = useState(false);
   const [mode, setMode] = useState<Mode>(null);
   const [draft, setDraft] = useState<LatLng[] | null>(null);
+  /** The route's earlier versions while drawing / editing it (Undo goes back one). */
+  const [draftHistory, setDraftHistory] = useState<LatLng[][]>([]);
+  const changeDraft = (next: LatLng[]) => {
+    setDraftHistory((history) => [...history.slice(-99), draft ?? []]);
+    setDraft(next);
+  };
+  const undoDraft = () => {
+    const previous = draftHistory.at(-1);
+    if (!previous) return;
+    setDraftHistory((history) => history.slice(0, -1));
+    setDraft(previous);
+  };
   const [finishing, setFinishing] = useState(false);
   const [busy, setBusy] = useState(false);
   const sheetRef = useRef<SVGSVGElement>(null);
   const [sheetTiles, setSheetTiles] = useState<{ tiles: SheetTile[]; credit?: string }>({ tiles: [] });
   const marks = useMapMarks(projectId, lines);
   const editingMark = marks.marks.find((mark) => mark.id === marks.editingId) ?? null;
+  // Ctrl+Z: while drawing a route, undo its last change; else undo the last mark placed / moved.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z" || event.shiftKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      event.preventDefault();
+      if (mode) undoDraft();
+      else if (marks.canUndo) void marks.undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   // Esc stops placing a mark.
   useEffect(() => {
     if (!marks.placing) return;
@@ -252,6 +277,7 @@ export function NetworkMapPage() {
               onClick={() => {
                 setMode({ kind: "new" });
                 setDraft([]);
+                setDraftHistory([]);
                 setSelectedId(null);
               }}
             >
@@ -340,6 +366,7 @@ export function NetworkMapPage() {
                     setMode({ kind: "edit", lineId: selected.id });
                     // Editing a line shown from its shots starts from that path.
                     setDraft([...lineRoute(selected)]);
+                    setDraftHistory([]);
                   }}
                 >
                   <PencilSimpleLineIcon /> {routeOf(selected).length ? "Edit route" : "Draw route"}
@@ -382,7 +409,7 @@ export function NetworkMapPage() {
               focus={focus}
               draft={draft}
               drawing={Boolean(mode)}
-              onDraftChange={setDraft}
+              onDraftChange={changeDraft}
               onFinish={finish}
               marks={shownMarks}
               placing={Boolean(marks.placing)}
@@ -404,6 +431,7 @@ export function NetworkMapPage() {
               onDrawLine={() => {
                 setMode({ kind: "new" });
                 setDraft([]);
+                setDraftHistory([]);
                 setSelectedId(null);
               }}
             />
@@ -426,6 +454,9 @@ export function NetworkMapPage() {
                 {mode.kind === "edit" ? "Edit the route: " : "Draw a line: "}click to extend it at the nearer end, drag a + to add a bend, drag a point to move it, right-click to remove · {draft?.length ?? 0} points
                 {draft && draft.length > 1 ? ` · ${Math.round(pathMetres(draft))} m` : ""}
               </span>
+              <Button size="sm" variant="outline" disabled={!draftHistory.length} onClick={undoDraft} title="Undo (Ctrl+Z)">
+                <ArrowCounterClockwiseIcon /> Undo
+              </Button>
               <Button size="sm" variant="outline" onClick={() => (setMode(null), setDraft(null))}>
                 Cancel
               </Button>

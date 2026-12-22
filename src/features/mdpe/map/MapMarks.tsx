@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { TrashIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
@@ -59,6 +59,8 @@ export function useMapMarks(projectId: string, lines: MdpeLine[]) {
   const [placing, setPlacing] = useState<Placing | null>(null);
   const [hiddenAreas, setHiddenAreas] = useState<Set<string>>(new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** What Undo takes back: a mark placed (removed again) or moved (put back where it was). */
+  const [undoStack, setUndoStack] = useState<({ type: "place"; id: string } | { type: "move"; id: string; latitude: number; longitude: number; lineId: string | null; location: string })[]>([]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: cbKeys.markers(projectId) });
 
   const place = async (point: LatLng) => {
@@ -77,6 +79,7 @@ export function useMapMarks(projectId: string, lines: MdpeLine[]) {
         counts: markCounts(placing.kind, size),
       });
       await refresh();
+      setUndoStack((stack) => [...stack.slice(-49), { type: "place", id: created.id }]);
       setPlacing(null);
       setEditingId(created.id);
     } catch (error) {
@@ -85,15 +88,33 @@ export function useMapMarks(projectId: string, lines: MdpeLine[]) {
   };
   const move = async (id: string, point: LatLng) => {
     const line = lineAt(point, lines);
+    const before = marks.find((mark) => mark.id === id);
     try {
       await clientBillingApi.updateMarker(id, { latitude: point[0], longitude: point[1], lineId: line?.id ?? null, location: line ? lineArea(line) : areaAt(point, lines) });
+      if (before?.latitude && before.longitude) {
+        setUndoStack((stack) => [...stack.slice(-49), { type: "move", id, latitude: Number(before.latitude), longitude: Number(before.longitude), lineId: before.lineId, location: before.location }]);
+      }
       await refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't move the mark");
     }
   };
+  const undo = async () => {
+    const last = undoStack.at(-1);
+    if (!last) return;
+    setUndoStack((stack) => stack.slice(0, -1));
+    try {
+      if (last.type === "place") {
+        await clientBillingApi.removeMarker(last.id);
+        if (editingId === last.id) setEditingId(null);
+      } else await clientBillingApi.updateMarker(last.id, { latitude: last.latitude, longitude: last.longitude, lineId: last.lineId, location: last.location });
+      await refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't undo");
+    }
+  };
   const shown = useMemo(() => marks.filter((mark) => !hiddenAreas.has(markArea(mark))), [marks, hiddenAreas]);
-  return { marks, shown, placing, setPlacing, hiddenAreas, setHiddenAreas, editingId, setEditingId, place, move, refresh };
+  return { marks, shown, placing, setPlacing, hiddenAreas, setHiddenAreas, editingId, setEditingId, place, move, refresh, undo, canUndo: undoStack.length > 0 };
 }
 
 const smallIcon = (kind: MarkKind, size: string | null, px: number) => (markIcon(kind, size).options.html as string).replace(/width="\d+" height="\d+"/, `width="${px}" height="${px}"`);
@@ -171,6 +192,17 @@ export function MarkToolbar({
           </div>
         );
       })}
+      {/* Undo the last mark placed / moved (Ctrl+Z). */}
+      <button
+        type="button"
+        title="Undo the last mark placed or moved (Ctrl+Z)"
+        aria-label="Undo"
+        disabled={disabled || !state.canUndo}
+        onClick={() => void state.undo()}
+        className="mt-1 grid size-[34px] place-items-center rounded-md bg-card shadow-floating hover:bg-muted disabled:opacity-40"
+      >
+        <ArrowCounterClockwiseIcon size={18} />
+      </button>
     </div>
   );
 }
