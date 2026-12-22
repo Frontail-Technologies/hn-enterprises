@@ -52,6 +52,7 @@ import {
   type HddStationMark,
   type HddShotInput,
   type HddShotParams,
+  type HddShotLaying,
   type HddShotWithLine,
   type MdpePipeSize,
   type ParsedHddShot,
@@ -93,6 +94,7 @@ const toDraft = (shot: HddShotWithLine): HddSheetShot => ({
   params: shot.params ?? {},
   plan: { ...shot.plan, landmarks: shot.plan?.landmarks ?? [] },
   sheet: shot.sheet ?? {},
+  laying: shot.laying ?? {},
 });
 
 const numberOrNull = (value: string | null) => {
@@ -116,6 +118,7 @@ function toInput(draft: HddSheetShot): HddShotInput {
     params: Object.fromEntries(Object.entries(draft.params).filter(([, value]) => String(value ?? "").trim())) as HddShotParams,
     plan: draft.plan,
     sheet: { ...draft.sheet, notes: draft.sheet.notes?.map((note) => note.trim()).filter(Boolean) },
+    laying: Object.fromEntries(Object.entries(draft.laying ?? {}).filter(([, value]) => value !== undefined && value !== "")) as HddShotLaying,
   };
 }
 
@@ -385,6 +388,29 @@ function ShotSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
         </FormField>
         <FormField label="Pipe moves to the other edge at (m)" helper="Blank: one edge from entry to exit">
           <OptionalNumberInput value={draft.plan.crossAtMetres} className="h-9" onChange={(value) => setPlan({ crossAtMetres: value })} />
+        </FormField>
+      </Grid>
+      <p className="text-xs font-semibold text-muted-foreground">Laying report (Client Billing: a row of the 32 / 63 / 90 MM LAYING and COMMISSIONING sheets)</p>
+      <Grid>
+        <FormField label="Laying report no." helper="e.g. PKG/LAY/32/57">
+          <Input value={draft.laying?.reportNo ?? ""} onChange={(event) => set({ laying: { ...draft.laying, reportNo: event.target.value } })} />
+        </FormField>
+        {(
+          [
+            ["openCutMetres", "Open cut (m)"],
+            ["coupler", "Coupler"],
+            ["tee", "Tee"],
+            ["saddle", "Saddle"],
+            ["endcap", "Endcap"],
+            ["pcc", "PCC restoration (m)"],
+          ] as const
+        ).map(([key, label]) => (
+          <FormField key={key} label={label}>
+            <OptionalNumberInput value={draft.laying?.[key]} className="h-9" onChange={(value) => set({ laying: { ...draft.laying, [key]: value } })} />
+          </FormField>
+        ))}
+        <FormField label="Testing / commissioning date">
+          <DatePicker value={draft.laying?.commissioningDate ?? ""} onChange={(date) => set({ laying: { ...draft.laying, commissioningDate: date || undefined } })} />
         </FormField>
       </Grid>
       <p className="text-xs font-semibold text-muted-foreground">Entry / exit GPS (printed under the title)</p>

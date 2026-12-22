@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { exportRowsToExcel, type ExportColumn } from "@/lib/export-excel";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { billingTabs } from "../data/bills.data";
+import { ClientBillingView } from "@/features/client-billing/ClientBillingView";
 import type { BillingView } from "../types/commercial.types";
 import type { Bill, BillStatus, BillType } from "../types/bill.types";
 import { useBillsPageQuery, useBillsSummaryQuery } from "../hooks/useBills";
@@ -95,12 +96,15 @@ const BILLING_VIEWS: BillingView[] = billingTabs.map((tab) => tab.id);
 /** Both kinds of bills, one tab each: the normal ones, and HN's own (with royalty instead of TDS on GST). */
 export function BillingPage() {
   const [view, setView] = useUrlTab<BillingView>(BILLING_VIEWS, "bills");
+  const topTabs = <UnderlineTabs items={billingTabs} active={view} onChange={(id) => setView(id as BillingView)} />;
+  // Client Billing: RA bills in the client's format; its "Payments" tab is the ledger below.
+  if (view === "client") return <ClientBillingView topTabs={topTabs} renderLedger={(tabs) => <BillsView key="client" billType="client" tabs={tabs} />} />;
   return (
     // Keyed: each tab has its own search, filters and page.
     <BillsView
       key={view}
-      billType={view === "hn" ? "hn" : view === "client" ? "client" : "standard"}
-      tabs={<UnderlineTabs items={billingTabs} active={view} onChange={(id) => setView(id as BillingView)} />}
+      billType={view === "hn" ? "hn" : "standard"}
+      tabs={topTabs}
     />
   );
 }

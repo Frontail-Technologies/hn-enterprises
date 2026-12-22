@@ -233,6 +233,18 @@ export type MdpeLine = {
   pits?: { shotNo: string; entry: [number, number] | null; exit: [number, number] | null }[];
 };
 
+/** The shot's row on the client's LAYING / COMMISSIONING sheets (Client Billing). */
+export type HddShotLaying = {
+  reportNo?: string;
+  openCutMetres?: number;
+  coupler?: number;
+  tee?: number;
+  saddle?: number;
+  endcap?: number;
+  pcc?: number;
+  commissioningDate?: string;
+};
+
 export type HddShot = {
   id: string;
   lineId: string;
@@ -251,6 +263,7 @@ export type HddShot = {
   params: HddShotParams;
   plan: HddShotPlan;
   sheet: HddShotSheet;
+  laying?: HddShotLaying;
   createdByName: string | null;
   updatedByName: string | null;
   createdAt: string;
@@ -276,6 +289,7 @@ export type HddShotInput = {
   params?: HddShotParams;
   plan?: HddShotPlan;
   sheet?: HddShotSheet;
+  laying?: HddShotLaying;
 };
 
 export type MdpeLineInput = {

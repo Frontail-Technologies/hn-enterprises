@@ -45,7 +45,7 @@ const TABLE = { top: 790, rowH: 26, labelX: 60, rightEnd: RIGHT.x - 18 };
 
 export type HddSheetShot = Pick<
   HddShot,
-  "shotNo" | "date" | "pipeSize" | "chainageFrom" | "chainageTo" | "entryLat" | "entryLng" | "exitLat" | "exitLng" | "rodLengthMetres" | "rods" | "params" | "plan" | "sheet"
+  "shotNo" | "date" | "pipeSize" | "chainageFrom" | "chainageTo" | "entryLat" | "entryLng" | "exitLat" | "exitLng" | "rodLengthMetres" | "rods" | "params" | "plan" | "sheet" | "laying"
 >;
 
 const paperDate = (value: string | null | undefined) => {
