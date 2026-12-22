@@ -96,9 +96,13 @@ export async function downloadGiSheetRows(options: { sheetNo: string; rows: GiRo
     const excelRow = sheet.getRow(first + index);
     excelRow.values = [row.reportNo, row.bpNo, row.name, row.locality, row.meterNo, row.installationDate, row.commissioningDate, ...GI_NUMBER_KEYS.map((key) => row[key])];
     excelRow.height = 15;
-    excelRow.eachCell({ includeEmpty: true }, (cell) => {
+    excelRow.eachCell({ includeEmpty: true }, (cell, column) => {
       cell.font = { name: "Arial", size: 11 };
-      cell.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
+      // One line per customer as the client's sheet (no wrapping into the rows below);
+      // quantities with two decimals (0.10, 3.00), left-aligned as theirs.
+      const quantity = column >= 8;
+      cell.alignment = { horizontal: "left", vertical: "middle", wrapText: false };
+      if (quantity) cell.numFmt = "0.00";
       cell.border = border;
     });
   });
@@ -108,9 +112,10 @@ export async function downloadGiSheetRows(options: { sheetNo: string; rows: GiRo
   totalRow.values = ["TOTAL=", null, null, null, null, null, null, ...letters.map((column) => (options.rows.length ? { formula: `SUM(${column}${first}:${column}${last})` } : 0))];
   totalRow.height = 41.25;
   sheet.mergeCells(totalRow.number, 1, totalRow.number, 7);
-  totalRow.eachCell({ includeEmpty: true }, (cell) => {
+  totalRow.eachCell({ includeEmpty: true }, (cell, column) => {
     cell.font = { name: "Arial", bold: true, size: 14 };
     cell.alignment = { horizontal: "center", vertical: "middle" };
+    if (column >= 8) cell.numFmt = "0.00";
     cell.border = border;
   });
   sheet.pageSetup.printArea = `A1:R${totalRow.number}`;
