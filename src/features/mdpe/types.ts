@@ -89,7 +89,9 @@ export type HddStationMark =
   | "drain"
   | "stoneMarker"
   | "plateMarker"
-  | "poleMarker";
+  | "poleMarker"
+  | "chamber600"
+  | "chamber1000";
 
 export const STATION_MARKS: { value: HddStationMark; label: string; fitting?: boolean }[] = [
   { value: "coupler", label: "Coupler (C)", fitting: true },
@@ -108,6 +110,8 @@ export const STATION_MARKS: { value: HddStationMark; label: string; fitting?: bo
   { value: "stoneMarker", label: "Stone marker" },
   { value: "plateMarker", label: "Plate marker" },
   { value: "poleMarker", label: "Pole marker" },
+  { value: "chamber600", label: "Valve chamber 600×600" },
+  { value: "chamber1000", label: "Valve chamber 1000×1000" },
 ];
 
 /** An as-built measurement along the shot (about every 10 m), printed as written. */

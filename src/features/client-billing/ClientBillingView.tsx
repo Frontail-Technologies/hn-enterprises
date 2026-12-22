@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BuildingsIcon, DownloadSimpleIcon, FileArrowUpIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { BuildingsIcon, FileArrowUpIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FileDropzone } from "@/components/shared/FileDropzone";
@@ -16,29 +16,24 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useProjectQuery, useProjectsQuery } from "@/features/projects/hooks/useProjects";
-import { ListTable, useClientRows, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
+import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { useUrlTab } from "@/hooks/useUrlTab";
 import { apiRequest } from "@/lib/api-client";
 import { GcLayingPanel } from "./GcLayingPanel";
 import { GiLayingPanel } from "./GiLayingPanel";
 import { MdpeLayingPanel } from "./MdpeLayingPanel";
-import { downloadMarkerSheet } from "./markers-excel";
-import { SheetExportDialog } from "./SheetExportDialog";
+import { MarkersPanel } from "./MarkersPanel";
 import { importBillWorkbook, type ImportedWorkbook } from "./import-workbook";
 import { MEASURES, longDate } from "./ra-bill";
 import { SheetTable, qty, rupees } from "./sheet-ui";
-import { MARKER_KEYS, MARKER_LABELS, SIV_MATERIALS, type CompanyDetails, type MarkerKey, type ProjectContract, type ProjectMarker, type ProjectSiv, type SivMaterial, type SorItem } from "./types";
+import { SIV_MATERIALS, type CompanyDetails, type ProjectContract, type ProjectSiv, type SivMaterial, type SorItem } from "./types";
 import {
   useCompany,
   useCreateRaBill,
-  useDeleteMarker,
   useDeleteSiv,
-  useMarkers,
   useRaBills,
   useSaveCompany,
   useSaveContract,
-  useSaveMarker,
   useSaveOpening,
   useSaveSiv,
   useSaveSor,
@@ -61,7 +56,6 @@ const VIEW_TABS: { id: View; label: string }[] = [
   { id: "ledger", label: "Payments" },
 ];
 
-const numberOrUndefined = (value: string) => (value.trim() === "" ? undefined : Number(value));
 
 /**
  * Billing → Client Billing: per project (contract), the RA bills raised to the client in their SAP BILL
@@ -333,164 +327,6 @@ function RowActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => 
         <TrashIcon className="text-destructive" />
       </Button>
     </span>
-  );
-}
-
-const MARKER_COLUMNS: ListColumn<ProjectMarker>[] = [
-  { id: "date", header: "Date", width: 110, value: (row) => row.date, cell: (row) => longDate(row.date) || "—", sortable: true },
-  { id: "location", header: "Location", width: 260, grow: true, isTitle: true, value: (row) => row.location, sortable: true },
-  ...MARKER_KEYS.filter((key) => key.startsWith("chamber") || key.startsWith("valve")).map((key) => ({
-    id: key,
-    // The client's headings: 1000X1000, 600X600, 32VALVE...
-    header: key.startsWith("chamber") ? `${key.slice(7)}×${key.slice(7)}` : `${key.slice(5)} valve`,
-    align: "end" as const,
-    width: 120,
-    value: (row: ProjectMarker) => row.counts?.[key] ?? 0,
-    cell: (row: ProjectMarker) => two.format(row.counts?.[key] ?? 0),
-    sortable: true,
-  })),
-  { id: "latLng", header: "Latitude & longitude", width: 190, value: (row) => (row.latitude && row.longitude ? `${row.latitude}, ${row.longitude}` : null) },
-  { id: "poleMarker", header: "Pole marker", align: "end", width: 110, value: (row) => row.counts?.poleMarker ?? 0, cell: (row) => two.format(row.counts?.poleMarker ?? 0), sortable: true },
-  { id: "routeMarker", header: "Route marker", align: "end", width: 120, value: (row) => row.counts?.routeMarker ?? 0, cell: (row) => two.format(row.counts?.routeMarker ?? 0), sortable: true },
-  { id: "pcc", header: "PCC", align: "end", width: 100, value: (row) => Number(row.pcc ?? 0), cell: (row) => two.format(Number(row.pcc ?? 0)), sortable: true },
-];
-const MARKER_FILTERS: ListFilter[] = [{ type: "dateRange", id: "date", toId: "dateTo", label: "Date" }];
-const two = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-/** Client Billing → Markers: the client's POLE & ROUTE MARKER / VALVE CHAMBER summary, entered here. */
-function MarkersPanel({ projectId }: { projectId: string }) {
-  const { data: markers = [], isLoading, isError, refetch } = useMarkers(projectId);
-  const remove = useDeleteMarker(projectId);
-  const [editing, setEditing] = useState<ProjectMarker | "new" | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const { data: project } = useProjectQuery(projectId);
-  const state = useListState({ pageSize: 100, storageKey: "client-billing-markers" });
-  const sorted = useMemo(() => [...markers].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")), [markers]);
-  const { rows, pageRows, total } = useClientRows(sorted, state, { columns: MARKER_COLUMNS, filters: MARKER_FILTERS });
-  const footer = useMemo(
-    () => ({
-      __serial__: "TOTAL",
-      ...Object.fromEntries(
-        MARKER_COLUMNS.filter((column) => column.align === "end").map((column) => [column.id, two.format(rows.reduce((sum, row) => sum + Number(column.value?.(row) ?? 0), 0))]),
-      ),
-    }),
-    [rows],
-  );
-  return (
-    <>
-      <ListTable
-        itemLabel="entry"
-        rows={pageRows}
-        total={total}
-        columns={MARKER_COLUMNS}
-        state={state}
-        filters={MARKER_FILTERS}
-        searchPlaceholder="Search location..."
-        isLoading={isLoading}
-        isError={isError}
-        onRetry={() => void refetch()}
-        empty={{ title: "No markers, chambers or valves entered yet", illustration: "records" }}
-        maxHeightClassName="max-h-[calc(100vh-380px)]"
-        footer={footer}
-        onRowClick={(row) => setEditing(row)}
-        rowActions={(row) => [
-          { id: "edit", label: "Edit", icon: PencilSimpleIcon, onSelect: () => setEditing(row) },
-          { id: "delete", label: "Delete", icon: TrashIcon, danger: true, onSelect: () => remove.mutate(row.id) },
-        ]}
-        actions={
-          <>
-            <Button variant="outline" size="compact" disabled={!rows.length} onClick={() => setExporting(true)}>
-              <DownloadSimpleIcon size={14} /> Export
-            </Button>
-            <Button size="compact" onClick={() => setEditing("new")}>
-              <PlusIcon size={14} /> Add
-            </Button>
-          </>
-        }
-      />
-      {editing ? <MarkerDialog projectId={projectId} marker={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
-      {exporting ? (
-        <SheetExportDialog
-          projectId={projectId}
-          title="Export marker summary"
-          description="SUMMARY OF POLE MARKER & ROUTE MARKER VALVE CHAMBER"
-          onClose={() => setExporting(false)}
-          onExport={(raNo, sheetNo) => downloadMarkerSheet({ markers: rows, project, raNo, sheetNo, fileName: `${(project?.name ?? "project").replace(/[^\w.-]+/g, "_")}-MARKER-SUMMARY.xlsx` })}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function MarkerDialog({ projectId, marker, onClose }: { projectId: string; marker: ProjectMarker | null; onClose: () => void }) {
-  const save = useSaveMarker(projectId);
-  const [date, setDate] = useState(marker?.date ?? "");
-  const [location, setLocation] = useState(marker?.location ?? "");
-  const [lat, setLat] = useState(marker?.latitude ?? "");
-  const [lng, setLng] = useState(marker?.longitude ?? "");
-  const [pcc, setPcc] = useState(marker?.pcc ?? "");
-  const [remarks, setRemarks] = useState(marker?.remarks ?? "");
-  const [counts, setCounts] = useState<Partial<Record<MarkerKey, string>>>(Object.fromEntries(MARKER_KEYS.map((key) => [key, marker?.counts?.[key] ? String(marker.counts[key]) : ""])));
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{marker ? "Edit marker entry" : "Add marker entry"}</DialogTitle>
-          <DialogDescription>What was put in at one location on one day (a row of the MARKER SUMMARY sheet).</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-4">
-          <FormField label="Date" required>
-            <DatePicker value={date} onChange={setDate} />
-          </FormField>
-          <FormField label="Location" required className="sm:col-span-3">
-            <Input className="h-9" value={location} placeholder="e.g. ANANDNAGAR PATH, DOWNTOWN" onChange={(event) => setLocation(event.target.value)} />
-          </FormField>
-          {MARKER_KEYS.map((key) => (
-            <FormField key={key} label={MARKER_LABELS[key]}>
-              <Input className="h-9" type="number" min={0} inputMode="numeric" value={counts[key] ?? ""} onChange={(event) => setCounts((current) => ({ ...current, [key]: event.target.value }))} />
-            </FormField>
-          ))}
-          <FormField label="PCC restoration (m)">
-            <Input className="h-9" type="number" min={0} step="any" value={pcc} onChange={(event) => setPcc(event.target.value)} />
-          </FormField>
-          <FormField label="Latitude">
-            <Input className="h-9" type="number" step="any" value={lat} onChange={(event) => setLat(event.target.value)} />
-          </FormField>
-          <FormField label="Longitude">
-            <Input className="h-9" type="number" step="any" value={lng} onChange={(event) => setLng(event.target.value)} />
-          </FormField>
-          <FormField label="Remarks">
-            <Input className="h-9" value={remarks} onChange={(event) => setRemarks(event.target.value)} />
-          </FormField>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            disabled={!date || !location.trim() || save.isPending}
-            onClick={() =>
-              save.mutate(
-                {
-                  id: marker?.id,
-                  date,
-                  location: location.trim(),
-                  latitude: numberOrUndefined(String(lat)) ?? null,
-                  longitude: numberOrUndefined(String(lng)) ?? null,
-                  pcc: numberOrUndefined(String(pcc)) ?? null,
-                  remarks,
-                  counts: Object.fromEntries(MARKER_KEYS.map((key) => [key, Number(counts[key]) || 0])),
-                },
-                { onSuccess: onClose },
-              )
-            }
-          >
-            Save
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

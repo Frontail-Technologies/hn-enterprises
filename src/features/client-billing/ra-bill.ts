@@ -1,5 +1,6 @@
 import { shotFigures, profileRows } from "@/features/mdpe/hdd";
 import type { MdpePipeSize } from "@/features/mdpe/types";
+import { hasMarkers, markerCounts } from "./shot-markers";
 import { rupeesInWords } from "./words";
 import {
   MARKER_KEYS,
@@ -206,7 +207,7 @@ const emptyMop = (): MopFigures => ({ workDone: 0, extraWork: 0, incomeTaxTds: 0
 
 /** The bill's whole view. `previous` = the last submitted bill before this one (its snapshot). */
 export function buildRaBill(data: BillData): RaBillView {
-  const { bill, project, company, sor, shots, markers, sivs } = data;
+  const { bill, project, company, sor, shots, sivs } = data;
   const from = bill.periodFrom.slice(0, 10);
   const to = bill.periodTo.slice(0, 10);
   const contract = project.contract ?? {};
@@ -228,16 +229,18 @@ export function buildRaBill(data: BillData): RaBillView {
   const laying = sizes((shot) => shot.date);
   const commissioning = sizes((shot) => shot.laying?.commissioningDate);
 
-  // ---- MARKER SUMMARY ----
-  const markerRows: MarkerRow[] = markers
-    .filter((marker) => inPeriod(marker.date, from, to))
-    .map((marker) => ({
-      id: marker.id,
-      date: marker.date ?? "",
-      location: marker.location.toUpperCase(),
-      latLng: marker.latitude && marker.longitude ? `${Number(marker.latitude).toFixed(6)}, ${Number(marker.longitude).toFixed(6)}` : "",
-      counts: Object.fromEntries(MARKER_KEYS.map((key) => [key, toNumber(marker.counts?.[key])])) as Record<MarkerKey, number>,
-      pcc: toNumber(marker.pcc),
+  // ---- MARKER SUMMARY: the markers, chambers and valves marked on the period's shots ----
+  const markerRows: MarkerRow[] = shots
+    .filter((shot) => inPeriod(shot.date, from, to))
+    .map((shot) => ({ shot, counts: markerCounts(shot.marks ?? [], shotSizeOf(shot)) }))
+    .filter(({ counts }) => hasMarkers(counts))
+    .map(({ shot, counts }) => ({
+      id: shot.id,
+      date: shot.date ?? "",
+      location: (shot.lineName || "").toUpperCase(),
+      latLng: shot.entryLat && shot.entryLng ? `${Number(shot.entryLat).toFixed(6)}, ${Number(shot.entryLng).toFixed(6)}` : "",
+      counts,
+      pcc: 0,
     }));
   const markerTotal = Object.fromEntries(MARKER_KEYS.map((key) => [key, sum(markerRows.map((row) => row.counts[key]))])) as Record<MarkerKey, number>;
   const markerPcc = sum(markerRows.map((row) => row.pcc));

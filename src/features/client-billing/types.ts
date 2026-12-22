@@ -62,6 +62,10 @@ export type BillShot = {
   rods: HddRod[];
   params: HddShotParams;
   laying: HddShotLaying;
+  entryLat?: string | null;
+  entryLng?: string | null;
+  /** Station marks on the shot's AS GRAPH (markers, chambers, valves with their size). */
+  marks?: { mark: string; size: string }[];
 };
 
 export const MARKER_KEYS = ["routeMarker", "poleMarker", "chamber1000", "chamber600", "valve32", "valve63", "valve90", "valve125"] as const;

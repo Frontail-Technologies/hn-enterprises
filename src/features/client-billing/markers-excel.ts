@@ -1,6 +1,9 @@
 import type { Project } from "@/features/projects/types/project.types";
 import { GREEN, loadSheetHeader, newWorkbook, saveWorkbook, sheetDate, styler, writeSheetTop } from "./client-sheet";
-import type { ProjectMarker } from "./types";
+import type { MarkerKey } from "./types";
+
+/** One row of the marker sheet (a shot with markers, chambers or valves). */
+export type MarkerSheetRow = { date: string; location: string; latLng: string; counts: Record<MarkerKey, number>; pcc: number };
 
 /** The client's columns after S.NO / DATE / LOCATION, in their order. */
 const CHAMBERS_VALVES = [
@@ -18,7 +21,7 @@ const WIDTHS = [7, 12, 27, 11, 11, 10, 10, 10, 10, 18, 13, 13, 15];
  * RA bill no. / measurement sheet, the grouped heading (VALVE CHAMBER & PE VALVE, MARKER SUMMARY,
  * RESTORATION), one row per entry and the green TOTAL row of SUM formulas.
  */
-export async function downloadMarkerSheet(options: { markers: ProjectMarker[]; project?: Project; raNo: string; sheetNo: string; fileName: string }) {
+export async function downloadMarkerSheet(options: { markers: MarkerSheetRow[]; project?: Project; raNo: string; sheetNo: string; fileName: string }) {
   const workbook = await newWorkbook();
   const header = await loadSheetHeader(options.project);
   const sheet = workbook.addWorksheet("POLE&ROUTE MARKER SUMMARY", { pageSetup: { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
@@ -52,16 +55,15 @@ export async function downloadMarkerSheet(options: { markers: ProjectMarker[]; p
   const first = 11;
   options.markers.forEach((marker, index) => {
     const r = first + index;
-    const latLng = marker.latitude && marker.longitude ? `${Number(marker.latitude).toFixed(6)}, ${Number(marker.longitude).toFixed(6)}` : "";
     const values: (string | number)[] = [
       index + 1,
-      sheetDate(marker.date ?? ""),
+      sheetDate(marker.date),
       marker.location,
-      ...CHAMBERS_VALVES.map(({ key }) => marker.counts?.[key] ?? 0),
-      latLng,
-      marker.counts?.poleMarker ?? 0,
-      marker.counts?.routeMarker ?? 0,
-      Number(marker.pcc ?? 0),
+      ...CHAMBERS_VALVES.map(({ key }) => marker.counts[key]),
+      marker.latLng,
+      marker.counts.poleMarker,
+      marker.counts.routeMarker,
+      marker.pcc,
     ];
     values.forEach((value, c) => {
       const cell = style(r, c + 1, {}, c === 2 ? "left" : "center");
