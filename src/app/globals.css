@@ -488,7 +488,7 @@ html[data-desktop] .app-drag-strip {
 /* Controls that sit on the page background (page header actions, dashboard filters) are flat
    like the cards: no border and no shadow. The keyboard focus ring still shows.
    A hand-made group of controls (one box around several buttons) takes data-slot="control-group".  */
-.flat-controls :is(button, input, textarea, [data-slot="control-group"]):not(:focus-visible) {
+.flat-controls :is(button, .variant-outline, .variant-ghost, input, textarea, [data-slot="control-group"]):not(:focus-visible) {
   border-color: transparent;
   box-shadow: none;
 }
