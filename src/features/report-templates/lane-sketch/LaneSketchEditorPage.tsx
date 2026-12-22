@@ -64,8 +64,8 @@ import { LaneSketchSvg } from "./LaneSketchSvg";
 type Tool = "select" | "pipe" | "line" | "arrow" | "text" | "house" | "tf" | "legend" | "image";
 
 const TOOLS: { value: Tool; label: string; icon: typeof CursorIcon; hint: string }[] = [
-  { value: "select", label: "Select", icon: CursorIcon, hint: "Click to pick, drag to move; drag a corner to resize, a dot to bend. With any other tool, right-click or Esc puts it down" },
-  { value: "pipe", label: "Pipe", icon: PathIcon, hint: "Click the bends; double-click, Enter or right-click to finish" },
+  { value: "select", label: "Select", icon: CursorIcon, hint: "Click to pick, drag to move; drag a corner to resize, a dot to bend. Keys: V select, P pipe, L line, Del removes" },
+  { value: "pipe", label: "Pipe", icon: PathIcon, hint: "Click the bends (start on the main pipe for a branch); double-click, Enter or right-click to finish" },
   { value: "line", label: "Line", icon: LineSegmentIcon, hint: "Click the bends; double-click, Enter or right-click to finish" },
   { value: "arrow", label: "Arrow", icon: ArrowRightIcon, hint: "Press where it starts, let go at the head" },
   { value: "text", label: "Text", icon: TextTIcon, hint: "Click where the words go" },
@@ -74,6 +74,14 @@ const TOOLS: { value: Tool; label: string; icon: typeof CursorIcon; hint: string
   { value: "legend", label: "Legend", icon: ListBulletsIcon, hint: "Click where the pipe-size legend goes" },
   { value: "image", label: "Symbol", icon: ImageIcon, hint: "Pick a symbol below, then click where it goes" },
 ];
+
+/** Shortest distance from a point to the segment a-b. */
+function segmentDistance(point: Point, a: Point, b: Point) {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const length = dx * dx + dy * dy;
+  const t = length ? Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / length)) : 0;
+  return Math.hypot(point[0] - (a[0] + t * dx), point[1] - (a[1] + t * dy));
+}
 
 const PIPE_SIZES: PipeSizeKey[] = ["20", "32", "63", "90", "125"];
 const SNAP = 2;
@@ -230,7 +238,10 @@ function Workspace({
     const rect = event.currentTarget.getBoundingClientRect();
     return [snap(EDIT_AREA.x + ((event.clientX - rect.left) / rect.width) * EDIT_AREA.w), snap(EDIT_AREA.y + ((event.clientY - rect.top) / rect.height) * EDIT_AREA.h)];
   };
+  /** What is under the pointer: pipes, lines and arrows by their strokes (not their whole box), the rest by box. */
   const hit = (point: Point) => [...objects].reverse().find((object) => {
+    const strokes = object.kind === "pipe" || object.kind === "line" ? object.points : object.kind === "arrow" ? [object.from, object.to] : null;
+    if (strokes) return strokes.slice(1).some((end, at) => segmentDistance(point, strokes[at], end) <= 4);
     const box = objectBounds(object, view);
     return point[0] >= box.x && point[0] <= box.x + box.w && point[1] >= box.y && point[1] <= box.y + box.h;
   });
@@ -255,6 +266,16 @@ function Workspace({
     if (event.button !== 0) return;
     const point = local(event);
     event.currentTarget.setPointerCapture(event.pointerId);
+    // As in the isometric editor: with any tool, a click on something already drawn picks it (and drags it).
+    // Pipe / line tools still start on a pipe or line (a service pipe begins on the main pipe).
+    if (tool !== "select" && !drawing.length && !arrowStart) {
+      const target = hit(point);
+      if (target && !((tool === "pipe" || tool === "line") && (target.kind === "pipe" || target.kind === "line"))) {
+        setSelectedId(target.id);
+        drag.current = { kind: "move", id: target.id, last: point };
+        return;
+      }
+    }
     switch (tool) {
       case "select": {
         if (selected) {
@@ -368,6 +389,11 @@ function Workspace({
         duplicate(selectedId);
       } else if ((event.key === "Delete" || event.key === "Backspace") && selectedId) remove(selectedId);
       else if (event.key === "Enter" && drawing.length) finishDrawing();
+      else if (!event.ctrlKey && !event.metaKey && !event.altKey && (key === "v" || key === "p" || key === "l")) {
+        // Keys as in the isometric editor: V select, P pipe, L line.
+        leaveTool();
+        if (key !== "v") setTool(key === "p" ? "pipe" : "line");
+      }
       else if (event.key === "Escape") {
         // Esc first puts the tool down (keeping a run of 2+ points), then clears the selection.
         if (tool !== "select") leaveTool();
@@ -442,7 +468,9 @@ function Workspace({
                 </Button>
               ))}
             </div>
-            <p className="mt-1.5 text-[11px] text-muted-foreground">{TOOLS.find((item) => item.value === tool)?.hint}</p>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">{TOOLS.find((item) => item.value === tool)?.hint}
+              {tool !== "select" ? ". Click anything already drawn to pick it; right-click the empty sheet or Esc puts the tool down." : ""}
+            </p>
             {drawing.length >= 2 ? (
               <Button type="button" size="xs" variant="outline" className="mt-1.5" onClick={finishDrawing}>
                 Finish this {tool === "pipe" ? "pipe" : "line"} ({drawing.length} points)
@@ -629,15 +657,16 @@ function Workspace({
               onPointerLeave={() => setGhost(null)}
               onContextMenu={(event) => {
                 event.preventDefault();
-                // With a tool in hand, right-click just puts it down (finishing a pipe / line run).
-                if (tool !== "select") {
+                // Mid pipe / line / arrow: right-click finishes it and puts the tool down.
+                if (drawing.length || arrowStart) {
                   leaveTool();
                   return;
                 }
-                // Right-click: pick what is under the pointer and open its menu there.
+                // Right-click on something opens its menu there (any tool); on empty sheet it puts the tool down.
                 const rect = event.currentTarget.getBoundingClientRect();
                 const point: Point = [EDIT_AREA.x + ((event.clientX - rect.left) / rect.width) * EDIT_AREA.w, EDIT_AREA.y + ((event.clientY - rect.top) / rect.height) * EDIT_AREA.h];
                 const target = hit(point);
+                if (!target && tool !== "select") leaveTool();
                 setSelectedId(target?.id ?? null);
                 const host = event.currentTarget.parentElement?.getBoundingClientRect();
                 setMenu(target && host ? { id: target.id, x: event.clientX - host.left, y: event.clientY - host.top } : null);
