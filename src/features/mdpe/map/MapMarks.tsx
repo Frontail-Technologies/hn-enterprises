@@ -6,6 +6,7 @@ import { TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
+import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,24 +26,33 @@ const today = () => new Date().toISOString().slice(0, 10);
 /** Within this many metres of a line's route, a mark belongs to that line. */
 const ON_LINE_METRES = 25;
 
-/** The line a point sits on (nearest route within 25 m). */
-function lineAt(point: LatLng, lines: MdpeLine[]) {
+/** Up to this many metres from a line, a mark takes that line's name as its area (location). */
+const AREA_METRES = 300;
+
+/** The nearest line to a point within `maxMetres` of its route. */
+function nearestLine(point: LatLng, lines: MdpeLine[], maxMetres: number) {
   let best: { line: MdpeLine; metres: number } | null = null;
   for (const line of lines) {
     const route = line.graph?.route?.points ?? [];
     if (route.length < 2) continue;
     const metres = distanceToPath(point, route);
-    if (metres <= ON_LINE_METRES && (!best || metres < best.metres)) best = { line, metres };
+    if (metres <= maxMetres && (!best || metres < best.metres)) best = { line, metres };
   }
   return best?.line ?? null;
 }
+/** The line a point sits on (nearest route within 25 m): used for counting valves once per line. */
+const lineAt = (point: LatLng, lines: MdpeLine[]) => nearestLine(point, lines, ON_LINE_METRES);
+/** The area a point is in: the nearest line's name (within 300 m), as the billing sheet's location. */
+const areaAt = (point: LatLng, lines: MdpeLine[]) => nearestLine(point, lines, AREA_METRES)?.name.toUpperCase() ?? "";
+/** Where a mark goes in the area-wise lists. */
+export const markArea = (mark: ProjectMarker) => mark.location?.trim().toUpperCase() || "NO AREA";
 
 /** The project's marks and what the map does with them: place, move, edit, delete, show / hide by type. */
 export function useMapMarks(projectId: string, lines: MdpeLine[]) {
   const queryClient = useQueryClient();
   const { data: marks = [] } = useMarkers(projectId);
   const [placing, setPlacing] = useState<Placing | null>(null);
-  const [hiddenKinds, setHiddenKinds] = useState<Set<string>>(new Set());
+  const [hiddenAreas, setHiddenAreas] = useState<Set<string>>(new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: cbKeys.markers(projectId) });
 
@@ -53,7 +63,7 @@ export function useMapMarks(projectId: string, lines: MdpeLine[]) {
     try {
       const created = await clientBillingApi.createMarker(projectId, {
         date: today(),
-        location: line?.name.toUpperCase() ?? "",
+        location: line?.name.toUpperCase() ?? areaAt(point, lines),
         kind: placing.kind,
         size,
         lineId: line?.id ?? null,
@@ -71,14 +81,14 @@ export function useMapMarks(projectId: string, lines: MdpeLine[]) {
   const move = async (id: string, point: LatLng) => {
     const line = lineAt(point, lines);
     try {
-      await clientBillingApi.updateMarker(id, { latitude: point[0], longitude: point[1], lineId: line?.id ?? null, ...(line ? { location: line.name.toUpperCase() } : {}) });
+      await clientBillingApi.updateMarker(id, { latitude: point[0], longitude: point[1], lineId: line?.id ?? null, location: line?.name.toUpperCase() ?? areaAt(point, lines) });
       await refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't move the mark");
     }
   };
-  const shown = useMemo(() => marks.filter((mark) => !hiddenKinds.has(mark.kind)), [marks, hiddenKinds]);
-  return { marks, shown, placing, setPlacing, hiddenKinds, setHiddenKinds, editingId, setEditingId, place, move, refresh };
+  const shown = useMemo(() => marks.filter((mark) => !hiddenAreas.has(markArea(mark))), [marks, hiddenAreas]);
+  return { marks, shown, placing, setPlacing, hiddenAreas, setHiddenAreas, editingId, setEditingId, place, move, refresh };
 }
 
 const smallIcon = (kind: MarkKind, size: string | null, px: number) => (markIcon(kind, size).options.html as string).replace(/width="26" height="26"/, `width="${px}" height="${px}"`);
@@ -129,45 +139,63 @@ export function MarkToolbar({ state, disabled }: { state: ReturnType<typeof useM
   );
 }
 
-/** Left panel: the marks as one layer (like the lines'), by type with counts, each shown / hidden. */
+/** Left panel: the marks area-wise (as the billing sheet's location), each area with its marks by type. */
 export function MarksLayer({ state }: { state: ReturnType<typeof useMapMarks> }) {
-  const { marks, hiddenKinds, setHiddenKinds } = state;
-  const groups = useMemo(() => {
-    const map = new Map<string, { kind: MarkKind; size: string | null; count: number }>();
+  const { marks, hiddenAreas, setHiddenAreas } = state;
+  const areas = useMemo(() => {
+    const byArea = new Map<string, Map<string, { kind: MarkKind; size: string | null; count: number }>>();
     for (const mark of marks) {
-      const key = `${mark.kind}:${mark.kind === "valve" ? (mark.size ?? "") : ""}`;
-      const entry = map.get(key) ?? { kind: mark.kind, size: mark.kind === "valve" ? mark.size : null, count: 0 };
+      const area = markArea(mark);
+      const groups = byArea.get(area) ?? new Map();
+      const size = mark.kind === "valve" ? mark.size : null;
+      const key = `${mark.kind}:${size ?? ""}`;
+      const entry = groups.get(key) ?? { kind: mark.kind, size, count: 0 };
       entry.count += 1;
-      map.set(key, entry);
+      groups.set(key, entry);
+      byArea.set(area, groups);
     }
-    return [...map.values()].sort((a, b) => a.kind.localeCompare(b.kind) || Number(a.size ?? 0) - Number(b.size ?? 0));
+    return [...byArea.entries()]
+      .map(([area, groups]) => ({
+        area,
+        count: [...groups.values()].reduce((sum, group) => sum + group.count, 0),
+        groups: [...groups.values()].sort((a, b) => a.kind.localeCompare(b.kind) || Number(a.size ?? 0) - Number(b.size ?? 0)),
+      }))
+      .sort((a, b) => (a.area === "NO AREA" ? 1 : b.area === "NO AREA" ? -1 : a.area.localeCompare(b.area)));
   }, [marks]);
-  if (!groups.length) return null;
-  const kinds = [...new Set(groups.map((group) => group.kind))];
-  const allShown = kinds.every((kind) => !hiddenKinds.has(kind));
+  if (!areas.length) return null;
+  const names = areas.map((item) => item.area);
+  const allShown = names.every((area) => !hiddenAreas.has(area));
   const toggle = (list: string[], show: boolean) =>
-    setHiddenKinds((current) => {
+    setHiddenAreas((current) => {
       const next = new Set(current);
-      for (const kind of list) {
-        if (show) next.delete(kind);
-        else next.add(kind);
+      for (const area of list) {
+        if (show) next.delete(area);
+        else next.add(area);
       }
       return next;
     });
   return (
     <div className="border-b border-border/70 py-1">
       <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm font-semibold">
-        <Checkbox checked={allShown} onCheckedChange={(value) => toggle(kinds, Boolean(value))} />
+        <Checkbox checked={allShown} onCheckedChange={(value) => toggle(names, Boolean(value))} />
         MARKS
         <span className="ml-auto text-xs font-normal text-muted-foreground">{marks.length}</span>
       </label>
-      {groups.map((group) => (
-        <label key={`${group.kind}:${group.size}`} className="flex cursor-pointer items-center gap-2 py-1 pr-3 pl-7 text-sm hover:bg-muted/60">
-          <Checkbox checked={!hiddenKinds.has(group.kind)} onCheckedChange={(value) => toggle([group.kind], Boolean(value))} />
-          <span className="shrink-0" dangerouslySetInnerHTML={{ __html: smallIcon(group.kind, group.size, 16) }} />
-          <span className="min-w-0 flex-1 truncate">{markLabel(group.kind, group.size)}</span>
-          <span className="text-xs text-muted-foreground tabular-nums">{group.count}</span>
-        </label>
+      {areas.map((item) => (
+        <div key={item.area} className="pb-1">
+          <label className="flex cursor-pointer items-center gap-2 py-1 pr-3 pl-7 text-sm font-medium hover:bg-muted/60">
+            <Checkbox checked={!hiddenAreas.has(item.area)} onCheckedChange={(value) => toggle([item.area], Boolean(value))} />
+            <span className={cn("min-w-0 flex-1 truncate", item.area === "NO AREA" && "text-destructive")}>{item.area}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{item.count}</span>
+          </label>
+          {item.groups.map((group) => (
+            <div key={`${group.kind}:${group.size}`} className="flex items-center gap-2 py-0.5 pr-3 pl-[52px] text-xs text-muted-foreground">
+              <span className="shrink-0" dangerouslySetInnerHTML={{ __html: smallIcon(group.kind, group.size, 14) }} />
+              <span className="min-w-0 flex-1 truncate">{markLabel(group.kind, group.size)}</span>
+              <span className="tabular-nums">{group.count}</span>
+            </div>
+          ))}
+        </div>
       ))}
     </div>
   );
@@ -179,6 +207,11 @@ export function MarkDialog({ mark, lines, onClose, onSaved }: { mark: ProjectMar
   const [size, setSize] = useState(mark.size ?? "");
   const [date, setDate] = useState(mark.date ?? "");
   const [remarks, setRemarks] = useState(mark.remarks ?? "");
+  const [location, setLocation] = useState((mark.location ?? "").toUpperCase());
+  const areaOptions = useMemo(() => {
+    const names = [...new Set([...lines.map((item) => item.name.toUpperCase()), ...(location ? [location] : [])])].sort();
+    return names.map((name) => ({ value: name, label: name }));
+  }, [lines, location]);
   const [busy, setBusy] = useState(false);
   const line = lines.find((item) => item.id === mark.lineId);
   const run = async (work: () => Promise<unknown>) => {
@@ -239,6 +272,9 @@ export function MarkDialog({ mark, lines, onClose, onSaved }: { mark: ProjectMar
           <FormField label="Date">
             <DatePicker value={date} onChange={setDate} />
           </FormField>
+          <FormField label="Area (billing location)">
+            <SearchableSelect options={areaOptions} value={location} onValueChange={setLocation} placeholder="Pick the line / area" searchPlaceholder="Search lines..." />
+          </FormField>
           <FormField label={kind === "note" ? "Note" : "Remarks"} className="sm:col-span-2">
             <Input className="h-9" value={remarks} placeholder={kind === "note" ? "e.g. new lay 90mm" : ""} onChange={(event) => setRemarks(event.target.value)} />
           </FormField>
@@ -256,7 +292,7 @@ export function MarkDialog({ mark, lines, onClose, onSaved }: { mark: ProjectMar
               disabled={busy}
               onClick={() =>
                 void run(() =>
-                  clientBillingApi.updateMarker(mark.id, { kind, size: kind === "valve" ? size || null : null, date, remarks, counts: markCounts(kind, size) }),
+                  clientBillingApi.updateMarker(mark.id, { kind, size: kind === "valve" ? size || null : null, date, remarks, location, counts: markCounts(kind, size) }),
                 )
               }
             >
