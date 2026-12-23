@@ -146,7 +146,7 @@ export type SketchBind = { customerId: string; field: "name" | "service" | "tf" 
 export type SketchObject =
   /** `h`: stretched to this height (else the picture's own shape). */
   | { id: string; kind: "house"; x: number; y: number; w: number; h?: number; customerId?: string }
-  | { id: string; kind: "pipe"; points: Point[]; size: PipeSizeKey | "" }
+  | { id: string; kind: "pipe"; points: Point[]; size: PipeSizeKey | ""; /** A service pipe drawn solid (mains are dashed, as the client's sheet). */ solid?: boolean }
   | { id: string; kind: "line"; points: Point[]; colour?: string; width?: number; dashed?: boolean }
   | { id: string; kind: "arrow"; from: Point; to: Point }
   /** `maxWidth`: wrapped into up to two lines, stacked upwards (`grow: "up"`, a label over a house) or downwards. */
@@ -306,10 +306,18 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
       const ex = sx + run;
       const knee = (houseEdge + (side === "above" ? laneTop : laneBottom)) / 2;
       const branch = item.branches[0];
-      if (branch) {
+      if (branch && !item.service) {
+        // No 20 mm: the connection is the GC Pipeline itself, drawn like the service in its size colour
+        // (the client's GC sheet: "32 MM-17 MTR" from the main into the house).
+        objects.push({ id: id(`service-${key}`), kind: "pipe", points: [[sx, houseEdge], [sx, knee], [ex, knee], [ex, pipeY]], size: branch.size as PipeSizeKey, solid: true });
+        const tx = ex + slot * 0.06;
+        const ty = knee + (pipeY - knee) * 0.45;
+        objects.push({ id: id(`branch-arrow-${key}`), kind: "arrow", from: [ex, ty - (side === "above" ? 1 : -1) * note * 0.4], to: [tx - 2, ty] });
+        objects.push({ id: id(`branch-text-${key}`), kind: "text", x: tx, y: ty + note * 0.35, size: note, anchor: "start", bind: { customerId: key, field: "branch" } });
+      } else if (branch) {
         // GC Pipeline: from the main up to the knee and along towards the house; the 20 mm service
         // is then the short drop from it into the house.
-        objects.push({ id: id(`branch-${key}`), kind: "pipe", points: [[ex, pipeY], [ex, knee], [sx, knee]], size: branch.size as PipeSizeKey });
+        objects.push({ id: id(`branch-${key}`), kind: "pipe", points: [[ex, pipeY], [ex, knee], [sx, knee]], size: branch.size as PipeSizeKey, solid: true });
         objects.push({ id: id(`service-${key}`), kind: "pipe", points: [[sx, houseEdge], [sx, knee]], size: "20" });
         // Its label on the road side of the run (the 20 mm label stays on the house side).
         const toRoad = side === "above" ? 1 : -1;
@@ -400,7 +408,7 @@ export function objectsToShapes(objects: SketchObject[], view: LaneSketchView, w
         const colour = SIZE_COLOUR[object.size] ?? INK;
         for (let index = 1; index < object.points.length; index++) {
           const [a, b] = [object.points[index - 1], object.points[index]];
-          shapes.push({ type: "line", x1: X(a[0]), y1: Y(a[1]), x2: X(b[0]), y2: Y(b[1]), stroke: colour, width: 1.6 * s, dash: object.size !== "20" ? `${6 * s} ${4 * s}` : undefined });
+          shapes.push({ type: "line", x1: X(a[0]), y1: Y(a[1]), x2: X(b[0]), y2: Y(b[1]), stroke: colour, width: 1.6 * s, dash: object.size !== "20" && !object.solid ? `${6 * s} ${4 * s}` : undefined });
         }
         break;
       }
