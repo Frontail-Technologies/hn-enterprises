@@ -373,7 +373,8 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
     const band = side === "above" ? laneTop - margin : height - margin - laneBottom;
     const houseH = Math.max(20, band * 0.44);
     const houseW = houseH / HOUSE_RATIO;
-    const x = width * 0.4 - houseW / 2;
+    // An apartment (2+ TFs) sits further left with its name over it, as GC-DJB-HN-2.
+    const x = width * (item.tf >= 2 ? 0.27 : 0.4) - houseW / 2;
     const y = side === "above" ? roadEdge - band * 0.86 : roadEdge + band * 0.86 - houseH;
     const key = item.customerId;
     objects.push({ id: id(`house-${key}`), kind: "house", x, y, w: houseW, customerId: key });
@@ -390,6 +391,31 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
       objects.push({ id: id(`${field}-arrow-${key}`), kind: "arrow", from: [fx, fy], to: [lx - 3, ly + dir * note * 0.2] });
       objects.push({ id: id(`${field}-text-${key}`), kind: "text", x: lx, y: ly + note * 0.35, size: note, anchor: "start", bind: { customerId: key, field } });
     };
+    if (item.tf >= 2) {
+      // Two (or more) TFs - an apartment (GC-DJB-HN-2): the pipe comes up beside the house and goes
+      // in at its right side once per TF (TF-01 low, TF-02 higher), each marked.
+      const size = (branch && !item.service ? branch.size : "20") as PipeSizeKey;
+      objects.push({ id: id(`name-${key}`), kind: "text", x: x + houseW * 0.95, y: side === "above" ? y - 4 : y + houseH + note * 1.4, size: note, anchor: "start", bind: { customerId: key, field: "name" }, maxWidth: width * 0.4 });
+      const houseRight = x + houseW * 0.97;
+      const entries = Math.min(3, Math.round(item.tf));
+      const entryY = (n: number) => houseEdge - dir * houseH * (0.05 + n * 0.45 / Math.max(1, entries - 1));
+      const up = houseRight + Math.max(width * 0.17, run);
+      const jx = houseRight + width * 0.045;
+      objects.push({ id: id(`service-${key}`), kind: "pipe", points: [[up, pipeY], [up, entryY(0)], [houseRight, entryY(0)]], size, solid: true });
+      for (let n = 1; n < entries; n++) {
+        objects.push({ id: id(`entry-${n}-${key}`), kind: "pipe", points: [[jx, entryY(0)], [jx, entryY(n)], [houseRight, entryY(n)]], size, solid: true });
+      }
+      for (let n = 0; n < entries; n++) {
+        const fx = n === 0 ? houseRight : jx;
+        const fy = entryY(n);
+        const lx = fx + width * 0.03;
+        const ly = n === 0 ? fy + dir * height * 0.08 : fy - dir * height * 0.06;
+        objects.push({ id: id(`tf-arrow-${n}-${key}`), kind: "arrow", from: [fx, fy], to: [lx - 2, ly - dir * note * (n === 0 ? 0.3 : -0.1)] });
+        objects.push({ id: id(`tf-${n}-${key}`), kind: "text", x: lx, y: ly + note * 0.35, size: note, anchor: "start", text: `TF-${String(n + 1).padStart(2, "0")}` });
+      }
+      label(branch && !item.service ? "branch" : "service", up, entryY(0) + (pipeY - entryY(0)) * 0.55);
+      return;
+    }
     if (branch && !item.service) {
       // No 20 mm: the 32 / 63 mm itself into the house (GC-DJB-HN-2).
       objects.push({ id: id(`service-${key}`), kind: "pipe", points: [[sx, houseEdge], [sx, knee], [ex, knee], [ex, pipeY]], size: branch.size as PipeSizeKey, solid: true });
