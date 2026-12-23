@@ -2,12 +2,18 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 import type { Cell as XlCell, Workbook, Worksheet } from "exceljs";
+import { MagnifyingGlassMinusIcon, MagnifyingGlassPlusIcon } from "@phosphor-icons/react";
+import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
+import { FullViewPortal } from "@/components/shared/table/FullViewPortal";
+import { FullViewToggleButton } from "@/components/shared/table/FullViewToggleButton";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { EditableCell } from "./ra-excel";
 
 /**
  * A workbook shown the way Excel shows it: column letters, row numbers, grid lines, the cells' own
- * borders, bold, fills, merged cells and column widths, and the sheet tabs along the bottom. Cells of
+ * borders, bold, fills, merged cells and column widths, with the sheet tabs on top. Cells of
  * `editable` (a draft bill's current quantities) can be typed in.
  */
 
@@ -107,6 +113,8 @@ export function WorkbookView({
   const active = sheets.find((item) => item.name === sheet) ?? sheets[0];
   const grid = useMemo(() => (active ? layout(active) : null), [active]);
   const [selected, setSelected] = useState<string>("A1");
+  const [zoom, setZoom] = useState(1);
+  const [fullView, setFullView] = useState(false);
   if (!active || !grid) return null;
   const selectedCell = active.getCell(selected);
   const selectedFormula = (() => {
@@ -115,36 +123,56 @@ export function WorkbookView({
     return shown(selectedCell);
   })();
 
+  const zoomBy = (step: number) => setZoom((current) => Math.min(1.6, Math.max(0.6, Math.round((current + step) * 10) / 10)));
+  const editing = Boolean(onType) && Object.keys(editable).length > 0;
+
   return (
-    <div className={cn("flex min-h-0 flex-col overflow-hidden rounded-lg border border-[#c6c6c6] bg-white font-[Arial,sans-serif] text-[12.5px] text-black", className)}>
-      {/* Sheet tabs (on top, so every sheet is in reach without scrolling the page) */}
-      <div className="flex shrink-0 items-end gap-px overflow-x-auto border-b border-[#c6c6c6] bg-[#f3f3f3] px-2 pt-1">
-        {sheets.map((item) => (
-          <button
-            key={item.name}
-            type="button"
-            onClick={() => {
-              onSheet(item.name);
+    <FullViewPortal active={fullView} onExit={() => setFullView(false)}>
+    <div className={cn("flex min-h-0 flex-col overflow-hidden rounded-card border border-border bg-card", fullView ? "h-full flex-1" : className)}>
+      {/* Sheet tabs (on top, so every sheet is in reach without scrolling the page) + zoom / full view */}
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-2 pt-1">
+        <div className="min-w-0 flex-1">
+          <UnderlineTabs
+            items={sheets.map((item) => ({ id: item.name, label: item.name.trim() }))}
+            active={active.name}
+            onChange={(name) => {
+              onSheet(name);
               setSelected("A1");
             }}
-            className={cn(
-              "shrink-0 rounded-t-sm border border-b-0 border-[#c6c6c6] px-3 py-1 text-[12px] whitespace-nowrap",
-              item.name === active.name ? "border-t-2 border-t-[#217346] bg-white font-semibold text-[#217346]" : "bg-[#e9e9e9] text-[#333] hover:bg-white",
-            )}
-          >
-            {item.name.trim()}
-          </button>
-        ))}
+          />
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5 pb-1">
+          <Button type="button" variant="ghost" size="icon-xs" aria-label="Zoom out" title="Zoom out" disabled={zoom <= 0.6} onClick={() => zoomBy(-0.1)}>
+            <MagnifyingGlassMinusIcon size={13} />
+          </Button>
+          <Button type="button" variant="ghost" size="xs" className="w-12 tabular-nums" title="Reset zoom" onClick={() => setZoom(1)}>
+            {Math.round(zoom * 100)}%
+          </Button>
+          <Button type="button" variant="ghost" size="icon-xs" aria-label="Zoom in" title="Zoom in" disabled={zoom >= 1.6} onClick={() => zoomBy(0.1)}>
+            <MagnifyingGlassPlusIcon size={13} />
+          </Button>
+          <FullViewToggleButton active={fullView} onToggle={() => setFullView((current) => !current)} />
+        </div>
       </div>
       {/* Name box + formula bar */}
-      <div className="flex items-center border-b border-[#d4d4d4] bg-[#f3f3f3] text-[12px]">
-        <span className="w-20 shrink-0 border-r border-[#d4d4d4] px-2 py-1 font-semibold">{selected}</span>
-        <span className="px-2 font-semibold text-[#6b6b6b] italic">fx</span>
-        <span className="min-w-0 flex-1 truncate py-1 pr-2 select-text">{selectedFormula}</span>
+      <div className="flex shrink-0 items-center border-b border-border bg-muted/40 text-xs">
+        <span className="w-20 shrink-0 border-r border-border px-3 py-1.5 font-semibold text-foreground tabular-nums">{selected}</span>
+        <span className="px-2 font-semibold text-muted-foreground italic">fx</span>
+        <span className="min-w-0 flex-1 truncate py-1.5 pr-2 font-mono text-foreground select-text">{selectedFormula}</span>
+        {editing ? (
+          <span className="hidden shrink-0 items-center gap-3 pr-3 text-muted-foreground md:flex">
+            <span className="inline-flex items-center gap-1"><span className="size-2.5 rounded-sm border border-border bg-[#fff8db]" /> can be typed</span>
+            <span className="text-[#1d4ed8]">from app work</span>
+            <span className="text-[#c2410c]">typed</span>
+          </span>
+        ) : null}
       </div>
 
-      <div className="ra-print-area min-h-0 flex-1 overflow-auto">
-        <table className="border-collapse" style={{ tableLayout: "fixed", width: 40 + grid.widths.reduce((sum, width) => sum + width, 0) }}>
+      <div className="ra-print-area min-h-0 flex-1 overflow-auto bg-muted/20">
+        <table
+          className="border-collapse bg-white font-[Arial,sans-serif] text-[12.5px] text-black"
+          style={{ tableLayout: "fixed", width: 40 + grid.widths.reduce((sum, width) => sum + width, 0), zoom }}
+        >
           <colgroup>
             <col style={{ width: 40 }} />
             {grid.widths.map((width, index) => (
@@ -153,9 +181,9 @@ export function WorkbookView({
           </colgroup>
           <thead className="sticky top-0 z-10">
             <tr>
-              <th className="sticky left-0 z-20 border border-[#d4d4d4] bg-[#efefef]" />
+              <th className="sticky left-0 z-20 border border-border bg-muted" />
               {grid.widths.map((_, index) => (
-                <th key={index} className={cn("border border-[#d4d4d4] bg-[#efefef] py-0.5 text-[11px] font-normal text-[#444]", selected.replace(/\d+/g, "") === colName(index + 1) && "bg-[#d3e3d3] font-semibold")}>
+                <th key={index} className={cn("border border-border bg-muted py-0.5 font-sans text-[11px] font-medium text-muted-foreground", selected.replace(/\d+/g, "") === colName(index + 1) && "bg-primary-soft font-semibold text-primary")}>
                   {colName(index + 1)}
                 </th>
               ))}
@@ -167,7 +195,7 @@ export function WorkbookView({
               const height = active.getRow(row).height;
               return (
                 <tr key={row} style={height ? { height: Math.round(height * 1.33) } : undefined}>
-                  <td className={cn("sticky left-0 z-[5] border border-[#d4d4d4] bg-[#efefef] text-center text-[11px] text-[#444]", Number(selected.replace(/\D+/g, "")) === row && "bg-[#d3e3d3] font-semibold")}>{row}</td>
+                  <td className={cn("sticky left-0 z-[5] border border-border bg-muted text-center font-sans text-[11px] font-medium text-muted-foreground", Number(selected.replace(/\D+/g, "")) === row && "bg-primary-soft font-semibold text-primary")}>{row}</td>
                   {Array.from({ length: grid.columns }, (_, c) => {
                     const column = c + 1;
                     if (grid.hidden.has(`${row}:${column}`)) return null;
@@ -188,16 +216,16 @@ export function WorkbookView({
                           edit && onType && "bg-[#fff8db]",
                           edit?.from === "typed" && "text-[#c2410c]",
                           edit?.from === "measure" && "text-[#1d4ed8]",
-                          isSelected && "outline-2 -outline-offset-2 outline-[#217346]",
+                          isSelected && "outline-2 -outline-offset-2 outline-primary",
                         )}
                       >
                         {edit && onType && isSelected ? (
-                          <input
+                          <Input
                             autoFocus
                             type="number"
                             step="any"
                             defaultValue={typed[edit.breakupId] ?? (shown(cell) === "0" ? "" : String(Number(String(shown(cell)).replace(/,/g, "")) || ""))}
-                            className="h-5 w-full bg-white text-right outline-none"
+                            className="h-5 rounded-none border-0 bg-white px-0 text-right text-[12.5px] focus-visible:ring-0 md:text-[12.5px]"
                             onBlur={(event) => onType(edit.breakupId, event.target.value === "" ? undefined : Number(event.target.value))}
                             onKeyDown={(event) => {
                               if (event.key === "Enter") {
@@ -220,7 +248,7 @@ export function WorkbookView({
           </tbody>
         </table>
       </div>
-
     </div>
+    </FullViewPortal>
   );
 }
