@@ -288,7 +288,8 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
     row.forEach((item, index) => {
       const cx = from + slot * (index + 0.5);
       const x = cx - houseW / 2;
-      const gap = Math.max(26, (band - labelSize * 2.3 - houseH) * 0.55);
+      // One customer: the house high up with a long drop to the road, as the client's GC sheets.
+      const gap = Math.max(26, (band - labelSize * 2.3 - houseH) * (single ? 0.95 : 0.55));
       const y = side === "above" ? laneTop - gap - houseH : laneBottom + gap;
       const key = item.customerId;
       objects.push({ id: id(`house-${key}`), kind: "house", x, y, w: houseW, customerId: key });
