@@ -108,6 +108,20 @@ export function useCreateRaBill(projectId: string) {
   });
 }
 
+export function useImportBill(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { items: SorItem[]; sivs?: SivInput[]; opening: RaBillInput & { sequence: number; snapshot: BillSnapshot; totals: BillTotals } }) => clientBillingApi.importBill(projectId, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: cbKeys.sor(projectId) });
+      void client.invalidateQueries({ queryKey: cbKeys.sivs(projectId) });
+      void client.invalidateQueries({ queryKey: cbKeys.bills(projectId) });
+      void client.invalidateQueries({ queryKey: ["client-billing", "bill"] });
+    },
+    onError: failed("import the Excel bill"),
+  });
+}
+
 export function useSaveOpening(projectId: string) {
   const client = useQueryClient();
   return useMutation({

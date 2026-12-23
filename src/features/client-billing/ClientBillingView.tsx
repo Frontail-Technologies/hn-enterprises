@@ -35,7 +35,7 @@ import {
   useRaBills,
   useSaveCompany,
   useSaveContract,
-  useSaveOpening,
+  useImportBill,
   useSaveSiv,
   useSaveSor,
   useSivs,
@@ -252,7 +252,11 @@ function ImportDialog({ projectId, onClose }: { projectId: string; onClose: () =
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const saveSor = useSaveSor(projectId);
-  const saveOpening = useSaveOpening(projectId);
+  const importBill = useImportBill(projectId);
+  const { data: bills = [] } = useRaBills(projectId);
+  // The app's own bill with the same number can't be replaced; later app bills get a new "previous".
+  const clash = parsed?.opening ? bills.find((bill) => bill.sequence === parsed.opening!.sequence && !bill.snapshot?.imported) : undefined;
+  const later = parsed?.opening ? bills.filter((bill) => bill.sequence > parsed.opening!.sequence) : [];
   const read = async (file: File) => {
     setReading(true);
     setError("");
@@ -265,11 +269,12 @@ function ImportDialog({ projectId, onClose }: { projectId: string; onClose: () =
     }
   };
   const save = async () => {
-    if (!parsed) return;
+    if (!parsed || clash) return;
     // The opening bill's quantities are keyed by the imported stages' ids, which the save keeps.
+    // Both go in one request, so a refused bill leaves the schedule of rates as it was.
     try {
-      await saveSor.mutateAsync(parsed.items);
-      if (parsed.opening) await saveOpening.mutateAsync(parsed.opening);
+      if (parsed.opening) await importBill.mutateAsync({ items: parsed.items, sivs: parsed.sivs, opening: parsed.opening });
+      else await saveSor.mutateAsync(parsed.items);
     } catch {
       return; // the hooks show the error
     }
@@ -290,7 +295,7 @@ function ImportDialog({ projectId, onClose }: { projectId: string; onClose: () =
         ) : (
           <div className="space-y-2 text-sm">
             <p>
-              <b>{parsed.items.filter((item) => item.breakups.length).length}</b> priced items with <b>{stages}</b> payment stages ({measured} filled from the app&apos;s work, the rest typed on the bill).
+              <b>{parsed.items.filter((item) => item.breakups.length).length}</b> priced items with <b>{stages}</b> payment stages ({measured}{" "}filled from the app&apos;s work, the rest typed on the bill).
             </p>
             {parsed.opening ? (
               <p>
@@ -299,12 +304,23 @@ function ImportDialog({ projectId, onClose }: { projectId: string; onClose: () =
             ) : (
               <p className="text-warning-foreground">No RA bill number found (GST INVOICE sheet): only the schedule of rates is imported.</p>
             )}
+            {parsed.sivs.length ? (
+              <p>
+                <b>{parsed.sivs.length}</b>{" "}SIV rows (material issued) go to the project&apos;s SIVs; ones already there are left alone.
+              </p>
+            ) : null}
             {parsed.warnings.map((warning) => (
               <p key={warning} className="text-warning-foreground">
                 {warning}
               </p>
             ))}
-            <p className="text-xs text-muted-foreground">This replaces the project&apos;s schedule of rates.</p>
+            {clash ? (
+              <p className="text-destructive">
+                {clash.raNo} already exists in the app ({clash.status}). Delete it first, or import a later bill: an Excel bill can only replace an earlier Excel import of the same number.
+              </p>
+            ) : null}
+            {later.length ? <p className="text-warning-foreground">The app already has {later.map((bill) => bill.raNo).join(", ")} after this one: their &quot;previous&quot; figures will now come from this import.</p> : null}
+            <p className="text-xs text-muted-foreground">This replaces the project&apos;s schedule of rates (and any &quot;quantity from&quot; choices made on it).</p>
           </div>
         )}
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -312,8 +328,8 @@ function ImportDialog({ projectId, onClose }: { projectId: string; onClose: () =
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="button" disabled={!parsed || saveSor.isPending || saveOpening.isPending} onClick={() => void save()}>
-            {saveSor.isPending || saveOpening.isPending ? "Importing..." : "Import"}
+          <Button type="button" disabled={!parsed || Boolean(clash) || saveSor.isPending || importBill.isPending} onClick={() => void save()}>
+            {saveSor.isPending || importBill.isPending ? "Importing..." : "Import"}
           </Button>
         </DialogFooter>
       </DialogContent>

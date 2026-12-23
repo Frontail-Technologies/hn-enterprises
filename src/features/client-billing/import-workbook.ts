@@ -1,5 +1,5 @@
 import { guessMeasure } from "./ra-bill";
-import type { BillSnapshot, MopFigures, SivMaterial, SorBreakup, SorItem } from "./types";
+import type { BillSnapshot, MopFigures, SivMaterial, SorBreakup, SorItem, SivInput } from "./types";
 
 /**
  * Reads the client's last RA bill workbook (SAP BILL format): the schedule of rates with its stage
@@ -9,6 +9,8 @@ import type { BillSnapshot, MopFigures, SivMaterial, SorBreakup, SorItem } from 
 
 export type ImportedWorkbook = {
   items: SorItem[];
+  /** The SIV SUMMARY's rows (material issued by the client), to add to the project's SIVs. */
+  sivs: SivInput[];
   opening: {
     raNo: string;
     sequence: number;
@@ -104,6 +106,8 @@ export async function importBillWorkbook(buffer: ArrayBuffer): Promise<ImportedW
 
   const items: SorItem[] = [];
   const cumulative: Record<string, number> = {};
+  const previousQty: Record<string, number> = {};
+  const currentQty: Record<string, number> = {};
   let current: SorItem | null = null;
   /** The numbered heading the item is under (e.g. 1.1 "Pipe laying in any type of surface"). */
   let section = "";
@@ -136,7 +140,9 @@ export async function importBillWorkbook(buffer: ArrayBuffer): Promise<ImportedW
       if (current.rate == null) current.rate = numOrNull(aop, row, 6);
       const breakup: SorBreakup = { id: `R${row}`, label: text, percent: percent!, measure: guessMeasure(current, text, section) };
       current.breakups.push(breakup);
-      cumulative[breakup.id] = num(aop, row, 9) + num(aop, row, 10);
+      previousQty[breakup.id] = num(aop, row, 9);
+      currentQty[breakup.id] = num(aop, row, 10);
+      cumulative[breakup.id] = previousQty[breakup.id] + currentQty[breakup.id];
       continue;
     }
     if (text) current.description = current.description ? `${current.description}\n${text}` : text;
@@ -166,17 +172,24 @@ export async function importBillWorkbook(buffer: ArrayBuffer): Promise<ImportedW
   // ---- MOP (cumulative) ----
   const mop = findSheet(sheets, "MOP");
   const mopFigures: MopFigures = { workDone: 0, extraWork: 0, incomeTaxTds: 0, gstTds: 0, retention: 0, retentionRelease: 0 };
+  const mopPrevious: MopFigures = { ...mopFigures };
   let netPayable = 0;
   if (mop) {
     for (let row = 1; row <= mop.rowCount; row += 1) {
       const label = str(mop, row, 2).toUpperCase();
+      // Columns: D = up to the previous bill, E = this bill, F = cumulative.
+      const previousValue = num(mop, row, 4);
       const cumulativeValue = num(mop, row, 6);
-      if (/^VALUE OF WORK DONE/.test(label)) mopFigures.workDone = cumulativeValue;
-      else if (/^VALUE OF EXTRA WORK/.test(label)) mopFigures.extraWork = cumulativeValue;
-      else if (/INCOME TAX TDS/.test(label)) mopFigures.incomeTaxTds = cumulativeValue;
-      else if (/GST TDS/.test(label)) mopFigures.gstTds = cumulativeValue;
-      else if (/^TOTAL RETENTION/.test(label)) mopFigures.retention = cumulativeValue;
-      else if (/^RETENTION RELEASE-BOCW/.test(label)) mopFigures.retentionRelease = cumulativeValue;
+      const set = (key: keyof MopFigures) => {
+        mopFigures[key] = cumulativeValue;
+        mopPrevious[key] = previousValue;
+      };
+      if (/^VALUE OF WORK DONE/.test(label)) set("workDone");
+      else if (/^VALUE OF EXTRA WORK/.test(label)) set("extraWork");
+      else if (/INCOME TAX TDS/.test(label)) set("incomeTaxTds");
+      else if (/GST TDS/.test(label)) set("gstTds");
+      else if (/^TOTAL RETENTION/.test(label)) set("retention");
+      else if (/^RETENTION RELEASE-BOCW/.test(label)) set("retentionRelease");
       else if (/^NET PAYABLE/.test(label)) netPayable = num(mop, row, 5);
     }
   } else warnings.push("No MOP sheet: previous MOP figures start at 0.");
@@ -198,8 +211,11 @@ export async function importBillWorkbook(buffer: ArrayBuffer): Promise<ImportedW
         else if (/RA[-\s]*\d+/i.test(title) || /this bill/i.test(str(fim, header + 1, col))) billCols.push({ col, raNo: title });
         if (/balance/i.test(title)) break;
       }
-      // The last bill column is this bill (its header is often a copy of the one before).
-      if (billCols.length && raNo) billCols[billCols.length - 1].raNo = raNo;
+      // The last bill column is this bill when its header names no earlier bill (often a copy of the
+      // one before, or just "IN THIS BILL").
+      const last = billCols[billCols.length - 1];
+      const lastNo = Number(last?.raNo.match(/RA[-\s]*0*(\d+)/i)?.[1] ?? 0);
+      if (last && raNo && (!lastNo || lastNo === sequence || billCols.filter((bill) => bill.raNo === last.raNo).length > 1)) last.raNo = raNo;
       for (const bill of billCols) fimHistory.push({ raNo: bill.raNo, qty: {} });
       for (let row = header + 2; row <= fim.rowCount; row += 1) {
         const name = str(fim, row, 2).toUpperCase();
@@ -214,10 +230,58 @@ export async function importBillWorkbook(buffer: ArrayBuffer): Promise<ImportedW
     }
   }
 
+  // FIM without a column for this bill (the client's sheet stopped at an earlier bill): this bill's
+  // pipe use from its AOP laying quantities, so the next bill's FIM carries on right.
+  if (raNo && fimHistory.length && !fimHistory.some((entry) => entry.raNo === raNo)) {
+    const qty: Partial<Record<SivMaterial, number>> = {};
+    for (const item of items)
+      for (const breakup of item.breakups) {
+        const size = breakup.measure?.match(/^pe(\d+)\.laying$/)?.[1];
+        if (size && currentQty[breakup.id]) qty[`mdpe${size}` as SivMaterial] = (qty[`mdpe${size}` as SivMaterial] ?? 0) + currentQty[breakup.id];
+      }
+    fimHistory.push({ raNo, qty });
+    warnings.push(`FIM has no column for ${raNo}: its pipe use was taken from the AOP's current quantities.`);
+  }
+
+  // ---- SIV SUMMARY: the client's issue vouchers (date, SIV no, quantity per material) ----
+  const sivs: SivInput[] = [];
+  const sivSheet = findSheet(sheets, "SIV SUMMARY", "SIV");
+  if (sivSheet) {
+    let header = 0;
+    for (let row = 1; row <= Math.min(sivSheet.rowCount, 20); row += 1) if (/^DATE/i.test(str(sivSheet, row, 1)) && /SIV/i.test(str(sivSheet, row, 2))) header = row;
+    if (header) {
+      // Column -> material, from the group heading (MDPE PIPE / GI PIPE / REGULATOR / METER) and the size under it.
+      const columns: { col: number; key: SivMaterial }[] = [];
+      let group = "";
+      for (let col = 3; col <= 30; col += 1) {
+        const heading = str(sivSheet, header, col).toUpperCase();
+        if (heading) group = heading;
+        const size = str(sivSheet, header + 1, col).toUpperCase();
+        if (!size) continue;
+        const name = `${group} ${size}`;
+        const key = FIM_NAMES.find(([pattern]) => pattern.test(name))?.[1] ?? (/^(20|32|63|90|125)\s*MM/.test(size) && /MDPE/.test(group) ? (`mdpe${size.match(/\d+/)![0]}` as SivMaterial) : undefined);
+        if (key) columns.push({ col, key });
+      }
+      for (let row = header + 2; row <= sivSheet.rowCount; row += 1) {
+        const sivNo = str(sivSheet, row, 2);
+        const dateText = str(sivSheet, row, 1);
+        if (/^TOTAL/i.test(dateText) || (!sivNo && !dateText)) break;
+        if (!sivNo) continue;
+        const quantities: Partial<Record<SivMaterial, number>> = {};
+        for (const { col, key } of columns) {
+          const value = num(sivSheet, row, col);
+          if (value) quantities[key] = (quantities[key] ?? 0) + value;
+        }
+        sivs.push({ date: isoDate(dateText) || dateText.slice(0, 10), sivNo, quantities });
+      }
+    }
+  }
+
   const totalExclGst = totalRow ? num(aop, totalRow, 13) : 0;
   const gst = totalRow ? num(aop, totalRow + 1, 13) + num(aop, totalRow + 2, 13) : 0;
   return {
     items,
+    sivs,
     opening: raNo
       ? {
           raNo,
@@ -226,7 +290,7 @@ export async function importBillWorkbook(buffer: ArrayBuffer): Promise<ImportedW
           periodTo: isoDate(toText),
           invoiceNo,
           invoiceDate: isoDate(invoiceDate),
-          snapshot: { version: 1, imported: true, cumulative, mop: mopFigures, fim: fimHistory, fimReturned },
+          snapshot: { version: 1, imported: true, cumulative, previousQty, currentQty, mop: mopFigures, mopPrevious, fim: fimHistory, fimReturned },
           totals: { totalExclGst, gst, totalInclGst: totalExclGst + gst, netPayable },
         }
       : null,

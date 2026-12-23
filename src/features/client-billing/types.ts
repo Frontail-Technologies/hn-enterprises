@@ -193,7 +193,12 @@ export type BillSnapshot = {
   imported?: boolean;
   /** Break-up id -> cumulative quantity up to this bill. */
   cumulative: Record<string, number>;
+  /** Imported bill: its own previous / current quantities per break-up id (AOP columns I / J), so its sheets can be shown. */
+  previousQty?: Record<string, number>;
+  currentQty?: Record<string, number>;
   mop: MopFigures;
+  /** Imported bill: the MOP figures up to the bill before it ("Upto Previous Bill" column). */
+  mopPrevious?: MopFigures;
   /** Material consumed per bill (FIM columns), oldest first. */
   fim: { raNo: string; qty: Partial<Record<SivMaterial, number>> }[];
   /** Material returned to the client, cumulative. */

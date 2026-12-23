@@ -29,6 +29,9 @@ export const clientBillingApi = {
   createBill: (projectId: string, body: RaBillInput) => apiRequest<RaBill>(`${base}/projects/${projectId}/bills`, json("POST", body)),
   saveOpening: (projectId: string, body: RaBillInput & { sequence: number; snapshot: BillSnapshot; totals: BillTotals }) =>
     apiRequest<RaBill>(`${base}/projects/${projectId}/bills/opening`, json("POST", body)),
+  /** The schedule of rates and the opening bill together (one transaction). */
+  importBill: (projectId: string, body: { items: SorItem[]; sivs?: SivInput[]; opening: RaBillInput & { sequence: number; snapshot: BillSnapshot; totals: BillTotals } }) =>
+    apiRequest<RaBill>(`${base}/projects/${projectId}/bills/import`, json("POST", body)),
   billData: (id: string) => apiRequest<BillData>(`${base}/bills/${id}/data`),
   updateBill: (id: string, body: Partial<RaBillInput>) => apiRequest<RaBill>(`${base}/bills/${id}`, json("PATCH", body)),
   removeBill: (id: string) => apiRequest<{ id: string }>(`${base}/bills/${id}`, { method: "DELETE" }),

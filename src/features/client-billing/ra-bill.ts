@@ -206,7 +206,7 @@ export type RaBillView = {
 const emptyMop = (): MopFigures => ({ workDone: 0, extraWork: 0, incomeTaxTds: 0, gstTds: 0, retention: 0, retentionRelease: 0 });
 
 /** The bill's whole view. `previous` = the last submitted bill before this one (its snapshot). */
-export function buildRaBill(data: BillData): RaBillView {
+export function buildRaBill(data: BillData, options: { fimThisBill?: Partial<Record<SivMaterial, number>> } = {}): RaBillView {
   const { bill, project, company, sor, shots, sivs } = data;
   const from = bill.periodFrom.slice(0, 10);
   const to = bill.periodTo.slice(0, 10);
@@ -350,7 +350,8 @@ export function buildRaBill(data: BillData): RaBillView {
     .map((siv) => ({ id: siv.id, date: siv.date ?? "", sivNo: siv.sivNo, quantities: siv.quantities ?? {} }));
   const sivTotal = Object.fromEntries(SIV_MATERIALS.map(({ key }) => [key, sum(sivRows.map((siv) => toNumber(siv.quantities[key])))])) as Record<SivMaterial, number>;
   const history = previous?.fim ?? [];
-  const thisBill: Partial<Record<SivMaterial, number>> = Object.fromEntries(PIPE_SIZES.map((size) => [`mdpe${size}`, measures[`pe${size}.laying`] ?? 0]));
+  // An imported bill keeps the material use its FIM (or AOP) gave it.
+  const thisBill: Partial<Record<SivMaterial, number>> = options.fimThisBill ?? Object.fromEntries(PIPE_SIZES.map((size) => [`mdpe${size}`, measures[`pe${size}.laying`] ?? 0]));
   const fim: FimRow[] = SIV_MATERIALS.filter(({ key }) => sivTotal[key] || history.some((entry) => toNumber(entry.qty[key])) || toNumber(thisBill[key])).map(({ key, label, unit }) => {
     const past = history.map((entry) => ({ raNo: entry.raNo, qty: toNumber(entry.qty[key]) }));
     const current = toNumber(thisBill[key]);

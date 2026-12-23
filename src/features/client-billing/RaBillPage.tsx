@@ -18,7 +18,7 @@ import { WorkbookView } from "./WorkbookView";
 import { buildRaBillWorkbook, downloadRaBillWorkbook, type EditableCell } from "./ra-excel";
 import type { Workbook } from "exceljs";
 import { rupees } from "./sheet-ui";
-import type { BillData, RaBillOverrides } from "./types";
+import type { BillData, BillSnapshot, RaBillOverrides } from "./types";
 import { useRaBillActions, useRaBillData } from "./useClientBilling";
 
 type Draft = { raNo: string; periodFrom: string; periodTo: string; invoiceNo: string; invoiceDate: string; overrides: RaBillOverrides };
@@ -41,24 +41,43 @@ export function RaBillPage({ id }: { id: string }) {
   );
 
   // A submitted bill shows what was frozen; a draft is worked out live (with the unsaved changes).
+  // The bill imported from Excel is shown from its own figures: its AOP's previous / current
+  // quantities and its MOP's "up to previous bill" column stand in for the bill before it.
   const view = useMemo<RaBillView | null>(() => {
     if (!data || !shown) return null;
     const frozen = data.bill.status === "submitted" ? (data.bill.snapshot?.view as RaBillView | undefined) : undefined;
     if (frozen) return frozen;
+    const snapshot = data.bill.snapshot;
+    if (snapshot?.imported) {
+      const previousQty = snapshot.previousQty ?? snapshot.cumulative;
+      const currentQty = snapshot.currentQty ?? Object.fromEntries(Object.keys(snapshot.cumulative).map((key) => [key, 0]));
+      const before: BillSnapshot = {
+        version: 1,
+        cumulative: previousQty,
+        mop: snapshot.mopPrevious ?? { workDone: 0, extraWork: 0, incomeTaxTds: 0, gstTds: 0, retention: 0, retentionRelease: 0 },
+        fim: snapshot.fim.filter((entry) => entry.raNo !== data.bill.raNo),
+        fimReturned: snapshot.fimReturned,
+      };
+      const asImported: BillData = {
+        ...data,
+        previous: { ...data.bill, snapshot: before },
+        bill: { ...data.bill, overrides: { ...data.bill.overrides, currentQty, retentionRelease: snapshot.mop.retentionRelease - (snapshot.mopPrevious?.retentionRelease ?? 0) } },
+      };
+      return buildRaBill(asImported, { fimThisBill: snapshot.fim.find((entry) => entry.raNo === data.bill.raNo)?.qty ?? {} });
+    }
     const live: BillData = { ...data, bill: { ...data.bill, ...shown, invoiceNo: shown.invoiceNo || null, invoiceDate: shown.invoiceDate || null } };
     return buildRaBill(live);
   }, [data, shown]);
 
   // The bill as the client's workbook (rebuilt as the draft changes); shown Excel-style below.
   const [book, setBook] = useState<{ workbook: Workbook; editable: Record<string, EditableCell> } | null>(null);
-  const imported0 = Boolean(data?.bill.snapshot?.imported);
   useEffect(() => {
     let live = true;
-    if (view && !imported0) void buildRaBillWorkbook(view).then((built) => live && setBook(built));
+    if (view) void buildRaBillWorkbook(view).then((built) => live && setBook(built));
     return () => {
       live = false;
     };
-  }, [view, imported0]);
+  }, [view]);
 
   if (isLoading) return <PageLoading />;
   if (isError || !data || !bill || !shown) return <p className="p-6 text-sm text-destructive">Couldn&apos;t load this RA bill.</p>;
@@ -97,7 +116,7 @@ export function RaBillPage({ id }: { id: string }) {
         backHref={back}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {view && !imported ? (
+            {view ? (
               <>
                 <Button type="button" variant="outline" onClick={() => window.print()} title="Print the open sheet">
                   <PrinterIcon /> Print
@@ -184,7 +203,12 @@ export function RaBillPage({ id }: { id: string }) {
         {!data.sor.length ? <p className="mt-3 text-sm text-warning-foreground">This project has no schedule of rates yet: import it (Client Billing → Schedule of Rates) before submitting.</p> : null}
       </SectionCard>
 
-      {book && !imported ? (
+      {imported ? (
+        <p className="rounded-card border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+          Imported from the client&apos;s Excel bill: the AOM / AOP / MOP figures below are its own (previous, this bill, cumulative); the laying, marker and SIV sheets show what the app has for its period.
+        </p>
+      ) : null}
+      {book ? (
         <WorkbookView
           className="h-[calc(100vh-150px)] min-h-[560px]"
           workbook={book.workbook}
@@ -194,8 +218,6 @@ export function RaBillPage({ id }: { id: string }) {
           typed={shown.overrides.currentQty ?? {}}
           onType={editable ? typeQty : undefined}
         />
-      ) : imported ? (
-        <p className="rounded-card border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">This is the last bill made in Excel, kept for its cumulative figures (the next bill&apos;s &quot;previous&quot;). Its sheets stay in the Excel file.</p>
       ) : null}
     </div>
   );

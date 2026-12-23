@@ -117,6 +117,25 @@ export function WorkbookView({
 
   return (
     <div className={cn("flex min-h-0 flex-col overflow-hidden rounded-lg border border-[#c6c6c6] bg-white font-[Arial,sans-serif] text-[12.5px] text-black", className)}>
+      {/* Sheet tabs (on top, so every sheet is in reach without scrolling the page) */}
+      <div className="flex shrink-0 items-end gap-px overflow-x-auto border-b border-[#c6c6c6] bg-[#f3f3f3] px-2 pt-1">
+        {sheets.map((item) => (
+          <button
+            key={item.name}
+            type="button"
+            onClick={() => {
+              onSheet(item.name);
+              setSelected("A1");
+            }}
+            className={cn(
+              "shrink-0 rounded-t-sm border border-b-0 border-[#c6c6c6] px-3 py-1 text-[12px] whitespace-nowrap",
+              item.name === active.name ? "border-t-2 border-t-[#217346] bg-white font-semibold text-[#217346]" : "bg-[#e9e9e9] text-[#333] hover:bg-white",
+            )}
+          >
+            {item.name.trim()}
+          </button>
+        ))}
+      </div>
       {/* Name box + formula bar */}
       <div className="flex items-center border-b border-[#d4d4d4] bg-[#f3f3f3] text-[12px]">
         <span className="w-20 shrink-0 border-r border-[#d4d4d4] px-2 py-1 font-semibold">{selected}</span>
@@ -202,25 +221,6 @@ export function WorkbookView({
         </table>
       </div>
 
-      {/* Sheet tabs, as in Excel */}
-      <div className="flex shrink-0 items-end gap-px overflow-x-auto border-t border-[#c6c6c6] bg-[#f3f3f3] px-2 pt-0.5">
-        {sheets.map((item) => (
-          <button
-            key={item.name}
-            type="button"
-            onClick={() => {
-              onSheet(item.name);
-              setSelected("A1");
-            }}
-            className={cn(
-              "shrink-0 rounded-b-sm border border-t-0 border-[#c6c6c6] px-3 py-1 text-[12px] whitespace-nowrap",
-              item.name === active.name ? "border-b-2 border-b-[#217346] bg-white font-semibold text-[#217346]" : "bg-[#e9e9e9] text-[#333] hover:bg-white",
-            )}
-          >
-            {item.name.trim()}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
