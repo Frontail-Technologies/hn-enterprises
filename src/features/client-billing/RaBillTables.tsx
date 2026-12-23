@@ -51,7 +51,24 @@ const AMOUNTS: { id: string; pick: (row: AopRow) => number; money: boolean }[] =
   { id: "cumulativeAmount", pick: (row) => row.cumulativeAmount, money: true },
 ];
 
-function AopTable({ view, editable, typed, onType }: { view: RaBillView; editable: boolean; typed: Record<string, number>; onType?: (breakupId: string, value: number | undefined) => void }) {
+/**
+ * AOM (abstract of measurement: quantities, typed here on a draft) or AOP (abstract of payment: the
+ * same stages priced, with amounts and subtotals).
+ */
+function AopTable({
+  kind,
+  view,
+  editable,
+  typed,
+  onType,
+}: {
+  kind: "aom" | "aop";
+  view: RaBillView;
+  editable: boolean;
+  typed: Record<string, number>;
+  onType?: (breakupId: string, value: number | undefined) => void;
+}) {
+  const aop = kind === "aop";
   // Default: the items with work on them (previous or this bill); "All items" shows the whole schedule.
   const [show, setShow] = useState<"bill" | "work" | "all">("work");
   const sections = useMemo<TableSection<AopRow>[]>(
@@ -84,12 +101,12 @@ function AopTable({ view, editable, typed, onType }: { view: RaBillView; editabl
                 </span>
               </>
             ),
-            summary: totals<AopRow>(AMOUNTS, rows),
+            summary: aop ? totals<AopRow>(AMOUNTS, rows) : undefined,
             rows,
           };
         })
         .filter((section) => section.rows.length),
-    [view, show],
+    [view, show, aop],
   );
   const columns: SectionColumn<AopRow>[] = [
     {
@@ -104,7 +121,7 @@ function AopTable({ view, editable, typed, onType }: { view: RaBillView; editabl
         </>
       ),
     },
-    num("rate", "Stage rate", (row) => row.rate, { money: true }),
+    ...(aop ? [num<AopRow>("rate", "Stage rate", (row) => row.rate, { money: true })] : []),
     num("previous", "Previous", (row) => row.previous, { group: "Quantity" }),
     {
       id: "current",
@@ -113,7 +130,7 @@ function AopTable({ view, editable, typed, onType }: { view: RaBillView; editabl
       align: "center",
       width: 120,
       cell: (row) =>
-        editable && onType ? (
+        !aop && editable && onType ? (
           <Input
             key={`${row.id}-${typed[row.id] ?? ""}`}
             type="number"
@@ -128,23 +145,27 @@ function AopTable({ view, editable, typed, onType }: { view: RaBillView; editabl
         ),
     },
     num("cumulative", "Cumulative", (row) => row.cumulative, { group: "Quantity" }),
-    num("previousAmount", "Previous", (row) => row.previousAmount, { group: "Amount (Rs.)", money: true, width: 140 }),
-    { ...num<AopRow>("currentAmount", "This bill", (row) => row.currentAmount, { group: "Amount (Rs.)", money: true, width: 140 }), cell: (row) => <b>{rupees(row.currentAmount)}</b> },
-    num("cumulativeAmount", "Cumulative", (row) => row.cumulativeAmount, { group: "Amount (Rs.)", money: true, width: 150 }),
+    ...(aop
+      ? [
+          num<AopRow>("previousAmount", "Previous", (row) => row.previousAmount, { group: "Amount (Rs.)", money: true, width: 140 }),
+          { ...num<AopRow>("currentAmount", "This bill", (row) => row.currentAmount, { group: "Amount (Rs.)", money: true, width: 140 }), cell: (row: AopRow) => <b>{rupees(row.currentAmount)}</b> },
+          num<AopRow>("cumulativeAmount", "Cumulative", (row) => row.cumulativeAmount, { group: "Amount (Rs.)", money: true, width: 150 }),
+        ]
+      : []),
   ];
   return (
     <div className="space-y-3">
-      {editable ? (
+      {editable && !aop ? (
         <p className="text-sm text-muted-foreground">
           Type a quantity in <b>This bill</b> to override it; left blank it uses <span className="text-[#1d4ed8]">the app&apos;s work</span>, typed shows <span className="text-[#c2410c]">orange</span>.
         </p>
       ) : null}
       <SectionTable
-        storageKey="ra-bill-aop"
+        storageKey={`ra-bill-${kind}`}
         columns={columns}
         sections={sections}
         searchPlaceholder="Search item or stage..."
-        total={{ stage: "TOTAL", previousAmount: rupees(view.totals.previous), currentAmount: rupees(view.totals.current), cumulativeAmount: rupees(view.totals.cumulative) }}
+        total={aop ? { stage: "TOTAL", previousAmount: rupees(view.totals.previous), currentAmount: rupees(view.totals.current), cumulativeAmount: rupees(view.totals.cumulative) } : undefined}
         toolbar={
           <div className="flex gap-1">
             {(
@@ -393,7 +414,7 @@ export function RaBillTables({
   onType?: (breakupId: string, value: number | undefined) => void;
 }) {
   const sizes = view.laying.filter((sheet, index) => sheet.rows.length || view.commissioning[index]?.rows.length || ["32", "63", "90"].includes(sheet.size));
-  // In the order of the client's workbook sheets (AOM and AOP shown together).
+  // In the order of the client's workbook sheets.
   const tabs = [
     { id: "markers", label: "Pole & route marker summary" },
     ...sizes.flatMap((sheet) => [
@@ -403,7 +424,8 @@ export function RaBillTables({
     { id: "final", label: "Final measurement summary" },
     { id: "siv", label: "SIV summary" },
     { id: "fim", label: "FIM" },
-    { id: "aop", label: "AOM / AOP" },
+    { id: "aom", label: "AOM" },
+    { id: "aop", label: "AOP" },
     { id: "mop", label: "MOP" },
   ];
   const [tab, setTab] = useState("markers");
@@ -414,7 +436,7 @@ export function RaBillTables({
       <div className="rounded-card border border-border bg-card px-2 pt-1">
         <UnderlineTabs items={tabs} active={tab} onChange={setTab} />
       </div>
-      {tab === "aop" ? <AopTable view={view} editable={editable} typed={typed} onType={onType} /> : null}
+      {tab === "aom" || tab === "aop" ? <AopTable key={tab} kind={tab} view={view} editable={editable} typed={typed} onType={onType} /> : null}
       {tab === "mop" ? <MopTable view={view} /> : null}
       {lay ? <LayingTable key={tab} sheet={lay} kind="laying" /> : null}
       {com ? <LayingTable key={tab} sheet={com} kind="commissioning" /> : null}
