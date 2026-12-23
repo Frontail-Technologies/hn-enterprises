@@ -1,17 +1,19 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileArrowUpIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { FileArrowUpIcon, PackageIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
+import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { FileDropzone } from "@/components/shared/FileDropzone";
 import { FormField } from "@/components/shared/FormField";
 import { PageShell } from "@/components/shared/PageShell";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
+import { ListTable, useClientRows, useListState, type ListColumn } from "@/components/shared/list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,13 +29,12 @@ import { MarkersPanel } from "./MarkersPanel";
 import { importBillWorkbook, type ImportedWorkbook } from "./import-workbook";
 import { MEASURES, longDate } from "./ra-bill";
 import { SheetTable, qty, rupees } from "./sheet-ui";
-import { SIV_MATERIALS, type ProjectSiv, type SivMaterial, type SorItem } from "./types";
+import { SIV_MATERIALS, type ProjectSiv, type RaBill, type SorItem } from "./types";
 import {
   useCreateRaBill,
   useDeleteSiv,
   useRaBills,
   useImportBill,
-  useSaveSiv,
   useSaveSor,
   useSivs,
   useSor,
@@ -132,55 +133,80 @@ const dayAfter = (iso: string) => {
   return date.toISOString().slice(0, 10);
 };
 
+type BillRow = RaBill & { period: string; invoice: string; statusLabel: string };
+
+const BILL_COLUMNS: ListColumn<BillRow>[] = [
+  {
+    id: "raNo",
+    header: "RA bill no.",
+    width: 180,
+    isTitle: true,
+    value: (row) => row.raNo,
+    cell: (row) => (
+      <Link href={`/billing/client/ra/${row.id}`} className="font-semibold text-primary hover:underline">
+        {row.raNo}
+      </Link>
+    ),
+  },
+  { id: "period", header: "Measurement period", width: 200, value: (row) => row.period },
+  { id: "invoice", header: "Invoice", width: 220, grow: true, value: (row) => row.invoice },
+  {
+    id: "status",
+    header: "Status",
+    width: 170,
+    value: (row) => row.statusLabel,
+    cell: (row) => <Badge variant={row.snapshot?.imported ? "secondary" : row.status === "submitted" ? "success" : "warning"}>{row.statusLabel}</Badge>,
+    columnFilter: true,
+  },
+  { id: "total", header: "This bill incl. GST", align: "end", width: 150, value: (row) => Number(row.totalInclGst ?? 0), cell: (row) => (row.totalInclGst ? rupees(Number(row.totalInclGst)) : "—") },
+  { id: "net", header: "Net payable", align: "end", width: 130, value: (row) => Number(row.netPayable ?? 0), cell: (row) => (row.netPayable ? rupees(Number(row.netPayable)) : "—") },
+];
+
 function RaBillsPanel({ projectId }: { projectId: string }) {
-  const { data: bills = [], isLoading } = useRaBills(projectId);
+  const { data: bills = [], isLoading, isError, refetch } = useRaBills(projectId);
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
   const last = bills[0];
+  const all = useMemo<BillRow[]>(
+    () =>
+      bills.map((bill) => ({
+        ...bill,
+        period: `${longDate(bill.periodFrom)} to ${longDate(bill.periodTo)}`,
+        invoice: [bill.invoiceNo, longDate(bill.invoiceDate)].filter(Boolean).join(" · "),
+        statusLabel: bill.snapshot?.imported ? "Imported from Excel" : bill.status === "submitted" ? "Submitted" : "Draft",
+      })),
+    [bills],
+  );
+  const state = useListState({ pageSize: 50, storageKey: "client-billing-ra-bills" });
+  const { pageRows, total } = useClientRows(all, state, { columns: BILL_COLUMNS });
   return (
-    <SectionCard
-      title="RA bills"
-      action={
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => setImporting(true)}>
-            <FileArrowUpIcon /> Import last Excel bill
-          </Button>
-          <Button type="button" size="sm" onClick={() => setCreating(true)}>
-            <PlusIcon /> New RA bill
-          </Button>
-        </div>
-      }
-    >
-      <SheetTable
-        empty={isLoading ? "Loading..." : "No RA bills yet. Import the last Excel bill (to carry its totals), then make the next one."}
-        columns={[
-          { key: "raNo", label: "RA bill no." },
-          { key: "period", label: "Measurement period" },
-          { key: "invoice", label: "Invoice" },
-          { key: "status", label: "Status" },
-          { key: "total", label: "This bill incl. GST", align: "right" },
-          { key: "net", label: "Net payable", align: "right" },
-        ]}
-        rows={bills.map((bill) => ({
-          raNo: (
-            <Link href={`/billing/client/ra/${bill.id}`} className="font-semibold text-primary hover:underline">
-              {bill.raNo}
-            </Link>
-          ),
-          period: `${longDate(bill.periodFrom)} to ${longDate(bill.periodTo)}`,
-          invoice: [bill.invoiceNo, longDate(bill.invoiceDate)].filter(Boolean).join(" · "),
-          status: bill.snapshot?.imported ? (
-            <span className="text-xs text-muted-foreground">Imported from Excel</span>
-          ) : (
-            <span className={bill.status === "submitted" ? "text-xs font-semibold text-success" : "text-xs font-semibold text-warning-foreground"}>{bill.status === "submitted" ? "Submitted" : "Draft"}</span>
-          ),
-          total: bill.totalInclGst ? rupees(Number(bill.totalInclGst)) : "",
-          net: bill.netPayable ? rupees(Number(bill.netPayable)) : "",
-        }))}
+    <>
+      <ListTable
+        itemLabel="RA bill"
+        rows={pageRows}
+        total={total}
+        columns={BILL_COLUMNS}
+        state={state}
+        searchPlaceholder="Search RA bill no..."
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
+        empty={{ title: "No RA bills yet", description: "Import the last Excel bill (to carry its totals), then make the next one.", illustration: "records" }}
+        maxHeightClassName="max-h-[calc(100vh-380px)]"
+        actions={
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" size="compact" onClick={() => setImporting(true)}>
+              <FileArrowUpIcon size={14} /> Import last Excel bill
+            </Button>
+            <Button type="button" size="compact" onClick={() => setCreating(true)}>
+              <PlusIcon size={14} /> New RA bill
+            </Button>
+          </div>
+        }
       />
       {creating ? <NewBillDialog projectId={projectId} last={last} onClose={() => setCreating(false)} /> : null}
       {importing ? <ImportDialog projectId={projectId} onClose={() => setImporting(false)} /> : null}
-    </SectionCard>
+    </>
   );
 }
 
@@ -333,119 +359,71 @@ function ImportDialog({ projectId, onClose }: { projectId: string; onClose: () =
 
 // ---------------------------------------------------------------- Markers
 
-function RowActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
-  return (
-    <span className="inline-flex gap-1">
-      <Button type="button" size="icon-xs" variant="ghost" aria-label="Edit" onClick={onEdit}>
-        <PencilSimpleIcon />
-      </Button>
-      <Button type="button" size="icon-xs" variant="ghost" aria-label="Delete" onClick={onDelete}>
-        <TrashIcon className="text-destructive" />
-      </Button>
-    </span>
-  );
-}
-
 // ---------------------------------------------------------------- SIV
 
+type SivRow = ProjectSiv & { label: string };
+
+/**
+ * Material the client issued: Inventory's PBG receipts of this project (by themselves) and the SIV rows
+ * imported from the last Excel bill. Nothing is typed here: a new SIV is a PBG receipt in Inventory.
+ */
 function SivPanel({ projectId }: { projectId: string }) {
-  const { data: sivs = [], isLoading } = useSivs(projectId);
+  const { data: sivs = [], isLoading, isError, refetch } = useSivs(projectId);
   const remove = useDeleteSiv(projectId);
-  const [editing, setEditing] = useState<ProjectSiv | "new" | null>(null);
+  const [deleting, setDeleting] = useState<ProjectSiv | null>(null);
   const used = SIV_MATERIALS.filter(({ key }) => sivs.some((siv) => siv.quantities?.[key]));
   const shown = used.length ? used : SIV_MATERIALS.slice(0, 5);
+  const columns = useMemo<ListColumn<SivRow>[]>(
+    () => [
+      { id: "date", header: "Date", width: 110, value: (row) => row.date || null, cell: (row) => longDate(row.date) || "—", sortable: true },
+      { id: "sivNo", header: "SIV no.", width: 220, isTitle: true, value: (row) => row.sivNo, sortable: true },
+      {
+        id: "source",
+        header: "From",
+        width: 120,
+        value: (row) => row.label,
+        cell: (row) => <Badge variant={row.source === "inventory" ? "secondary" : "outline"}>{row.label}</Badge>,
+        columnFilter: true,
+      },
+      ...shown.map(({ key, label }) => ({ id: key, header: label.replace(/^MDPE pipe /i, "MDPE ").replace(/^GI pipe /i, "GI "), align: "end" as const, width: 120, value: (row: SivRow) => row.quantities?.[key] ?? 0, cell: (row: SivRow) => qty(row.quantities?.[key] ?? 0, true), sortable: true })),
+    ],
+    [shown],
+  );
+  const all = useMemo<SivRow[]>(() => sivs.map((siv) => ({ ...siv, label: siv.source === "inventory" ? "Inventory" : "Excel bill" })), [sivs]);
+  const state = useListState({ pageSize: 100, storageKey: "client-billing-siv" });
+  const { rows, pageRows, total } = useClientRows(all, state, { columns });
+  const footer = useMemo(() => ({ __serial__: "TOTAL", ...Object.fromEntries(shown.map(({ key }) => [key, qty(rows.reduce((sum, row) => sum + (row.quantities?.[key] ?? 0), 0))])) }), [rows, shown]);
   const unmapped = sivs.flatMap((siv) => (siv.unmapped ?? []).map((item) => `${siv.sivNo}: ${item}`));
   return (
-    <SectionCard
-      title="Material issued by the client (SIV)"
-      action={
-        <Button type="button" size="sm" onClick={() => setEditing("new")}>
-          <PlusIcon /> Add SIV
-        </Button>
-      }
-    >
-      <SheetTable
-        empty={isLoading ? "Loading..." : "No SIVs yet."}
-        columns={[
-          { key: "date", label: "Date" },
-          { key: "sivNo", label: "SIV no." },
-          ...shown.map(({ key, label }) => ({ key, label, align: "right" as const })),
-          { key: "actions", label: "", align: "right" },
-        ]}
-        rows={sivs.map((siv) => ({
-          date: longDate(siv.date),
-          sivNo:
-            siv.source === "inventory" ? (
-              <span className="inline-flex items-center gap-2">
-                {siv.sivNo}
-                <Badge variant="secondary">Inventory</Badge>
-              </span>
-            ) : (
-              siv.sivNo
-            ),
-          ...Object.fromEntries(shown.map(({ key }) => [key, qty(siv.quantities?.[key] ?? 0, true)])),
-          actions:
-            siv.source === "inventory" ? (
-              <span className="text-xs text-muted-foreground">Edit in Inventory</span>
-            ) : (
-              <RowActions onEdit={() => setEditing(siv)} onDelete={() => remove.mutate(siv.id)} />
-            ),
-        }))}
-        total={sivs.length ? { date: "TOTAL", ...Object.fromEntries(shown.map(({ key }) => [key, qty(sivs.reduce((sum, siv) => sum + (siv.quantities?.[key] ?? 0), 0))])) } : undefined}
+    <>
+      <ListTable
+        itemLabel="SIV"
+        rows={pageRows}
+        total={total}
+        columns={columns}
+        state={state}
+        searchPlaceholder="Search SIV no..."
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
+        empty={{ title: "No SIVs yet", description: "Record material received from PBG in Inventory → PBG Receipt with this project picked; it shows here by itself.", illustration: "records" }}
+        maxHeightClassName="max-h-[calc(100vh-380px)]"
+        footer={footer}
+        rowActions={(row) => [{ id: "delete", label: "Delete", icon: TrashIcon, danger: true, hidden: row.source === "inventory", onSelect: () => setDeleting(row) }]}
+        actions={
+          <Button variant="outline" size="compact" nativeButton={false} render={<Link href={`/inventory?tab=pbgissue&projectId=${projectId}`} />}>
+            <PackageIcon size={14} /> PBG receipts in Inventory
+          </Button>
+        }
       />
-      {unmapped.length ? (
-        <p className="mt-3 text-sm text-warning-foreground">Received in Inventory but not an SIV column (left out): {unmapped.join(", ")}</p>
-      ) : null}
-      {editing ? <SivDialog projectId={projectId} siv={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
-    </SectionCard>
-  );
-}
-
-function SivDialog({ projectId, siv, onClose }: { projectId: string; siv: ProjectSiv | null; onClose: () => void }) {
-  const save = useSaveSiv(projectId);
-  const [date, setDate] = useState(siv?.date ?? "");
-  const [sivNo, setSivNo] = useState(siv?.sivNo ?? "");
-  const [remarks, setRemarks] = useState(siv?.remarks ?? "");
-  const [quantities, setQuantities] = useState<Partial<Record<SivMaterial, string>>>(Object.fromEntries(SIV_MATERIALS.map(({ key }) => [key, siv?.quantities?.[key] ? String(siv.quantities[key]) : ""])));
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{siv ? "Edit SIV" : "Add SIV"}</DialogTitle>
-          <DialogDescription>Material the client issued (free issue material, reconciled on the FIM sheet).</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-4">
-          <FormField label="Date" required>
-            <DatePicker value={date} onChange={setDate} />
-          </FormField>
-          <FormField label="SIV no." required className="sm:col-span-2">
-            <Input className="h-9" value={sivNo} placeholder="e.g. PBGPL/PKG/2025/303" onChange={(event) => setSivNo(event.target.value)} />
-          </FormField>
-          <FormField label="Remarks">
-            <Input className="h-9" value={remarks} onChange={(event) => setRemarks(event.target.value)} />
-          </FormField>
-          {SIV_MATERIALS.map(({ key, label, unit }) => (
-            <FormField key={key} label={`${label} (${unit})`}>
-              <Input className="h-9" type="number" min={0} step="any" value={quantities[key] ?? ""} onChange={(event) => setQuantities((current) => ({ ...current, [key]: event.target.value }))} />
-            </FormField>
-          ))}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            disabled={!sivNo.trim() || save.isPending}
-            onClick={() =>
-              save.mutate({ id: siv?.id, date, sivNo: sivNo.trim(), remarks, quantities: Object.fromEntries(SIV_MATERIALS.map(({ key }) => [key, Number(quantities[key]) || 0])) }, { onSuccess: onClose })
-            }
-          >
-            Save
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      {unmapped.length ? <p className="mt-3 text-sm text-warning-foreground">Received in Inventory but not an SIV column (left out): {unmapped.join(", ")}</p> : null}
+      <DeleteConfirmDialog
+        isOpen={Boolean(deleting)}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        itemName={deleting ? `SIV ${deleting.sivNo}` : "SIV"}
+        onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
+      />
+    </>
   );
 }
 
