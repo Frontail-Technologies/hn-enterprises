@@ -9,7 +9,32 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { customersKey } from "../queries/customer.query-keys";
-import { downloadGcTemplate, gcImportApi, readGcWorkbook, type GcImportResult, type GcImportRow } from "./gc-import";
+import { downloadGcTemplate, gcImportApi, readGcWorkbook, type GcImportResult } from "./gc-import";
+import { downloadGiTemplate, giImportApi, readGiWorkbook } from "./gi-import";
+
+type SheetRow = { row: number; bpNo: string; name?: string };
+
+/** What each import reads, fills and calls. */
+const KINDS = {
+  gc: {
+    title: "Import GC data",
+    fills: "Fills each customer's GC Work, GC pipeline (32 / 63 / 90 / 125 mm) and meter dates, found by TR no.",
+    clientSheet: "The client's GC sheet (GC & Laying details)",
+    read: readGcWorkbook,
+    run: gcImportApi.run as (projectId: string, rows: SheetRow[], dryRun: boolean) => Promise<{ applied: number; rows: GcImportResult[] }>,
+    template: downloadGcTemplate,
+    label: "GC",
+  },
+  gi: {
+    title: "Import GI data",
+    fills: "Fills each customer's GI report no., GI pipe (1/2\" / 3/4\" / 1\"), valves, regulators, warning plate and meter dates, found by TR no.",
+    clientSheet: "The client's INDIVIDUAL SUMMARY SHEET (summary of laying & GI)",
+    read: readGiWorkbook,
+    run: giImportApi.run as (projectId: string, rows: SheetRow[], dryRun: boolean) => Promise<{ applied: number; rows: GcImportResult[] }>,
+    template: downloadGiTemplate,
+    label: "GI",
+  },
+} as const;
 
 const STATUS: Record<GcImportResult["status"], { label: string; tone: string }> = {
   update: { label: "Will update", tone: "text-emerald-700" },
@@ -24,9 +49,22 @@ const STATUS: Record<GcImportResult["status"], { label: string; tone: string }> 
  * Project → Import GC data: download the template (the project's customers with their GC data), or
  * take the client's GC sheet as it is; check what changes, then import.
  */
-export function GcImportDialog({ projectId, projectName, open, onOpenChange }: { projectId: string; projectName: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function GcImportDialog({
+  projectId,
+  projectName,
+  open,
+  onOpenChange,
+  kind = "gc",
+}: {
+  projectId: string;
+  projectName: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  kind?: keyof typeof KINDS;
+}) {
+  const config = KINDS[kind];
   const queryClient = useQueryClient();
-  const [rows, setRows] = useState<GcImportRow[]>([]);
+  const [rows, setRows] = useState<SheetRow[]>([]);
   const [results, setResults] = useState<GcImportResult[] | null>(null);
   const [info, setInfo] = useState<{ file: string; sheet: string; skipped: number } | null>(null);
   const [busy, setBusy] = useState<"" | "template" | "read" | "import">("");
@@ -50,7 +88,7 @@ export function GcImportDialog({ projectId, projectName, open, onOpenChange }: {
   const template = async () => {
     setBusy("template");
     try {
-      const count = await downloadGcTemplate(projectId, projectName);
+      const count = await config.template(projectId, projectName);
       toast.success(`Template downloaded with ${count} customer${count === 1 ? "" : "s"}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't make the template");
@@ -61,9 +99,9 @@ export function GcImportDialog({ projectId, projectName, open, onOpenChange }: {
   const read = async (file: File) => {
     setBusy("read");
     try {
-      const parsed = await readGcWorkbook(file);
+      const parsed = await config.read(file);
       if (!parsed.rows.length) throw new Error("No rows with a TR no. in the file");
-      const checked = await gcImportApi.run(projectId, parsed.rows, true);
+      const checked = await config.run(projectId, parsed.rows, true);
       setRows(parsed.rows);
       setResults(checked.rows);
       setInfo({ file: file.name, sheet: parsed.sheet, skipped: parsed.skipped });
@@ -77,12 +115,13 @@ export function GcImportDialog({ projectId, projectName, open, onOpenChange }: {
   const run = async () => {
     setBusy("import");
     try {
-      const done = await gcImportApi.run(projectId, rows, false);
+      const done = await config.run(projectId, rows, false);
       await queryClient.invalidateQueries({ queryKey: customersKey });
-      toast.success(`GC data imported for ${done.applied} customer${done.applied === 1 ? "" : "s"}`);
+      await queryClient.invalidateQueries({ queryKey: ["client-billing"] });
+      toast.success(`${config.label} data imported for ${done.applied} customer${done.applied === 1 ? "" : "s"}`);
       close(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't import the GC data");
+      toast.error(error instanceof Error ? error.message : `Couldn't import the ${config.label} data`);
     } finally {
       setBusy("");
     }
@@ -92,21 +131,23 @@ export function GcImportDialog({ projectId, projectName, open, onOpenChange }: {
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-5xl">
         <DialogHeader>
-          <DialogTitle>Import GC data</DialogTitle>
+          <DialogTitle>{config.title}</DialogTitle>
           <DialogDescription>
-            Fills each customer&apos;s GC Work, GC pipeline (32 / 63 / 90 / 125 mm) and meter dates, found by TR no. A blank cell keeps the value already in the app.
+            {config.fills} A blank cell keeps the value already in the app.
           </DialogDescription>
         </DialogHeader>
 
         {!results ? (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-sm">
-              <span>The template has this project&apos;s customers with their GC data today: fill or correct it, then upload it here. The client&apos;s GC sheet (GC &amp; Laying details) works as it is too.</span>
+              <span>
+                The template has this project&apos;s customers with their {config.label} data today: fill or correct it, then upload it here. {config.clientSheet} works as it is too.
+              </span>
               <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={() => void template()}>
                 <DownloadSimpleIcon /> {busy === "template" ? "Making..." : "Download template"}
               </Button>
             </div>
-            <FileDropzone accept=".xlsx" busy={busy === "read"} label="Choose the GC Excel" hint="Excel (.xlsx): the template or the client's GC sheet" onFiles={(files) => files[0] && void read(files[0])} />
+            <FileDropzone accept=".xlsx" busy={busy === "read"} label={`Choose the ${config.label} Excel`} hint={`Excel (.xlsx): the template or ${config.clientSheet.replace(/^The /, "the ")}`} onFiles={(files) => files[0] && void read(files[0])} />
           </div>
         ) : (
           <div className="space-y-3">

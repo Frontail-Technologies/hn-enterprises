@@ -98,11 +98,11 @@ const ALIASES: Record<string, Field> = {
   MAINPIPESIZE: "mainPipeSize", MAINPIPESIZEMM: "mainPipeSize",
   HOUSESIDE: "houseSide", HOUSESIDEONTHEDRAWING: "houseSide",
 };
-const headerKey = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+export const headerKey = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 const iso = (date: Date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
 /** A cell as text: formulas give their result, rich text its words. */
-function cellText(value: CellValue): string {
+export function cellText(value: CellValue): string {
   if (value == null) return "";
   if (value instanceof Date) return iso(value);
   if (typeof value === "object") {

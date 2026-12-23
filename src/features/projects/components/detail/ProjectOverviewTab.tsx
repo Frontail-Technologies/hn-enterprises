@@ -1,5 +1,7 @@
 "use client";
 
+import { GcLayingPanel } from "@/features/client-billing/GcLayingPanel";
+import { GiLayingPanel } from "@/features/client-billing/GiLayingPanel";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -48,6 +50,8 @@ const TABS = [
   { value: "activity", label: "Activity" },
   { value: "documents", label: "Documents" },
   { value: "mdpe", label: "MDPE Lines" },
+  { value: "gi", label: "GI & Laying" },
+  { value: "gc", label: "GC" },
   { value: "reports", label: "Reports" },
 ] as const;
 type TabValue = (typeof TABS)[number]["value"];
@@ -272,6 +276,14 @@ export function ProjectTabs({ project }: { project: Project }) {
 
       <TabsContent value="mdpe">
         {tab === "mdpe" ? <MdpeLinesTab project={project} /> : null}
+      </TabsContent>
+
+      <TabsContent value="gi">
+        {tab === "gi" ? <GiLayingPanel projectId={project.id} /> : null}
+      </TabsContent>
+
+      <TabsContent value="gc">
+        {tab === "gc" ? <GcLayingPanel projectId={project.id} /> : null}
       </TabsContent>
 
       <TabsContent value="reports">

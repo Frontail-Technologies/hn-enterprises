@@ -25,8 +25,6 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { useUrlTab } from "@/hooks/useUrlTab";
-import { GcLayingPanel } from "./GcLayingPanel";
-import { GiLayingPanel } from "./GiLayingPanel";
 import { importBillWorkbook, type ImportedWorkbook } from "./import-workbook";
 import { MEASURES, longDate } from "./ra-bill";
 import { SheetTable, rupees } from "./sheet-ui";
@@ -40,15 +38,13 @@ import {
 } from "./useClientBilling";
 
 const LAST_PROJECT = "hn:client-billing:project";
-const VIEWS = ["bills", "sor", "gi", "gc"] as const;
+const VIEWS = ["bills", "sor"] as const;
 /** Tabs not shown for now (RA bills, SIV, schedule of rates, contract, payments); their links still open them. */
 const HIDDEN_VIEWS = new Set<string>([]);
 type View = (typeof VIEWS)[number];
 const VIEW_TABS: { id: View; label: string }[] = [
   { id: "bills", label: "RA Bills" },
   { id: "sor", label: "Schedule of Rates" },
-  { id: "gi", label: "GI & Laying" },
-  { id: "gc", label: "GC" },
 ];
 
 
@@ -92,10 +88,6 @@ export function ClientBillingView({ topTabs }: { topTabs: ReactNode }) {
     >
       {!projectId ? (
         <p className="rounded-card border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">Pick the project (contract) to bill.</p>
-      ) : view === "gi" ? (
-        <GiLayingPanel projectId={projectId} />
-      ) : view === "gc" ? (
-        <GcLayingPanel projectId={projectId} />
       ) : view === "bills" ? (
         <RaBillsPanel projectId={projectId} />
       ) : (

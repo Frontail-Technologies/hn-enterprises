@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { DownloadSimpleIcon } from "@phosphor-icons/react";
+import { DownloadSimpleIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { ListTable, useClientRows, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
 import { Button } from "@/components/ui/button";
+import { useIsSuperAdmin } from "@/features/auth/hooks/useIsSuperAdmin";
+import { GcImportDialog } from "@/features/customers/import/GcImportDialog";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { apiRequest } from "@/lib/api-client";
 import { downloadGcSummarySheet } from "./gc-sheet-excel";
@@ -93,11 +95,13 @@ export function GcLayingPanel({ projectId }: { projectId: string }) {
     enabled: Boolean(projectId),
   });
   // Report no. order as in the sheet (GC-PKG-HN-9 before GC-PKG-HN-10).
-  const all = useMemo(() => [...(fetched ?? [])].sort((a, b) => a.reportNo.localeCompare(b.reportNo, undefined, { numeric: true }) || a.name.localeCompare(b.name)), [fetched]);
+  const all = useMemo(() => [...(fetched ?? [])].sort((a, b) => Number(!a.reportNo) - Number(!b.reportNo) || a.reportNo.localeCompare(b.reportNo, undefined, { numeric: true }) || a.name.localeCompare(b.name)), [fetched]);
   const state = useListState({ pageSize: 100, storageKey: "client-billing-gc" });
   const { rows, pageRows, total } = useClientRows(all, state, { columns: COLUMNS, filters: FILTERS });
   const { data: project } = useProjectQuery(projectId);
   const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const isSuperAdmin = useIsSuperAdmin();
 
   const footer = useMemo(
     () => ({ __serial__: "TOTAL=", ...Object.fromEntries(QUANTITIES.map(({ key }) => [key, two.format(rows.reduce((sum, row) => sum + gcFigures(row)[key], 0))])) }),
@@ -116,6 +120,7 @@ export function GcLayingPanel({ projectId }: { projectId: string }) {
   };
 
   return (
+    <>
     <ListTable
       wrapHeaders
       itemLabel="customer"
@@ -132,10 +137,19 @@ export function GcLayingPanel({ projectId }: { projectId: string }) {
       maxHeightClassName="max-h-[calc(100vh-380px)]"
       footer={footer}
       actions={
-        <Button variant="outline" size="compact" disabled={!rows.length || exporting} onClick={() => void download()}>
-          <DownloadSimpleIcon size={14} /> {exporting ? "Exporting..." : "Export"}
-        </Button>
+        <div className="flex gap-2">
+          {isSuperAdmin ? (
+            <Button variant="outline" size="compact" onClick={() => setImporting(true)}>
+              <UploadSimpleIcon size={14} /> Import
+            </Button>
+          ) : null}
+          <Button variant="outline" size="compact" disabled={!rows.length || exporting} onClick={() => void download()}>
+            <DownloadSimpleIcon size={14} /> {exporting ? "Exporting..." : "Export"}
+          </Button>
+        </div>
       }
     />
+    {importing ? <GcImportDialog kind="gc" projectId={projectId} projectName={project?.name ?? "project"} open onOpenChange={setImporting} /> : null}
+    </>
   );
 }
