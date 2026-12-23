@@ -9,9 +9,7 @@ import { CompactStatGrid } from "@/components/shared/CompactStatGrid";
 import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
 import { PaymentDialog } from "@/features/commercial/components/billing/PaymentDialog";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
-import { FileDropzone } from "@/components/shared/FileDropzone";
 import { FormField } from "@/components/shared/FormField";
 import { PageShell } from "@/components/shared/PageShell";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
@@ -25,14 +23,12 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { useUrlTab } from "@/hooks/useUrlTab";
-import { importBillWorkbook, type ImportedWorkbook } from "./import-workbook";
 import { MEASURES, longDate } from "./ra-bill";
 import { SheetTable, rupees } from "./sheet-ui";
 import { type RaBill, type SorItem } from "./types";
 import {
   useCreateRaBill,
   useRaBills,
-  useImportBill,
   useSaveSor,
   useSor,
 } from "./useClientBilling";
@@ -164,7 +160,6 @@ const BILL_COLUMNS: ListColumn<BillRow>[] = [
 function RaBillsPanel({ projectId }: { projectId: string }) {
   const { data: bills = [], isLoading, isError, refetch } = useRaBills(projectId);
   const [creating, setCreating] = useState(false);
-  const [importing, setImporting] = useState(false);
   // The latest bill (for the next one's no. and period), whatever order the list is shown in.
   const last = bills.reduce<RaBill | undefined>((latest, bill) => (!latest || bill.sequence > latest.sequence ? bill : latest), undefined);
   const all = useMemo<BillRow[]>(
@@ -220,7 +215,7 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
         maxHeightClassName="max-h-[calc(100vh-380px)]"
         actions={
           <div className="flex gap-2">
-            <Button type="button" variant="outline" size="compact" onClick={() => setImporting(true)}>
+            <Button type="button" variant="outline" size="compact" nativeButton={false} render={<Link href={`/billing/client/import?projectId=${projectId}`} />}>
               <FileArrowUpIcon size={14} /> Import last Excel bill
             </Button>
             <Button type="button" size="compact" onClick={() => setCreating(true)}>
@@ -230,7 +225,6 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
         }
       />
       {creating ? <NewBillDialog projectId={projectId} last={last} onClose={() => setCreating(false)} /> : null}
-      {importing ? <ImportDialog projectId={projectId} onClose={() => setImporting(false)} /> : null}
     </>
   );
 }
@@ -292,98 +286,6 @@ function NewBillDialog({ projectId, last, onClose }: { projectId: string; last?:
 }
 
 /** Reads the last Excel bill: its schedule of rates, and the bill as the opening one (its cumulative figures). */
-function ImportDialog({ projectId, onClose }: { projectId: string; onClose: () => void }) {
-  const [parsed, setParsed] = useState<ImportedWorkbook | null>(null);
-  const [reading, setReading] = useState(false);
-  const [error, setError] = useState("");
-  const saveSor = useSaveSor(projectId);
-  const importBill = useImportBill(projectId);
-  const { data: bills = [] } = useRaBills(projectId);
-  // The app's own bill with the same number can't be replaced; later app bills get a new "previous".
-  const clash = parsed?.opening ? bills.find((bill) => bill.sequence === parsed.opening!.sequence && !bill.snapshot?.imported) : undefined;
-  const later = parsed?.opening ? bills.filter((bill) => bill.sequence > parsed.opening!.sequence) : [];
-  const read = async (file: File) => {
-    setReading(true);
-    setError("");
-    try {
-      setParsed(await importBillWorkbook(await file.arrayBuffer()));
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Couldn't read the workbook");
-    } finally {
-      setReading(false);
-    }
-  };
-  const save = async () => {
-    if (!parsed || clash) return;
-    // The opening bill's quantities are keyed by the imported stages' ids, which the save keeps.
-    // Both go in one request, so a refused bill leaves the schedule of rates as it was.
-    try {
-      if (parsed.opening) await importBill.mutateAsync({ items: parsed.items, sivs: parsed.sivs, opening: parsed.opening });
-      else await saveSor.mutateAsync(parsed.items);
-    } catch {
-      return; // the hooks show the error
-    }
-    toast.success(parsed.opening ? `Imported the schedule of rates and opening bill ${parsed.opening.raNo}` : "Schedule of rates imported");
-    onClose();
-  };
-  const stages = parsed?.items.reduce((count, item) => count + item.breakups.length, 0) ?? 0;
-  const measured = parsed?.items.reduce((count, item) => count + item.breakups.filter((breakup) => breakup.measure).length, 0) ?? 0;
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Import the last Excel bill</DialogTitle>
-          <DialogDescription>The client&apos;s SAP BILL workbook: its AOP gives the schedule of rates, and the bill itself becomes the opening bill so the next bill&apos;s &quot;previous&quot; figures carry on from it.</DialogDescription>
-        </DialogHeader>
-        {!parsed ? (
-          <FileDropzone accept=".xlsx" busy={reading} onFiles={(files) => files[0] && void read(files[0])} label="Choose the workbook" hint="SAP BILL .xlsx (AOP, MOP, FIM, GST INVOICE sheets)" />
-        ) : (
-          <div className="space-y-2 text-sm">
-            <p>
-              <b>{parsed.items.filter((item) => item.breakups.length).length}</b> priced items with <b>{stages}</b> payment stages ({measured}{" "}filled from the app&apos;s work, the rest typed on the bill).
-            </p>
-            {parsed.opening ? (
-              <p>
-                Opening bill <b>{parsed.opening.raNo}</b> ({longDate(parsed.opening.periodFrom)} to {longDate(parsed.opening.periodTo)}): this bill {rupees(parsed.opening.totals.totalInclGst)} incl. GST, cumulative work done {rupees(parsed.opening.snapshot.mop.workDone)}. The next bill will be no. {parsed.opening.sequence + 1}.
-              </p>
-            ) : (
-              <p className="text-warning-foreground">No RA bill number found (GST INVOICE sheet): only the schedule of rates is imported.</p>
-            )}
-            {parsed.sivs.length ? (
-              <p>
-                <b>{parsed.sivs.length}</b>{" "}SIV rows (material issued) go to the project&apos;s SIVs; ones already there are left alone.
-              </p>
-            ) : null}
-            {parsed.warnings.map((warning) => (
-              <p key={warning} className="text-warning-foreground">
-                {warning}
-              </p>
-            ))}
-            {clash ? (
-              <p className="text-destructive">
-                {clash.raNo} already exists in the app ({clash.status}). Delete it first, or import a later bill: an Excel bill can only replace an earlier Excel import of the same number.
-              </p>
-            ) : null}
-            {later.length ? <p className="text-warning-foreground">The app already has {later.map((bill) => bill.raNo).join(", ")} after this one: their &quot;previous&quot; figures will now come from this import.</p> : null}
-            <p className="text-xs text-muted-foreground">This replaces the project&apos;s schedule of rates (and any &quot;quantity from&quot; choices made on it).</p>
-          </div>
-        )}
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="button" disabled={!parsed || Boolean(clash) || saveSor.isPending || importBill.isPending} onClick={() => void save()}>
-            {saveSor.isPending || importBill.isPending ? "Importing..." : "Import"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ---------------------------------------------------------------- Markers
-
 // ---------------------------------------------------------------- Schedule of rates
 
 const MANUAL = "manual";
@@ -393,7 +295,6 @@ function SorPanel({ projectId }: { projectId: string }) {
   const { data: saved = [], isLoading } = useSor(projectId);
   const save = useSaveSor(projectId);
   const [items, setItems] = useState<SorItem[] | null>(null);
-  const [importing, setImporting] = useState(false);
   const shown: SorItem[] = items ?? saved;
   const setBreakup = (itemIndex: number, breakupId: string, patch: Partial<SorItem["breakups"][number]>) =>
     setItems(shown.map((item, index) => (index === itemIndex ? { ...item, breakups: item.breakups.map((breakup) => (breakup.id === breakupId ? { ...breakup, ...patch } : breakup)) } : item)));
@@ -418,7 +319,7 @@ function SorPanel({ projectId }: { projectId: string }) {
       title="Schedule of rates"
       action={
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => setImporting(true)}>
+          <Button type="button" variant="outline" size="sm" nativeButton={false} render={<Link href={`/billing/client/import?projectId=${projectId}`} />}>
             <FileArrowUpIcon /> Import from Excel bill
           </Button>
           {items ? (
@@ -486,7 +387,6 @@ function SorPanel({ projectId }: { projectId: string }) {
             : [],
         )}
       />
-      {importing ? <ImportDialog projectId={projectId} onClose={() => setImporting(false)} /> : null}
     </SectionCard>
   );
 }
