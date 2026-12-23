@@ -131,14 +131,15 @@ const BILL_COLUMNS: ListColumn<BillRow>[] = [
     width: 180,
     isTitle: true,
     value: (row) => row.raNo,
+    sortable: true,
     cell: (row) => (
       <Link href={`/billing/client/ra/${row.id}`} className="font-semibold text-primary hover:underline">
         {row.raNo}
       </Link>
     ),
   },
-  { id: "period", header: "Measurement period", width: 190, value: (row) => row.period },
-  { id: "invoice", header: "Invoice", width: 200, grow: true, value: (row) => row.invoice },
+  { id: "period", header: "Measurement period", width: 190, value: (row) => row.periodFrom, cell: (row) => row.period, sortable: true },
+  { id: "invoice", header: "Invoice", width: 200, grow: true, value: (row) => row.invoice, sortable: true },
   {
     id: "status",
     header: "Status",
@@ -155,9 +156,9 @@ const BILL_COLUMNS: ListColumn<BillRow>[] = [
       ),
     columnFilter: true,
   },
-  { id: "total", header: "This bill incl. GST", align: "center", width: 150, value: (row) => Number(row.totalInclGst ?? 0), cell: (row) => (row.totalInclGst ? rupees(Number(row.totalInclGst)) : "—") },
-  { id: "net", header: "Net payable", align: "center", width: 130, value: (row) => Number(row.netPayable ?? 0), cell: (row) => (row.netPayable ? rupees(Number(row.netPayable)) : "—") },
-  { id: "received", header: "Received", align: "center", width: 130, value: (row) => row.payment?.received ?? 0, cell: (row) => (row.payment ? rupees(row.payment.received) : "—") },
+  { sortable: true, id: "total", header: "This bill incl. GST", align: "center", width: 150, value: (row) => Number(row.totalInclGst ?? 0), cell: (row) => (row.totalInclGst ? rupees(Number(row.totalInclGst)) : "—") },
+  { sortable: true, id: "net", header: "Net payable", align: "center", width: 130, value: (row) => Number(row.netPayable ?? 0), cell: (row) => (row.netPayable ? rupees(Number(row.netPayable)) : "—") },
+  { sortable: true, id: "received", header: "Received", align: "center", width: 130, value: (row) => row.payment?.received ?? 0, cell: (row) => (row.payment ? rupees(row.payment.received) : "—") },
   {
     id: "pending",
     header: "Pending",
@@ -172,10 +173,12 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
   const { data: bills = [], isLoading, isError, refetch } = useRaBills(projectId);
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
-  const last = bills[0];
+  // The latest bill (for the next one's no. and period), whatever order the list is shown in.
+  const last = bills.reduce<RaBill | undefined>((latest, bill) => (!latest || bill.sequence > latest.sequence ? bill : latest), undefined);
   const all = useMemo<BillRow[]>(
     () =>
-      bills.map((bill) => ({
+      // Oldest first: RA-10, RA-11, RA-12... as the bills were raised.
+      [...bills].sort((a, b) => a.sequence - b.sequence).map((bill) => ({
         ...bill,
         period: `${longDate(bill.periodFrom)} to ${longDate(bill.periodTo)}`,
         invoice: [bill.invoiceNo, longDate(bill.invoiceDate)].filter(Boolean).join(" · "),
