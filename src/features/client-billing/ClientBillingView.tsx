@@ -45,7 +45,7 @@ import {
 const LAST_PROJECT = "hn:client-billing:project";
 const VIEWS = ["gi", "gc", "mdpe", "markers", "final", "bills", "siv", "sor", "contract", "ledger"] as const;
 /** Tabs not shown for now (RA bills, SIV, schedule of rates, contract, payments); their links still open them. */
-const HIDDEN_VIEWS = new Set<string>(["bills", "siv", "sor", "contract", "ledger"]);
+const HIDDEN_VIEWS = new Set<string>([]);
 type View = (typeof VIEWS)[number];
 const VIEW_TABS: { id: View; label: string }[] = [
   { id: "gi", label: "GI & Laying" },
