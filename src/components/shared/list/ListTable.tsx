@@ -49,6 +49,8 @@ export type ListTableProps<T extends { id: string }> = {
    * (edit/delete triggers). Use instead of `rowActions`; set `rowActionsWidth`.
    */
   renderRowActions?: (row: T) => ReactNode;
+  /** Report-style headings (wrapped, dark, bold) as the client's sheets. */
+  wrapHeaders?: boolean;
   rowActionsWidth?: number;
   /** Enables row checkboxes and the bulk bar. */
   selectable?: boolean;
@@ -226,6 +228,7 @@ export function ListTable<T extends { id: string }>({
   onRowClick,
   rowActions,
   renderRowActions,
+  wrapHeaders,
   rowActionsWidth,
   selectable,
   getRowLabel,
@@ -405,6 +408,7 @@ export function ListTable<T extends { id: string }>({
           }
           rowActionsWidth={rowActionsWidth ?? (inline ? 16 + widestInline * 32 : 52)}
           footer={footer ? () => footer : undefined}
+          wrapHeaders={wrapHeaders}
         />
 
         {!isLoading && !isError && total > Math.min(...pageSizes) ? <ListPagination state={state} total={total} pageSizes={pageSizes} /> : null}

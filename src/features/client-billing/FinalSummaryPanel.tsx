@@ -80,6 +80,7 @@ export function FinalSummaryPanel({ projectId }: { projectId: string }) {
 
   return (
     <ListTable
+      wrapHeaders
       itemLabel="row"
       rows={pageRows}
       total={total}

@@ -178,6 +178,7 @@ export function MdpeLayingPanel({ projectId }: { projectId: string }) {
         </div>
       ) : null}
       <ListTable
+        wrapHeaders
         itemLabel="row"
         rows={pageRows}
         total={total}

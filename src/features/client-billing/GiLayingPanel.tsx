@@ -135,6 +135,7 @@ export function GiLayingPanel({ projectId }: { projectId: string }) {
 
   return (
     <ListTable
+      wrapHeaders
       itemLabel="customer"
       rows={pageRows}
       total={total}

@@ -71,6 +71,7 @@ export function MarkersPanel({ projectId }: { projectId: string }) {
   return (
     <>
       <ListTable
+        wrapHeaders
         itemLabel="mark"
         rows={pageRows}
         total={total}

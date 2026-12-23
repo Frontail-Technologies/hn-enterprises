@@ -89,6 +89,8 @@ interface EnterpriseDataGridProps<T extends { id: string }> {
    * show, worked out from the rows left after the column filters.
    */
   footer?: (visibleRows: T[]) => Record<string, ReactNode>;
+  /** Report-style headings: whole words wrapped onto more lines, dark and bold (as the client's sheets), instead of one cut line. */
+  wrapHeaders?: boolean;
   data: T[];
   emptyTitle?: string;
   emptyIllustration?: EmptyIllustrationName;
@@ -185,7 +187,10 @@ export function EnterpriseDataGrid<T extends { id: string }>({
   onFullViewChange,
   showSummaryBar = true,
   footer,
+  wrapHeaders = false,
 }: EnterpriseDataGridProps<T>) {
+  // Heading cells: fixed one line, or grow with wrapped words.
+  const headHeight = wrapHeaders ? "min-h-11 py-1.5" : tableDensity.rowHeight;
   const [internalFullView, setInternalFullView] = useState(false);
   const isExternalFullView = externalFullView !== undefined && onFullViewChange !== undefined;
   const fullView = isExternalFullView ? externalFullView : internalFullView;
@@ -575,7 +580,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                               key={key}
                               aria-hidden="true"
                               style={{ width: spacerWidth, flexShrink: 0 }}
-                              className={cn(tableDensity.rowHeight, tableDensity.headerBg, "border-b border-border")}
+                              className={cn(headHeight, tableDensity.headerBg, "border-b border-border")}
                             />
                           );
                         }
@@ -594,7 +599,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                             <div
                               key={header.id}
                               style={actionsStyle(rowActionsWidth)}
-                              className={cn(tableDensity.rowHeight, tableDensity.headerBg, "z-30 border-b border-l border-border")}
+                              className={cn(headHeight, tableDensity.headerBg, "z-30 border-b border-l border-border")}
                             >
                               <span className="sr-only">Actions</span>
                             </div>
@@ -607,13 +612,13 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                             data-col-id={column.id}
                             style={{ ...pinnedStyle(column, pinned), flexGrow: growOf(column, columnSizing) }}
                             className={cn(
-                              tableDensity.rowHeight,
+                              headHeight,
                               tableDensity.headerText,
                               tableDensity.cellPaddingX,
                               tableDensity.headerBg,
                               "flex shrink-0 items-center gap-1 border-r border-b font-semibold",
                               tableDensity.cellDividerColor,
-                              tableDensity.headerText2,
+                              wrapHeaders ? "font-bold text-foreground" : tableDensity.headerText2,
                               "border-b-border",
                               pinned && "z-30 text-foreground",
                               isPinnedRegionEnd &&
@@ -642,12 +647,13 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                                   onClick={header.column.getToggleSortingHandler()}
                                   className={cn(
                                     // Buttons don't inherit text-transform: the heading's capitals are set here too.
-                                    "flex min-w-0 flex-1 items-center gap-1 truncate text-left uppercase",
+                                    "flex min-w-0 flex-1 items-center gap-1 text-left uppercase",
+                                    !wrapHeaders && "truncate",
                                     alignOf(column) === "center" && "justify-center text-center",
                                     canSort && "cursor-pointer",
                                   )}
                                 >
-                                  <span className="truncate leading-snug">
+                                  <span className={wrapHeaders ? "leading-tight break-words" : "truncate leading-snug"}>
                                     {String(column.columnDef.header ?? "")}
                                   </span>
                                   {sorted === "asc" ? (

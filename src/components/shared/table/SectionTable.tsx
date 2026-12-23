@@ -135,7 +135,8 @@ export function SectionTable<T extends { id: string }>({
   const tableWidth = columns.reduce((sum, column) => sum + widthOf(column), 0);
   const nothing = shown.every((section) => !section.rows.length);
 
-  const headCell = "border-b border-r border-border bg-muted px-3 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
+  // As the client's sheets: whole words, wrapped, dark and bold.
+  const headCell = "border-b border-r border-border bg-muted px-3 py-2 align-bottom text-[11.5px] leading-tight font-bold break-words text-foreground uppercase";
   const toggle = (id: string) =>
     setClosed((current) => {
       const next = new Set(current);

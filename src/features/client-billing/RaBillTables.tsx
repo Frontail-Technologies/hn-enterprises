@@ -341,7 +341,7 @@ const groupOf = (key: SivMaterial) => SIV_MATERIALS.find((material) => material.
 type SivRow = RaBillView["siv"]["rows"][number];
 
 function SivTable({ view }: { view: RaBillView }) {
-  const used = SIV_MATERIALS.filter(({ key }) => view.siv.total[key]);
+  const used = SIV_MATERIALS;
   const columns: SectionColumn<SivRow>[] = [
     { id: "date", header: "Date", width: 110, pin: true, text: (row) => row.sivNo, cell: (row) => longDate(row.date) || "—" },
     { id: "sivNo", header: "SIV no.", width: 210, pin: true, cell: (row) => <b>{row.sivNo}</b> },

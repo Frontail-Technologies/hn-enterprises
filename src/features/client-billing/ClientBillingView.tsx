@@ -216,6 +216,7 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
         </CompactStatGrid>
       ) : null}
       <ListTable
+        wrapHeaders
         renderRowActions={(row) =>
           row.ledgerBillId ? (
             <span className="inline-flex items-center gap-1">
@@ -418,8 +419,8 @@ function SivPanel({ projectId }: { projectId: string }) {
   const { data: sivs = [], isLoading, isError, refetch } = useSivs(projectId);
   const remove = useDeleteSiv(projectId);
   const [deleting, setDeleting] = useState<ProjectSiv | null>(null);
-  const used = SIV_MATERIALS.filter(({ key }) => sivs.some((siv) => siv.quantities?.[key]));
-  const shown = used.length ? used : SIV_MATERIALS.slice(0, 5);
+  // Every material column of the client's SIV SUMMARY, in its order.
+  const shown = SIV_MATERIALS;
   const columns = useMemo<ListColumn<SivRow>[]>(
     () => [
       { id: "date", header: "Date", width: 110, value: (row) => row.date || null, cell: (row) => longDate(row.date) || "—", sortable: true },
@@ -432,7 +433,7 @@ function SivPanel({ projectId }: { projectId: string }) {
         cell: (row) => <Badge variant={row.source === "inventory" ? "secondary" : "outline"}>{row.label}</Badge>,
         columnFilter: true,
       },
-      ...shown.map(({ key, label }) => ({ id: key, header: label.replace(/^MDPE pipe /i, "MDPE ").replace(/^GI pipe /i, "GI "), align: "center" as const, width: 120, value: (row: SivRow) => row.quantities?.[key] ?? 0, cell: (row: SivRow) => qty(row.quantities?.[key] ?? 0, true), sortable: true })),
+      ...shown.map(({ key, short, group }) => ({ id: key, header: `${group} ${short}`, align: "center" as const, width: 110, value: (row: SivRow) => row.quantities?.[key] ?? 0, cell: (row: SivRow) => qty(row.quantities?.[key] ?? 0, true), sortable: true })),
     ],
     [shown],
   );
@@ -444,6 +445,7 @@ function SivPanel({ projectId }: { projectId: string }) {
   return (
     <>
       <ListTable
+        wrapHeaders
         itemLabel="SIV"
         rows={pageRows}
         total={total}
