@@ -53,6 +53,8 @@ function useSetLock(type: LockableType) {
     onSuccess: (_result, { locked }) => {
       void queryClient.invalidateQueries({ queryKey: [QUERY_ROOT[type]] });
       if (type === "bill") void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      // Client Billing's RA bills are locked through their Payments row (a bill).
+      if (type === "bill") void queryClient.invalidateQueries({ queryKey: ["client-billing"] });
       toast.success(locked ? `${LABEL[type].charAt(0).toUpperCase()}${LABEL[type].slice(1)} locked` : `${LABEL[type].charAt(0).toUpperCase()}${LABEL[type].slice(1)} unlocked`);
     },
     onError: (error: Error) => toast.error(error.message || "Couldn't change the lock"),

@@ -6,6 +6,7 @@ import { ArrowCounterClockwiseIcon, CheckCircleIcon, FileXlsIcon, FloppyDiskIcon
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { LockedMark, LockToggle } from "@/components/shared/RecordLock";
 import { FormField } from "@/components/shared/FormField";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { PageLoading } from "@/components/shared/PageLoading";
@@ -35,6 +36,8 @@ export function RaBillPage({ id }: { id: string }) {
   const bill = data?.bill;
   const imported = Boolean(bill?.snapshot?.imported);
   const editable = bill?.status === "draft";
+  const lock = data?.lock ?? { isLocked: false, lockedByName: "" };
+  const locked = lock.isLocked;
   const shown = useMemo<Draft | null>(
     () => (bill ? (draft ?? { raNo: bill.raNo, periodFrom: bill.periodFrom, periodTo: bill.periodTo, invoiceNo: bill.invoiceNo ?? "", invoiceDate: bill.invoiceDate ?? "", overrides: bill.overrides ?? {} }) : null),
     [bill, draft],
@@ -125,6 +128,8 @@ export function RaBillPage({ id }: { id: string }) {
                 </Button>
               </>
             ) : null}
+            {locked ? <LockedMark record={lock} /> : null}
+            {bill.ledgerBillId ? <LockToggle full type="bill" id={bill.ledgerBillId} record={lock} /> : null}
             <span className={editable ? "text-xs font-semibold text-warning-foreground" : "text-xs font-semibold text-success"}>{imported ? "Imported from Excel" : editable ? "Draft" : `Submitted ${longDate(bill.submittedAt)}`}</span>
             {editable ? (
               <>
@@ -144,7 +149,7 @@ export function RaBillPage({ id }: { id: string }) {
                   <CheckCircleIcon /> Submit bill
                 </Button>
               </>
-            ) : imported ? null : (
+            ) : imported || locked ? null : (
               <Button type="button" variant="outline" disabled={actions.reopen.isPending} onClick={() => actions.reopen.mutate()}>
                 <ArrowCounterClockwiseIcon /> Reopen
               </Button>

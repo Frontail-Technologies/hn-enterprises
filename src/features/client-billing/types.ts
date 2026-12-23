@@ -186,7 +186,7 @@ export type RaBill = {
   submittedAt: string | null;
   createdAt: string;
   /** Payments against it (its row in the bills ledger): received, still to receive, status. */
-  payment?: { received: number; netReceivable: number; pending: number; status: string; locked: boolean } | null;
+  payment?: { received: number; netReceivable: number; pending: number; status: string; locked: boolean; lockedByName?: string } | null;
 };
 
 /** MOP figures carried bill to bill (cumulative up to and including a bill). */
@@ -233,4 +233,6 @@ export type BillData = {
   shots: BillShot[];
   markers: ProjectMarker[];
   sivs: ProjectSiv[];
+  /** Locked through its Payments row. */
+  lock?: { isLocked: boolean; lockedByName: string };
 };

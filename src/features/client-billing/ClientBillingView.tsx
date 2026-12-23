@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CoinsIcon, FileArrowUpIcon, HourglassIcon, ListBulletsIcon, PlusIcon, ReceiptIcon } from "@phosphor-icons/react";
 import { ActionTooltip } from "@/components/shared/ActionTooltip";
+import { LockedMark, LockToggle } from "@/components/shared/RecordLock";
 import { CompactStatGrid } from "@/components/shared/CompactStatGrid";
 import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
 import { PaymentDialog } from "@/features/commercial/components/billing/PaymentDialog";
@@ -121,9 +122,12 @@ const BILL_COLUMNS: ListColumn<BillRow>[] = [
     value: (row) => row.raNo,
     sortable: true,
     cell: (row) => (
-      <Link href={`/billing/client/ra/${row.id}`} className="font-semibold text-primary hover:underline">
-        {row.raNo}
-      </Link>
+      <span className="inline-flex items-center gap-1.5">
+        {row.payment?.locked ? <LockedMark record={{ isLocked: true, lockedByName: row.payment.lockedByName ?? "" }} /> : null}
+        <Link href={`/billing/client/ra/${row.id}`} className="font-semibold text-primary hover:underline">
+          {row.raNo}
+        </Link>
+      </span>
     ),
   },
   { id: "period", header: "Measurement period", width: 190, value: (row) => row.periodFrom, cell: (row) => row.period, sortable: true },
@@ -193,6 +197,7 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
           row.ledgerBillId ? (
             <span className="inline-flex items-center gap-1">
               {row.payment?.locked ? null : <PaymentDialog billId={row.ledgerBillId} iconOnly icon={<CoinsIcon size={15} />} />}
+              <LockToggle type="bill" id={row.ledgerBillId} record={{ isLocked: Boolean(row.payment?.locked), lockedByName: row.payment?.lockedByName ?? "" }} />
               <ActionTooltip label="Payments received">
                 <Button variant="ghost" size="icon-xs" nativeButton={false} render={<Link href={`/billing/client/${row.ledgerBillId}`} />} aria-label="Payments received">
                   <ListBulletsIcon size={15} />
@@ -201,7 +206,7 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
             </span>
           ) : null
         }
-        rowActionsWidth={84}
+        rowActionsWidth={116}
         itemLabel="RA bill"
         rows={pageRows}
         total={total}
