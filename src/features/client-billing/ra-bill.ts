@@ -206,7 +206,10 @@ export type RaBillView = {
 const emptyMop = (): MopFigures => ({ workDone: 0, extraWork: 0, incomeTaxTds: 0, gstTds: 0, retention: 0, retentionRelease: 0 });
 
 /** The bill's whole view. `previous` = the last submitted bill before this one (its snapshot). */
-export function buildRaBill(data: BillData, options: { fimThisBill?: Partial<Record<SivMaterial, number>> } = {}): RaBillView {
+export function buildRaBill(
+  data: BillData,
+  options: { fimThisBill?: Partial<Record<SivMaterial, number>>; sheetRows?: BillSnapshot["sheetRows"] } = {},
+): RaBillView {
   const { bill, project, company, sor, shots, sivs } = data;
   const from = bill.periodFrom.slice(0, 10);
   const to = bill.periodTo.slice(0, 10);
@@ -226,8 +229,11 @@ export function buildRaBill(data: BillData, options: { fimThisBill?: Partial<Rec
           .map((shot) => layingRow(shot, pick(shot))),
       ),
     );
-  const laying = sizes((shot) => shot.date);
-  const commissioning = sizes((shot) => shot.laying?.commissioningDate);
+  // An imported bill shows its own workbook's rows instead of the app's shots.
+  const fromWorkbook = (kind: "laying" | "commissioning") =>
+    PIPE_SIZES.map((size) => sheetOf(size, (options.sheetRows?.[kind][size] ?? []).map((row, index) => ({ ...row, shotId: `xl-${kind}-${size}-${index}` }))));
+  const laying = options.sheetRows ? fromWorkbook("laying") : sizes((shot) => shot.date);
+  const commissioning = options.sheetRows ? fromWorkbook("commissioning") : sizes((shot) => shot.laying?.commissioningDate);
 
   // ---- MARKER SUMMARY: the markers, chambers and valves marked on the period's shots ----
   const markerRows: MarkerRow[] = shots

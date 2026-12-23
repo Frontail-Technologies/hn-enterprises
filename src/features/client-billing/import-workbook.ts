@@ -1,5 +1,6 @@
 import { guessMeasure } from "./ra-bill";
-import type { BillSnapshot, MopFigures, SivMaterial, SorBreakup, SorItem, SivInput } from "./types";
+import type { MdpePipeSize } from "@/features/mdpe/types";
+import type { BillSnapshot, MopFigures, SheetLayingRow, SivMaterial, SorBreakup, SorItem, SivInput } from "./types";
 
 /**
  * Reads the client's last RA bill workbook (SAP BILL format): the schedule of rates with its stage
@@ -277,6 +278,34 @@ export async function importBillWorkbook(buffer: ArrayBuffer): Promise<ImportedW
     }
   }
 
+  // ---- 20..125MM LAYING / COMMISNING: the bill's own measurement rows (shown on its sheets) ----
+  const sheetRows: NonNullable<BillSnapshot["sheetRows"]> = { laying: {}, commissioning: {} };
+  for (const sheet of sheets) {
+    const match = sheet.name.replace(/\s+/g, " ").trim().toUpperCase().match(/^(20|32|63|90|125)\s*MM\s*(LAYING|COMMIS)/);
+    if (!match) continue;
+    let header = 0;
+    for (let row = 1; row <= Math.min(sheet.rowCount, 25) && !header; row += 1) if (/^S\.?\s*NO/i.test(str(sheet, row, 1))) header = row;
+    if (!header) continue;
+    const rows: SheetLayingRow[] = [];
+    for (let row = header + 1; row <= sheet.rowCount; row += 1) {
+      if (/^TOTAL/i.test(str(sheet, row, 1))) break;
+      const [openCut, hdd, coupler, tee, saddle, endcap, pcc] = [5, 6, 7, 8, 9, 10, 11].map((col) => num(sheet, row, col));
+      const dateText = str(sheet, row, 2);
+      const location = str(sheet, row, 3).toUpperCase();
+      const reportNo = str(sheet, row, 4);
+      // The sub-heading row (32 MM / CUPLER / TEE…) and blank rows carry no figures.
+      if (!(openCut || hdd || coupler || tee || saddle || endcap || pcc)) continue;
+      rows.push({ date: isoDate(dateText) || dateText, location, reportNo, openCut, hdd, coupler, tee, saddle, endcap, pcc });
+    }
+    sheetRows[match[2] === "LAYING" ? "laying" : "commissioning"][match[1] as MdpePipeSize] = rows;
+  }
+  const markerSheet = sheets.find((sheet) => /MARKER/i.test(sheet.name));
+  if (markerSheet) {
+    const label = [6, 7, 8, 9].map((row) => str(markerSheet, row, 1)).find((text) => /RA-?\s*\d+/i.test(text));
+    if (label && raNo && label.replace(/\s+/g, "").toUpperCase() !== raNo.replace(/\s+/g, "").toUpperCase())
+      warnings.push(`The marker sheet is from ${label}, not ${raNo}: its rows are not shown on this bill.`);
+  }
+
   const totalExclGst = totalRow ? num(aop, totalRow, 13) : 0;
   const gst = totalRow ? num(aop, totalRow + 1, 13) + num(aop, totalRow + 2, 13) : 0;
   return {
@@ -290,7 +319,7 @@ export async function importBillWorkbook(buffer: ArrayBuffer): Promise<ImportedW
           periodTo: isoDate(toText),
           invoiceNo,
           invoiceDate: isoDate(invoiceDate),
-          snapshot: { version: 1, imported: true, cumulative, previousQty, currentQty, mop: mopFigures, mopPrevious, fim: fimHistory, fimReturned },
+          snapshot: { version: 1, imported: true, cumulative, previousQty, currentQty, mop: mopFigures, mopPrevious, fim: fimHistory, fimReturned, sheetRows },
           totals: { totalExclGst, gst, totalInclGst: totalExclGst + gst, netPayable },
         }
       : null,

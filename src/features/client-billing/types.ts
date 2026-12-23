@@ -203,8 +203,13 @@ export type BillSnapshot = {
   fim: { raNo: string; qty: Partial<Record<SivMaterial, number>> }[];
   /** Material returned to the client, cumulative. */
   fimReturned?: Partial<Record<SivMaterial, number>>;
+  /** Imported bill: the rows of its own 20..125MM LAYING / COMMISNING sheets. */
+  sheetRows?: { laying: Partial<Record<MdpePipeSize, SheetLayingRow[]>>; commissioning: Partial<Record<MdpePipeSize, SheetLayingRow[]>> };
   view?: unknown;
 };
+
+/** One row of a laying / commissioning sheet as the client's workbook has it. */
+export type SheetLayingRow = { date: string; location: string; reportNo: string; openCut: number; hdd: number; coupler: number; tee: number; saddle: number; endcap: number; pcc: number };
 
 export type BillData = {
   bill: RaBill;

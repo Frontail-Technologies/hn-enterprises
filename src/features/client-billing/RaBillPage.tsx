@@ -63,7 +63,7 @@ export function RaBillPage({ id }: { id: string }) {
         previous: { ...data.bill, snapshot: before },
         bill: { ...data.bill, overrides: { ...data.bill.overrides, currentQty, retentionRelease: snapshot.mop.retentionRelease - (snapshot.mopPrevious?.retentionRelease ?? 0) } },
       };
-      return buildRaBill(asImported, { fimThisBill: snapshot.fim.find((entry) => entry.raNo === data.bill.raNo)?.qty ?? {} });
+      return buildRaBill(asImported, { fimThisBill: snapshot.fim.find((entry) => entry.raNo === data.bill.raNo)?.qty ?? {}, sheetRows: snapshot.sheetRows });
     }
     const live: BillData = { ...data, bill: { ...data.bill, ...shown, invoiceNo: shown.invoiceNo || null, invoiceDate: shown.invoiceDate || null } };
     return buildRaBill(live);
@@ -205,7 +205,7 @@ export function RaBillPage({ id }: { id: string }) {
 
       {imported ? (
         <p className="rounded-card border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-          Imported from the client&apos;s Excel bill: the AOM / AOP / MOP figures below are its own (previous, this bill, cumulative); the laying, marker and SIV sheets show what the app has for its period.
+          Imported from the client&apos;s Excel bill: the AOM / AOP / MOP figures below are its own (previous, this bill, cumulative); {bill?.snapshot?.sheetRows ? "the laying and commissioning sheets are its own rows; the marker and SIV sheets" : "the laying, marker and SIV sheets"} show what the app has for its period.
         </p>
       ) : null}
       {book ? (
