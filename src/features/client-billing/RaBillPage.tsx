@@ -173,6 +173,8 @@ export function RaBillPage({ id }: { id: string }) {
         }
       />
 
+      {/* A submitted / imported bill's details and totals are on the RA bills list: only a draft shows them here, to edit. */}
+      {editable ? (
       <SectionCard title="Bill">
         <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <FormField label="RA bill no." className="xl:col-span-2">
@@ -215,12 +217,8 @@ export function RaBillPage({ id }: { id: string }) {
         ) : null}
         {!data.sor.length ? <p className="mt-3 text-sm text-warning-foreground">This project has no schedule of rates yet: import it (Client Billing → Schedule of Rates) before submitting.</p> : null}
       </SectionCard>
-
-      {imported ? (
-        <p className="rounded-card border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-          Imported from the client&apos;s Excel bill: the AOM / AOP / MOP figures below are its own (previous, this bill, cumulative); {bill?.snapshot?.sheetRows ? "the laying and commissioning sheets are its own rows; the marker and SIV sheets" : "the laying, marker and SIV sheets"} show what the app has for its period.
-        </p>
       ) : null}
+
       {view ? (
         <div className="flex items-center justify-between gap-2">
           <UnderlineTabs
