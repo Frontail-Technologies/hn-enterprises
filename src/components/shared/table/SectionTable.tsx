@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CaretDownIcon, CaretRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, CaretRightIcon, CaretUpIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { FullViewPortal } from "./FullViewPortal";
@@ -27,6 +27,8 @@ export type SectionColumn<T> = {
   cell: (row: T) => ReactNode;
   /** Plain text of the cell, for the search box. */
   text?: (row: T) => string;
+  /** Value to sort by when its heading is clicked (rows sort inside their section). */
+  sort?: (row: T) => string | number;
 };
 
 export type TableSection<T> = {
@@ -79,6 +81,7 @@ export function SectionTable<T extends { id: string }>({
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
   const [search, setSearch] = useState("");
   const [fullView, setFullView] = useState(false);
+  const [sortBy, setSortBy] = useState<{ id: string; desc: boolean } | null>(null);
   const drag = useRef<{ id: string; startX: number; startWidth: number } | null>(null);
 
   useEffect(() => {
@@ -127,11 +130,35 @@ export function SectionTable<T extends { id: string }>({
   }
 
   const query = search.trim().toLowerCase();
-  const shown = query
+  const searched = query
     ? sections
         .map((section) => ({ ...section, rows: section.rows.filter((row) => columns.some((column) => column.text?.(row).toLowerCase().includes(query))) }))
         .filter((section) => section.rows.length)
     : sections;
+  const sortColumn = sortBy ? columns.find((column) => column.id === sortBy.id) : undefined;
+  const shown = sortColumn?.sort
+    ? searched.map((section) => ({
+        ...section,
+        rows: [...section.rows].sort((a, b) => {
+          const x = sortColumn.sort!(a);
+          const y = sortColumn.sort!(b);
+          const order = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+          return sortBy!.desc ? -order : order;
+        }),
+      }))
+    : searched;
+  // Click: ascending, again: descending, again: the table's own order.
+  const cycleSort = (id: string) =>
+    setSortBy((current) => (current?.id !== id ? { id, desc: false } : current.desc ? null : { id, desc: true }));
+  const headLabel = (column: SectionColumn<T>) =>
+    column.sort ? (
+      <button type="button" onClick={() => cycleSort(column.id)} className={cn("inline-flex cursor-pointer items-center gap-1 uppercase", column.align === "center" && "justify-center")}>
+        {column.header}
+        {sortBy?.id === column.id ? sortBy.desc ? <CaretDownIcon size={10} /> : <CaretUpIcon size={10} /> : null}
+      </button>
+    ) : (
+      column.header
+    );
   const tableWidth = columns.reduce((sum, column) => sum + widthOf(column), 0);
   const nothing = shown.every((section) => !section.rows.length);
 
@@ -177,7 +204,7 @@ export function SectionTable<T extends { id: string }>({
                       </th>
                     ) : (
                       <th key={`g-${group.first.id}`} rowSpan={2} style={pinStyle(group.first)} className={cn(headCell, "relative align-bottom", alignClass(group.first.align))}>
-                        {group.first.header}
+                        {headLabel(group.first)}
                         <Resizer onStart={(x) => (drag.current = { id: group.first.id, startX: x, startWidth: widthOf(group.first) })} />
                       </th>
                     ),
@@ -189,7 +216,7 @@ export function SectionTable<T extends { id: string }>({
                   .filter((column) => !hasGroups || column.group)
                   .map((column) => (
                     <th key={column.id} style={pinStyle(column)} className={cn(headCell, "relative", alignClass(column.align))}>
-                      {column.header}
+                      {headLabel(column)}
                       <Resizer onStart={(x) => (drag.current = { id: column.id, startX: x, startWidth: widthOf(column) })} />
                     </th>
                   ))}

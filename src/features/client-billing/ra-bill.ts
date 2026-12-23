@@ -230,8 +230,16 @@ export function buildRaBill(
       ),
     );
   // An imported bill shows its own workbook's rows instead of the app's shots.
+  // In date order (then report no.), as the app's own shots are; the client's sheets are not always sorted.
+  const byDate = (a: { date: string; reportNo: string }, b: { date: string; reportNo: string }) =>
+    a.date.localeCompare(b.date) || a.reportNo.localeCompare(b.reportNo, undefined, { numeric: true });
   const fromWorkbook = (kind: "laying" | "commissioning") =>
-    PIPE_SIZES.map((size) => sheetOf(size, (options.sheetRows?.[kind][size] ?? []).map((row, index) => ({ ...row, shotId: `xl-${kind}-${size}-${index}` }))));
+    PIPE_SIZES.map((size) =>
+      sheetOf(
+        size,
+        (options.sheetRows?.[kind][size] ?? []).map((row, index) => ({ ...row, shotId: `xl-${kind}-${size}-${index}` })).sort(byDate),
+      ),
+    );
   const laying = options.sheetRows ? fromWorkbook("laying") : sizes((shot) => shot.date);
   const commissioning = options.sheetRows ? fromWorkbook("commissioning") : sizes((shot) => shot.laying?.commissioningDate);
 

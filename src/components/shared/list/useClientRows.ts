@@ -54,7 +54,14 @@ export function useClientRows<T>(rows: T[], state: ListState, { columns, filters
       const column = columns.find((item) => item.id === sort.id);
       if (column?.value) {
         const get = column.value;
-        result = [...result].sort((a, b) => (sort.desc ? -1 : 1) * compare(get(a), get(b)));
+        // Blank cells stay at the bottom both ways; only real values flip with the direction.
+        const blank = (value: CellValue) => value == null || value === "";
+        result = [...result].sort((a, b) => {
+          const x = get(a);
+          const y = get(b);
+          if (blank(x) || blank(y)) return blank(x) === blank(y) ? 0 : blank(x) ? 1 : -1;
+          return (sort.desc ? -1 : 1) * compare(x, y);
+        });
       }
     }
     return result;

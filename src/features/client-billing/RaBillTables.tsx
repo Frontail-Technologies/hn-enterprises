@@ -24,7 +24,7 @@ const three = (value: number) => (value ? qty(value) : "—");
 const sum = <T,>(rows: T[], pick: (row: T) => number) => rows.reduce((total, row) => total + pick(row), 0);
 
 function num<T>(id: string, header: string, pick: (row: T) => number, opts: { money?: boolean; width?: number; group?: string } = {}): SectionColumn<T> {
-  return { id, header, group: opts.group, align: "center", width: opts.width ?? 110, cell: (row) => (opts.money ? rupees(pick(row)) : three(pick(row))) };
+  return { id, header, group: opts.group, align: "center", width: opts.width ?? 110, sort: pick, cell: (row) => (opts.money ? rupees(pick(row)) : three(pick(row))) };
 }
 /** The same columns' totals over some rows. */
 function totals<T>(columns: { id: string; pick: (row: T) => number; money?: boolean }[], rows: T[]) {
@@ -249,7 +249,8 @@ function LayingTable({ sheet, kind }: { sheet: LayingSheet; kind: "laying" | "co
       const key = row.location || "—";
       byPlace.set(key, [...(byPlace.get(key) ?? []), { ...row, id: row.shotId }]);
     });
-    return [...byPlace].map(([place, rows]) => ({
+    // Roads in the order their first shot was laid.
+    return [...byPlace].sort(([, a], [, b]) => (a[0]?.date ?? "").localeCompare(b[0]?.date ?? "")).map(([place, rows]) => ({
       id: place,
       title: (
         <>
@@ -261,8 +262,8 @@ function LayingTable({ sheet, kind }: { sheet: LayingSheet; kind: "laying" | "co
     }));
   }, [sheet]);
   const columns: SectionColumn<LayRow>[] = [
-    { id: "date", header: "Date", width: 170, pin: true, text: (row) => `${row.location} ${row.reportNo}`, cell: (row) => longDate(row.date) || "—" },
-    { id: "reportNo", header: "Report no.", width: 160, cell: (row) => row.reportNo || "—" },
+    { id: "date", header: "Date", width: 170, pin: true, text: (row) => `${row.location} ${row.reportNo}`, sort: (row) => row.date, cell: (row) => longDate(row.date) || "—" },
+    { id: "reportNo", header: "Report no.", width: 160, sort: (row) => row.reportNo, cell: (row) => row.reportNo || "—" },
     ...LAY_FIGURES.map((figure) => num<LayRow>(figure.id, figure.header, (row) => row[figure.id], { group: figure.group, width: 100 })),
   ];
   const t = sheet.total;
@@ -311,7 +312,7 @@ type MarkRow = RaBillView["markers"]["rows"][number];
 function MarkerTable({ view }: { view: RaBillView }) {
   const sections = useMemo<TableSection<MarkRow>[]>(() => {
     const byPlace = new Map<string, MarkRow[]>();
-    view.markers.rows.forEach((row) => byPlace.set(row.location || "—", [...(byPlace.get(row.location || "—") ?? []), row]));
+    [...view.markers.rows].sort((a, b) => a.date.localeCompare(b.date)).forEach((row) => byPlace.set(row.location || "—", [...(byPlace.get(row.location || "—") ?? []), row]));
     return [...byPlace].map(([place, rows]) => ({
       id: place,
       title: place,
@@ -320,7 +321,7 @@ function MarkerTable({ view }: { view: RaBillView }) {
     }));
   }, [view]);
   const columns: SectionColumn<MarkRow>[] = [
-    { id: "date", header: "Date", width: 170, pin: true, text: (row) => row.location, cell: (row) => longDate(row.date) || "—" },
+    { id: "date", header: "Date", width: 170, pin: true, text: (row) => row.location, sort: (row) => row.date, cell: (row) => longDate(row.date) || "—" },
     ...MARKER_KEYS.map((key) => num<MarkRow>(key, MARKER_SHORT[key], (row) => row.counts[key], { group: MARKER_GROUPS[key], width: 100 })),
     { id: "latLng", header: "Lat / long", width: 200, cell: (row) => row.latLng || "—" },
   ];
@@ -369,8 +370,8 @@ function SivTable({ view, onDelete }: { view: RaBillView; onDelete?: (id: string
   const used = SIV_MATERIALS;
   const [deleting, setDeleting] = useState<SivRow | null>(null);
   const columns: SectionColumn<SivRow>[] = [
-    { id: "date", header: "Date", width: 110, pin: true, text: (row) => row.sivNo, cell: (row) => longDate(row.date) || "—" },
-    { id: "sivNo", header: "SIV no.", width: 210, pin: true, cell: (row) => <b>{row.sivNo}</b> },
+    { id: "date", header: "Date", width: 110, pin: true, text: (row) => row.sivNo, sort: (row) => row.date, cell: (row) => longDate(row.date) || "—" },
+    { id: "sivNo", header: "SIV no.", width: 210, pin: true, sort: (row) => row.sivNo, cell: (row) => <b>{row.sivNo}</b> },
     {
       id: "source",
       header: "From",
