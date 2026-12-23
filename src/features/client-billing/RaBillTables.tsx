@@ -1,63 +1,31 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ListTable, useClientRows, useListState, type ListColumn } from "@/components/shared/list";
 import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
+import { SectionTable, type SectionColumn, type TableSection } from "@/components/shared/table/SectionTable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { longDate, type LayingSheet, type RaBillView } from "./ra-bill";
 import { qty, rupees } from "./sheet-ui";
-import { MARKER_KEYS, MARKER_LABELS, SIV_MATERIALS, type MarkerKey } from "./types";
+import { MARKER_KEYS, MARKER_LABELS, SIV_MATERIALS, type MarkerKey, type SivMaterial } from "./types";
 
 /**
- * The RA bill on screen as plain lists (the app's own table: columns can be widened, hidden and
- * sorted; cut text shows whole on hover). The client's exact sheet layout is the Excel view / download.
+ * The RA bill on screen as report tables: grouped headings (Quantity / Amount, Fittings, Valve
+ * chambers...), rows in sections (an SOR item and its payment stages, a road and its shots...) with
+ * subtotals, nothing cut (text wraps, columns widen by dragging). The client's exact sheet layout is
+ * the Excel view / download.
  */
 
 const three = (value: number) => (value ? qty(value) : "—");
-function num<T>(header: string, id: string, pick: (row: T) => number, opts: { money?: boolean; width?: number } = {}): ListColumn<T> {
-  return { id, header, align: "center", width: opts.width ?? 120, sortable: true, value: pick, cell: (row) => (opts.money ? rupees(pick(row)) : three(pick(row))) };
-}
+const sum = <T,>(rows: T[], pick: (row: T) => number) => rows.reduce((total, row) => total + pick(row), 0);
 
-/** One list with its own search / sort / column widths. */
-function Sheet<T extends { id: string }>({
-  name,
-  rows,
-  columns,
-  footer,
-  itemLabel = "row",
-  search = "Search...",
-  empty = "Nothing in this bill's period.",
-  before,
-}: {
-  name: string;
-  rows: T[];
-  columns: ListColumn<T>[];
-  footer?: Record<string, ReactNode>;
-  itemLabel?: string;
-  search?: string;
-  empty?: string;
-  before?: ReactNode;
-}) {
-  const state = useListState({ pageSize: 200, storageKey: `ra-bill-${name}` });
-  const { pageRows, total } = useClientRows(rows, state, { columns });
-  return (
-    <div className="space-y-3">
-      {before}
-      <ListTable
-        itemLabel={itemLabel}
-        rows={pageRows}
-        total={total}
-        columns={columns}
-        state={state}
-        searchPlaceholder={search}
-        empty={{ title: empty, illustration: "records" }}
-        maxHeightClassName="max-h-[calc(100vh-260px)]"
-        footer={footer}
-      />
-    </div>
-  );
+function num<T>(id: string, header: string, pick: (row: T) => number, opts: { money?: boolean; width?: number; group?: string } = {}): SectionColumn<T> {
+  return { id, header, group: opts.group, align: "center", width: opts.width ?? 110, cell: (row) => (opts.money ? rupees(pick(row)) : three(pick(row))) };
+}
+/** The same columns' totals over some rows. */
+function totals<T>(columns: { id: string; pick: (row: T) => number; money?: boolean }[], rows: T[]) {
+  return Object.fromEntries(columns.map(({ id, pick, money }) => [id, money ? rupees(sum(rows, pick)) : three(sum(rows, pick))]));
 }
 
 function Facts({ items }: { items: [string, ReactNode][] }) {
@@ -73,267 +41,172 @@ function Facts({ items }: { items: [string, ReactNode][] }) {
   );
 }
 
-// ---------------------------------------------------------------- sheets
+// ---------------------------------------------------------------- AOM / AOP
 
-type LayRow = LayingSheet["rows"][number] & { id: string };
-const LAY_COLUMNS: ListColumn<LayRow>[] = [
-  { id: "date", header: "Date", width: 110, pin: true, sortable: true, value: (row) => row.date || null, cell: (row) => longDate(row.date) || "—" },
-  { id: "location", header: "Location", width: 280, grow: true, isTitle: true, sortable: true, value: (row) => row.location || "—" },
-  { id: "reportNo", header: "Report no.", width: 150, sortable: true, value: (row) => row.reportNo || "—" },
-  ...(["openCut", "hdd", "coupler", "tee", "saddle", "endcap", "pcc"] as const).map(
-    (key) => num({ openCut: "Open cut (m)", hdd: "HDD (m)", coupler: "Coupler", tee: "Tee", saddle: "Saddle", endcap: "Endcap", pcc: "PCC" }[key], key, ((row: LayRow) => row[key])),
-  ),
+type AopRow = { id: string; stage: string; percent: number; rate: number; previous: number; current: number; cumulative: number; previousAmount: number; currentAmount: number; cumulativeAmount: number; from: "measure" | "typed" | "none"; search: string };
+
+const AMOUNTS: { id: string; pick: (row: AopRow) => number; money: boolean }[] = [
+  { id: "previousAmount", pick: (row) => row.previousAmount, money: true },
+  { id: "currentAmount", pick: (row) => row.currentAmount, money: true },
+  { id: "cumulativeAmount", pick: (row) => row.cumulativeAmount, money: true },
 ];
 
-function LayingList({ sheet, kind }: { sheet: LayingSheet; kind: "laying" | "commissioning" }) {
-  const rows = useMemo(() => sheet.rows.map((row) => ({ ...row, id: row.shotId })), [sheet]);
-  const t = sheet.total;
-  return (
-    <Sheet
-      name={`${kind}-${sheet.size}`}
-      rows={rows}
-      columns={LAY_COLUMNS}
-      itemLabel="shot"
-      search="Search location or report no..."
-      footer={{ __serial__: "TOTAL", openCut: three(t.openCut), hdd: three(t.hdd), coupler: three(t.coupler), tee: three(t.tee), saddle: three(t.saddle), endcap: three(t.endcap), pcc: three(t.pcc) }}
-      before={
-        <p className="text-sm text-muted-foreground">
-          {sheet.size} mm {kind === "laying" ? "laid" : "tested / commissioned"}: <b className="text-foreground tabular-nums">{qty(t.openCut + t.hdd)} m</b> (open cut {qty(t.openCut)} + HDD {qty(t.hdd)})
-        </p>
-      }
-    />
-  );
-}
-
-function MarkerList({ view }: { view: RaBillView }) {
-  type Row = RaBillView["markers"]["rows"][number];
-  const columns = useMemo<ListColumn<Row>[]>(
-    () => [
-      { id: "date", header: "Date", width: 110, pin: true, sortable: true, value: (row) => row.date || null, cell: (row) => longDate(row.date) || "—" },
-      { id: "location", header: "Location", width: 240, grow: true, isTitle: true, sortable: true, value: (row) => row.location || "—" },
-      ...MARKER_KEYS.map((key: MarkerKey) => num(MARKER_LABELS[key], key, ((row: Row) => row.counts[key]))),
-      { id: "latLng", header: "Lat / long", width: 190, value: (row) => row.latLng || "—" },
-    ],
-    [],
-  );
-  return (
-    <Sheet
-      name="markers"
-      rows={view.markers.rows}
-      columns={columns}
-      itemLabel="mark"
-      footer={{ __serial__: "TOTAL", ...Object.fromEntries(MARKER_KEYS.map((key) => [key, three(view.markers.total[key])])) }}
-    />
-  );
-}
-
-function FinalList({ view }: { view: RaBillView }) {
-  type Row = RaBillView["finalSummary"][number] & { id: string };
-  const rows = useMemo<Row[]>(() => view.finalSummary.map((row) => ({ ...row, id: row.size })), [view]);
-  const columns: ListColumn<Row>[] = [
-    { id: "size", header: "Pipe", width: 90, isTitle: true, value: (row) => `${row.size} mm` },
-    { id: "location", header: "Location", width: 320, grow: true, value: (row) => row.location || "—" },
-    { id: "reportRange", header: "Report no.", width: 220, value: (row) => row.reportRange || "—" },
-    num("Laying (m)", "laying", ((row: Row) => row.laying)),
-    num("Testing, commissioning (m)", "commissioning", ((row: Row) => row.commissioning), { width: 190 }),
-  ];
-  const marks = MARKER_KEYS.filter((key) => view.markers.total[key]);
-  return (
-    <Sheet
-      name="final"
-      rows={rows}
-      columns={columns}
-      itemLabel="size"
-      before={
-        <Facts
-          items={[
-            ["Restoration PCC", three(view.measures["restoration.pcc"] ?? 0)],
-            ...marks.map((key): [string, ReactNode] => [MARKER_LABELS[key], three(view.markers.total[key])]),
-          ]}
-        />
-      }
-    />
-  );
-}
-
-function SivList({ view }: { view: RaBillView }) {
-  type Row = RaBillView["siv"]["rows"][number];
-  const used = SIV_MATERIALS.filter(({ key }) => view.siv.total[key]);
-  const columns: ListColumn<Row>[] = [
-    { id: "date", header: "Date", width: 110, pin: true, sortable: true, value: (row) => row.date || null, cell: (row) => longDate(row.date) || "—" },
-    { id: "sivNo", header: "SIV no.", width: 220, isTitle: true, sortable: true, value: (row) => row.sivNo },
-    ...used.map(({ key, label }) => num(label.replace(/^MDPE pipe /i, "MDPE ").replace(/^GI pipe /i, "GI "), key, ((row: Row) => row.quantities[key] ?? 0))),
-  ];
-  return <Sheet name="siv" rows={view.siv.rows} columns={columns} itemLabel="SIV" footer={{ __serial__: "TOTAL", ...Object.fromEntries(used.map(({ key }) => [key, three(view.siv.total[key])])) }} />;
-}
-
-function FimList({ view }: { view: RaBillView }) {
-  type Row = RaBillView["fim"][number] & { id: string; earlier: number };
-  const rows = useMemo<Row[]>(
-    () => view.fim.filter((row) => row.issued || row.consumed || row.thisBill).map((row) => ({ ...row, id: row.key, earlier: row.consumed - row.thisBill })),
-    [view],
-  );
-  const columns: ListColumn<Row>[] = [
-    { id: "label", header: "Material", width: 220, grow: true, isTitle: true, value: (row) => row.label },
-    { id: "unit", header: "Unit", width: 80, value: (row) => row.unit },
-    num("Issued (SIV)", "issued", ((row: Row) => row.issued)),
-    num("Used in earlier bills", "earlier", ((row: Row) => row.earlier), { width: 160 }),
-    num("Used in this bill", "thisBill", ((row: Row) => row.thisBill), { width: 140 }),
-    num("Returned", "returned", ((row: Row) => row.returned)),
-    {
-      id: "balance",
-      header: "Balance",
-      align: "center",
-      width: 130,
-      sortable: true,
-      value: (row) => row.balance,
-      cell: (row) => <span className={cn(row.balance < 0 && "font-semibold text-destructive")}>{qty(row.balance)}</span>,
-    },
-  ];
-  return <Sheet name="fim" rows={rows} columns={columns} itemLabel="material" empty="No material issued or used yet." />;
-}
-
-type AopRow = { id: string; code: string; activity: string; stage: string; unit: string; rate: number; previous: number; current: number; cumulative: number; previousAmount: number; currentAmount: number; cumulativeAmount: number; from: "measure" | "typed" | "none" };
-
-function AopList({ view, editable, typed, onType }: { view: RaBillView; editable: boolean; typed: Record<string, number>; onType?: (breakupId: string, value: number | undefined) => void }) {
-  const [onlyThisBill, setOnlyThisBill] = useState(false);
-  const all = useMemo<AopRow[]>(
+function AopTable({ view, editable, typed, onType }: { view: RaBillView; editable: boolean; typed: Record<string, number>; onType?: (breakupId: string, value: number | undefined) => void }) {
+  // Default: the items with work on them (previous or this bill); "All items" shows the whole schedule.
+  const [show, setShow] = useState<"bill" | "work" | "all">("work");
+  const sections = useMemo<TableSection<AopRow>[]>(
     () =>
-      view.aom.flatMap(({ item, lines }) =>
-        lines.map((line) => ({
-          id: line.breakup.id,
-          code: item.code,
-          activity: item.title,
-          stage: `${Math.round(line.breakup.percent * 100)}% · ${line.breakup.label}`,
-          unit: item.unit ?? "",
-          rate: line.breakupRate,
-          previous: line.previous,
-          current: line.current,
-          cumulative: line.cumulative,
-          previousAmount: line.previousAmount,
-          currentAmount: line.currentAmount,
-          cumulativeAmount: line.cumulativeAmount,
-          from: line.currentFrom,
-        })),
-      ),
-    [view],
-  );
-  const rows = onlyThisBill ? all.filter((row) => row.current || row.currentAmount) : all;
-  const columns = useMemo<ListColumn<AopRow>[]>(
-    () => [
-      { id: "code", header: "Item", width: 70, pin: true, value: (row) => row.code },
-      { id: "activity", header: "Activity", width: 300, grow: true, isTitle: true, value: (row) => row.activity },
-      { id: "stage", header: "Payment stage", width: 240, value: (row) => row.stage },
-      { id: "unit", header: "Unit", width: 70, value: (row) => row.unit },
-      num("Rate", "rate", ((row: AopRow) => row.rate), { money: true, width: 110 }),
-      num("Previous qty", "previous", ((row: AopRow) => row.previous)),
-      {
-        id: "current",
-        header: "This bill qty",
-        align: "center",
-        width: 140,
-        sortable: true,
-        value: (row) => row.current,
-        cell: (row) =>
-          editable && onType ? (
-            <Input
-              key={`${row.id}-${typed[row.id] ?? ""}`}
-              type="number"
-              step="any"
-              defaultValue={typed[row.id] ?? ""}
-              placeholder={row.from === "measure" ? qty(row.current) : "0"}
-              className={cn("h-7 text-center tabular-nums", typed[row.id] !== undefined ? "text-[#c2410c]" : "text-[#1d4ed8]")}
-              onBlur={(event) => onType(row.id, event.target.value === "" ? undefined : Number(event.target.value))}
-            />
-          ) : (
-            three(row.current)
-          ),
-      },
-      num("Cumulative qty", "cumulative", ((row: AopRow) => row.cumulative), { width: 130 }),
-      num("Previous (Rs.)", "previousAmount", ((row: AopRow) => row.previousAmount), { money: true, width: 140 }),
-      num("This bill (Rs.)", "currentAmount", ((row: AopRow) => row.currentAmount), { money: true, width: 140 }),
-      num("Cumulative (Rs.)", "cumulativeAmount", ((row: AopRow) => row.cumulativeAmount), { money: true, width: 150 }),
-    ],
-    [editable, onType, typed],
-  );
-  return (
-    <Sheet
-      name="aop"
-      rows={rows}
-      columns={columns}
-      itemLabel="payment stage"
-      search="Search item or stage..."
-      footer={{ __serial__: "TOTAL", previousAmount: rupees(view.totals.previous), currentAmount: rupees(view.totals.current), cumulativeAmount: rupees(view.totals.cumulative) }}
-      before={
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <p className="text-muted-foreground">
-            AOM (quantities) and AOP (amounts) together.{" "}
-            {editable ? (
+      view.aom
+        .map(({ item, rate, lines }) => {
+          const rows = lines
+            .map((line) => ({
+              id: line.breakup.id,
+              stage: line.breakup.label,
+              percent: line.breakup.percent,
+              rate: line.breakupRate,
+              previous: line.previous,
+              current: line.current,
+              cumulative: line.cumulative,
+              previousAmount: line.previousAmount,
+              currentAmount: line.currentAmount,
+              cumulativeAmount: line.cumulativeAmount,
+              from: line.currentFrom,
+              search: `${item.code} ${item.title} ${line.breakup.label}`,
+            }))
+            .filter((row) => show === "all" || (show === "bill" ? row.current || row.currentAmount : row.cumulative || row.cumulativeAmount));
+          return {
+            id: item.id,
+            title: (
               <>
-                Type a quantity to override; blank uses <span className="text-[#1d4ed8]">the app&apos;s work</span>, typed shows <span className="text-[#c2410c]">orange</span>.
+                <span className="text-muted-foreground">{item.code}</span> {item.title}
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  {item.unit ? `per ${item.unit} · ` : ""}rate {rupees(rate)}
+                </span>
               </>
-            ) : null}
-          </p>
-          <Button type="button" size="compact" variant={onlyThisBill ? "default" : "outline"} onClick={() => setOnlyThisBill((current) => !current)}>
-            Only lines in this bill
-          </Button>
-        </div>
-      }
-    />
+            ),
+            summary: totals<AopRow>(AMOUNTS, rows),
+            rows,
+          };
+        })
+        .filter((section) => section.rows.length),
+    [view, show],
   );
-}
-
-function MopList({ view }: { view: RaBillView }) {
-  type Row = { id: string; label: string; previous: number; current: number; cumulative: number; strong?: boolean };
-  const m = view.mop;
-  const rows: Row[] = [
-    { id: "workDone", label: "Value of work done excl. GST", ...m.workDone },
-    { id: "extraWork", label: "Extra work excl. GST", ...m.extraWork },
-    { id: "totalWork", label: "Total work done excl. GST", ...m.totalWork, strong: true },
-    { id: "sgst", label: `SGST @ ${view.header.gstPercent}%`, ...m.sgst },
-    { id: "cgst", label: `CGST @ ${view.header.gstPercent}%`, ...m.cgst },
-    { id: "totalInclGst", label: "Total incl. GST", ...m.totalInclGst, strong: true },
-    { id: "incomeTaxTds", label: "Income tax TDS", ...m.incomeTaxTds },
-    { id: "gstTds", label: "GST TDS", ...m.gstTds },
-    { id: "totalDeduction", label: "Total deduction", ...m.totalDeduction },
-    { id: "retention", label: "Retention (BOCW)", ...m.retention },
-    { id: "retentionRelease", label: "Retention release", ...m.retentionRelease },
-    { id: "netPayable", label: "Net payable", ...m.netPayable, strong: true },
-  ];
-  const money = (pick: (row: Row) => number, id: string, header: string): ListColumn<Row> => ({
-    id,
-    header,
-    align: "center",
-    width: 170,
-    value: pick,
-    cell: (row) => <span className={cn(row.strong && "font-semibold")}>{rupees(pick(row))}</span>,
-  });
-  const columns: ListColumn<Row>[] = [
-    { id: "label", header: "Description", width: 280, grow: true, isTitle: true, value: (row) => row.label },
-    money((row) => row.previous, "previous", "Upto previous bill"),
-    money((row) => row.current, "current", "This bill"),
-    money((row) => row.cumulative, "cumulative", "Cumulative"),
+  const columns: SectionColumn<AopRow>[] = [
+    {
+      id: "stage",
+      header: "Item / payment stage",
+      width: 440,
+      pin: true,
+      text: (row) => row.search,
+      cell: (row) => (
+        <>
+          <b className="tabular-nums">{Math.round(row.percent * 100)}%</b> <span className="text-muted-foreground">{row.stage}</span>
+        </>
+      ),
+    },
+    num("rate", "Stage rate", (row) => row.rate, { money: true }),
+    num("previous", "Previous", (row) => row.previous, { group: "Quantity" }),
+    {
+      id: "current",
+      header: "This bill",
+      group: "Quantity",
+      align: "center",
+      width: 120,
+      cell: (row) =>
+        editable && onType ? (
+          <Input
+            key={`${row.id}-${typed[row.id] ?? ""}`}
+            type="number"
+            step="any"
+            defaultValue={typed[row.id] ?? ""}
+            placeholder={row.from === "measure" ? qty(row.current) : "0"}
+            className={cn("h-7 text-center tabular-nums", typed[row.id] !== undefined ? "text-[#c2410c]" : "placeholder:text-[#1d4ed8]")}
+            onBlur={(event) => onType(row.id, event.target.value === "" ? undefined : Number(event.target.value))}
+          />
+        ) : (
+          <b>{three(row.current)}</b>
+        ),
+    },
+    num("cumulative", "Cumulative", (row) => row.cumulative, { group: "Quantity" }),
+    num("previousAmount", "Previous", (row) => row.previousAmount, { group: "Amount (Rs.)", money: true, width: 140 }),
+    { ...num<AopRow>("currentAmount", "This bill", (row) => row.currentAmount, { group: "Amount (Rs.)", money: true, width: 140 }), cell: (row) => <b>{rupees(row.currentAmount)}</b> },
+    num("cumulativeAmount", "Cumulative", (row) => row.cumulativeAmount, { group: "Amount (Rs.)", money: true, width: 150 }),
   ];
   return (
-    <Sheet
-      name="mop"
-      rows={rows}
-      columns={columns}
-      itemLabel="line"
-      before={
-        <Facts
-          items={[
-            ["Contract value incl. GST", rupees(m.contractValue)],
-            ["Work done (incl. GST) till date", `${rupees(m.totalInclGst.cumulative)} · ${(m.workDonePercent * 100).toFixed(2)}%`],
-            ["Net payable in words", view.netWords],
-          ]}
-        />
-      }
-    />
+    <div className="space-y-3">
+      {editable ? (
+        <p className="text-sm text-muted-foreground">
+          Type a quantity in <b>This bill</b> to override it; left blank it uses <span className="text-[#1d4ed8]">the app&apos;s work</span>, typed shows <span className="text-[#c2410c]">orange</span>.
+        </p>
+      ) : null}
+      <SectionTable
+        storageKey="ra-bill-aop"
+        columns={columns}
+        sections={sections}
+        searchPlaceholder="Search item or stage..."
+        total={{ stage: "TOTAL", previousAmount: rupees(view.totals.previous), currentAmount: rupees(view.totals.current), cumulativeAmount: rupees(view.totals.cumulative) }}
+        toolbar={
+          <div className="flex gap-1">
+            {(
+              [
+                ["bill", "This bill"],
+                ["work", "With work"],
+                ["all", "All items"],
+              ] as const
+            ).map(([id, label]) => (
+              <Button key={id} type="button" size="compact" variant={show === id ? "default" : "outline"} onClick={() => setShow(id)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+        }
+      />
+    </div>
   );
 }
 
-function GstList({ view }: { view: RaBillView }) {
+// ---------------------------------------------------------------- MOP
+
+type MopLine = { id: string; label: string; previous: number; current: number; cumulative: number };
+
+function MopTable({ view }: { view: RaBillView }) {
+  const m = view.mop;
+  const line = (id: "workDone" | "extraWork" | "totalWork" | "sgst" | "cgst" | "totalInclGst" | "incomeTaxTds" | "gstTds" | "totalDeduction" | "retention" | "retentionRelease", label: string): MopLine => ({ id, label, ...m[id] });
+  const sub = (row: MopLine) => ({ label: row.label, previous: rupees(row.previous), current: rupees(row.current), cumulative: rupees(row.cumulative) });
+  const sections: TableSection<MopLine>[] = [
+    { id: "work", title: "Work done", rows: [line("workDone", "Value of work done excl. GST"), line("extraWork", "Extra work excl. GST")], subtotal: sub(line("totalWork", "Total work done excl. GST")) },
+    { id: "gst", title: "GST", rows: [line("sgst", `SGST @ ${view.header.gstPercent}%`), line("cgst", `CGST @ ${view.header.gstPercent}%`)], subtotal: sub(line("totalInclGst", "Total incl. GST")) },
+    { id: "deduction", title: "Deductions", rows: [line("incomeTaxTds", "Income tax TDS"), line("gstTds", "GST TDS")], subtotal: sub(line("totalDeduction", "Total deduction")) },
+    { id: "retention", title: "Retention (BOCW)", rows: [line("retention", "Retention"), line("retentionRelease", "Retention release")] },
+  ];
+  const columns: SectionColumn<MopLine>[] = [
+    { id: "label", header: "Description", width: 320, pin: true, cell: (row) => row.label },
+    num("previous", "Upto previous bill", (row) => row.previous, { group: "Amount (Rs.)", money: true, width: 180 }),
+    num("current", "This bill", (row) => row.current, { group: "Amount (Rs.)", money: true, width: 180 }),
+    num("cumulative", "Cumulative", (row) => row.cumulative, { group: "Amount (Rs.)", money: true, width: 180 }),
+  ];
+  return (
+    <div className="space-y-3">
+      <Facts
+        items={[
+          ["Contract value incl. GST", rupees(m.contractValue)],
+          ["Work done (incl. GST) till date", `${rupees(m.totalInclGst.cumulative)} · ${(m.workDonePercent * 100).toFixed(2)}%`],
+          ["Net payable in words", view.netWords],
+        ]}
+      />
+      <SectionTable
+        storageKey="ra-bill-mop"
+        columns={columns}
+        sections={sections}
+        total={{ label: "NET PAYABLE", previous: rupees(m.netPayable.previous), current: rupees(m.netPayable.current), cumulative: rupees(m.netPayable.cumulative) }}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- GST invoice
+
+function GstPanel({ view }: { view: RaBillView }) {
   const h = view.header;
   return (
     <div className="space-y-3">
@@ -358,6 +231,181 @@ function GstList({ view }: { view: RaBillView }) {
       />
     </div>
   );
+}
+
+// ---------------------------------------------------------------- laying / commissioning
+
+type LayRow = LayingSheet["rows"][number] & { id: string };
+const LAY_FIGURES: { id: keyof LayingSheet["total"]; header: string; group: string }[] = [
+  { id: "openCut", header: "Open cut", group: "Pipe (m)" },
+  { id: "hdd", header: "HDD", group: "Pipe (m)" },
+  { id: "coupler", header: "Coupler", group: "Fittings" },
+  { id: "tee", header: "Tee", group: "Fittings" },
+  { id: "saddle", header: "Saddle", group: "Fittings" },
+  { id: "endcap", header: "Endcap", group: "Fittings" },
+  { id: "pcc", header: "PCC", group: "Restoration" },
+];
+
+function LayingTable({ sheet, kind }: { sheet: LayingSheet; kind: "laying" | "commissioning" }) {
+  // One section per road / area, its shots under it.
+  const sections = useMemo<TableSection<LayRow>[]>(() => {
+    const byPlace = new Map<string, LayRow[]>();
+    sheet.rows.forEach((row) => {
+      const key = row.location || "—";
+      byPlace.set(key, [...(byPlace.get(key) ?? []), { ...row, id: row.shotId }]);
+    });
+    return [...byPlace].map(([place, rows]) => ({
+      id: place,
+      title: (
+        <>
+          {place} <span className="ml-1 text-xs font-normal text-muted-foreground">{rows.length} shot{rows.length === 1 ? "" : "s"}</span>
+        </>
+      ),
+      summary: totals<LayRow>(LAY_FIGURES.map((figure) => ({ id: figure.id, pick: (row) => row[figure.id] })), rows),
+      rows,
+    }));
+  }, [sheet]);
+  const columns: SectionColumn<LayRow>[] = [
+    { id: "date", header: "Date", width: 170, pin: true, text: (row) => `${row.location} ${row.reportNo}`, cell: (row) => longDate(row.date) || "—" },
+    { id: "reportNo", header: "Report no.", width: 160, cell: (row) => row.reportNo || "—" },
+    ...LAY_FIGURES.map((figure) => num<LayRow>(figure.id, figure.header, (row) => row[figure.id], { group: figure.group, width: 100 })),
+  ];
+  const t = sheet.total;
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
+        {sheet.size} mm {kind === "laying" ? "laid" : "tested / commissioned"}: <b className="text-foreground tabular-nums">{qty(t.openCut + t.hdd)} m</b> (open cut {qty(t.openCut)} + HDD {qty(t.hdd)})
+      </p>
+      <SectionTable
+        storageKey="ra-bill-laying"
+        columns={columns}
+        sections={sections}
+        searchPlaceholder="Search road or report no..."
+        empty="No shots in this bill's period."
+        total={{ date: "TOTAL", ...Object.fromEntries(LAY_FIGURES.map((figure) => [figure.id, three(t[figure.id])])) }}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- markers
+
+const MARKER_GROUPS: Record<MarkerKey, string> = {
+  routeMarker: "Markers",
+  poleMarker: "Markers",
+  chamber1000: "Valve chambers",
+  chamber600: "Valve chambers",
+  valve32: "PE valves",
+  valve63: "PE valves",
+  valve90: "PE valves",
+  valve125: "PE valves",
+};
+const MARKER_SHORT: Record<MarkerKey, string> = {
+  routeMarker: "Route",
+  poleMarker: "Pole",
+  chamber1000: "1000×1000",
+  chamber600: "600×600",
+  valve32: "32 mm",
+  valve63: "63 mm",
+  valve90: "90 mm",
+  valve125: "125 mm",
+};
+
+type MarkRow = RaBillView["markers"]["rows"][number];
+
+function MarkerTable({ view }: { view: RaBillView }) {
+  const sections = useMemo<TableSection<MarkRow>[]>(() => {
+    const byPlace = new Map<string, MarkRow[]>();
+    view.markers.rows.forEach((row) => byPlace.set(row.location || "—", [...(byPlace.get(row.location || "—") ?? []), row]));
+    return [...byPlace].map(([place, rows]) => ({
+      id: place,
+      title: place,
+      summary: totals<MarkRow>(MARKER_KEYS.map((key) => ({ id: key, pick: (row) => row.counts[key] })), rows),
+      rows,
+    }));
+  }, [view]);
+  const columns: SectionColumn<MarkRow>[] = [
+    { id: "date", header: "Date", width: 170, pin: true, text: (row) => row.location, cell: (row) => longDate(row.date) || "—" },
+    ...MARKER_KEYS.map((key) => num<MarkRow>(key, MARKER_SHORT[key], (row) => row.counts[key], { group: MARKER_GROUPS[key], width: 100 })),
+    { id: "latLng", header: "Lat / long", width: 200, cell: (row) => row.latLng || "—" },
+  ];
+  return (
+    <SectionTable
+      storageKey="ra-bill-markers"
+      columns={columns}
+      sections={sections}
+      searchPlaceholder="Search road..."
+      empty="No markers, chambers or valves in this bill's period."
+      total={{ date: "TOTAL", ...Object.fromEntries(MARKER_KEYS.map((key) => [key, three(view.markers.total[key])])) }}
+    />
+  );
+}
+
+// ---------------------------------------------------------------- final summary
+
+type FinalRow = RaBillView["finalSummary"][number] & { id: string };
+
+function FinalTable({ view }: { view: RaBillView }) {
+  const rows: FinalRow[] = view.finalSummary.map((row) => ({ ...row, id: row.size }));
+  const columns: SectionColumn<FinalRow>[] = [
+    { id: "size", header: "Pipe", width: 90, pin: true, cell: (row) => <b>{row.size} mm</b> },
+    { id: "location", header: "Location", width: 360, cell: (row) => row.location || "—" },
+    { id: "reportRange", header: "Report no.", width: 230, cell: (row) => row.reportRange || "—" },
+    num<FinalRow>("laying", "Laying", (row) => row.laying, { group: "Length (m)", width: 120 }),
+    num<FinalRow>("commissioning", "Testing, commissioning", (row) => row.commissioning, { group: "Length (m)", width: 170 }),
+  ];
+  const marks = MARKER_KEYS.filter((key) => view.markers.total[key]);
+  return (
+    <div className="space-y-3">
+      <SectionTable storageKey="ra-bill-final" columns={columns} sections={[{ id: "pipes", rows }]} empty="No laying or commissioning in this bill's period." />
+      <Facts items={[["Restoration PCC", three(view.measures["restoration.pcc"] ?? 0)], ...marks.map((key): [string, ReactNode] => [MARKER_LABELS[key], three(view.markers.total[key])])]} />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- SIV / FIM
+
+const groupOf = (key: SivMaterial) => SIV_MATERIALS.find((material) => material.key === key)?.group ?? "";
+
+type SivRow = RaBillView["siv"]["rows"][number];
+
+function SivTable({ view }: { view: RaBillView }) {
+  const used = SIV_MATERIALS.filter(({ key }) => view.siv.total[key]);
+  const columns: SectionColumn<SivRow>[] = [
+    { id: "date", header: "Date", width: 110, pin: true, text: (row) => row.sivNo, cell: (row) => longDate(row.date) || "—" },
+    { id: "sivNo", header: "SIV no.", width: 210, pin: true, cell: (row) => <b>{row.sivNo}</b> },
+    ...used.map(({ key, short, group }) => num<SivRow>(key, short, (row) => row.quantities[key] ?? 0, { group, width: 110 })),
+  ];
+  return (
+    <SectionTable
+      storageKey="ra-bill-siv"
+      columns={columns}
+      sections={[{ id: "siv", rows: view.siv.rows }]}
+      searchPlaceholder="Search SIV no..."
+      empty="No material issued yet."
+      total={{ date: "TOTAL", ...Object.fromEntries(used.map(({ key }) => [key, three(view.siv.total[key])])) }}
+    />
+  );
+}
+
+type FimLine = RaBillView["fim"][number] & { id: string; earlier: number };
+
+function FimTable({ view }: { view: RaBillView }) {
+  const sections = useMemo<TableSection<FimLine>[]>(() => {
+    const rows = view.fim.filter((row) => row.issued || row.consumed || row.thisBill).map((row) => ({ ...row, id: row.key, earlier: row.consumed - row.thisBill }));
+    const names = [...new Set(rows.map((row) => groupOf(row.key)))];
+    return names.map((name) => ({ id: name, title: name, rows: rows.filter((row) => groupOf(row.key) === name) }));
+  }, [view]);
+  const columns: SectionColumn<FimLine>[] = [
+    { id: "label", header: "Material", width: 230, pin: true, text: (row) => row.label, cell: (row) => row.label },
+    { id: "unit", header: "Unit", width: 70, cell: (row) => row.unit },
+    num<FimLine>("issued", "Issued (SIV)", (row) => row.issued, { width: 120 }),
+    num<FimLine>("earlier", "Earlier bills", (row) => row.earlier, { group: "Used", width: 120 }),
+    num<FimLine>("thisBill", "This bill", (row) => row.thisBill, { group: "Used", width: 110 }),
+    num<FimLine>("returned", "Returned", (row) => row.returned, { width: 110 }),
+    { id: "balance", header: "Balance", align: "center", width: 120, cell: (row) => <b className={cn(row.balance < 0 && "text-destructive")}>{qty(row.balance)}</b> },
+  ];
+  return <SectionTable storageKey="ra-bill-fim" columns={columns} sections={sections} empty="No material issued or used yet." />;
 }
 
 // ---------------------------------------------------------------- the view
@@ -393,15 +441,15 @@ export function RaBillTables({
       <div className="rounded-card border border-border bg-card px-2 pt-1">
         <UnderlineTabs items={tabs} active={tab} onChange={setTab} />
       </div>
-      {tab === "aop" ? <AopList view={view} editable={editable} typed={typed} onType={onType} /> : null}
-      {tab === "mop" ? <MopList view={view} /> : null}
-      {tab === "gst" ? <GstList view={view} /> : null}
-      {lay ? <LayingList key={tab} sheet={lay} kind="laying" /> : null}
-      {com ? <LayingList key={tab} sheet={com} kind="commissioning" /> : null}
-      {tab === "markers" ? <MarkerList view={view} /> : null}
-      {tab === "final" ? <FinalList view={view} /> : null}
-      {tab === "siv" ? <SivList view={view} /> : null}
-      {tab === "fim" ? <FimList view={view} /> : null}
+      {tab === "aop" ? <AopTable view={view} editable={editable} typed={typed} onType={onType} /> : null}
+      {tab === "mop" ? <MopTable view={view} /> : null}
+      {tab === "gst" ? <GstPanel view={view} /> : null}
+      {lay ? <LayingTable key={tab} sheet={lay} kind="laying" /> : null}
+      {com ? <LayingTable key={tab} sheet={com} kind="commissioning" /> : null}
+      {tab === "markers" ? <MarkerTable view={view} /> : null}
+      {tab === "final" ? <FinalTable view={view} /> : null}
+      {tab === "siv" ? <SivTable view={view} /> : null}
+      {tab === "fim" ? <FimTable view={view} /> : null}
     </div>
   );
 }
