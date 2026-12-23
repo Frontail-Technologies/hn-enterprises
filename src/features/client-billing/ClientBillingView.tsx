@@ -3,7 +3,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileArrowUpIcon, PackageIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { CoinsIcon, FileArrowUpIcon, HourglassIcon, ListBulletsIcon, PackageIcon, PlusIcon, ReceiptIcon, TrashIcon } from "@phosphor-icons/react";
+import { ActionTooltip } from "@/components/shared/ActionTooltip";
+import { CompactStatGrid } from "@/components/shared/CompactStatGrid";
+import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
+import { PaymentDialog } from "@/features/commercial/components/billing/PaymentDialog";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
@@ -41,7 +46,7 @@ import {
 } from "./useClientBilling";
 
 const LAST_PROJECT = "hn:client-billing:project";
-const VIEWS = ["gi", "gc", "mdpe", "markers", "final", "bills", "siv", "sor", "ledger"] as const;
+const VIEWS = ["gi", "gc", "mdpe", "markers", "final", "bills", "siv", "sor"] as const;
 /** Tabs not shown for now (RA bills, SIV, schedule of rates, contract, payments); their links still open them. */
 const HIDDEN_VIEWS = new Set<string>([]);
 type View = (typeof VIEWS)[number];
@@ -54,7 +59,6 @@ const VIEW_TABS: { id: View; label: string }[] = [
   { id: "bills", label: "RA Bills" },
   { id: "siv", label: "SIV" },
   { id: "sor", label: "Schedule of Rates" },
-  { id: "ledger", label: "Payments" },
 ];
 
 
@@ -63,7 +67,7 @@ const VIEW_TABS: { id: View; label: string }[] = [
  * format, and what they are made from: markers, SIVs (material issued), the schedule of rates and the
  * contract details. "Payments" is the ledger of submitted bills (amount received, TDS) as before.
  */
-export function ClientBillingView({ topTabs, renderLedger }: { topTabs: ReactNode; renderLedger: (tabs: ReactNode) => ReactNode }) {
+export function ClientBillingView({ topTabs }: { topTabs: ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: projects = [] } = useProjectsQuery();
@@ -85,7 +89,6 @@ export function ClientBillingView({ topTabs, renderLedger }: { topTabs: ReactNod
       <UnderlineTabs items={VIEW_TABS.filter((tab) => !HIDDEN_VIEWS.has(tab.id) || tab.id === view)} active={view} onChange={(id) => setView(id as View)} />
     </div>
   );
-  if (view === "ledger") return renderLedger(tabs);
 
   return (
     <PageShell
@@ -135,6 +138,10 @@ const dayAfter = (iso: string) => {
 
 type BillRow = RaBill & { period: string; invoice: string; statusLabel: string };
 
+/** Received in full / part / not yet, from its Payments row. */
+const paymentLabel = (row: RaBill) =>
+  !row.payment ? "Submitted" : row.payment.status === "completed" ? "Received" : row.payment.status === "overdue" ? "Overdue" : row.payment.received > 0 ? "Part received" : "Pending";
+
 const BILL_COLUMNS: ListColumn<BillRow>[] = [
   {
     id: "raNo",
@@ -148,18 +155,35 @@ const BILL_COLUMNS: ListColumn<BillRow>[] = [
       </Link>
     ),
   },
-  { id: "period", header: "Measurement period", width: 200, value: (row) => row.period },
-  { id: "invoice", header: "Invoice", width: 220, grow: true, value: (row) => row.invoice },
+  { id: "period", header: "Measurement period", width: 190, value: (row) => row.period },
+  { id: "invoice", header: "Invoice", width: 200, grow: true, value: (row) => row.invoice },
   {
     id: "status",
     header: "Status",
-    width: 170,
-    value: (row) => row.statusLabel,
-    cell: (row) => <Badge variant={row.snapshot?.imported ? "secondary" : row.status === "submitted" ? "success" : "warning"}>{row.statusLabel}</Badge>,
+    width: 150,
+    // A draft, else where its payment stands (from Excel bills marked so).
+    value: (row) => (row.status === "draft" ? "Draft" : paymentLabel(row)),
+    cell: (row) =>
+      row.status === "draft" ? (
+        <Badge variant="warning">Draft</Badge>
+      ) : (
+        <span className="inline-flex items-center gap-1.5">
+          <Badge title={row.snapshot?.imported ? "Imported from the Excel bill" : undefined} variant={row.payment?.status === "completed" ? "success" : row.payment?.status === "overdue" ? "destructive" : row.payment ? "warning" : "secondary"}>{paymentLabel(row)}</Badge>
+        </span>
+      ),
     columnFilter: true,
   },
   { id: "total", header: "This bill incl. GST", align: "center", width: 150, value: (row) => Number(row.totalInclGst ?? 0), cell: (row) => (row.totalInclGst ? rupees(Number(row.totalInclGst)) : "—") },
   { id: "net", header: "Net payable", align: "center", width: 130, value: (row) => Number(row.netPayable ?? 0), cell: (row) => (row.netPayable ? rupees(Number(row.netPayable)) : "—") },
+  { id: "received", header: "Received", align: "center", width: 130, value: (row) => row.payment?.received ?? 0, cell: (row) => (row.payment ? rupees(row.payment.received) : "—") },
+  {
+    id: "pending",
+    header: "Pending",
+    align: "center",
+    width: 130,
+    value: (row) => row.payment?.pending ?? 0,
+    cell: (row) => (row.payment ? <span className={cn(row.payment.pending > 5 && "font-semibold text-warning-foreground")}>{rupees(Math.max(0, row.payment.pending))}</span> : "—"),
+  },
 ];
 
 function RaBillsPanel({ projectId }: { projectId: string }) {
@@ -179,9 +203,32 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
   );
   const state = useListState({ pageSize: 50, storageKey: "client-billing-ra-bills" });
   const { pageRows, total } = useClientRows(all, state, { columns: BILL_COLUMNS });
+  const withPayments = bills.filter((bill) => bill.payment);
+  const sumOf = (pick: (bill: RaBill) => number) => withPayments.reduce((total, bill) => total + pick(bill), 0);
   return (
     <>
+      {withPayments.length ? (
+        <CompactStatGrid columns={4} className="mb-4">
+          <DashboardStatCard label="Billed (incl. GST)" value={rupees(sumOf((bill) => Number(bill.totalInclGst ?? 0)))} icon={ReceiptIcon} tone="info" dense />
+          <DashboardStatCard label="Net receivable" value={rupees(sumOf((bill) => bill.payment?.netReceivable ?? 0))} icon={ReceiptIcon} tone="primary" dense />
+          <DashboardStatCard label="Received" value={rupees(sumOf((bill) => bill.payment?.received ?? 0))} icon={CoinsIcon} tone="success" dense />
+          <DashboardStatCard label="Pending" value={rupees(Math.max(0, sumOf((bill) => bill.payment?.pending ?? 0)))} icon={HourglassIcon} tone="warning" dense />
+        </CompactStatGrid>
+      ) : null}
       <ListTable
+        renderRowActions={(row) =>
+          row.ledgerBillId ? (
+            <span className="inline-flex items-center gap-1">
+              {row.payment?.locked ? null : <PaymentDialog billId={row.ledgerBillId} iconOnly icon={<CoinsIcon size={15} />} />}
+              <ActionTooltip label="Payments received">
+                <Button variant="ghost" size="icon-xs" nativeButton={false} render={<Link href={`/billing/client/${row.ledgerBillId}`} />} aria-label="Payments received">
+                  <ListBulletsIcon size={15} />
+                </Button>
+              </ActionTooltip>
+            </span>
+          ) : null
+        }
+        rowActionsWidth={84}
         itemLabel="RA bill"
         rows={pageRows}
         total={total}

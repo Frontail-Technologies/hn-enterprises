@@ -98,7 +98,7 @@ export function BillingPage() {
   const [view, setView] = useUrlTab<BillingView>(BILLING_VIEWS, "bills");
   const topTabs = <UnderlineTabs items={billingTabs} active={view} onChange={(id) => setView(id as BillingView)} />;
   // Client Billing: RA bills in the client's format; its "Payments" tab is the ledger below.
-  if (view === "client") return <ClientBillingView topTabs={topTabs} renderLedger={(tabs) => <BillsView key="client" billType="client" tabs={tabs} />} />;
+  if (view === "client") return <ClientBillingView topTabs={topTabs} />;
   return (
     // Keyed: each tab has its own search, filters and page.
     <BillsView

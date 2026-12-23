@@ -46,6 +46,7 @@ export function useCreateBill(billingType: BillType = "standard") {
     mutationFn: (values: BillFormValues) => billsApi.create(values, billingType),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: billsKey });
+      queryClient.invalidateQueries({ queryKey: ["client-billing", "bills"] });
       toast.success("Bill created successfully");
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to create bill"),
@@ -58,6 +59,7 @@ export function useUpdateBill(id: string) {
     mutationFn: (values: Partial<BillFormValues>) => billsApi.update(id, values),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: billsKey });
+      queryClient.invalidateQueries({ queryKey: ["client-billing", "bills"] });
       queryClient.invalidateQueries({ queryKey: ["bills", "standard", id] });
       queryClient.invalidateQueries({ queryKey: ["bills", "hn", id] });
       toast.success("Bill updated successfully");
@@ -72,6 +74,7 @@ export function useDeleteBill() {
     mutationFn: (id: string) => billsApi.delete(id),
     onSuccess: (_result, id) => {
       queryClient.invalidateQueries({ queryKey: billsKey });
+      queryClient.invalidateQueries({ queryKey: ["client-billing", "bills"] });
       showUndoToast({ message: "Bill deleted", undo: () => undoDelete([id]), onUndone: () => queryClient.invalidateQueries({ queryKey: billsKey }) });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to delete bill"),
@@ -95,6 +98,7 @@ export function useCreateBillPayment(billId: string) {
       queryClient.invalidateQueries({ queryKey: ["bills", "standard", billId] });
       queryClient.invalidateQueries({ queryKey: ["bills", "hn", billId] });
       queryClient.invalidateQueries({ queryKey: billsKey });
+      queryClient.invalidateQueries({ queryKey: ["client-billing", "bills"] });
       toast.success("Payment recorded successfully");
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to record payment"),
@@ -108,6 +112,7 @@ function useBillPaymentChange<T>(mutationFn: (input: T) => Promise<unknown>, don
     mutationFn,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: billsKey });
+      queryClient.invalidateQueries({ queryKey: ["client-billing", "bills"] });
       void queryClient.invalidateQueries({ queryKey: ["projects"] });
       toast.success(done);
     },
@@ -130,6 +135,7 @@ export function useDeleteBillPayment(billId: string) {
     onSuccess: (_result, paymentId) => {
       const refresh = () => {
         void queryClient.invalidateQueries({ queryKey: billsKey });
+      queryClient.invalidateQueries({ queryKey: ["client-billing", "bills"] });
         void queryClient.invalidateQueries({ queryKey: ["projects"] });
       };
       refresh();
@@ -147,6 +153,7 @@ export function useUpdateBillPaymentStatus(billId: string) {
     onSuccess: () => {
       // Received, pending and the status follow the payment's status.
       queryClient.invalidateQueries({ queryKey: billsKey });
+      queryClient.invalidateQueries({ queryKey: ["client-billing", "bills"] });
       toast.success("Payment status updated");
     },
     onError: (error: Error) => toast.error(error.message || "Failed to update payment status"),

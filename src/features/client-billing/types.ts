@@ -185,6 +185,8 @@ export type RaBill = {
   ledgerBillId: string | null;
   submittedAt: string | null;
   createdAt: string;
+  /** Payments against it (its row in the bills ledger): received, still to receive, status. */
+  payment?: { received: number; netReceivable: number; pending: number; status: string; locked: boolean } | null;
 };
 
 /** MOP figures carried bill to bill (cumulative up to and including a bill). */
