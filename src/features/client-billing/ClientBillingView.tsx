@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CoinsIcon, FileArrowUpIcon, HourglassIcon, ListBulletsIcon, PlusIcon, ReceiptIcon } from "@phosphor-icons/react";
+import { CoinsIcon, FileArrowUpIcon, PencilSimpleIcon, HourglassIcon, ListBulletsIcon, PlusIcon, ReceiptIcon } from "@phosphor-icons/react";
 import { ActionTooltip } from "@/components/shared/ActionTooltip";
 import { LockedMark, LockToggle } from "@/components/shared/RecordLock";
 import { CompactStatGrid } from "@/components/shared/CompactStatGrid";
@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { useUrlTab } from "@/hooks/useUrlTab";
+import { EditRaBillDialog } from "./EditRaBillDialog";
 import { MEASURES, longDate } from "./ra-bill";
 import { SheetTable, rupees } from "./sheet-ui";
 import { type RaBill, type SorItem } from "./types";
@@ -164,6 +165,7 @@ const BILL_COLUMNS: ListColumn<BillRow>[] = [
 function RaBillsPanel({ projectId }: { projectId: string }) {
   const { data: bills = [], isLoading, isError, refetch } = useRaBills(projectId);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<RaBill | null>(null);
   // The latest bill (for the next one's no. and period), whatever order the list is shown in.
   const last = bills.reduce<RaBill | undefined>((latest, bill) => (!latest || bill.sequence > latest.sequence ? bill : latest), undefined);
   const all = useMemo<BillRow[]>(
@@ -193,20 +195,27 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
       ) : null}
       <ListTable
         wrapHeaders
-        renderRowActions={(row) =>
-          row.ledgerBillId ? (
+        renderRowActions={(row) => (
             <span className="inline-flex items-center gap-1">
-              {row.payment?.locked ? null : <PaymentDialog billId={row.ledgerBillId} iconOnly icon={<CoinsIcon size={15} />} />}
-              <LockToggle type="bill" id={row.ledgerBillId} record={{ isLocked: Boolean(row.payment?.locked), lockedByName: row.payment?.lockedByName ?? "" }} />
+              {row.payment?.locked ? null : (
+                <ActionTooltip label="Edit">
+                  <Button variant="ghost" size="icon-xs" aria-label="Edit RA bill" onClick={() => setEditing(row)}>
+                    <PencilSimpleIcon size={15} />
+                  </Button>
+                </ActionTooltip>
+              )}
+              {row.payment?.locked || !row.ledgerBillId ? null : <PaymentDialog billId={row.ledgerBillId} iconOnly icon={<CoinsIcon size={15} />} />}
+              {row.ledgerBillId ? <LockToggle type="bill" id={row.ledgerBillId} record={{ isLocked: Boolean(row.payment?.locked), lockedByName: row.payment?.lockedByName ?? "" }} /> : null}
+              {row.ledgerBillId ? (
               <ActionTooltip label="Payments received">
                 <Button variant="ghost" size="icon-xs" nativeButton={false} render={<Link href={`/billing/client/${row.ledgerBillId}`} />} aria-label="Payments received">
                   <ListBulletsIcon size={15} />
                 </Button>
               </ActionTooltip>
+              ) : null}
             </span>
-          ) : null
-        }
-        rowActionsWidth={116}
+        )}
+        rowActionsWidth={148}
         itemLabel="RA bill"
         rows={pageRows}
         total={total}
@@ -229,6 +238,7 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
           </div>
         }
       />
+      {editing ? <EditRaBillDialog bill={editing} onClose={() => setEditing(null)} /> : null}
       {creating ? <NewBillDialog projectId={projectId} last={last} onClose={() => setCreating(false)} /> : null}
     </>
   );

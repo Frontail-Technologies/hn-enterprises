@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowCounterClockwiseIcon, CheckCircleIcon, FileXlsIcon, FloppyDiskIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CheckCircleIcon, FileXlsIcon, FloppyDiskIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { buildRaBill, longDate, snapshotOf, type RaBillView } from "./ra-bill";
 import { downloadRaBillWorkbook } from "./ra-excel";
+import { EditRaBillDialog } from "./EditRaBillDialog";
 import { RaBillTables } from "./RaBillTables";
 import { RaDocumentButtons } from "./RaDocuments";
 import { rupees } from "./sheet-ui";
@@ -38,6 +39,7 @@ export function RaBillPage({ id }: { id: string }) {
   const editable = bill?.status === "draft";
   const lock = data?.lock ?? { isLocked: false, lockedByName: "" };
   const locked = lock.isLocked;
+  const [editingDetails, setEditingDetails] = useState(false);
   const shown = useMemo<Draft | null>(
     () => (bill ? (draft ?? { raNo: bill.raNo, periodFrom: bill.periodFrom, periodTo: bill.periodTo, invoiceNo: bill.invoiceNo ?? "", invoiceDate: bill.invoiceDate ?? "", overrides: bill.overrides ?? {} }) : null),
     [bill, draft],
@@ -149,7 +151,13 @@ export function RaBillPage({ id }: { id: string }) {
                   <CheckCircleIcon /> Submit bill
                 </Button>
               </>
-            ) : imported || locked ? null : (
+            ) : null}
+            {!editable && !locked ? (
+              <Button type="button" variant="outline" onClick={() => setEditingDetails(true)}>
+                <PencilSimpleIcon /> Edit
+              </Button>
+            ) : null}
+            {editable ? null : imported || locked ? null : (
               <Button type="button" variant="outline" disabled={actions.reopen.isPending} onClick={() => actions.reopen.mutate()}>
                 <ArrowCounterClockwiseIcon /> Reopen
               </Button>
@@ -204,6 +212,7 @@ export function RaBillPage({ id }: { id: string }) {
       </SectionCard>
       ) : null}
 
+      {editingDetails && bill ? <EditRaBillDialog bill={bill} onClose={() => setEditingDetails(false)} /> : null}
       {view ? <RaBillTables view={view} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} onDeleteSiv={(sivId) => deleteSiv.mutate(sivId)} /> : null}
     </div>
   );
