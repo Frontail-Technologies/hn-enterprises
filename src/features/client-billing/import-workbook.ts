@@ -1,5 +1,6 @@
 import { guessMeasure } from "./ra-bill";
 import type { MdpePipeSize } from "@/features/mdpe/types";
+import type { BillTotals } from "./client-billing.api";
 import type { BillSnapshot, MopFigures, SheetLayingRow, SivMaterial, SorBreakup, SorItem, SivInput } from "./types";
 
 /**
@@ -20,7 +21,7 @@ export type ImportedWorkbook = {
     invoiceNo: string;
     invoiceDate: string;
     snapshot: BillSnapshot;
-    totals: { totalExclGst: number; gst: number; totalInclGst: number; netPayable: number };
+    totals: BillTotals;
   } | null;
   warnings: string[];
 };
@@ -320,7 +321,16 @@ export async function importBillWorkbook(buffer: ArrayBuffer): Promise<ImportedW
           invoiceNo,
           invoiceDate: isoDate(invoiceDate),
           snapshot: { version: 1, imported: true, cumulative, previousQty, currentQty, mop: mopFigures, mopPrevious, fim: fimHistory, fimReturned, sheetRows },
-          totals: { totalExclGst, gst, totalInclGst: totalExclGst + gst, netPayable },
+          totals: {
+            totalExclGst,
+            gst,
+            totalInclGst: totalExclGst + gst,
+            netPayable,
+            // This bill's deductions = MOP cumulative less "upto previous bill".
+            incomeTaxTds: mopFigures.incomeTaxTds - (mopPrevious?.incomeTaxTds ?? 0),
+            gstTds: mopFigures.gstTds - (mopPrevious?.gstTds ?? 0),
+            retention: mopFigures.retention - (mopPrevious?.retention ?? 0) - (mopFigures.retentionRelease - (mopPrevious?.retentionRelease ?? 0)),
+          },
         }
       : null,
     warnings,

@@ -5,7 +5,8 @@ const base = "/client-billing";
 const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
 export type RaBillInput = { sequence?: number; raNo: string; periodFrom: string; periodTo: string; invoiceNo?: string; invoiceDate?: string; overrides?: RaBillOverrides };
-export type BillTotals = { totalExclGst: number; gst: number; totalInclGst: number; netPayable: number };
+/** A bill's totals; the deductions (this bill's TDS, GST TDS, retention less release) go to its Payments row. */
+export type BillTotals = { totalExclGst: number; gst: number; totalInclGst: number; netPayable: number; incomeTaxTds?: number; gstTds?: number; retention?: number };
 
 export const clientBillingApi = {
   company: () => apiRequest<CompanyDetails>(`${base}/company`),
