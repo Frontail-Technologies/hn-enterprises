@@ -197,7 +197,7 @@ export type RaBillView = {
   mop: MopView;
   gst: { taxable: number; cgst: number; sgst: number; total: number; words: string };
   netWords: string;
-  siv: { rows: { id: string; date: string; sivNo: string; quantities: Partial<Record<SivMaterial, number>> }[]; total: Record<SivMaterial, number> };
+  siv: { rows: { id: string; date: string; sivNo: string; quantities: Partial<Record<SivMaterial, number>>; source?: "typed" | "inventory" }[]; total: Record<SivMaterial, number> };
   fim: FimRow[];
   /** Break-up ids whose current quantity is not worked out (typed or blank) — for the screen to flag. */
   notes: string[];
@@ -353,7 +353,7 @@ export function buildRaBill(
   // ---- SIV / FIM ----
   const sivRows = sivs
     .filter((siv) => !siv.date || siv.date.slice(0, 10) <= to)
-    .map((siv) => ({ id: siv.id, date: siv.date ?? "", sivNo: siv.sivNo, quantities: siv.quantities ?? {} }));
+    .map((siv) => ({ id: siv.id, date: siv.date ?? "", sivNo: siv.sivNo, quantities: siv.quantities ?? {}, source: siv.source }));
   const sivTotal = Object.fromEntries(SIV_MATERIALS.map(({ key }) => [key, sum(sivRows.map((siv) => toNumber(siv.quantities[key])))])) as Record<SivMaterial, number>;
   const history = previous?.fim ?? [];
   // An imported bill keeps the material use its FIM (or AOP) gave it.

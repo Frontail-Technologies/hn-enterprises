@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CoinsIcon, FileArrowUpIcon, HourglassIcon, ListBulletsIcon, PackageIcon, PlusIcon, ReceiptIcon, TrashIcon } from "@phosphor-icons/react";
+import { CoinsIcon, FileArrowUpIcon, HourglassIcon, ListBulletsIcon, PlusIcon, ReceiptIcon } from "@phosphor-icons/react";
 import { ActionTooltip } from "@/components/shared/ActionTooltip";
 import { CompactStatGrid } from "@/components/shared/CompactStatGrid";
 import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
@@ -11,7 +11,6 @@ import { PaymentDialog } from "@/features/commercial/components/billing/PaymentD
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
-import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { FileDropzone } from "@/components/shared/FileDropzone";
 import { FormField } from "@/components/shared/FormField";
 import { PageShell } from "@/components/shared/PageShell";
@@ -26,39 +25,30 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { useUrlTab } from "@/hooks/useUrlTab";
-import { FinalSummaryPanel } from "./FinalSummaryPanel";
 import { GcLayingPanel } from "./GcLayingPanel";
 import { GiLayingPanel } from "./GiLayingPanel";
-import { MdpeLayingPanel } from "./MdpeLayingPanel";
-import { MarkersPanel } from "./MarkersPanel";
 import { importBillWorkbook, type ImportedWorkbook } from "./import-workbook";
 import { MEASURES, longDate } from "./ra-bill";
-import { SheetTable, qty, rupees } from "./sheet-ui";
-import { SIV_MATERIALS, type ProjectSiv, type RaBill, type SorItem } from "./types";
+import { SheetTable, rupees } from "./sheet-ui";
+import { type RaBill, type SorItem } from "./types";
 import {
   useCreateRaBill,
-  useDeleteSiv,
   useRaBills,
   useImportBill,
   useSaveSor,
-  useSivs,
   useSor,
 } from "./useClientBilling";
 
 const LAST_PROJECT = "hn:client-billing:project";
-const VIEWS = ["gi", "gc", "mdpe", "markers", "final", "bills", "siv", "sor"] as const;
+const VIEWS = ["bills", "sor", "gi", "gc"] as const;
 /** Tabs not shown for now (RA bills, SIV, schedule of rates, contract, payments); their links still open them. */
 const HIDDEN_VIEWS = new Set<string>([]);
 type View = (typeof VIEWS)[number];
 const VIEW_TABS: { id: View; label: string }[] = [
+  { id: "bills", label: "RA Bills" },
+  { id: "sor", label: "Schedule of Rates" },
   { id: "gi", label: "GI & Laying" },
   { id: "gc", label: "GC" },
-  { id: "mdpe", label: "MDPE Laying" },
-  { id: "markers", label: "Markers" },
-  { id: "final", label: "Final Summary" },
-  { id: "bills", label: "RA Bills" },
-  { id: "siv", label: "SIV" },
-  { id: "sor", label: "Schedule of Rates" },
 ];
 
 
@@ -71,7 +61,7 @@ export function ClientBillingView({ topTabs }: { topTabs: ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: projects = [] } = useProjectsQuery();
-  const [view, setView] = useUrlTab<View>(VIEWS, "gi", "cb");
+  const [view, setView] = useUrlTab<View>(VIEWS, "bills", "cb");
   const fromUrl = searchParams.get("projectId") ?? "";
   // The last project chosen here (read once, on the client).
   const [stored] = useState(() => (typeof window === "undefined" ? "" : (window.localStorage.getItem(LAST_PROJECT) ?? "")));
@@ -106,16 +96,8 @@ export function ClientBillingView({ topTabs }: { topTabs: ReactNode }) {
         <GiLayingPanel projectId={projectId} />
       ) : view === "gc" ? (
         <GcLayingPanel projectId={projectId} />
-      ) : view === "mdpe" ? (
-        <MdpeLayingPanel projectId={projectId} />
-      ) : view === "final" ? (
-        <FinalSummaryPanel projectId={projectId} />
       ) : view === "bills" ? (
         <RaBillsPanel projectId={projectId} />
-      ) : view === "markers" ? (
-        <MarkersPanel projectId={projectId} />
-      ) : view === "siv" ? (
-        <SivPanel projectId={projectId} />
       ) : (
         <SorPanel projectId={projectId} />
       )}
@@ -406,75 +388,6 @@ function ImportDialog({ projectId, onClose }: { projectId: string; onClose: () =
 }
 
 // ---------------------------------------------------------------- Markers
-
-// ---------------------------------------------------------------- SIV
-
-type SivRow = ProjectSiv & { label: string };
-
-/**
- * Material the client issued: Inventory's PBG receipts of this project (by themselves) and the SIV rows
- * imported from the last Excel bill. Nothing is typed here: a new SIV is a PBG receipt in Inventory.
- */
-function SivPanel({ projectId }: { projectId: string }) {
-  const { data: sivs = [], isLoading, isError, refetch } = useSivs(projectId);
-  const remove = useDeleteSiv(projectId);
-  const [deleting, setDeleting] = useState<ProjectSiv | null>(null);
-  // Every material column of the client's SIV SUMMARY, in its order.
-  const shown = SIV_MATERIALS;
-  const columns = useMemo<ListColumn<SivRow>[]>(
-    () => [
-      { id: "date", header: "Date", width: 110, value: (row) => row.date || null, cell: (row) => longDate(row.date) || "—", sortable: true },
-      { id: "sivNo", header: "SIV no.", width: 220, isTitle: true, value: (row) => row.sivNo, sortable: true },
-      {
-        id: "source",
-        header: "From",
-        width: 120,
-        value: (row) => row.label,
-        cell: (row) => <Badge variant={row.source === "inventory" ? "secondary" : "outline"}>{row.label}</Badge>,
-        columnFilter: true,
-      },
-      ...shown.map(({ key, short, group }) => ({ id: key, header: `${group} ${short}`, align: "center" as const, width: 110, value: (row: SivRow) => row.quantities?.[key] ?? 0, cell: (row: SivRow) => qty(row.quantities?.[key] ?? 0, true), sortable: true })),
-    ],
-    [shown],
-  );
-  const all = useMemo<SivRow[]>(() => sivs.map((siv) => ({ ...siv, label: siv.source === "inventory" ? "Inventory" : "Excel bill" })), [sivs]);
-  const state = useListState({ pageSize: 100, storageKey: "client-billing-siv" });
-  const { rows, pageRows, total } = useClientRows(all, state, { columns });
-  const footer = useMemo(() => ({ __serial__: "TOTAL", ...Object.fromEntries(shown.map(({ key }) => [key, qty(rows.reduce((sum, row) => sum + (row.quantities?.[key] ?? 0), 0))])) }), [rows, shown]);
-  const unmapped = sivs.flatMap((siv) => (siv.unmapped ?? []).map((item) => `${siv.sivNo}: ${item}`));
-  return (
-    <>
-      <ListTable
-        wrapHeaders
-        itemLabel="SIV"
-        rows={pageRows}
-        total={total}
-        columns={columns}
-        state={state}
-        searchPlaceholder="Search SIV no..."
-        isLoading={isLoading}
-        isError={isError}
-        onRetry={() => void refetch()}
-        empty={{ title: "No SIVs yet", description: "Record material received from PBG in Inventory → PBG Receipt with this project picked; it shows here by itself.", illustration: "records" }}
-        maxHeightClassName="max-h-[calc(100vh-380px)]"
-        footer={footer}
-        rowActions={(row) => [{ id: "delete", label: "Delete", icon: TrashIcon, danger: true, hidden: row.source === "inventory", onSelect: () => setDeleting(row) }]}
-        actions={
-          <Button variant="outline" size="compact" nativeButton={false} render={<Link href={`/inventory?tab=pbgissue&projectId=${projectId}`} />}>
-            <PackageIcon size={14} /> PBG receipts in Inventory
-          </Button>
-        }
-      />
-      {unmapped.length ? <p className="mt-3 text-sm text-warning-foreground">Received in Inventory but not an SIV column (left out): {unmapped.join(", ")}</p> : null}
-      <DeleteConfirmDialog
-        isOpen={Boolean(deleting)}
-        onOpenChange={(open) => !open && setDeleting(null)}
-        itemName={deleting ? `SIV ${deleting.sivNo}` : "SIV"}
-        onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
-      />
-    </>
-  );
-}
 
 // ---------------------------------------------------------------- Schedule of rates
 

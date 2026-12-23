@@ -81,7 +81,11 @@ export function useDeleteSiv(projectId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => clientBillingApi.removeSiv(id),
-    onSuccess: () => void client.invalidateQueries({ queryKey: cbKeys.sivs(projectId) }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: cbKeys.sivs(projectId) });
+      // Bills show the SIVs (SIV summary, FIM).
+      void client.invalidateQueries({ queryKey: ["client-billing", "bill"] });
+    },
     onError: failed("delete the SIV"),
   });
 }

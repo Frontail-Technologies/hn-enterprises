@@ -19,7 +19,7 @@ import { RaBillTables } from "./RaBillTables";
 import { RaDocumentButtons } from "./RaDocuments";
 import { rupees } from "./sheet-ui";
 import type { BillData, BillSnapshot, RaBillOverrides } from "./types";
-import { useRaBillActions, useRaBillData } from "./useClientBilling";
+import { useDeleteSiv, useRaBillActions, useRaBillData } from "./useClientBilling";
 
 type Draft = { raNo: string; periodFrom: string; periodTo: string; invoiceNo: string; invoiceDate: string; overrides: RaBillOverrides };
 
@@ -29,6 +29,7 @@ export function RaBillPage({ id }: { id: string }) {
   const { data, isLoading, isError } = useRaBillData(id);
   const [draft, setDraft] = useState<Draft | null>(null);
   const actions = useRaBillActions(id, data?.bill.projectId ?? "");
+  const deleteSiv = useDeleteSiv(data?.bill.projectId ?? "");
   useBreadcrumbLabel(id, data?.bill.raNo);
 
   const bill = data?.bill;
@@ -198,7 +199,7 @@ export function RaBillPage({ id }: { id: string }) {
       </SectionCard>
       ) : null}
 
-      {view ? <RaBillTables view={view} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} /> : null}
+      {view ? <RaBillTables view={view} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} onDeleteSiv={(sivId) => deleteSiv.mutate(sivId)} /> : null}
     </div>
   );
 }

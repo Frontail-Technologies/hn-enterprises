@@ -3,6 +3,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
 import { SectionTable, type SectionColumn, type TableSection } from "@/components/shared/table/SectionTable";
+import { TrashIcon } from "@phosphor-icons/react";
+import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -361,14 +364,41 @@ const groupOf = (key: SivMaterial) => SIV_MATERIALS.find((material) => material.
 
 type SivRow = RaBillView["siv"]["rows"][number];
 
-function SivTable({ view }: { view: RaBillView }) {
+/** Material issued: Inventory's PBG receipts and the rows imported from the Excel bill (those can be deleted here). */
+function SivTable({ view, onDelete }: { view: RaBillView; onDelete?: (id: string) => void }) {
   const used = SIV_MATERIALS;
+  const [deleting, setDeleting] = useState<SivRow | null>(null);
   const columns: SectionColumn<SivRow>[] = [
     { id: "date", header: "Date", width: 110, pin: true, text: (row) => row.sivNo, cell: (row) => longDate(row.date) || "—" },
     { id: "sivNo", header: "SIV no.", width: 210, pin: true, cell: (row) => <b>{row.sivNo}</b> },
+    {
+      id: "source",
+      header: "From",
+      width: 130,
+      cell: (row) => (
+        <span className="inline-flex items-center gap-1.5">
+          <Badge variant={row.source === "inventory" ? "secondary" : "outline"}>{row.source === "inventory" ? "Inventory" : "Excel bill"}</Badge>
+          {row.source !== "inventory" && onDelete ? (
+            <Button type="button" size="icon-xs" variant="ghost" aria-label="Delete SIV" title="Delete this SIV row" onClick={() => setDeleting(row)}>
+              <TrashIcon className="text-destructive" />
+            </Button>
+          ) : null}
+        </span>
+      ),
+    },
     ...used.map(({ key, short, group }) => num<SivRow>(key, short, (row) => row.quantities[key] ?? 0, { group, width: 110 })),
   ];
   return (
+    <>
+    <DeleteConfirmDialog
+      isOpen={Boolean(deleting)}
+      onOpenChange={(open) => !open && setDeleting(null)}
+      itemName={deleting ? `SIV ${deleting.sivNo}` : "SIV"}
+      onConfirm={() => {
+        if (deleting && onDelete) onDelete(deleting.id);
+        setDeleting(null);
+      }}
+    />
     <SectionTable
       storageKey="ra-bill-siv"
       columns={columns}
@@ -377,6 +407,7 @@ function SivTable({ view }: { view: RaBillView }) {
       empty="No material issued yet."
       total={{ date: "TOTAL", ...Object.fromEntries(used.map(({ key }) => [key, three(view.siv.total[key])])) }}
     />
+    </>
   );
 }
 
@@ -407,11 +438,13 @@ export function RaBillTables({
   editable,
   typed,
   onType,
+  onDeleteSiv,
 }: {
   view: RaBillView;
   editable: boolean;
   typed: Record<string, number>;
   onType?: (breakupId: string, value: number | undefined) => void;
+  onDeleteSiv?: (id: string) => void;
 }) {
   const sizes = view.laying.filter((sheet, index) => sheet.rows.length || view.commissioning[index]?.rows.length || ["32", "63", "90"].includes(sheet.size));
   // In the order of the client's workbook sheets.
@@ -442,7 +475,7 @@ export function RaBillTables({
       {com ? <LayingTable key={tab} sheet={com} kind="commissioning" /> : null}
       {tab === "markers" ? <MarkerTable view={view} /> : null}
       {tab === "final" ? <FinalTable view={view} /> : null}
-      {tab === "siv" ? <SivTable view={view} /> : null}
+      {tab === "siv" ? <SivTable view={view} onDelete={onDeleteSiv} /> : null}
       {tab === "fim" ? <FimTable view={view} /> : null}
     </div>
   );
