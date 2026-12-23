@@ -1,9 +1,8 @@
 "use client";
 
-import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowCounterClockwiseIcon, CheckCircleIcon, FileXlsIcon, FloppyDiskIcon, PrinterIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CheckCircleIcon, FileXlsIcon, FloppyDiskIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
@@ -15,11 +14,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { buildRaBill, longDate, snapshotOf, type RaBillView } from "./ra-bill";
-import { WorkbookView } from "./WorkbookView";
-import { buildRaBillWorkbook, downloadRaBillWorkbook, type EditableCell } from "./ra-excel";
+import { downloadRaBillWorkbook } from "./ra-excel";
 import { RaBillTables } from "./RaBillTables";
 import { RaDocumentButtons } from "./RaDocuments";
-import type { Workbook } from "exceljs";
 import { rupees } from "./sheet-ui";
 import type { BillData, BillSnapshot, RaBillOverrides } from "./types";
 import { useRaBillActions, useRaBillData } from "./useClientBilling";
@@ -30,9 +27,6 @@ type Draft = { raNo: string; periodFrom: string; periodTo: string; invoiceNo: st
 export function RaBillPage({ id }: { id: string }) {
   const router = useRouter();
   const { data, isLoading, isError } = useRaBillData(id);
-  const [sheet, setSheet] = useState("");
-  // Lists on screen by default; "Excel view" shows the client's exact sheets (what prints / downloads).
-  const [mode, setMode] = useState<"table" | "excel">("table");
   const [draft, setDraft] = useState<Draft | null>(null);
   const actions = useRaBillActions(id, data?.bill.projectId ?? "");
   useBreadcrumbLabel(id, data?.bill.raNo);
@@ -74,15 +68,6 @@ export function RaBillPage({ id }: { id: string }) {
     return buildRaBill(live);
   }, [data, shown]);
 
-  // The bill as the client's workbook (rebuilt as the draft changes); shown Excel-style below.
-  const [book, setBook] = useState<{ workbook: Workbook; editable: Record<string, EditableCell> } | null>(null);
-  useEffect(() => {
-    let live = true;
-    if (view) void buildRaBillWorkbook(view).then((built) => live && setBook(built));
-    return () => {
-      live = false;
-    };
-  }, [view]);
 
   if (isLoading) return <PageLoading />;
   if (isError || !data || !bill || !shown) return <p className="p-6 text-sm text-destructive">Couldn&apos;t load this RA bill.</p>;
@@ -127,14 +112,7 @@ export function RaBillPage({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2">
             {view ? (
               <>
-                <Button type="button" variant="outline" onClick={() => {
-                    // Prints the client's sheet: switch to the Excel view first.
-                    setMode("excel");
-                    window.setTimeout(() => window.print(), 400);
-                  }}
-                  title="Print the open sheet (client format)">
-                  <PrinterIcon /> Print
-                </Button>
+                <RaDocumentButtons view={view} />
                 <Button
                   type="button"
                   variant="outline"
@@ -220,31 +198,7 @@ export function RaBillPage({ id }: { id: string }) {
       </SectionCard>
       ) : null}
 
-      {view ? (
-        <div className="flex items-center justify-between gap-2">
-          <UnderlineTabs
-            items={[
-              { id: "table", label: "Table view" },
-              { id: "excel", label: "Excel view (client format)" },
-            ]}
-            active={mode}
-            onChange={(id) => setMode(id as "table" | "excel")}
-          />
-          <RaDocumentButtons view={view} />
-        </div>
-      ) : null}
-      {view && mode === "table" ? <RaBillTables view={view} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} /> : null}
-      {mode === "excel" && book ? (
-        <WorkbookView
-          className="h-[calc(100vh-150px)] min-h-[560px]"
-          workbook={book.workbook}
-          sheet={sheet}
-          onSheet={setSheet}
-          editable={editable ? book.editable : {}}
-          typed={shown.overrides.currentQty ?? {}}
-          onType={editable ? typeQty : undefined}
-        />
-      ) : null}
+      {view ? <RaBillTables view={view} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} /> : null}
     </div>
   );
 }

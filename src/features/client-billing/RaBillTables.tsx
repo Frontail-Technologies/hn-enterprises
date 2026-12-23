@@ -433,8 +433,8 @@ export function RaBillTables({
   const com = view.commissioning.find((sheet) => `com-${sheet.size}` === tab);
   return (
     <div className="space-y-3">
-      <div className="rounded-card border border-border bg-card px-2 pt-1">
-        <UnderlineTabs items={tabs} active={tab} onChange={setTab} />
+      <div>
+        <UnderlineTabs items={tabs.map((item) => ({ ...item, label: item.label.toUpperCase() }))} active={tab} onChange={setTab} />
       </div>
       {tab === "aom" || tab === "aop" ? <AopTable key={tab} kind={tab} view={view} editable={editable} typed={typed} onType={onType} /> : null}
       {tab === "mop" ? <MopTable view={view} /> : null}
