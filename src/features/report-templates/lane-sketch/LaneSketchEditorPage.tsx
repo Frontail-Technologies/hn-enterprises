@@ -591,7 +591,7 @@ function Workspace({
                           ))}
                         </SelectContent>
                       </Select>
-                      <Select value={selected.bind?.field ?? "name"} disabled={!selected.bind} onValueChange={(value) => selected.bind && update(selected.id, { bind: { ...selected.bind, field: value as "name" | "service" | "tf" } } as Partial<SketchObject>)}>
+                      <Select value={selected.bind?.field ?? "name"} disabled={!selected.bind} onValueChange={(value) => selected.bind && update(selected.id, { bind: { ...selected.bind, field: value as "name" | "service" | "tf" | "branch" } } as Partial<SketchObject>)}>
                         <SelectTrigger className="w-full">
                           <SelectValue />
                         </SelectTrigger>
@@ -599,6 +599,7 @@ function Workspace({
                           <SelectItem value="name">Name</SelectItem>
                           <SelectItem value="service">20 mm length</SelectItem>
                           <SelectItem value="tf">TF</SelectItem>
+                          <SelectItem value="branch">GC pipeline (32 / 63 mm)</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

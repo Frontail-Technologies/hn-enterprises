@@ -27,7 +27,7 @@ export type LaneSketch = {
 /** What is drawn: the sketch with every customer placed and labelled. */
 export type LaneSketchView = {
   /** `service`: the customer's 20 mm (4 m under + above GC, as the client's GC sheet); `tf`: TF count. */
-  houses: { customerId: string; side: LaneSide; label: string; service: number; tf: number }[];
+  houses: { customerId: string; side: LaneSide; label: string; service: number; tf: number; branches: { size: string; metres: number }[] }[];
   flow: LaneFlow;
   laneName: string;
   pipeSize: string;
@@ -83,10 +83,16 @@ export function orderByGps(customers: Customer[]) {
 }
 
 const amount = (value: unknown) => Number(String(value ?? "").replace(/,/g, "")) || 0;
-/** The customer's service on the sketch: 20 mm (4 m under + above GC) and TF count. */
+/**
+ * The customer's service on the sketch: 20 mm (4 m under + above GC), TF count, and the GC Pipeline
+ * laid for it (32 / 63 / 90 / 125 mm from the main towards the house).
+ */
 const service = (customer: Customer) => {
   const lmc = customer.lmcPipelineWork;
-  return { service: Math.round((amount(lmc?.fourMetresUnderGc) + amount(lmc?.fourMetresAboveGc)) * 100) / 100, tf: amount(lmc?.tfHalfInch) + amount(lmc?.tfOneInch) };
+  const branches = (lmc?.pipeRecords ?? [])
+    .map((record) => ({ size: String(record.pipeSize ?? "").replace(/\D/g, ""), metres: Math.round(amount(record.lengthMetres) * 100) / 100 }))
+    .filter((branch) => ["32", "63", "90", "125"].includes(branch.size) && branch.metres > 0);
+  return { service: Math.round((amount(lmc?.fourMetresUnderGc) + amount(lmc?.fourMetresAboveGc)) * 100) / 100, tf: amount(lmc?.tfHalfInch) + amount(lmc?.tfOneInch), branches };
 };
 
 /** Sides when nothing is saved: all above, or alternating when there are many houses. */
@@ -131,7 +137,7 @@ export const SKETCH_BOX = { width: 796, height: 281 } as const;
 export type Point = [number, number];
 export type PipeSizeKey = "20" | "32" | "63" | "90" | "125";
 /** A text's value from a customer of the report: its name, its 20 mm ("20 MM-36 MTR") or its TF ("1 TF"). */
-export type SketchBind = { customerId: string; field: "name" | "service" | "tf" };
+export type SketchBind = { customerId: string; field: "name" | "service" | "tf" | "branch" };
 
 /**
  * What the sketch is made of, as the editor keeps it. The automatic sketch is these objects too
@@ -292,9 +298,28 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
       }
       const houseEdge = side === "above" ? y + houseH : y;
       const sx = x + houseW * 0.12;
-      const ex = x + houseW * 0.92;
+      // The run along the house grows with the metres laid (20 mm service, plus the GC Pipeline when
+      // there is one), so a longer connection draws longer; kept inside the house's slot.
+      const laid = item.service + item.branches.reduce((sum, branch) => sum + branch.metres, 0);
+      const maxRun = single ? Math.min(right - 30 - sx, houseW * 2.4) : slot * 0.85;
+      const run = laid > 0 ? Math.max(houseW * 0.5, Math.min(maxRun, houseW * 0.8 * Math.sqrt(laid / 12))) : houseW * 0.8;
+      const ex = sx + run;
       const knee = (houseEdge + (side === "above" ? laneTop : laneBottom)) / 2;
-      objects.push({ id: id(`service-${key}`), kind: "pipe", points: [[sx, houseEdge], [sx, knee], [ex, knee], [ex, pipeY]], size: "20" });
+      const branch = item.branches[0];
+      if (branch) {
+        // GC Pipeline: from the main up to the knee and along towards the house; the 20 mm service
+        // is then the short drop from it into the house.
+        objects.push({ id: id(`branch-${key}`), kind: "pipe", points: [[ex, pipeY], [ex, knee], [sx, knee]], size: branch.size as PipeSizeKey });
+        objects.push({ id: id(`service-${key}`), kind: "pipe", points: [[sx, houseEdge], [sx, knee]], size: "20" });
+        // Its label on the road side of the run (the 20 mm label stays on the house side).
+        const toRoad = side === "above" ? 1 : -1;
+        const bx = sx + run * 0.55;
+        const by = knee + toRoad * Math.max(note * 1.3, Math.abs(pipeY - knee) * 0.45);
+        objects.push({ id: id(`branch-arrow-${key}`), kind: "arrow", from: [sx + run * 0.4, knee], to: [bx - 2, by - note * 0.3] });
+        objects.push({ id: id(`branch-text-${key}`), kind: "text", x: bx, y: by + note * 0.35, size: note, anchor: "start", bind: { customerId: key, field: "branch" } });
+      } else {
+        objects.push({ id: id(`service-${key}`), kind: "pipe", points: [[sx, houseEdge], [sx, knee], [ex, knee], [ex, pipeY]], size: "20" });
+      }
       const dir = side === "above" ? 1 : -1;
       if (item.tf) {
         const tx = sx - (single ? slot * 0.18 : Math.min(slot * 0.1, 24));
@@ -305,12 +330,14 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
       if (item.service) {
         const text = `20 MM-${fmt(item.service)} MTR`;
         const room = slot - (ex - x) - houseW * 0.12;
-        const ax = (sx + ex) / 2;
+        // With a GC Pipeline the 20 mm is the short drop into the house: the note points at it.
+        const ax = branch ? sx : (sx + ex) / 2;
+        const ay = branch ? (houseEdge + knee) / 2 : knee;
         if (room > text.length * note * 0.62 + slot * 0.25 || single) {
           const tx = ex + slot * 0.06;
           // Between the knee and the house, on either side of the road (clear of the road edge).
           const ty = knee + (houseEdge - knee) * 0.6;
-          objects.push({ id: id(`svc-arrow-${key}`), kind: "arrow", from: [ax, knee], to: [tx - 2, ty] });
+          objects.push({ id: id(`svc-arrow-${key}`), kind: "arrow", from: [ax, ay], to: [tx - 2, ty] });
           objects.push({ id: id(`svc-${key}`), kind: "text", x: tx, y: ty + note * 0.35, size: note, anchor: "start", bind: { customerId: key, field: "service" } });
         } else {
           const ty = knee + dir * Math.min(note * 2.2, Math.abs(pipeY - knee) * 0.6);
@@ -331,6 +358,7 @@ export function boundText(bind: SketchBind, view: LaneSketchView) {
   if (!house) return "";
   if (bind.field === "name") return house.label;
   if (bind.field === "tf") return house.tf ? `${fmt(house.tf)} TF` : "";
+  if (bind.field === "branch") return house.branches.map((branch) => `${branch.size} MM-${fmt(branch.metres)} MTR`).join(", ");
   return house.service ? `20 MM-${fmt(house.service)} MTR` : "";
 }
 
