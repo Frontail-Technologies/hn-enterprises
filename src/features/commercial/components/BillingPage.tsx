@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CoinsIcon, DownloadSimpleIcon, HourglassIcon, ReceiptIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { CoinsIcon, DownloadSimpleIcon, HourglassIcon, ReceiptIcon, UploadSimpleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { CompactStatGrid } from "@/components/shared/CompactStatGrid";
 import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
 import { ListTable, useListState, type ListColumn, type ListFilter } from "@/components/shared/list";
@@ -11,7 +11,7 @@ import { LockedMark } from "@/components/shared/RecordLock";
 import { PageShell } from "@/components/shared/PageShell";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { exportRowsToExcel, type ExportColumn } from "@/lib/export-excel";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { billingTabs } from "../data/bills.data";
@@ -160,12 +160,17 @@ function BillsView({ billType, tabs }: { billType: BillType; tabs: ReactNode }) 
       title="Billing"
       tabs={tabs}
       actions={
-        <BillDialog
-          triggerLabel="Create Bill"
-          defaultProjectId={list.filters.project || undefined}
-          tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
-          billingType={billType}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={billType === "hn" ? "/billing/import?type=hn" : "/billing/import"} className={buttonVariants({ variant: "outline" })}>
+            <UploadSimpleIcon size={15} /> Import
+          </Link>
+          <BillDialog
+            triggerLabel="Create Bill"
+            defaultProjectId={list.filters.project || undefined}
+            tdsGstLabel={royaltyMode ? "Royalty" : "TDS (GST)"}
+            billingType={billType}
+          />
+        </div>
       }
     >
       <CompactStatGrid columns={4}>
