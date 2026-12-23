@@ -232,7 +232,8 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
   const above = view.houses.filter((item) => item.side === "above");
   const below = view.houses.filter((item) => item.side === "below");
   const both = above.length > 0 && below.length > 0;
-  const laneH = Math.min(62, height * 0.2);
+  // One customer (the GC sheet): a narrower road, as the client draws it.
+  const laneH = view.houses.length === 1 ? Math.min(40, height * 0.14) : Math.min(62, height * 0.2);
   const labelSize = LABEL_SIZE;
   const note = labelSize * 0.95;
   const size = view.pipeSize.replace(/\D/g, "") as PipeSizeKey | "";
@@ -257,7 +258,7 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
     const fits = laneText.length * big * 0.64 <= room;
     const laneSize = fits ? big : labelSize * 1.15;
     const twoLines = !fits && laneText.length * laneSize * 0.68 > room;
-    objects.push({ id: id("lane"), kind: "text", x: width / 2, y: textY + laneSize * (twoLines ? -0.75 : 0.45), text: laneText, size: laneSize, anchor: "middle", maxWidth: room });
+    objects.push({ id: id("lane"), kind: "text", x: view.houses.length === 1 ? width * 0.46 : width / 2, y: textY + laneSize * (twoLines ? -0.75 : 0.45), text: laneText, size: laneSize, anchor: "middle", maxWidth: room });
   }
   if (view.flow !== "none") {
     const length = Math.min(90, width * 0.11);
@@ -268,7 +269,8 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
     });
   }
   if (size) {
-    const px = right - width * 0.07;
+    // One customer: the main's size where the client's GC sheet has it (right of centre).
+    const px = view.houses.length === 1 ? width * 0.78 : right - width * 0.07;
     const housesAbove = !(below.length && !both);
     // As the client's sheet: the size over the road edge, an arrow from the pipe up to it.
     const ty = housesAbove ? laneTop - labelSize * 2.6 : laneBottom + labelSize * 3.2;
@@ -285,6 +287,10 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
     const houseW = Math.min(slot * (single ? 0.4 : 0.62), single ? 190 : 150, (band - labelSize * 2.3 - 40) / HOUSE_RATIO);
     const houseH = houseW * HOUSE_RATIO;
     if (houseW < 12) return;
+    if (single) {
+      singleHouse(row[0], side);
+      return;
+    }
     row.forEach((item, index) => {
       const cx = from + slot * (index + 0.5);
       const x = cx - houseW / 2;
@@ -356,6 +362,56 @@ export function autoObjects(view: LaneSketchView): SketchObject[] {
       }
     });
   };
+  /**
+   * One customer, laid out as the client's GC sheets (JYADUL GC, GC-DJB-HN-1 / 2 / 3 / 7): the house
+   * left of centre and high up, the connection down from its left side, across, and down to the main;
+   * "1 TF" left of the house, "20 MM-36 MTR" up-right of the corner, the run longer for more metres.
+   */
+  function singleHouse(item: LaneSketchView["houses"][number], side: LaneSide) {
+    const dir = side === "above" ? 1 : -1;
+    const roadEdge = side === "above" ? laneTop : laneBottom;
+    const band = side === "above" ? laneTop - margin : height - margin - laneBottom;
+    const houseH = Math.max(20, band * 0.44);
+    const houseW = houseH / HOUSE_RATIO;
+    const x = width * 0.4 - houseW / 2;
+    const y = side === "above" ? roadEdge - band * 0.86 : roadEdge + band * 0.86 - houseH;
+    const key = item.customerId;
+    objects.push({ id: id(`house-${key}`), kind: "house", x, y, w: houseW, customerId: key });
+    const houseEdge = side === "above" ? y + houseH : y;
+    const sx = x + houseW * 0.12;
+    const knee = houseEdge + (roadEdge - houseEdge) * 0.4;
+    const laid = item.service + item.branches.reduce((sum, branch) => sum + branch.metres, 0);
+    const run = Math.min(width * 0.3, Math.max(width * 0.09, width * 0.165 * Math.sqrt((laid || 36) / 36)));
+    const ex = sx + run;
+    const branch = item.branches[0];
+    const label = (field: SketchBind["field"], fx: number, fy: number) => {
+      const lx = fx + width * 0.06;
+      const ly = fy - dir * height * 0.075;
+      objects.push({ id: id(`${field}-arrow-${key}`), kind: "arrow", from: [fx, fy], to: [lx - 3, ly + dir * note * 0.2] });
+      objects.push({ id: id(`${field}-text-${key}`), kind: "text", x: lx, y: ly + note * 0.35, size: note, anchor: "start", bind: { customerId: key, field } });
+    };
+    if (branch && !item.service) {
+      // No 20 mm: the 32 / 63 mm itself into the house (GC-DJB-HN-2).
+      objects.push({ id: id(`service-${key}`), kind: "pipe", points: [[sx, houseEdge], [sx, knee], [ex, knee], [ex, pipeY]], size: branch.size as PipeSizeKey, solid: true });
+      label("branch", ex, knee + (pipeY - knee) * 0.5);
+    } else if (branch) {
+      // 32 / 63 mm from the main to the corner, the 20 mm the drop into the house.
+      objects.push({ id: id(`branch-${key}`), kind: "pipe", points: [[ex, pipeY], [ex, knee], [sx, knee]], size: branch.size as PipeSizeKey, solid: true });
+      objects.push({ id: id(`service-${key}`), kind: "pipe", points: [[sx, houseEdge], [sx, knee]], size: "20" });
+      label("branch", ex, knee + (pipeY - knee) * 0.5);
+      label("service", sx, (houseEdge + knee) / 2);
+    } else {
+      objects.push({ id: id(`service-${key}`), kind: "pipe", points: [[sx, houseEdge], [sx, knee], [ex, knee], [ex, pipeY]], size: "20" });
+      if (item.service) label("service", ex, knee);
+    }
+    if (item.tf) {
+      const tx = sx - width * 0.05;
+      const ty = houseEdge + dir * height * 0.07;
+      objects.push({ id: id(`tf-arrow-${key}`), kind: "arrow", from: [sx, houseEdge], to: [tx + 3, ty - dir * note * 0.2] });
+      objects.push({ id: id(`tf-${key}`), kind: "text", x: tx, y: ty + note * 0.35, size: note, anchor: "end", bind: { customerId: key, field: "tf" } });
+    }
+  }
+
   place(above, "above");
   place(below, "below");
   return objects;
