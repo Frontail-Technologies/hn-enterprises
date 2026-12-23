@@ -20,7 +20,7 @@ import type { BillingView } from "../types/commercial.types";
 import type { Bill, BillStatus, BillType } from "../types/bill.types";
 import { useBillsPageQuery, useBillsSummaryQuery } from "../hooks/useBills";
 import { billsApi } from "../services/bills.service";
-import { formatDate, money } from "../utils/format";
+import { formatDate } from "../utils/format";
 import { getBillHref, pendingClass, receivedClass } from "../utils/billing.utils";
 import { BillDialog } from "./billing/BillDialog";
 import { BillingActions } from "./billing/BillingActions";
@@ -28,6 +28,9 @@ import { projectOption } from "@/features/projects/utils/project-option";
 import { useUrlTab } from "@/hooks/useUrlTab";
 
 const BILL_STATUSES: BillStatus[] = ["Draft", "Submitted", "Completed", "Overdue"];
+
+/** Rupees with paise always shown (12,37,276.79 / 14,10,861.60), so the columns line up. */
+const rupee2 = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 
 function getBillColumns(basePath: string, royaltyMode: boolean): ListColumn<Bill>[] {
   return [
@@ -50,21 +53,21 @@ function getBillColumns(basePath: string, royaltyMode: boolean): ListColumn<Bill
   },
   { id: "project", header: "Project", value: (row) => row.projectName, width: 240, grow: true, cell: (row) => <span className="font-medium text-foreground">{row.projectName || "—"}</span> },
   { id: "billDate", header: "Bill date", value: (row) => row.billDate, width: 130, cell: (row) => formatDate(row.billDate) },
-  { id: "totalAmount", header: "Bill amount", value: (row) => row.totalAmount, align: "end", width: 130, cell: (row) => money(row.totalAmount) },
-  { id: "tax", header: "Tax", value: (row) => row.tax, align: "end", width: 110, cell: (row) => money(row.tax) },
-  { id: "tds", header: royaltyMode ? "TDS / Royalty" : "TDS", value: (row) => row.tdsIncome + row.tdsGst, align: "end", width: 120, cell: (row) => money(row.tdsIncome + row.tdsGst) },
-  { id: "prs", header: "PRS", value: (row) => row.prs, align: "end", width: 100, cell: (row) => money(row.prs) },
-  { id: "bgHeld", header: "Bank guarantee", value: (row) => row.bgHeld, align: "end", width: 130, cell: (row) => money(row.bgHeld) },
-  { id: "holdHeld", header: "Hold", value: (row) => row.holdHeld, align: "end", width: 110, cell: (row) => money(row.holdHeld) },
-  { id: "netPayable", header: "Net", value: (row) => row.netPayable, align: "end", width: 130, cell: (row) => money(row.netPayable) },
-  { id: "paidAmount", header: "Received", value: (row) => row.paidAmount, align: "end", width: 130, cell: (row) => <span className={receivedClass(row)}>{money(row.paidAmount)}</span> },
+  { id: "totalAmount", header: "Bill amount", value: (row) => row.totalAmount, align: "center", width: 150, cell: (row) => rupee2(row.totalAmount) },
+  { id: "tax", header: "Tax", value: (row) => row.tax, align: "center", width: 150, cell: (row) => rupee2(row.tax) },
+  { id: "tds", header: royaltyMode ? "TDS / Royalty" : "TDS", value: (row) => row.tdsIncome + row.tdsGst, align: "center", width: 150, cell: (row) => rupee2(row.tdsIncome + row.tdsGst) },
+  { id: "prs", header: "PRS", value: (row) => row.prs, align: "center", width: 150, cell: (row) => rupee2(row.prs) },
+  { id: "bgHeld", header: "Bank guarantee", value: (row) => row.bgHeld, align: "center", width: 150, cell: (row) => rupee2(row.bgHeld) },
+  { id: "holdHeld", header: "Hold", value: (row) => row.holdHeld, align: "center", width: 150, cell: (row) => rupee2(row.holdHeld) },
+  { id: "netPayable", header: "Net", value: (row) => row.netPayable, align: "center", width: 150, cell: (row) => rupee2(row.netPayable) },
+  { id: "paidAmount", header: "Received", value: (row) => row.paidAmount, align: "center", width: 150, cell: (row) => <span className={receivedClass(row)}>{rupee2(row.paidAmount)}</span> },
   {
     id: "pendingAmount",
     header: "Pending",
     value: (row) => row.pendingAmount,
-    align: "end",
-    width: 130,
-    cell: (row) => <span className={pendingClass(row)}>{money(row.pendingAmount)}</span>,
+    align: "center",
+    width: 150,
+    cell: (row) => <span className={pendingClass(row)}>{rupee2(row.pendingAmount)}</span>,
   },
   { id: "status", header: "Status", value: (row) => row.displayStatus, width: 120, cell: (row) => <StatusBadge status={row.displayStatus} /> },
   ];
@@ -174,16 +177,17 @@ function BillsView({ billType, tabs }: { billType: BillType; tabs: ReactNode }) 
       }
     >
       <CompactStatGrid columns={4}>
-        <DashboardStatCard label="Total Billed (with tax)" value={money(totals?.billed ?? 0)} icon={ReceiptIcon} tone="info" dense />
-        <DashboardStatCard label="Received" value={money(totals?.received ?? 0)} icon={CoinsIcon} tone="success" dense />
-        <DashboardStatCard label="Pending" value={money(totals?.pending ?? 0)} icon={HourglassIcon} tone="warning" dense />
-        <DashboardStatCard label="Overdue" value={money(totals?.overdue ?? 0)} icon={WarningCircleIcon} tone="danger" dense />
-        <DashboardStatCard label={royaltyMode ? "TDS / Royalty deducted" : "TDS deducted"} value={money(totals?.tds ?? 0)} icon={ReceiptIcon} tone="primary" dense />
-        <DashboardStatCard label="PRS" value={money(totals?.prs ?? 0)} icon={ReceiptIcon} tone="primary" dense />
-        <DashboardStatCard label="Bank guarantee held" value={money(totals?.bgHeld ?? 0)} icon={HourglassIcon} tone="warning" dense />
-        <DashboardStatCard label="Hold amount held" value={money(totals?.holdHeld ?? 0)} icon={HourglassIcon} tone="warning" dense />
+        <DashboardStatCard label="Total Billed (with tax)" value={rupee2(totals?.billed ?? 0)} icon={ReceiptIcon} tone="info" dense />
+        <DashboardStatCard label="Received" value={rupee2(totals?.received ?? 0)} icon={CoinsIcon} tone="success" dense />
+        <DashboardStatCard label="Pending" value={rupee2(totals?.pending ?? 0)} icon={HourglassIcon} tone="warning" dense />
+        <DashboardStatCard label="Overdue" value={rupee2(totals?.overdue ?? 0)} icon={WarningCircleIcon} tone="danger" dense />
+        <DashboardStatCard label={royaltyMode ? "TDS / Royalty deducted" : "TDS deducted"} value={rupee2(totals?.tds ?? 0)} icon={ReceiptIcon} tone="primary" dense />
+        <DashboardStatCard label="PRS" value={rupee2(totals?.prs ?? 0)} icon={ReceiptIcon} tone="primary" dense />
+        <DashboardStatCard label="Bank guarantee held" value={rupee2(totals?.bgHeld ?? 0)} icon={HourglassIcon} tone="warning" dense />
+        <DashboardStatCard label="Hold amount held" value={rupee2(totals?.holdHeld ?? 0)} icon={HourglassIcon} tone="warning" dense />
       </CompactStatGrid>
       <ListTable
+        wrapHeaders
         itemLabel="bill"
         rows={bills}
         total={total}
