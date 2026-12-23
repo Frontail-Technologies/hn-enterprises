@@ -1,5 +1,6 @@
 "use client";
 
+import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowCounterClockwiseIcon, CheckCircleIcon, FileXlsIcon, FloppyDiskIcon, PrinterIcon, TrashIcon } from "@phosphor-icons/react";
@@ -16,6 +17,7 @@ import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { buildRaBill, longDate, snapshotOf, type RaBillView } from "./ra-bill";
 import { WorkbookView } from "./WorkbookView";
 import { buildRaBillWorkbook, downloadRaBillWorkbook, type EditableCell } from "./ra-excel";
+import { RaBillTables } from "./RaBillTables";
 import type { Workbook } from "exceljs";
 import { rupees } from "./sheet-ui";
 import type { BillData, BillSnapshot, RaBillOverrides } from "./types";
@@ -28,6 +30,8 @@ export function RaBillPage({ id }: { id: string }) {
   const router = useRouter();
   const { data, isLoading, isError } = useRaBillData(id);
   const [sheet, setSheet] = useState("");
+  // Lists on screen by default; "Excel view" shows the client's exact sheets (what prints / downloads).
+  const [mode, setMode] = useState<"table" | "excel">("table");
   const [draft, setDraft] = useState<Draft | null>(null);
   const actions = useRaBillActions(id, data?.bill.projectId ?? "");
   useBreadcrumbLabel(id, data?.bill.raNo);
@@ -122,7 +126,12 @@ export function RaBillPage({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2">
             {view ? (
               <>
-                <Button type="button" variant="outline" onClick={() => window.print()} title="Print the open sheet">
+                <Button type="button" variant="outline" onClick={() => {
+                    // Prints the client's sheet: switch to the Excel view first.
+                    setMode("excel");
+                    window.setTimeout(() => window.print(), 400);
+                  }}
+                  title="Print the open sheet (client format)">
                   <PrinterIcon /> Print
                 </Button>
                 <Button
@@ -212,7 +221,20 @@ export function RaBillPage({ id }: { id: string }) {
           Imported from the client&apos;s Excel bill: the AOM / AOP / MOP figures below are its own (previous, this bill, cumulative); {bill?.snapshot?.sheetRows ? "the laying and commissioning sheets are its own rows; the marker and SIV sheets" : "the laying, marker and SIV sheets"} show what the app has for its period.
         </p>
       ) : null}
-      {book ? (
+      {view ? (
+        <div className="flex items-center justify-between gap-2">
+          <UnderlineTabs
+            items={[
+              { id: "table", label: "Table view" },
+              { id: "excel", label: "Excel view (client format)" },
+            ]}
+            active={mode}
+            onChange={(id) => setMode(id as "table" | "excel")}
+          />
+        </div>
+      ) : null}
+      {view && mode === "table" ? <RaBillTables view={view} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} /> : null}
+      {mode === "excel" && book ? (
         <WorkbookView
           className="h-[calc(100vh-150px)] min-h-[560px]"
           workbook={book.workbook}

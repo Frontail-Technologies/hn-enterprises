@@ -282,17 +282,24 @@ export function ListTable<T extends { id: string }>({
         getValue: (row) => column.value?.(row),
         render:
           column.cell || column.isTitle || column.align === "end" || column.align === "center"
-            ? (row) => (
-                <span
-                  className={cn(
-                    column.isTitle && "font-semibold text-foreground",
-                    column.align === "end" && "block w-full text-right tabular-nums",
-                    column.align === "center" && "block w-full text-center tabular-nums",
-                  )}
-                >
-                  {content(row)}
-                </span>
-              )
+            ? (row) => {
+                // Text cut by the column width shows whole on hover (widen the column to see it in place).
+                const plain = column.value?.(row);
+                const text = typeof plain === "string" && plain ? plain : undefined;
+                return (
+                  <span
+                    title={text}
+                    className={cn(
+                      text && "block max-w-full truncate",
+                      column.isTitle && "font-semibold text-foreground",
+                      column.align === "end" && "block w-full text-right tabular-nums",
+                      column.align === "center" && "block w-full text-center tabular-nums",
+                    )}
+                  >
+                    {content(row)}
+                  </span>
+                );
+              }
             : undefined,
       };
     });
