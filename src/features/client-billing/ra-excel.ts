@@ -149,7 +149,7 @@ export async function buildRaBillWorkbook(view: RaBillView): Promise<{ workbook:
   const colOf = (key: string) => 3 + finalCols.findIndex((column) => column.key === key);
   for (const size of sizesShown) {
     const summary = view.finalSummary.find((item) => item.size === size);
-    const values: Cell[] = [summary?.location ?? `${size} MM`, summary?.reportRange ?? ""];
+    const values: Cell[] = [summary?.location || `${size} MM`, summary?.reportRange ?? ""];
     const totals = layingTotals[size];
     values[colOf(`pe${size}.laying`) - 1] = f(`'${size}MM LAYING'!E${totals.laying}+'${size}MM LAYING'!F${totals.laying}`, view.measures[`pe${size}.laying`] ?? 0);
     values[colOf(`pe${size}.commissioning`) - 1] = f(`'${size}MM COMMISNING'!E${totals.commissioning}+'${size}MM COMMISNING'!F${totals.commissioning}`, view.measures[`pe${size}.commissioning`] ?? 0);
