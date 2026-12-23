@@ -18,6 +18,7 @@ import { buildRaBill, longDate, snapshotOf, type RaBillView } from "./ra-bill";
 import { WorkbookView } from "./WorkbookView";
 import { buildRaBillWorkbook, downloadRaBillWorkbook, type EditableCell } from "./ra-excel";
 import { RaBillTables } from "./RaBillTables";
+import { RaDocumentButtons } from "./RaDocuments";
 import type { Workbook } from "exceljs";
 import { rupees } from "./sheet-ui";
 import type { BillData, BillSnapshot, RaBillOverrides } from "./types";
@@ -229,6 +230,7 @@ export function RaBillPage({ id }: { id: string }) {
             active={mode}
             onChange={(id) => setMode(id as "table" | "excel")}
           />
+          <RaDocumentButtons view={view} />
         </div>
       ) : null}
       {view && mode === "table" ? <RaBillTables view={view} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} /> : null}

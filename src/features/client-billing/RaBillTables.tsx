@@ -204,35 +204,6 @@ function MopTable({ view }: { view: RaBillView }) {
   );
 }
 
-// ---------------------------------------------------------------- GST invoice
-
-function GstPanel({ view }: { view: RaBillView }) {
-  const h = view.header;
-  return (
-    <div className="space-y-3">
-      <Facts
-        items={[
-          ["Invoice to", [h.client, h.clientAddress].filter(Boolean).join(", ")],
-          ["Client PAN / GSTIN", [h.clientPan, h.clientGstin].filter(Boolean).join(" / ")],
-          ["Our PAN / GSTIN", [h.companyPan, h.companyGstin].filter(Boolean).join(" / ")],
-          ["LOA", h.loa],
-          ["RO", h.ro],
-          ["Invoice", [h.invoiceNo, h.invoiceDate].filter(Boolean).join(" · ")],
-        ]}
-      />
-      <Facts
-        items={[
-          [h.natureOfWork || "Work done (excl. GST)", rupees(view.gst.taxable)],
-          [`CGST @ ${h.gstPercent}%`, rupees(view.gst.cgst)],
-          [`SGST @ ${h.gstPercent}%`, rupees(view.gst.sgst)],
-          ["Total (incl. GST)", <b key="t">{rupees(view.gst.total)}</b>],
-          ["In words", view.gst.words],
-        ]}
-      />
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- laying / commissioning
 
 type LayRow = LayingSheet["rows"][number] & { id: string };
@@ -425,7 +396,6 @@ export function RaBillTables({
   const tabs = [
     { id: "aop", label: "AOM / AOP" },
     { id: "mop", label: "MOP" },
-    { id: "gst", label: "GST invoice" },
     ...sizes.map((sheet) => ({ id: `lay-${sheet.size}`, label: `${sheet.size} mm laying` })),
     ...sizes.map((sheet) => ({ id: `com-${sheet.size}`, label: `${sheet.size} mm commissioning` })),
     { id: "markers", label: "Markers" },
@@ -443,7 +413,6 @@ export function RaBillTables({
       </div>
       {tab === "aop" ? <AopTable view={view} editable={editable} typed={typed} onType={onType} /> : null}
       {tab === "mop" ? <MopTable view={view} /> : null}
-      {tab === "gst" ? <GstPanel view={view} /> : null}
       {lay ? <LayingTable key={tab} sheet={lay} kind="laying" /> : null}
       {com ? <LayingTable key={tab} sheet={com} kind="commissioning" /> : null}
       {tab === "markers" ? <MarkerTable view={view} /> : null}
