@@ -288,7 +288,10 @@ export function MaterialDrawer({
   );
 
   const projectField = (
-    <FormField label="Project (optional)">
+    <FormField
+      label="Project (optional)"
+      helper={type === "pbg_issue" ? "Pick the project: this SIV then shows by itself in its Client Billing (SIV sheet and FIM)." : undefined}
+    >
       <Controller
         control={control}
         name="projectId"

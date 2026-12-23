@@ -130,7 +130,18 @@ export const SIV_MATERIALS = [
 ] as const;
 export type SivMaterial = (typeof SIV_MATERIALS)[number]["key"];
 
-export type ProjectSiv = { id: string; projectId: string; date: string | null; sivNo: string; quantities: Partial<Record<SivMaterial, number>>; remarks: string | null };
+export type ProjectSiv = {
+  id: string;
+  projectId: string;
+  date: string | null;
+  sivNo: string;
+  quantities: Partial<Record<SivMaterial, number>>;
+  remarks: string | null;
+  /** "inventory": made from Inventory's "Received from PBG" entries of the project (read-only here). */
+  source?: "typed" | "inventory";
+  /** Inventory materials of this SIV that have no SIV column. */
+  unmapped?: string[];
+};
 export type SivInput = { date?: string; sivNo: string; quantities?: Partial<Record<SivMaterial, number>>; remarks?: string };
 
 /** One payment stage of an SOR item. */

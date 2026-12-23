@@ -12,6 +12,7 @@ import { PageShell } from "@/components/shared/PageShell";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -360,6 +361,7 @@ function SivPanel({ projectId }: { projectId: string }) {
   const [editing, setEditing] = useState<ProjectSiv | "new" | null>(null);
   const used = SIV_MATERIALS.filter(({ key }) => sivs.some((siv) => siv.quantities?.[key]));
   const shown = used.length ? used : SIV_MATERIALS.slice(0, 5);
+  const unmapped = sivs.flatMap((siv) => (siv.unmapped ?? []).map((item) => `${siv.sivNo}: ${item}`));
   return (
     <SectionCard
       title="Material issued by the client (SIV)"
@@ -379,12 +381,28 @@ function SivPanel({ projectId }: { projectId: string }) {
         ]}
         rows={sivs.map((siv) => ({
           date: longDate(siv.date),
-          sivNo: siv.sivNo,
+          sivNo:
+            siv.source === "inventory" ? (
+              <span className="inline-flex items-center gap-2">
+                {siv.sivNo}
+                <Badge variant="secondary">Inventory</Badge>
+              </span>
+            ) : (
+              siv.sivNo
+            ),
           ...Object.fromEntries(shown.map(({ key }) => [key, qty(siv.quantities?.[key] ?? 0, true)])),
-          actions: <RowActions onEdit={() => setEditing(siv)} onDelete={() => remove.mutate(siv.id)} />,
+          actions:
+            siv.source === "inventory" ? (
+              <span className="text-xs text-muted-foreground">Edit in Inventory</span>
+            ) : (
+              <RowActions onEdit={() => setEditing(siv)} onDelete={() => remove.mutate(siv.id)} />
+            ),
         }))}
         total={sivs.length ? { date: "TOTAL", ...Object.fromEntries(shown.map(({ key }) => [key, qty(sivs.reduce((sum, siv) => sum + (siv.quantities?.[key] ?? 0), 0))])) } : undefined}
       />
+      {unmapped.length ? (
+        <p className="mt-3 text-sm text-warning-foreground">Received in Inventory but not an SIV column (left out): {unmapped.join(", ")}</p>
+      ) : null}
       {editing ? <SivDialog projectId={projectId} siv={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
     </SectionCard>
   );
