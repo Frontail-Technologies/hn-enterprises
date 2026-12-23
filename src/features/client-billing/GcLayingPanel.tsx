@@ -71,7 +71,7 @@ const COLUMNS: ListColumn<GcSummaryRow>[] = [
   ...QUANTITIES.map(({ key, label }) => ({
     id: key,
     header: label,
-    align: "end" as const,
+    align: "center" as const,
     width: Math.max(120, label.length * 8 + 30),
     value: (row: GcSummaryRow) => gcFigures(row)[key],
     cell: (row: GcSummaryRow) => two.format(gcFigures(row)[key]),

@@ -11,7 +11,7 @@ export type ListColumn<T> = {
   /** Custom cell; falls back to `value`. */
   cell?: (row: T) => ReactNode;
   sortable?: boolean;
-  align?: "start" | "end";
+  align?: "start" | "center" | "end";
   /** Column width in px (default 140). */
   width?: number;
   minWidth?: number;

@@ -53,7 +53,7 @@ export function FinalSummaryPanel({ projectId }: { projectId: string }) {
       ...summary.columns.map((column) => ({
         id: column.key,
         header: `${column.group === column.label ? column.label : `${column.group} ${column.label}`.replace("TESTING,COMMISNING", "testing")}${column.sor ? ` · ${column.sor.replace("SOR ", "")}` : ""}`,
-        align: "end" as const,
+        align: "center" as const,
         width: 170,
         value: (row: FinalRow) => row.values[column.key] ?? 0,
         cell: (row: FinalRow) => ((row.values[column.key] ?? 0) ? two.format(row.values[column.key]) : "-"),

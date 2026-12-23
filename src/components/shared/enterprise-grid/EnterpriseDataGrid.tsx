@@ -307,7 +307,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
           column.render
             ? column.render(row.original)
             : formatCellValue(column.getValue(row.original)),
-        meta: { grow: column.grow },
+        meta: { grow: column.grow, align: column.align },
       });
     }
 
@@ -643,6 +643,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                                   className={cn(
                                     // Buttons don't inherit text-transform: the heading's capitals are set here too.
                                     "flex min-w-0 flex-1 items-center gap-1 truncate text-left uppercase",
+                                    alignOf(column) === "center" && "justify-center text-center",
                                     canSort && "cursor-pointer",
                                   )}
                                 >
@@ -827,7 +828,7 @@ export function EnterpriseDataGrid<T extends { id: string }>({
                               tableDensity.cellPaddingX,
                               // The first column holds the label ("TOTAL="), the others their totals.
                               "flex shrink-0 items-center truncate border-r border-t-2 border-border bg-muted text-[13px] font-bold text-foreground tabular-nums",
-                              slotIndex === 0 ? "justify-start" : "justify-end",
+                              slotIndex === 0 ? "justify-start" : alignOf(header.column) === "center" ? "justify-center" : "justify-end",
                               pinned && "z-30",
                             )}
                           >
@@ -885,7 +886,11 @@ function pinnedStyle(
 /**
  * Columns marked `grow` absorb spare width so the grid fills its container, until the user sets
  * widths by dragging (then every width is what they drew, as in Excel).
- */
+ */
+function alignOf(column: { columnDef: { meta?: unknown } }) {
+  return (column.columnDef.meta as { align?: "start" | "center" | "end" } | undefined)?.align;
+}
+
 function growOf(column: { id: string; columnDef: { meta?: unknown } }, sizing: ColumnSizingState): number | undefined {
   return (column.columnDef.meta as { grow?: boolean } | undefined)?.grow && !(column.id in sizing) ? 1 : undefined;
 }

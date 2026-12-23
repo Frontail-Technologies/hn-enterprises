@@ -64,7 +64,7 @@ const COLUMNS: ListColumn<GiSummaryRow>[] = [
   ...QUANTITIES.map(({ key, label }) => ({
     id: key,
     header: label,
-    align: "end" as const,
+    align: "center" as const,
     width: Math.max(130, label.length * 8 + 30),
     value: (row: GiSummaryRow) => row[key],
     cell: (row: GiSummaryRow) => two.format(row[key]),

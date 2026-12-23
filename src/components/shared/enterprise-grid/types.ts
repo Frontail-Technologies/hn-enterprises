@@ -7,6 +7,8 @@ export type EnterpriseColumn<T extends { id: string }> = {
   minWidth?: number;
   maxWidth?: number;
   grow?: boolean;
+  /** Where the cell, heading and total sit (default: start; totals at the end). */
+  align?: "start" | "center" | "end";
   pin?: boolean;
   /**
    * Helper column (e.g. Sr. No.) that is always pinned first. It doesn't count

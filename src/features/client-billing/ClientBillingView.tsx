@@ -158,8 +158,8 @@ const BILL_COLUMNS: ListColumn<BillRow>[] = [
     cell: (row) => <Badge variant={row.snapshot?.imported ? "secondary" : row.status === "submitted" ? "success" : "warning"}>{row.statusLabel}</Badge>,
     columnFilter: true,
   },
-  { id: "total", header: "This bill incl. GST", align: "end", width: 150, value: (row) => Number(row.totalInclGst ?? 0), cell: (row) => (row.totalInclGst ? rupees(Number(row.totalInclGst)) : "—") },
-  { id: "net", header: "Net payable", align: "end", width: 130, value: (row) => Number(row.netPayable ?? 0), cell: (row) => (row.netPayable ? rupees(Number(row.netPayable)) : "—") },
+  { id: "total", header: "This bill incl. GST", align: "center", width: 150, value: (row) => Number(row.totalInclGst ?? 0), cell: (row) => (row.totalInclGst ? rupees(Number(row.totalInclGst)) : "—") },
+  { id: "net", header: "Net payable", align: "center", width: 130, value: (row) => Number(row.netPayable ?? 0), cell: (row) => (row.netPayable ? rupees(Number(row.netPayable)) : "—") },
 ];
 
 function RaBillsPanel({ projectId }: { projectId: string }) {
@@ -385,7 +385,7 @@ function SivPanel({ projectId }: { projectId: string }) {
         cell: (row) => <Badge variant={row.source === "inventory" ? "secondary" : "outline"}>{row.label}</Badge>,
         columnFilter: true,
       },
-      ...shown.map(({ key, label }) => ({ id: key, header: label.replace(/^MDPE pipe /i, "MDPE ").replace(/^GI pipe /i, "GI "), align: "end" as const, width: 120, value: (row: SivRow) => row.quantities?.[key] ?? 0, cell: (row: SivRow) => qty(row.quantities?.[key] ?? 0, true), sortable: true })),
+      ...shown.map(({ key, label }) => ({ id: key, header: label.replace(/^MDPE pipe /i, "MDPE ").replace(/^GI pipe /i, "GI "), align: "center" as const, width: 120, value: (row: SivRow) => row.quantities?.[key] ?? 0, cell: (row: SivRow) => qty(row.quantities?.[key] ?? 0, true), sortable: true })),
     ],
     [shown],
   );

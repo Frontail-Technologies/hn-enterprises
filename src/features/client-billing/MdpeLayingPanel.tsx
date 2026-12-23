@@ -107,7 +107,7 @@ const COLUMNS: ListColumn<LayingRow>[] = [
   ...QUANTITIES.map(({ key, label }) => ({
     id: key,
     header: label,
-    align: "end" as const,
+    align: "center" as const,
     width: 110,
     value: (row: LayingRow) => row[key],
     cell: (row: LayingRow) => two.format(row[key]),

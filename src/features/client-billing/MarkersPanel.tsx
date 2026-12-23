@@ -30,9 +30,9 @@ const COLUMNS: ListColumn<Row>[] = [
         {row.shotNo}
       </Link>
     ) },
-  ...ORDER.slice(0, 6).map((key) => ({ id: key, header: heading(key), align: "end" as const, width: 110, value: (row: Row) => row.counts[key], cell: (row: Row) => two.format(row.counts[key]), sortable: true })),
+  ...ORDER.slice(0, 6).map((key) => ({ id: key, header: heading(key), align: "center" as const, width: 110, value: (row: Row) => row.counts[key], cell: (row: Row) => two.format(row.counts[key]), sortable: true })),
   { id: "latLng", header: "Latitude & longitude", width: 200, value: (row) => row.latLng || null },
-  ...ORDER.slice(6).map((key) => ({ id: key, header: heading(key), align: "end" as const, width: 120, value: (row: Row) => row.counts[key], cell: (row: Row) => two.format(row.counts[key]), sortable: true })),
+  ...ORDER.slice(6).map((key) => ({ id: key, header: heading(key), align: "center" as const, width: 120, value: (row: Row) => row.counts[key], cell: (row: Row) => two.format(row.counts[key]), sortable: true })),
 ];
 const FILTERS: ListFilter[] = [{ type: "dateRange", id: "date", toId: "dateTo", label: "Date" }];
 

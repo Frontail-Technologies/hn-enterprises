@@ -273,6 +273,7 @@ export function ListTable<T extends { id: string }>({
         width: column.width ?? (column.isTitle ? 200 : column.minWidth ?? 140),
         minWidth: column.minWidth,
         grow: column.grow,
+        align: column.align,
         pin: column.pin ?? column.isTitle,
         enableSorting: Boolean(column.sortable),
         filterable: Boolean(column.columnFilter),
@@ -280,9 +281,15 @@ export function ListTable<T extends { id: string }>({
         getRemoteFilterOptions: column.getRemoteFilterOptions,
         getValue: (row) => column.value?.(row),
         render:
-          column.cell || column.isTitle || column.align === "end"
+          column.cell || column.isTitle || column.align === "end" || column.align === "center"
             ? (row) => (
-                <span className={cn(column.isTitle && "font-semibold text-foreground", column.align === "end" && "block w-full text-right tabular-nums")}>
+                <span
+                  className={cn(
+                    column.isTitle && "font-semibold text-foreground",
+                    column.align === "end" && "block w-full text-right tabular-nums",
+                    column.align === "center" && "block w-full text-center tabular-nums",
+                  )}
+                >
                   {content(row)}
                 </span>
               )
