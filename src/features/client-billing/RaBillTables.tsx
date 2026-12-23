@@ -393,17 +393,20 @@ export function RaBillTables({
   onType?: (breakupId: string, value: number | undefined) => void;
 }) {
   const sizes = view.laying.filter((sheet, index) => sheet.rows.length || view.commissioning[index]?.rows.length || ["32", "63", "90"].includes(sheet.size));
+  // In the order of the client's workbook sheets (AOM and AOP shown together).
   const tabs = [
+    { id: "markers", label: "Pole & route marker summary" },
+    ...sizes.flatMap((sheet) => [
+      { id: `lay-${sheet.size}`, label: `${sheet.size} mm laying` },
+      { id: `com-${sheet.size}`, label: `${sheet.size} mm commissioning` },
+    ]),
+    { id: "final", label: "Final measurement summary" },
+    { id: "siv", label: "SIV summary" },
+    { id: "fim", label: "FIM" },
     { id: "aop", label: "AOM / AOP" },
     { id: "mop", label: "MOP" },
-    ...sizes.map((sheet) => ({ id: `lay-${sheet.size}`, label: `${sheet.size} mm laying` })),
-    ...sizes.map((sheet) => ({ id: `com-${sheet.size}`, label: `${sheet.size} mm commissioning` })),
-    { id: "markers", label: "Markers" },
-    { id: "final", label: "Final summary" },
-    { id: "siv", label: "SIV" },
-    { id: "fim", label: "FIM" },
   ];
-  const [tab, setTab] = useState("aop");
+  const [tab, setTab] = useState("markers");
   const lay = view.laying.find((sheet) => `lay-${sheet.size}` === tab);
   const com = view.commissioning.find((sheet) => `com-${sheet.size}` === tab);
   return (
