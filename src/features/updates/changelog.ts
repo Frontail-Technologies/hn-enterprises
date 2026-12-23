@@ -6,6 +6,19 @@ export type ChangelogEntry = { version: string; date: string; items: { title: st
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.2.46",
+    date: "2026-12-23",
+    items: [
+      { title: "RA bills in tables", detail: "Each RA bill opens on its sheets in the client's order (marker summary, laying, commissioning, final summary, SIV, FIM, AOM, AOP, MOP) as tables with grouped headings, sections with subtotals and click-to-sort; the Excel download keeps the client's exact workbook." },
+      { title: "Bill documents as PDF", detail: "GST invoice, covering letter, check list and bill sticker: a button each, preview first, then download." },
+      { title: "RA bills: payments, lock, edit", detail: "The RA Bills list shows received and pending, records a payment and locks a bill; Edit corrects the RA no., period and invoice. The Payments tab is gone (it is on RA Bills now)." },
+      { title: "Import pages", detail: "Billing (Bill / HN Billing) has an Import; the client's Excel bill imports on the same page (review every row, correct a rate); GI & Laying and GC moved into the project, each with Import." },
+      { title: "SIVs from Inventory", detail: "PBG receipts in Inventory (with the project picked) show as the bill's SIVs by themselves." },
+      { title: "Contract details in Project → Reports", detail: "Our company's details are in Settings; Client Billing keeps RA Bills and Schedule of Rates." },
+      { title: "Tables", detail: "Numbers centred, amounts always with paise, headings in whole words; blank cells stay at the bottom when sorting." },
+    ],
+  },
+  {
     version: "0.2.45",
     date: "2026-12-22",
     items: [
