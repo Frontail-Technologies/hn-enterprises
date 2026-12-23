@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BuildingsIcon, FileArrowUpIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { FileArrowUpIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FileDropzone } from "@/components/shared/FileDropzone";
@@ -19,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
 import { useUrlTab } from "@/hooks/useUrlTab";
-import { apiRequest } from "@/lib/api-client";
 import { FinalSummaryPanel } from "./FinalSummaryPanel";
 import { GcLayingPanel } from "./GcLayingPanel";
 import { GiLayingPanel } from "./GiLayingPanel";
@@ -28,14 +27,11 @@ import { MarkersPanel } from "./MarkersPanel";
 import { importBillWorkbook, type ImportedWorkbook } from "./import-workbook";
 import { MEASURES, longDate } from "./ra-bill";
 import { SheetTable, qty, rupees } from "./sheet-ui";
-import { SIV_MATERIALS, type CompanyDetails, type ProjectContract, type ProjectSiv, type SivMaterial, type SorItem } from "./types";
+import { SIV_MATERIALS, type ProjectSiv, type SivMaterial, type SorItem } from "./types";
 import {
-  useCompany,
   useCreateRaBill,
   useDeleteSiv,
   useRaBills,
-  useSaveCompany,
-  useSaveContract,
   useImportBill,
   useSaveSiv,
   useSaveSor,
@@ -44,7 +40,7 @@ import {
 } from "./useClientBilling";
 
 const LAST_PROJECT = "hn:client-billing:project";
-const VIEWS = ["gi", "gc", "mdpe", "markers", "final", "bills", "siv", "sor", "contract", "ledger"] as const;
+const VIEWS = ["gi", "gc", "mdpe", "markers", "final", "bills", "siv", "sor", "ledger"] as const;
 /** Tabs not shown for now (RA bills, SIV, schedule of rates, contract, payments); their links still open them. */
 const HIDDEN_VIEWS = new Set<string>([]);
 type View = (typeof VIEWS)[number];
@@ -57,7 +53,6 @@ const VIEW_TABS: { id: View; label: string }[] = [
   { id: "bills", label: "RA Bills" },
   { id: "siv", label: "SIV" },
   { id: "sor", label: "Schedule of Rates" },
-  { id: "contract", label: "Contract" },
   { id: "ledger", label: "Payments" },
 ];
 
@@ -117,10 +112,8 @@ export function ClientBillingView({ topTabs, renderLedger }: { topTabs: ReactNod
         <MarkersPanel projectId={projectId} />
       ) : view === "siv" ? (
         <SivPanel projectId={projectId} />
-      ) : view === "sor" ? (
-        <SorPanel projectId={projectId} />
       ) : (
-        <ContractPanel projectId={projectId} />
+        <SorPanel projectId={projectId} />
       )}
     </PageShell>
   );
@@ -563,91 +556,3 @@ function SorPanel({ projectId }: { projectId: string }) {
   );
 }
 
-// ---------------------------------------------------------------- Contract + company
-
-const CONTRACT_FIELDS: { key: keyof ProjectContract; label: string; type?: "date" | "number"; wide?: boolean }[] = [
-  { key: "natureOfWork", label: "Nature of work", wide: true },
-  { key: "workLocation", label: "Work location (covering letter)" },
-  { key: "contractValueInclGst", label: "Total contract value incl. GST (MOP)", type: "number" },
-  { key: "clientAddress", label: "Client address (invoice to)", wide: true },
-  { key: "clientPan", label: "Client PAN" },
-  { key: "clientGstin", label: "Client GSTIN" },
-  { key: "invoicePrefix", label: "Invoice no. prefix" },
-  { key: "gstPercent", label: "CGST / SGST % (each)", type: "number" },
-  { key: "incomeTaxTdsPercent", label: "Income tax TDS %", type: "number" },
-  { key: "gstTdsPercent", label: "GST TDS %", type: "number" },
-  { key: "retentionPercent", label: "Retention (BOCW) %", type: "number" },
-];
-
-const COMPANY_FIELDS: [keyof CompanyDetails, string][] = [
-  ["name", "Contractor name"],
-  ["pan", "PAN"],
-  ["gstin", "GSTIN"],
-  ["signatory", "Signatory (FOR ...)"],
-  ["address", "Address"],
-];
-
-function ContractPanel({ projectId }: { projectId: string }) {
-  const [draft, setDraft] = useState<ProjectContract | null>(null);
-  const [loaded, setLoaded] = useState<ProjectContract>({});
-  const saveContract = useSaveContract(projectId);
-  const { data: company } = useCompany();
-  const saveCompany = useSaveCompany();
-  const [companyDraft, setCompanyDraft] = useState<CompanyDetails | null>(null);
-  useEffect(() => {
-    let live = true;
-    void apiRequest<{ contract?: ProjectContract | null }>(`/projects/${projectId}`).then((project) => {
-      if (live) {
-        setLoaded(project.contract ?? {});
-        setDraft(null);
-      }
-    });
-    return () => {
-      live = false;
-    };
-  }, [projectId, saveContract.isSuccess]);
-  const shown = draft ?? loaded;
-  const companyShown = companyDraft ?? company ?? {};
-  const set = (key: keyof ProjectContract, value: string, type?: string) => setDraft({ ...shown, [key]: type === "number" ? (value === "" ? undefined : Number(value)) : value });
-  return (
-    <div className="space-y-4">
-      <SectionCard
-        title="Contract (on every bill of this project)"
-        action={
-          <Button type="button" size="sm" disabled={!draft || saveContract.isPending} onClick={() => draft && saveContract.mutate(draft)}>
-            Save
-          </Button>
-        }
-      >
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {CONTRACT_FIELDS.map((field) => (
-            <FormField key={field.key} label={field.label} className={field.wide ? "sm:col-span-2" : undefined}>
-              {field.type === "date" ? (
-                <DatePicker value={String(shown[field.key] ?? "")} onChange={(value) => set(field.key, value)} />
-              ) : (
-                <Input className="h-9" type={field.type === "number" ? "number" : "text"} step="any" value={String(shown[field.key] ?? "")} onChange={(event) => set(field.key, event.target.value, field.type)} />
-              )}
-            </FormField>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">Client, consultant, contractor, LOA and RO come from the project (Project → edit / Reports). CGST / SGST default 9 % each, TDS 1 % and 2 %.</p>
-      </SectionCard>
-      <SectionCard
-        title="Our company (contractor) — same on every project's bills"
-        action={
-          <Button type="button" size="sm" disabled={!companyDraft || saveCompany.isPending} onClick={() => companyDraft && saveCompany.mutate(companyDraft, { onSuccess: () => setCompanyDraft(null) })}>
-            <BuildingsIcon /> Save
-          </Button>
-        }
-      >
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {COMPANY_FIELDS.map(([key, label]) => (
-            <FormField key={key} label={label} className={key === "address" ? "sm:col-span-2" : undefined}>
-              <Input className="h-9" value={companyShown[key] ?? ""} onChange={(event) => setCompanyDraft({ ...companyShown, [key]: event.target.value })} />
-            </FormField>
-          ))}
-        </div>
-      </SectionCard>
-    </div>
-  );
-}

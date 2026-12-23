@@ -21,6 +21,7 @@ import type { Project, ProjectReportSettings } from "@/features/projects/types/p
 import { useDeleteReportBatch, useReportBatches, useSaveReportSettings } from "../hooks/useReportBatches";
 import { PBG_DEFAULTS } from "../layout/builtin";
 import { REPORT_SETTING_FIELDS } from "../layout/fields";
+import { ContractCard } from "@/features/client-billing/ContractCards";
 import type { ReportBatchRecord } from "../layout/resolve";
 import type { ReportKind } from "../layout/types";
 import { getReportTemplateById, reportTemplates } from "../services/report-templates.service";
@@ -215,6 +216,7 @@ export function ProjectReportsTab({ project }: { project: Project }) {
     <div className="space-y-5">
       <GroupReportsCard project={project} />
       <ReportSettingsCard key={JSON.stringify(project.reportSettings ?? {})} project={project} />
+      <ContractCard projectId={project.id} />
     </div>
   );
 }
