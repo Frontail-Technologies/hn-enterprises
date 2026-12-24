@@ -92,6 +92,28 @@ function fillInvoice(workbook: Workbook, view: RaBillView) {
   set(/^INVOICE NO/i, h.invoiceNo);
   set(/^INVOICE DATE/i, h.invoiceDate);
   set(/^NET AMOUNT IN WORDS/i, clientWords(view.gst.words));
+  renameBill(workbook, view);
+}
+
+/**
+ * Typed text that names the template's own bill ("... UNDER PBGPL. RO-01 OF RA BILL NO-12" in the invoice
+ * description, "RO-01 OF RA-12") names this bill instead, on the invoice, covering letter, MOP, AOP and AOM.
+ */
+function renameBill(workbook: Workbook, view: RaBillView) {
+  const raNo = view.header.raNo;
+  const number = raNo.match(/RA[-\s]*0*(\d+)/i)?.[1];
+  if (!number) return;
+  for (const name of ["GST INVOICE", "COVERING LETTER", "MOP", "AOP", "AOM"]) {
+    const sheet = findSheet(workbook, name);
+    if (!sheet) continue;
+    sheet.eachRow({ includeEmpty: false }, (row) =>
+      row.eachCell({ includeEmpty: false }, (cell) => {
+        if (typeof cell.value !== "string") return;
+        const next = cell.value.replace(/(RA\s*BILL\s*NO[.\-\s]*)0*\d+/gi, `$1${number}`).replace(/RO-\d+\s+OF\s+RA-\d+/gi, raNo);
+        if (next !== cell.value) cell.value = next;
+      }),
+    );
+  }
 }
 
 const setFixed = (sheet: Worksheet, row: number, col: number, value: number | string, fixed: Set<string>) => {

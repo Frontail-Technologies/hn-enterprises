@@ -98,7 +98,7 @@ export function RaBillPage({ id }: { id: string }) {
     setDraft(null);
     await actions.submit.mutateAsync({
       snapshot: snapshotOf(view, data),
-      totals: { totalExclGst: view.totals.current + view.mop.extraWork.current, gst: view.gst.cgst + view.gst.sgst, totalInclGst: view.gst.total, netPayable: view.mop.netPayable.current,
+      totals: { totalExclGst: view.gst.taxable, gst: view.gst.cgst + view.gst.sgst, totalInclGst: view.gst.total, netPayable: view.mop.netPayable.current,
         incomeTaxTds: view.mop.incomeTaxTds.current,
         gstTds: view.mop.gstTds.current,
         retention: view.mop.retention.current - view.mop.retentionRelease.current,

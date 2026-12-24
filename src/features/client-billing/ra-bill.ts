@@ -264,7 +264,12 @@ export function buildRaBill(
   // ---- Measures (what the period's work comes to) ----
   const measures: Record<string, number> = {};
   for (const sheet of laying) measures[`pe${sheet.size}.laying`] = sheet.total.openCut + sheet.total.hdd;
-  for (const sheet of commissioning) measures[`pe${sheet.size}.commissioning`] = sheet.total.openCut + sheet.total.hdd;
+  // Testing / pre-commissioning as the client's AOM links them: 32 mm from its commissioning sheet's open-cut
+  // column ('32MM COMMISNING'!E), every other size from its laying sheet total (open cut + HDD).
+  for (const sheet of commissioning) {
+    const lay = laying.find((item) => item.size === sheet.size)!;
+    measures[`pe${sheet.size}.commissioning`] = sheet.size === "32" ? sheet.total.openCut : lay.total.openCut + lay.total.hdd;
+  }
   measures["restoration.pcc"] = sum(laying.map((sheet) => sheet.total.pcc)) + markerPcc;
   for (const key of MARKER_KEYS) measures[`marker.${key}`] = markerTotal[key];
 
@@ -292,7 +297,11 @@ export function buildRaBill(
   const aom: AomItem[] = sor.map((item) => {
     const rate = toNumber(item.rate);
     const lines = (item.breakups ?? []).map((breakup): AomLine => {
-      const typed = overrides.currentQty?.[breakup.id];
+      // As the client's AOM: testing / pre-commissioning (other than 32 mm) follow the item's laying line,
+      // so a laying quantity typed on the bill is their quantity too, unless typed on them as well.
+      const size = breakup.measure?.match(/^pe(\d+)\.commissioning$/)?.[1];
+      const layingLine = size && size !== "32" ? item.breakups.find((other) => other.measure === `pe${size}.laying`) : undefined;
+      const typed = overrides.currentQty?.[breakup.id] ?? (layingLine ? overrides.currentQty?.[layingLine.id] : undefined);
       const measured = breakup.measure ? measures[breakup.measure] : undefined;
       const current = typed !== undefined ? typed : measured ?? 0;
       const prev = previous ? toNumber(previous.cumulative?.[breakup.id]) : toNumber(breakup.openingQty);
@@ -326,18 +335,29 @@ export function buildRaBill(
   const gstTdsPercent = contract.gstTdsPercent ?? 2;
   const prevMop = previous?.mop ?? emptyMop();
   const row = (previousValue: number, current: number): MopRow => ({ previous: previousValue, current, cumulative: previousValue + current });
+  // The MOP worked out as the client's sheet does (its formulas, kept as they are):
+  //  - extra work (row 17) is typed in "In this bill" only; its previous / cumulative cells hold "…",
+  //    so the cumulative total (F18 = F16 + F17) leaves it out;
+  //  - GST and income tax TDS: previous = D18 × %, this bill = E18 × %, cumulative = D + E;
+  //  - GST TDS cumulative = F18 × 2%.
   const workDone = row(totals.previous, totals.current);
-  const extraWork = row(prevMop.extraWork, overrides.extraWork ?? 0);
-  const totalWork = row(workDone.previous + extraWork.previous, workDone.current + extraWork.current);
+  const extraWork: MopRow = { previous: 0, current: overrides.extraWork ?? 0, cumulative: 0 };
+  const totalWork: MopRow = { previous: workDone.previous, current: workDone.current + extraWork.current, cumulative: workDone.cumulative };
   const tax = (base: MopRow, percent: number) => row((base.previous * percent) / 100, (base.current * percent) / 100);
   const sgst = tax(totalWork, gstPercent);
   const cgst = tax(totalWork, gstPercent);
-  const totalInclGst = row(totalWork.previous + sgst.previous + cgst.previous, totalWork.current + sgst.current + cgst.current);
+  const totalInclGst: MopRow = {
+    previous: totalWork.previous + sgst.previous + cgst.previous,
+    current: totalWork.current + sgst.current + cgst.current,
+    cumulative: totalWork.cumulative + sgst.cumulative + cgst.cumulative,
+  };
   const incomeTaxTds = tax(totalWork, itPercent);
-  const gstTds = tax(totalWork, gstTdsPercent);
+  const gstTds: MopRow = { previous: (totalWork.previous * gstTdsPercent) / 100, current: (totalWork.current * gstTdsPercent) / 100, cumulative: (totalWork.cumulative * gstTdsPercent) / 100 };
   const totalDeduction = row(incomeTaxTds.previous + gstTds.previous, incomeTaxTds.current + gstTds.current);
+  totalDeduction.cumulative = incomeTaxTds.cumulative + gstTds.cumulative;
   const retentionCurrent = overrides.retention ?? (contract.retentionPercent ? (totalWork.current * contract.retentionPercent) / 100 : 0);
-  const retention = row(prevMop.retention, retentionCurrent);
+  // Retention (rows 27 / 28): typed in "In this bill" only, not added up (its other cells hold "…").
+  const retention: MopRow = { previous: 0, current: retentionCurrent, cumulative: 0 };
   const retentionRelease = row(prevMop.retentionRelease, overrides.retentionRelease ?? 0);
   // Exactly as the client's MOP sheet works it out (its own formulas, kept as they are):
   //   Upto previous bill  = D21 - D25 - D31   (total incl. GST - deductions - retention release)
@@ -387,12 +407,16 @@ export function buildRaBill(
     return { key, label: label.toUpperCase(), unit, issued: sivTotal[key], history: past, thisBill: current, consumed, returned, balance: sivTotal[key] - consumed };
   });
 
+  // The GST invoice reads the AOP total ('GST INVOICE'!F23 = AOP!M384): extra work isn't on it.
+  // Amounts in words as the client writes them: of the amount as shown, to one decimal (₹41,43,141.6).
+  const toTenth = (value: number) => Math.round(value * 10) / 10;
+  const taxable = totals.current;
   const gstView = {
-    taxable: totals.current + extraWork.current,
-    cgst: cgst.current,
-    sgst: sgst.current,
-    total: totalInclGst.current,
-    words: rupeesInWords(totalInclGst.current),
+    taxable,
+    cgst: (taxable * gstPercent) / 100,
+    sgst: (taxable * gstPercent) / 100,
+    total: taxable * (1 + (2 * gstPercent) / 100),
+    words: rupeesInWords(toTenth(taxable * (1 + (2 * gstPercent) / 100))),
   };
 
   return {
@@ -428,7 +452,7 @@ export function buildRaBill(
     totals,
     mop,
     gst: gstView,
-    netWords: rupeesInWords(netPayable.current),
+    netWords: rupeesInWords(toTenth(netPayable.current)),
     siv: { rows: sivRows, total: sivTotal },
     fim,
     notes,

@@ -236,7 +236,7 @@ function compare(view: RaBillView, cells: Record<string, unknown[][]>): Check[] 
   const g = view.mop;
   (["previous", "current", "cumulative"] as const).forEach((key, col) => {
     add(`AOP total ${key}`, totals[0][col], view.totals[key]);
-    add(`AOP GST ${key}`, totals[1][col], g.cgst[key]);
+    add(`AOP GST ${key}`, totals[1][col], view.totals[key] * 0.09);
     add(`AOP total incl. GST ${key}`, totals[3][col], view.totals[key] * (1 + 2 * 0.09));
   });
   // MOP D12:F33 (row 12 = index 0).
@@ -294,6 +294,22 @@ for (const scenario of SCENARIOS) {
   }
 }
 report.push(`**${SCENARIOS.length - failedScenarios} of ${SCENARIOS.length} scenarios match Excel.**`, "");
+
+// Amounts in words: the client types them; the app writes them from the amount as shown (one decimal).
+{
+  const words = oracle(FILE_11, [{ name: "words", edits: [] }], [
+    { sheet: "GST INVOICE", range: "D28" },
+    { sheet: "MOP", range: "D34" },
+  ]).words;
+  const plain = (text: unknown) => String(text ?? "").toLowerCase().replace(/rupees|only|and|paisa|paise|point/g, "").replace(/[^a-z]/g, "");
+  const view = appView(baseInput());
+  const rows: [string, unknown, string][] = [
+    ["GST invoice words", words["GST INVOICE!D28"]?.[0]?.[0], view.gst.words],
+    ["MOP net payable words", words["MOP!D34"]?.[0]?.[0], view.netWords],
+  ];
+  for (const [label, client, app] of rows) report.push(`- ${plain(client) === plain(app) ? "PASS" : "DIFF"} · ${label}: client "${String(client ?? "").trim()}" · app "${app}"`);
+  report.push("");
+}
 
 // ---------------------------------------------------------------- RA-10 on its own workbook
 // RA-10's file links its sheets differently (63 mm, restoration linked); RA-10 is worked out from its own

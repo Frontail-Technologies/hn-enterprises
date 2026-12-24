@@ -85,7 +85,7 @@ const submit = async (id: string) => {
   await call("POST", `/client-billing/bills/${id}/submit`, {
     snapshot: snapshotOf(view, data),
     totals: {
-      totalExclGst: view.totals.current + view.mop.extraWork.current,
+      totalExclGst: view.gst.taxable,
       gst: view.gst.cgst + view.gst.sgst,
       totalInclGst: view.gst.total,
       netPayable: view.mop.netPayable.current,
