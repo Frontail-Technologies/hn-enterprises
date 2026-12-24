@@ -148,7 +148,7 @@ export type SketchObject =
   | { id: string; kind: "house"; x: number; y: number; w: number; h?: number; customerId?: string }
   | { id: string; kind: "pipe"; points: Point[]; size: PipeSizeKey | ""; /** A service pipe drawn solid (mains are dashed, as the client's sheet). */ solid?: boolean }
   | { id: string; kind: "line"; points: Point[]; colour?: string; width?: number; dashed?: boolean }
-  | { id: string; kind: "arrow"; from: Point; to: Point }
+  | { id: string; kind: "arrow"; from: Point; to: Point; /** Bigger arrow: head and line this many times the normal (e.g. 2 for the road's flow arrows). */ size?: number }
   /** `maxWidth`: wrapped into up to two lines, stacked upwards (`grow: "up"`, a label over a house) or downwards. */
   | { id: string; kind: "text"; x: number; y: number; text?: string; size?: number; anchor?: "start" | "middle" | "end"; rotate?: number; bind?: SketchBind; maxWidth?: number; grow?: "up" | "down" }
   | { id: string; kind: "legend"; x: number; y: number }
@@ -502,7 +502,7 @@ export function objectsToShapes(objects: SketchObject[], view: LaneSketchView, w
         }
         break;
       case "arrow":
-        shapes.push(...arrowShapes(X(object.from[0]), Y(object.from[1]), X(object.to[0]), Y(object.to[1]), ARROW, 1 * s, 5 * s));
+        shapes.push(...arrowShapes(X(object.from[0]), Y(object.from[1]), X(object.to[0]), Y(object.to[1]), ARROW, (object.size ?? 1) * s, 5 * (object.size ?? 1) * s));
         break;
       case "text": {
         const text = textOf(object, view);
