@@ -238,7 +238,7 @@ function CellBox({ sheet, layout, row, col, top, height, k }: { sheet: Worksheet
   const font = cell.font ?? {};
   const align = cell.alignment ?? {};
   const value = plainValue(cell.value);
-  const horizontal = align.horizontal && align.horizontal !== "general" && align.horizontal !== "fill" ? align.horizontal : typeof value === "number" ? "right" : typeof value === "boolean" ? "center" : "left";
+  const horizontal = align.horizontal && (align.horizontal as string) !== "general" && align.horizontal !== "fill" ? align.horizontal : typeof value === "number" ? "right" : typeof value === "boolean" ? "center" : "left";
   const textAlign = horizontal === "centerContinuous" ? "center" : horizontal === "justify" || horizontal === "distributed" ? "justify" : (horizontal as "left" | "center" | "right");
   const vertical = align.vertical === "top" ? "flex-start" : align.vertical === "middle" ? "center" : align.vertical === "justify" || align.vertical === "distributed" ? "center" : "flex-end";
   const wrap = Boolean(align.wrapText) || Boolean(merge && merge.bottom > merge.top);
@@ -372,7 +372,7 @@ function pageSpec(sheet: Worksheet, layout: Layout): PageSpec {
   const setup = sheet.pageSetup;
   const a4 = { width: 595.28, height: 841.89 };
   const letter = { width: 612, height: 792 };
-  const paper = setup.paperSize === 1 ? letter : a4;
+  const paper = (setup.paperSize as number | undefined) === 1 ? letter : a4;
   const landscape = setup.orientation === "landscape";
   const width = landscape ? paper.height : paper.width;
   const height = landscape ? paper.width : paper.height;
