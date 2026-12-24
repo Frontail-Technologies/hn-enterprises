@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PdfFrame } from "@/features/report-templates/components/pdf/PdfFrame";
 import { CHECK_LIST } from "./check-list";
-import type { RaBillView } from "./ra-bill";
+import { longDate, type LayingSheet, type RaBillView } from "./ra-bill";
+import { layingSheetNames } from "./template/sheet-names";
 
 /**
  * The bill's letters and forms (GST invoice, covering letter, check list, sticker) as A4 PDFs:
@@ -214,6 +215,73 @@ export const PRINTABLE_SHEETS: Record<string, Doc> = {
 
 type Template = { projectId: string; url: string };
 
+/** A laying / commissioning sheet in the app's own layout (when the project has no client Excel). */
+function LayingPdf({ view, sheet, kind }: { view: RaBillView; sheet: LayingSheet; kind: "laying" | "commissioning" }) {
+  const cols: { label: string; width: number; value: (row: LayingSheet["rows"][number], index: number) => string | number }[] = [
+    { label: "S.NO", width: 30, value: (_row, index) => index + 1 },
+    { label: "DATE", width: 58, value: (row) => longDate(row.date) || row.date },
+    { label: "LOCATION", width: 170, value: (row) => row.location },
+    { label: "REPORT NO", width: 90, value: (row) => row.reportNo },
+    { label: "OPEN CUT", width: 52, value: (row) => row.openCut || "-" },
+    { label: "HDD", width: 52, value: (row) => row.hdd || "-" },
+    { label: "COUPLER", width: 46, value: (row) => row.coupler || "-" },
+    { label: "TEE", width: 40, value: (row) => row.tee || "-" },
+    { label: "SADDLE", width: 44, value: (row) => row.saddle || "-" },
+    { label: "ENDCAP", width: 44, value: (row) => row.endcap || "-" },
+    { label: "PCC", width: 46, value: (row) => row.pcc || "-" },
+  ];
+  const t = sheet.total;
+  const totals = ["TOTAL", "", "", "", t.openCut || "-", t.hdd || "-", t.coupler || "-", t.tee || "-", t.saddle || "-", t.endcap || "-", t.pcc || "-"];
+  const cell = (width: number, bold = false, left = false) => ({ width, borderWidth: 0.5, borderColor: "#000", padding: 3, textAlign: left ? ("left" as const) : ("center" as const), fontFamily: bold ? "Helvetica-Bold" : "Helvetica" });
+  return (
+    <Document title={`${sheet.size} MM ${kind} ${view.header.raNo}`}>
+      <Page size="A4" orientation="landscape" style={[s.page, { fontSize: 8.5 }]}>
+        <Text style={s.title}>
+          SUMMARY OF {kind === "laying" ? "LAYING" : "COMMISSIONING"} - {sheet.size} MM
+        </Text>
+        <Text style={{ marginBottom: 8 }}>
+          {view.header.raNo} · {view.header.periodText}
+        </Text>
+        <View style={s.row}>
+          {cols.map((col) => (
+            <Text key={col.label} style={cell(col.width, true)}>
+              {col.label}
+            </Text>
+          ))}
+        </View>
+        {sheet.rows.map((row, index) => (
+          <View key={row.shotId} style={s.row} wrap={false}>
+            {cols.map((col) => (
+              <Text key={col.label} style={cell(col.width, false, col.label === "LOCATION")}>
+                {String(col.value(row, index))}
+              </Text>
+            ))}
+          </View>
+        ))}
+        <View style={s.row}>
+          {cols.map((col, index) => (
+            <Text key={col.label} style={cell(col.width, true)}>
+              {String(totals[index])}
+            </Text>
+          ))}
+        </View>
+      </Page>
+    </Document>
+  );
+}
+
+/** The document a bill tab prints: AOM / AOP / MOP, or a size's laying / commissioning sheet. */
+function sheetDoc(sheet: string, view: RaBillView): Doc | undefined {
+  if (PRINTABLE_SHEETS[sheet]) return PRINTABLE_SHEETS[sheet];
+  const match = sheet.match(/^(lay|com)-(\d+)$/);
+  if (!match) return undefined;
+  const kind = match[1] === "lay" ? "laying" : "commissioning";
+  const data = view[kind].find((item) => item.size === match[2]);
+  if (!data) return undefined;
+  const label = `${match[2]} MM ${kind === "laying" ? "LAYING" : "COMMISSIONING"}`;
+  return { id: sheet, label, file: label.replace(/\s+/g, "-"), sheets: layingSheetNames(match[2], kind), make: (bill) => <LayingPdf view={bill} sheet={data} kind={kind} /> };
+}
+
 /**
  * The document as a PDF: from the client's own Excel (the project's bill template) when there is
  * one and it has the sheet, filled with this bill; else the app's own layout.
@@ -312,14 +380,16 @@ export function RaDocumentButtons({ view, projectId, templateUrl }: { view: RaBi
 /** Print one sheet tab of the bill, in the client's Excel format. */
 export function SheetPrintButton({ sheet, label, view, projectId, templateUrl }: { sheet: string; label: string; view: RaBillView; projectId: string; templateUrl?: string }) {
   const [open, setOpen] = useState(false);
-  const doc = PRINTABLE_SHEETS[sheet];
+  const doc = sheetDoc(sheet, view);
+  // Laying / commissioning print in the app's layout too; the other sheets need the client's Excel.
+  const printable = doc && (templateUrl || doc.make);
   return (
     <>
       <Button type="button" variant="outline" size="compact" onClick={() => setOpen(true)}>
         <PrinterIcon size={14} /> Print
       </Button>
-      {open && doc && templateUrl ? <PreviewDialog doc={doc} view={view} template={{ projectId, url: templateUrl }} onClose={() => setOpen(false)} /> : null}
-      {open && !(doc && templateUrl) ? (
+      {open && printable ? <PreviewDialog doc={doc} view={view} template={templateUrl ? { projectId, url: templateUrl } : undefined} onClose={() => setOpen(false)} /> : null}
+      {open && !printable ? (
         <Dialog open onOpenChange={(next) => !next && setOpen(false)}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
@@ -327,7 +397,7 @@ export function SheetPrintButton({ sheet, label, view, projectId, templateUrl }:
               <DialogDescription>
                 {!templateUrl
                   ? "Sheets print in the client's own Excel format. Import this project's last client Excel bill once (Client Billing → RA Bills → Import); after that every sheet prints from it."
-                  : "This sheet isn't filled from the app yet: for now AOM, AOP, MOP, the GST invoice and the covering letter print in the client's format."}
+                  : "This sheet isn't filled from the app yet: for now the laying / commissioning sheets, AOM, AOP, MOP, the GST invoice and the covering letter print in the client's format."}
               </DialogDescription>
             </DialogHeader>
             {!templateUrl ? (
