@@ -93,13 +93,15 @@ export type LayingSheet = { size: MdpePipeSize; rows: LayingRow[]; total: Omit<L
 
 function layingRow(shot: BillShot, date: string | null | undefined): LayingRow {
   const laying = shot.laying ?? {};
+  // An open cut shot is a trench, not a bore: its length is open cut (unless typed), no HDD.
+  const openCutShot = shot.params?.method === "open_cut";
   return {
     shotId: shot.id,
     date: date ?? "",
     location: (shot.lineName || shot.lineLocation || "").toUpperCase(),
     reportNo: laying.reportNo?.trim() || "",
-    openCut: toNumber(laying.openCutMetres),
-    hdd: shotHddMetres(shot),
+    openCut: openCutShot ? toNumber(laying.openCutMetres) || shotHddMetres(shot) : toNumber(laying.openCutMetres),
+    hdd: openCutShot ? 0 : shotHddMetres(shot),
     coupler: toNumber(laying.coupler),
     tee: toNumber(laying.tee),
     saddle: toNumber(laying.saddle),

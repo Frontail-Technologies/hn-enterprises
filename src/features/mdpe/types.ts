@@ -32,6 +32,8 @@ export type HddShotParams = {
   carrierPipe?: string;
   /** The drilling machine (PBG sheet's MACHINE NAME, e.g. DRILLTO). */
   machineName?: string;
+  /** How the pipe was laid: drilled (HDD, the default) or open cut (a trench: no bore drawn on the depth graph, billed as open cut). */
+  method?: "hdd" | "open_cut";
 };
 
 export type HddLandmarkKind = "house" | "shop" | "wall" | "pole" | "drain" | "tree" | "culvert" | "gate" | "plot" | "worship" | "petrol" | "hospital" | "road" | "other";

@@ -148,7 +148,7 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, s
         aria-label={`HDD graph and plan, shot ${shot.shotNo}${pages.length > 1 ? `, page ${current.index + 1} of ${pages.length}` : ""}`}
       >
         <rect x={PBG_WORK_VIEW.left} y={PBG_WORK_VIEW.top} width={PBG_WORK_VIEW.width} height={PBG_WORK_VIEW.height} fill="#fff" />
-        <DepthGraph page={current} rows={rows} pages={pages.length} />
+        <DepthGraph page={current} rows={rows} pages={pages.length} openCut={shot.params.method === "open_cut"} />
         <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} size={size} />
         {pages.length > 1 ? (
           <text x={PBG_SHEET.width - M - 6} y={PBG_WORK_VIEW.top + 12} textAnchor="end" fontSize={8} fill={GRID}>
@@ -174,7 +174,7 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, s
 
       <Header rows={header} site={site} client={client.toUpperCase()} consultantLogo={consultantLogo} clientLogo={clientLogo} />
       <RodTable page={current} />
-      <DepthGraph page={current} rows={rows} pages={pages.length} />
+      <DepthGraph page={current} rows={rows} pages={pages.length} openCut={shot.params.method === "open_cut"} />
       <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} size={size} />
       <Signatures contractor={contractor} consultant={consultant} client={client} />
       {pages.length > 1 ? (
@@ -282,7 +282,8 @@ function RodTable({ page }: { page: PbgPage }) {
 }
 
 /** "HDD Depth Graph": rod numbers along the top, depth down, a red smooth line through the readings. */
-function DepthGraph({ page, rows, pages }: { page: PbgPage; rows: ProfileRow[]; pages: number }) {
+/** The depth graph; an open cut shot (no drilling) leaves it blank: grid only, no bore line. */
+function DepthGraph({ page, rows, pages, openCut = false }: { page: PbgPage; rows: ProfileRow[]; pages: number; openCut?: boolean }) {
   const rodsOnPage = page.lastNo - page.firstNo + 1;
   const toX = (no: number) => PLOT.left + ((no - (page.firstNo - 1)) / rodsOnPage) * (PLOT.right - PLOT.left);
   const deepest = Math.max(4, Math.ceil(Math.max(0, ...page.rows.map((row) => row.depth))));
@@ -326,13 +327,13 @@ function DepthGraph({ page, rows, pages }: { page: PbgPage; rows: ProfileRow[]; 
       <line x1={PLOT.left} y1={CHART.plotTop} x2={PLOT.right} y2={CHART.plotTop} stroke={GRID} strokeWidth={0.8} />
 
       {/* The bore: a smooth red line through every reading, a square marker at each. */}
-      {points.length > 1 ? <path d={smoothPath(points)} fill="none" stroke={GRAPH} strokeWidth={1.4} strokeLinejoin="round" /> : null}
-      {page.rows.map((row) => (
+      {!openCut && points.length > 1 ? <path d={smoothPath(points)} fill="none" stroke={GRAPH} strokeWidth={1.4} strokeLinejoin="round" /> : null}
+      {(openCut ? [] : page.rows).map((row) => (
         <rect key={row.no} x={toX(row.no) - 2} y={toY(row.depth) - 2} width={4} height={4} fill={GRAPH} stroke="#7f0000" strokeWidth={0.4} />
       ))}
-      {page.index === 0 ? <PitBox x={toX(0) + 6} y={CHART.plotTop + 36} label="Entry pit" /> : null}
+      {!openCut && page.index === 0 ? <PitBox x={toX(0) + 6} y={CHART.plotTop + 36} label="Entry pit" /> : null}
       {/* Over the bore's last stretch (not across the line): above its shallowest point there. */}
-      {isLastPage && last ? (
+      {!openCut && isLastPage && last ? (
         <PitBox
           x={Math.min(toX(last.no) - 26, PLOT.right - 54)}
           y={Math.max(CHART.plotTop + 2, Math.min(CHART.plotTop + 36, Math.min(...page.rows.slice(-4).map((row) => toY(row.depth))) - 24))}

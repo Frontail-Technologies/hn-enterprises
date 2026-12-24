@@ -370,6 +370,17 @@ function ShotSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
         <FormField label="Report no." helper="e.g. HDD/PKG/HN/09">
           <Input value={draft.sheet.reportNo ?? ""} onChange={(event) => setSheet({ reportNo: event.target.value })} />
         </FormField>
+        <FormField label="Laying method" helper="Open cut: no bore on the depth graph; billed as open cut">
+          <Select value={draft.params.method ?? "hdd"} onValueChange={(value) => set({ params: { ...draft.params, method: value === "open_cut" ? "open_cut" : undefined } })}>
+            <SelectTrigger className="w-full">
+              <SelectValue>{draft.params.method === "open_cut" ? "Open cut" : "HDD (drilled)"}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="hdd">HDD (drilled)</SelectItem>
+              <SelectItem value="open_cut">Open cut</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
         <FormField label="MDPE shot length (m)" helper="Blank: where the last rod ends">
           <Input inputMode="decimal" value={draft.params.drillingLength ?? ""} onChange={(event) => set({ params: { ...draft.params, drillingLength: event.target.value } })} />
         </FormField>
