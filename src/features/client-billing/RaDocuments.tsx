@@ -7,12 +7,11 @@ import { DownloadSimpleIcon, FilePdfIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PdfFrame } from "@/features/report-templates/components/pdf/PdfFrame";
-import { CHECK_LIST } from "./check-list";
 import type { RaBillView } from "./ra-bill";
 import { layingSheetNames } from "./template/sheet-names";
 
 /**
- * The bill's letters and forms (GST invoice, covering letter, check list, sticker) as A4 PDFs:
+ * The bill's letters (GST invoice, covering letter) as A4 PDFs:
  * a button each, opening a preview with Download. Made from the bill's own figures.
  */
 
@@ -136,73 +135,11 @@ function CoveringLetterPdf({ view }: { view: RaBillView }) {
   );
 }
 
-function CheckListPdf({ view }: { view: RaBillView }) {
-  const h = view.header;
-  const widths = [40, 0, 50, 70, 80, 80];
-  const head = ["Sr No", "Document Description", "Yes/No", "Contractor", h.consultant || "Consultant", h.client || "Client"];
-  const cell = (index: number, strong = false) => [s.cell, index === 1 ? { flex: 1 } : { width: widths[index] }, index !== 1 ? { textAlign: "center" as const } : {}, strong ? s.bold : {}];
-  return (
-    <Document title={`Bill check list ${h.raNo}`}>
-      <Page size="A4" style={[s.page, { fontSize: 9 }]}>
-        <Text style={s.title}>BILL CHECK LIST</Text>
-        <Text>Contractor: {h.contractor}</Text>
-        <Text>LOA: {h.loa || "-"}</Text>
-        <Text style={{ marginBottom: 10 }}>
-          RA bill no.: {h.raNo} · Period: {h.periodText}
-        </Text>
-        <View style={s.row} fixed>
-          {head.map((text, index) => (
-            <Text key={index} style={cell(index, true)}>
-              {text}
-            </Text>
-          ))}
-        </View>
-        {CHECK_LIST.map((doc, index) => (
-          <View key={doc} style={s.row} wrap={false}>
-            <Text style={cell(0)}>{index + 1}</Text>
-            <Text style={cell(1)}>{doc}</Text>
-            <Text style={cell(2)}>Yes</Text>
-            <Text style={cell(3)}> </Text>
-            <Text style={cell(4)}> </Text>
-            <Text style={cell(5)}> </Text>
-          </View>
-        ))}
-      </Page>
-    </Document>
-  );
-}
-
-function StickerPdf({ view }: { view: RaBillView }) {
-  const h = view.header;
-  const rows: [string, string][] = [
-    ["CONTRACTOR", h.contractor],
-    ["SUBJECT", h.natureOfWork],
-    ["LOA NO", h.loa],
-    ["BILL NO", h.raNo],
-  ];
-  return (
-    <Document title={`Bill sticker ${h.raNo}`}>
-      <Page size="A4" style={[s.page, { fontSize: 13 }]}>
-        <View style={{ borderWidth: 1.5, borderColor: "#000", marginTop: 40 }}>
-          {rows.map(([label, value], index) => (
-            <View key={label} style={[s.row, index ? { borderTopWidth: 1, borderColor: "#000" } : {}]}>
-              <Text style={[s.bold, { width: 140, padding: 10, borderRightWidth: 1, borderColor: "#000" }]}>{label}</Text>
-              <Text style={[{ flex: 1, padding: 10 }, index === 0 || index === 3 ? s.bold : {}]}>{value || "-"}</Text>
-            </View>
-          ))}
-        </View>
-      </Page>
-    </Document>
-  );
-}
-
 type Doc = { id: string; label: string; file: string; sheets: readonly string[] | null; make?: (view: RaBillView) => ReactElement };
 
 const DOCUMENTS: Doc[] = [
   { id: "invoice", label: "GST invoice", file: "TAX-INVOICE", sheets: ["GST INVOICE"], make: (view) => <GstInvoicePdf view={view} /> },
   { id: "letter", label: "Covering letter", file: "COVERING-LETTER", sheets: ["COVERING LETTER"], make: (view) => <CoveringLetterPdf view={view} /> },
-  { id: "check", label: "Check list", file: "BILL-CHECK-LIST", sheets: null, make: (view) => <CheckListPdf view={view} /> },
-  { id: "sticker", label: "Bill sticker", file: "BILL-STICKER", sheets: null, make: (view) => <StickerPdf view={view} /> },
 ];
 
 /** Stands for the route marker summary sheet, whatever the client named it. */
