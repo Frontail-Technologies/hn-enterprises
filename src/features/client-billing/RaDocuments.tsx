@@ -220,8 +220,8 @@ type Template = { projectId: string; url: string };
 async function makeDocument(doc: Doc, view: RaBillView, template?: Template): Promise<{ element: ReactElement; fromTemplate: boolean }> {
   if (template && doc.sheets) {
     try {
-      const [{ filledWorkbook, findSheet }, { SheetsDocument }] = await Promise.all([import("./template/bill-template"), import("./template/sheet-pdf")]);
-      const workbook = await filledWorkbook(template.projectId, template.url, view);
+      const [{ filledWorkbook, findSheet }, { SheetsDocument, loadSheetFonts }] = await Promise.all([import("./template/bill-template"), import("./template/sheet-pdf")]);
+      const [workbook] = await Promise.all([filledWorkbook(template.projectId, template.url, view), loadSheetFonts()]);
       const sheets = doc.sheets.map((name) => findSheet(workbook, name)).filter((sheet) => sheet !== undefined);
       if (sheets.length) return { element: <SheetsDocument workbook={workbook} sheets={sheets} title={`${doc.label} ${view.header.raNo}`} />, fromTemplate: true };
       if (!doc.make) throw new Error(`The client's Excel has no ${doc.sheets.join(" / ")} sheet`);

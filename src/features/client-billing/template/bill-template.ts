@@ -2,6 +2,7 @@ import type { Workbook, Worksheet } from "exceljs";
 import { apiRequestBytes } from "@/lib/api-client";
 import { resolveFileUrl } from "@/lib/upload";
 import type { RaBillView } from "../ra-bill";
+import { rasterizeEmf } from "./emf";
 import { fixedKey, plainValue, recalcWorkbook } from "./recalc";
 
 /**
@@ -32,6 +33,7 @@ export async function loadTemplate(projectId: string, url: string): Promise<Work
   const ExcelJS = (mod.default ?? mod) as typeof import("exceljs");
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer.slice(0));
+  await rasterizeEmf(workbook, url);
   return workbook;
 }
 

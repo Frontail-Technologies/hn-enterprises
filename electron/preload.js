@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld("hnDesktop", {
     ipcRenderer.on("display-scale:changed", listener);
     return () => ipcRenderer.removeListener("display-scale:changed", listener);
   },
+  // A Windows font file's bytes (only the fonts the client's Excel bills use), or null.
+  systemFont: (file) => ipcRenderer.invoke("system-font:read", file),
   // App updates (electron/updater.js): state, check now, restart to install, and changes.
   update: {
     get: () => ipcRenderer.invoke("update:get"),

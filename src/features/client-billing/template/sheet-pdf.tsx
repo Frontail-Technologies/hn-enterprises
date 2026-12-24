@@ -11,35 +11,73 @@ import { plainValue } from "./recalc";
  * (Carlito / Arimo / Tinos), so text takes the same room.
  */
 
+/**
+ * Fonts. In the desktop app (Windows) the sheets print in the real fonts the client's Excel uses
+ * (Calibri, Arial, Arial Narrow, Times New Roman, read from the Windows fonts folder); elsewhere in
+ * metric-compatible ones (Carlito, Arimo, Tinos) shipped with the app.
+ */
+type DesktopBridge = { systemFont?: (file: string) => Promise<Uint8Array | ArrayBuffer | null> };
+const SYSTEM_FONTS: Record<string, [string, string, string, string]> = {
+  SheetCalibri: ["calibri.ttf", "calibrib.ttf", "calibrii.ttf", "calibriz.ttf"],
+  SheetArial: ["arial.ttf", "arialbd.ttf", "ariali.ttf", "arialbi.ttf"],
+  SheetArialNarrow: ["ARIALN.TTF", "ARIALNB.TTF", "ARIALNI.TTF", "ARIALNBI.TTF"],
+  SheetTimes: ["times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf"],
+};
+const FALLBACK_FONTS: Record<string, string> = { SheetCalibri: "carlito", SheetArial: "arimo", SheetArialNarrow: "carlito", SheetTimes: "tinos" };
+const STYLES = [{}, { fontWeight: 700 }, { fontStyle: "italic" as const }, { fontWeight: 700, fontStyle: "italic" as const }];
+
+let fontsLoading: Promise<void> | null = null;
 let fontsReady = false;
-function registerFonts() {
-  if (fontsReady) return;
-  fontsReady = true;
+
+function registerFallback(family: string, file: string, subset = "latin") {
   const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const family = (name: string, file: string, subset = "latin") =>
-    Font.register({
-      family: name,
-      fonts: [
-        { src: `${origin}/fonts/sheet/${file}-${subset}-400-normal.woff` },
-        { src: `${origin}/fonts/sheet/${file}-${subset}-700-normal.woff`, fontWeight: 700 },
-        { src: `${origin}/fonts/sheet/${file}-${subset}-400-italic.woff`, fontStyle: "italic" },
-        { src: `${origin}/fonts/sheet/${file}-${subset}-700-italic.woff`, fontWeight: 700, fontStyle: "italic" },
-      ],
-    });
-  family("SheetCalibri", "carlito");
-  family("SheetArial", "arimo");
-  family("SheetTimes", "tinos");
-  // Rupee sign and other characters past basic Latin: the fonts' latin-ext files.
-  family("SheetCalibri-ext", "carlito", "latin-ext");
-  family("SheetArial-ext", "arimo", "latin-ext");
-  family("SheetTimes-ext", "tinos", "latin-ext");
+  const names = ["400-normal", "700-normal", "400-italic", "700-italic"];
+  Font.register({ family, fonts: names.map((name, index) => ({ src: `${origin}/fonts/sheet/${file}-${subset}-${name}.woff`, ...STYLES[index] })) });
+}
+
+function registerExtras() {
+  // Rupee sign and other characters past basic Latin: the shipped fonts' latin-ext files.
+  for (const [family, file] of Object.entries(FALLBACK_FONTS)) registerFallback(`${family}-ext`, file, "latin-ext");
   Font.registerHyphenationCallback((word) => [word]);
+}
+
+/** Loads the fonts (the real Windows ones in the desktop app). Call before drawing a sheet. */
+export function loadSheetFonts() {
+  if (!fontsLoading)
+    fontsLoading = (async () => {
+      const bridge = typeof window === "undefined" ? undefined : (window as unknown as { hnDesktop?: DesktopBridge }).hnDesktop;
+      for (const [family, files] of Object.entries(SYSTEM_FONTS)) {
+        let urls: string[] | null = null;
+        if (bridge?.systemFont) {
+          try {
+            const bytes = await Promise.all(files.map((file) => bridge.systemFont!(file)));
+            if (bytes.every(Boolean)) urls = bytes.map((data) => URL.createObjectURL(new Blob([data as BlobPart], { type: "font/ttf" })));
+          } catch {
+            urls = null;
+          }
+        }
+        if (urls) Font.register({ family, fonts: urls.map((src, index) => ({ src, ...STYLES[index] })) });
+        else registerFallback(family, FALLBACK_FONTS[family]);
+      }
+      registerExtras();
+      fontsReady = true;
+    })();
+  return fontsLoading;
+}
+
+/** Drawing without loadSheetFonts(): the shipped fonts. */
+function registerFonts() {
+  if (fontsReady || fontsLoading) return;
+  fontsReady = true;
+  for (const [family, file] of Object.entries(FALLBACK_FONTS)) registerFallback(family, file);
+  registerExtras();
 }
 
 const fontFamily = (name?: string) => {
   const font = (name ?? "Calibri").toLowerCase();
   if (font.includes("times") || font.includes("cambria") || font.includes("georgia")) return "SheetTimes";
-  if (font.includes("calibri") || font.includes("narrow") || font.includes("carlito")) return "SheetCalibri";
+  if (font.includes("narrow")) return "SheetArialNarrow";
+  if (font.includes("calibri") || font.includes("carlito")) return "SheetCalibri";
   return "SheetArial";
 };
 
@@ -226,6 +264,7 @@ function CellBox({ sheet, layout, row, col, top, height, k }: { sheet: Worksheet
       }
     }
   }
+  const wrappedHeight = wrap && text ? wrappedLines(text, font.size ?? 11, textWidth - 3.2) * (font.size ?? 11) * 1.18 : 0;
   const textStyle = {
     fontFamily: fontFamily(font.name),
     fontSize: (font.size ?? 11) * k,
@@ -297,10 +336,10 @@ function CellBox({ sheet, layout, row, col, top, height, k }: { sheet: Worksheet
               <Text style={textStyle}>{renderRuns(accounting.number)}</Text>
             </View>
           ) : wrap ? (
-            // Wrapped text taller than its box: placed from the top and cut by the box, as Excel shows it
+            // Wrapped text taller than its box: placed by its alignment and cut by the box, as Excel shows it
             // (in the flow react-pdf would cut it with "...").
-            wrappedLines(text, font.size ?? 11, textWidth - 3.2) * (font.size ?? 11) * 1.18 > height ? (
-              <Text style={{ ...textStyle, textAlign, position: "absolute", top: 0, left: (1.6 + (align.indent ?? 0) * 6) * k, width: (textWidth - 3.2 - (align.indent ?? 0) * 6) * k }}>{renderRuns(text)}</Text>
+            wrappedHeight > height ? (
+              <Text style={{ ...textStyle, textAlign, position: "absolute", top: (vertical === "center" ? (height - wrappedHeight) / 2 : vertical === "flex-end" ? height - wrappedHeight : 0) * k, left: (1.6 + (align.indent ?? 0) * 6) * k, width: (textWidth - 3.2 - (align.indent ?? 0) * 6) * k }}>{renderRuns(text)}</Text>
             ) : (
               <Text style={{ ...textStyle, textAlign }}>{renderRuns(text)}</Text>
             )

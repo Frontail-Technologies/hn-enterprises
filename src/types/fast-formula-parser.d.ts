@@ -15,3 +15,10 @@ declare module "fast-formula-parser" {
     static FormulaError: new (...args: unknown[]) => { _error?: string; error?: string };
   }
 }
+
+declare module "rtf.js/dist/EMFJS.bundle" {
+  export class Renderer {
+    constructor(blob: ArrayBuffer);
+    render(info: { width: string; height: string; wExt: number; hExt: number; xExt: number; yExt: number; mapMode: number }): SVGElement;
+  }
+}

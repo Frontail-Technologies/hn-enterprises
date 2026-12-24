@@ -104,6 +104,24 @@ function stepDisplayScale(contents, direction) {
 ipcMain.handle("display-scale:get", () => readDisplayScale());
 ipcMain.handle("display-scale:set", (event, scale) => setDisplayScale(event.sender, Number(scale)));
 
+// Fonts the client's Excel bills use, read from the Windows fonts folder so their PDFs print in the
+// same fonts (renderer: features/client-billing/template/sheet-pdf.tsx). Only these files.
+const SYSTEM_FONT_FILES = new Set([
+  "calibri.ttf", "calibrib.ttf", "calibrii.ttf", "calibriz.ttf",
+  "arial.ttf", "arialbd.ttf", "ariali.ttf", "arialbi.ttf",
+  "arialn.ttf", "arialnb.ttf", "arialni.ttf", "arialnbi.ttf",
+  "times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf",
+]);
+ipcMain.handle("system-font:read", async (_event, file) => {
+  const name = String(file ?? "");
+  if (process.platform !== "win32" || !SYSTEM_FONT_FILES.has(name.toLowerCase())) return null;
+  try {
+    return await fs.promises.readFile(path.join(process.env.WINDIR || "C:\\Windows", "Fonts", name));
+  } catch {
+    return null;
+  }
+});
+
 function readWindowState() {
   try {
     const state = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
