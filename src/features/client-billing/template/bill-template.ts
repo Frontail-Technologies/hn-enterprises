@@ -1,10 +1,10 @@
 import type { Workbook, Worksheet } from "exceljs";
 import { apiRequestBytes } from "@/lib/api-client";
 import { resolveFileUrl } from "@/lib/upload";
-import type { LayingRow, RaBillView } from "../ra-bill";
+import type { RaBillView } from "../ra-bill";
 import { rasterizeEmf } from "./emf";
-import { layingSheetNames } from "./sheet-names";
-import { fixedKey, plainValue, recalcWorkbook } from "./recalc";
+import { fillFim, fillFinal, fillLaying, fillMarkers, fillSiv, fixExternalLinks } from "./fill-sheets";
+import { fixedKey, formulaText, plainValue, recalcWorkbook } from "./recalc";
 
 /**
  * The client's own Excel bill (saved when it was imported) used as the template every RA bill is
@@ -97,13 +97,14 @@ function fillInvoice(workbook: Workbook, view: RaBillView) {
 const setFixed = (sheet: Worksheet, row: number, col: number, value: number | string, fixed: Set<string>) => {
   const cell = sheet.getCell(row, col);
   // A formula cell keeps its formula (so the file still reads as the client's) but shows this bill's value.
-  cell.value = cell.formula ? ({ formula: cell.formula, result: value } as never) : value;
+  const formula = formulaText(cell);
+  cell.value = formula ? ({ formula, result: value } as never) : value;
   fixed.add(fixedKey(sheet.name, row, col));
 };
 
 /** The AOM row an AOP cell reads ("=AOM!I45" → 45). */
 const aomRow = (sheet: Worksheet, row: number, col: number) => {
-  const formula = sheet.getCell(row, col).formula ?? "";
+  const formula = formulaText(sheet.getCell(row, col));
   const match = formula.match(/^\+?AOM!\$?[A-Z]+\$?(\d+)$/i);
   return match ? Number(match[1]) : null;
 };
@@ -156,7 +157,7 @@ function fixInvoiceAmount(workbook: Workbook, view: RaBillView, fixed: Set<strin
     if (text(sheet, row, 2) !== "A") continue;
     for (let col = sheet.columnCount; col >= 3; col--) {
       const cell = sheet.getCell(row, col);
-      if (typeof plainValue(cell.value) === "number" || cell.formula) {
+      if (typeof plainValue(cell.value) === "number" || formulaText(cell)) {
         setFixed(sheet, row, col, view.gst.taxable, fixed);
         return;
       }
@@ -172,69 +173,6 @@ function fillMop(workbook: Workbook, view: RaBillView) {
   if (at) sheet.getCell(at.row, at.valueCol).value = clientWords(view.netWords);
 }
 
-const colName = (col: number) => {
-  let name = "";
-  for (let n = col; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
-  return name;
-};
-
-/** "2026-10-16" as the client writes it (16.10.26); other text stays as it is. */
-const sheetDate = (date: string) => {
-  const match = date.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return match ? `${match[3]}.${match[2]}.${match[1].slice(2)}` : date;
-};
-
-/**
- * One laying / commissioning sheet: the bill's rows in place of the template bill's (S.No., date,
- * location, report no., open cut, HDD, coupler, tee, saddle, endcap, PCC; "-" for none, as the client
- * writes it). More rows than the sheet has get rows added above TOTAL, whose sums then cover them.
- */
-function fillLayingSheet(sheet: Worksheet, rows: LayingRow[]) {
-  let header = 0;
-  for (let row = 1; row <= Math.min(sheet.rowCount, 30) && !header; row++) if (/^S\.?\s*NO/i.test(text(sheet, row, 1))) header = row;
-  if (!header) return;
-  let total = 0;
-  for (let row = header + 1; row <= sheet.rowCount && !total; row++) if (/^TOTAL$/i.test(text(sheet, row, 1))) total = row;
-  if (!total) return;
-  const start = header + 2;
-  const lastCol = 11;
-  const extra = rows.length - (total - start);
-  if (extra > 0) {
-    // Insert rows above TOTAL, styled as the first data row; merges at / below TOTAL move down with it.
-    const merges = ((sheet.model as { merges?: string[] }).merges ?? []).filter((range) => Number(range.split(":")[0].replace(/^\D+/, "")) >= total);
-    for (const range of merges) sheet.unMergeCells(range);
-    sheet.spliceRows(total, 0, ...Array.from({ length: extra }, () => []));
-    const model = sheet.getRow(start);
-    for (let row = total; row < total + extra; row++) {
-      sheet.getRow(row).height = model.height;
-      for (let col = 1; col <= lastCol; col++) sheet.getCell(row, col).style = { ...model.getCell(col).style };
-    }
-    for (const range of merges)
-      sheet.mergeCells(range.replace(/(\d+)/g, (rowNo) => String(Number(rowNo) + extra)));
-    total += extra;
-    const area = sheet.pageSetup.printArea?.match(/^(\$?[A-Z]+\$?)(\d+):(\$?[A-Z]+\$?)(\d+)$/);
-    if (area && Number(area[4]) >= total - extra) sheet.pageSetup.printArea = `${area[1]}${area[2]}:${area[3]}${Number(area[4]) + extra}`;
-  }
-  const dash = (value: number) => (value ? value : "-");
-  for (let row = start; row < total; row++) {
-    const data = rows[row - start];
-    const values: (string | number | null)[] = data
-      ? [row - start + 1, sheetDate(data.date), data.location, data.reportNo, dash(data.openCut), dash(data.hdd), dash(data.coupler), dash(data.tee), dash(data.saddle), dash(data.endcap), dash(data.pcc)]
-      : Array(lastCol).fill(null);
-    values.forEach((value, index) => (sheet.getCell(row, index + 1).value = value));
-  }
-  // TOTAL: each column's sum over the rows.
-  for (let col = 5; col <= lastCol; col++) sheet.getCell(total, col).value = { formula: `SUM(${colName(col)}${start}:${colName(col)}${total - 1})` } as never;
-}
-
-function fillLaying(workbook: Workbook, view: RaBillView) {
-  for (const kind of ["laying", "commissioning"] as const)
-    for (const sheet of view[kind]) {
-      const target = findSheet(workbook, ...layingSheetNames(sheet.size, kind));
-      if (target) fillLayingSheet(target, sheet.rows);
-    }
-}
-
 /** The template filled with this bill and worked out again. */
 export async function filledWorkbook(projectId: string, templateUrl: string, view: RaBillView) {
   const workbook = await loadTemplate(projectId, templateUrl);
@@ -242,7 +180,12 @@ export async function filledWorkbook(projectId: string, templateUrl: string, vie
   fillInvoice(workbook, view);
   fillAop(workbook, view, fixed);
   fillMop(workbook, view);
+  fixExternalLinks(workbook);
   fillLaying(workbook, view);
+  fillMarkers(workbook, view);
+  fillFinal(workbook, view);
+  fillSiv(workbook, view);
+  fillFim(workbook, view);
   recalcWorkbook(workbook, fixed);
   // If the sheets' total isn't this bill's (lines the template doesn't have), the invoice still prints the bill's amount.
   const invoice = findSheet(workbook, "GST INVOICE");

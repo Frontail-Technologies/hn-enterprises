@@ -28,12 +28,33 @@ export function plainValue(value: CellValue): Plain {
   return null;
 }
 
+/** A cell's value as Excel shows it (a formula's result, 0 included: ExcelJS's `value` leaves a 0 result out). */
+export function cellPlain(cell: { value: CellValue; result?: unknown }): Plain {
+  const value = cell.value as unknown;
+  if (value && typeof value === "object" && ("formula" in value || "sharedFormula" in value)) return plainValue((cell.result ?? null) as CellValue);
+  return plainValue(cell.value);
+}
+
+/** A cell's formula text, or "" (also for a shared formula whose first cell no longer holds it). */
+export function formulaText(cell: { formula?: string }): string {
+  try {
+    return cell.formula ?? "";
+  } catch {
+    return "";
+  }
+}
+
 const formulaOf = (sheet: Worksheet, row: number, col: number): string | null => {
   const cell = sheet.getCell(row, col);
   const value = cell.value as unknown as Record<string, unknown> | null;
   if (!value || typeof value !== "object") return null;
-  if ("formula" in value || "sharedFormula" in value) return cell.formula || null;
-  return null;
+  if (!("formula" in value || "sharedFormula" in value)) return null;
+  try {
+    return cell.formula || null;
+  } catch {
+    // A shared formula whose first cell no longer holds it (the app wrote a value there): keep the saved result.
+    return null;
+  }
 };
 
 export function recalcWorkbook(workbook: Workbook, fixed: Set<string> = new Set()) {
@@ -52,13 +73,13 @@ export function recalcWorkbook(workbook: Workbook, fixed: Set<string> = new Set(
     if (memo.has(id)) return memo.get(id)!;
     const formula = fixed.has(id) ? null : formulaOf(sheet, row, col);
     if (!formula) {
-      const plain = plainValue(sheet.getCell(row, col).value);
+      const plain = cellPlain(sheet.getCell(row, col));
       memo.set(id, plain);
       return plain;
     }
     if (busy.has(id)) return 0; // a circular link: Excel shows 0 too
     busy.add(id);
-    let result: Plain = plainValue(sheet.getCell(row, col).value);
+    let result: Plain = cellPlain(sheet.getCell(row, col));
     try {
       const out = parser.parse(formula, { sheet: sheet.name, row, col });
       if (typeof out === "number" || typeof out === "string" || typeof out === "boolean") result = out;
@@ -102,8 +123,8 @@ export function recalcWorkbook(workbook: Workbook, fixed: Set<string> = new Set(
         const result = valueAt(sheet, row, col);
         const id = key(sheet.name, row, col);
         const value = cell.value as unknown as Record<string, unknown>;
-        if ("sharedFormula" in value) cell.value = { sharedFormula: value.sharedFormula as string, result: (fixed.has(id) ? plainValue(cell.value) : result) as never };
-        else cell.value = { formula, result: (fixed.has(id) ? plainValue(cell.value) : result) as never };
+        if ("sharedFormula" in value) cell.value = { sharedFormula: value.sharedFormula as string, result: (fixed.has(id) ? cellPlain(cell) : result) as never };
+        else cell.value = { formula, result: (fixed.has(id) ? cellPlain(cell) : result) as never };
       });
     });
   }

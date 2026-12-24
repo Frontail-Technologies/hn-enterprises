@@ -1,7 +1,7 @@
 import { Document, Font, Image, Page, Text, View } from "@react-pdf/renderer";
 import FormulaParser from "fast-formula-parser";
 import type { Borders, Cell, CellValue, Workbook, Worksheet } from "exceljs";
-import { plainValue } from "./recalc";
+import { cellPlain } from "./recalc";
 
 /**
  * A worksheet printed as Excel prints it: its print area, column widths, row heights, merged cells,
@@ -104,7 +104,7 @@ function areaOf(sheet: Worksheet): Merge {
   let right = 1;
   sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
     row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
-      if (cell.value !== null && cell.value !== undefined && String(plainValue(cell.value) ?? "").trim() !== "") {
+      if (cell.value !== null && cell.value !== undefined && String(cellPlain(cell) ?? "").trim() !== "") {
         bottom = Math.max(bottom, rowNumber);
         right = Math.max(right, colNumber);
       }
@@ -145,7 +145,7 @@ function runs(text: string) {
 /** The text Excel shows for the value with its number format. */
 export function shownText(cell: Cell): string {
   const raw = cell.value as CellValue;
-  const value = raw instanceof Date ? raw : plainValue(raw);
+  const value = raw instanceof Date ? raw : cellPlain(cell);
   if (value === null || value === undefined || value === "") return "";
   if (typeof value === "string") return value;
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
@@ -237,7 +237,7 @@ function CellBox({ sheet, layout, row, col, top, height, k }: { sheet: Worksheet
   const fill = cell.fill && cell.fill.type === "pattern" && cell.fill.pattern === "solid" ? argb(cell.fill.fgColor) : undefined;
   const font = cell.font ?? {};
   const align = cell.alignment ?? {};
-  const value = plainValue(cell.value);
+  const value = cellPlain(cell);
   const horizontal = align.horizontal && (align.horizontal as string) !== "general" && align.horizontal !== "fill" ? align.horizontal : typeof value === "number" ? "right" : typeof value === "boolean" ? "center" : "left";
   const textAlign = horizontal === "centerContinuous" ? "center" : horizontal === "justify" || horizontal === "distributed" ? "justify" : (horizontal as "left" | "center" | "right");
   const vertical = align.vertical === "top" ? "flex-start" : align.vertical === "middle" ? "center" : align.vertical === "justify" || align.vertical === "distributed" ? "center" : "flex-end";

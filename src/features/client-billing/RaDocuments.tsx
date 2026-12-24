@@ -205,11 +205,18 @@ const DOCUMENTS: Doc[] = [
   { id: "sticker", label: "Bill sticker", file: "BILL-STICKER", sheets: null, make: (view) => <StickerPdf view={view} /> },
 ];
 
+/** Stands for the route marker summary sheet, whatever the client named it. */
+const MARKER_SHEET = "@route-markers";
+
 /** Sheets of the client's Excel the app fills for a bill (the others still hold the template bill's rows). */
 export const PRINTABLE_SHEETS: Record<string, Doc> = {
   aom: { id: "aom", label: "AOM", file: "AOM", sheets: ["AOM"] },
   aop: { id: "aop", label: "AOP", file: "AOP", sheets: ["AOP"] },
   mop: { id: "mop", label: "MOP", file: "MOP", sheets: ["MOP"] },
+  markers: { id: "markers", label: "Route marker summary", file: "ROUTE-MARKER-SUMMARY", sheets: [MARKER_SHEET] },
+  final: { id: "final", label: "Final measurement summary", file: "FINAL-MEASUREMENT-SUMMARY", sheets: ["FINAL MESUREMENT SUMMARY", "FINAL MEASUREMENT SUMMARY"] },
+  siv: { id: "siv", label: "SIV summary", file: "SIV-SUMMARY", sheets: ["SIV SUMMARY"] },
+  fim: { id: "fim", label: "FIM", file: "FIM", sheets: ["FIM"] },
 };
 
 type Template = { projectId: string; url: string };
@@ -233,9 +240,13 @@ function sheetDoc(sheet: string, view: RaBillView): Doc | undefined {
 async function makeDocument(doc: Doc, view: RaBillView, template?: Template): Promise<{ element: ReactElement; fromTemplate: boolean }> {
   if (template && doc.sheets) {
     try {
-      const [{ filledWorkbook, findSheet }, { SheetsDocument, loadSheetFonts }] = await Promise.all([import("./template/bill-template"), import("./template/sheet-pdf")]);
+      const [{ filledWorkbook, findSheet }, { SheetsDocument, loadSheetFonts }, { markerSheet }] = await Promise.all([
+        import("./template/bill-template"),
+        import("./template/sheet-pdf"),
+        import("./template/fill-sheets"),
+      ]);
       const [workbook] = await Promise.all([filledWorkbook(template.projectId, template.url, view), loadSheetFonts()]);
-      const sheets = doc.sheets.map((name) => findSheet(workbook, name)).filter((sheet) => sheet !== undefined);
+      const sheets = (doc.sheets.includes(MARKER_SHEET) ? [markerSheet(workbook)] : [doc.sheets.map((name) => findSheet(workbook, name)).find(Boolean)]).filter((sheet) => sheet !== undefined);
       if (sheets.length) return { element: <SheetsDocument workbook={workbook} sheets={sheets} title={`${doc.label} ${view.header.raNo}`} />, fromTemplate: true };
       if (!doc.make) throw new Error(`The client's Excel has no ${doc.sheets.join(" / ")} sheet`);
     } catch (error) {
