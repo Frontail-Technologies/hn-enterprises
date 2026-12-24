@@ -260,7 +260,7 @@ const fimKey = (description: string): SivMaterial | undefined => {
 
 /**
  * FIM: one column per earlier RA bill and one for this bill (columns added or taken out to fit), the
- * total consumed, returned and balance worked out by formula, as the client's sheet does.
+ * total consumed and balance (issued - consumed) worked out by formula, as the client's sheet does.
  */
 export function fillFim(workbook: Workbook, view: RaBillView) {
   const sheet = sheetNamed(workbook, "FIM");
@@ -306,6 +306,9 @@ export function fillFim(workbook: Workbook, view: RaBillView) {
       sheet.spliceColumns(at + shift, -shift);
       for (let col = at + shift; col <= 80 + shift; col++) sheet.getColumn(col).width = widths[col - shift - 1];
     }
+    // ExcelJS keeps the column definitions as one entry per column; moving them can go past Excel's last column (XFD).
+    const defs = (sheet as unknown as { _columns?: unknown[] })._columns;
+    if (defs && defs.length > 16384) defs.length = 16384;
     const area = sheet.pageSetup.printArea?.match(/^(\$?[A-Z]+\$?\d+):\$?([A-Z]+)\$?(\d+)$/);
     if (area) sheet.pageSetup.printArea = `${area[1]}:${colName(colIndex(area[2]) + shift)}${area[3]}`;
   }
@@ -338,7 +341,8 @@ export function fillFim(workbook: Workbook, view: RaBillView) {
     at(thisCol).value = data?.thisBill ?? 0;
     at(total).value = { formula: `SUM(${colName(first)}${row}:${colName(thisCol)}${row})` } as never;
     at(total + 1).value = data?.returned ?? 0;
-    at(total + 2).value = { formula: `D${row}-${colName(total)}${row}-${colName(total + 1)}${row}` } as never;
+    // As the client's sheet: balance = issued - consumed.
+    at(total + 2).value = { formula: `D${row}-${colName(total)}${row}` } as never;
     const rate = plainValue(at(total + 3).value as CellValue);
     at(total + 4).value = { formula: `${colName(total + 2)}${row}*${colName(total + 3)}${row}` } as never;
     if (typeof rate !== "number") at(total + 3).value = 0;

@@ -232,6 +232,13 @@ export async function importBillWorkbook(buffer: ArrayBuffer): Promise<ImportedW
     }
   }
 
+  // Columns of later bills (the client's file was used again for the next bill): not this bill's history.
+  const later = fimHistory.filter((entry) => sequence && Number(entry.raNo.match(/RA[-\s]*0*(\d+)/i)?.[1] ?? 0) > sequence);
+  if (later.length) {
+    fimHistory.splice(0, fimHistory.length, ...fimHistory.filter((entry) => !later.includes(entry)));
+    warnings.push(`FIM has columns for later bills (${later.map((entry) => entry.raNo).join(", ")}): left out.`);
+  }
+
   // FIM without a column for this bill (the client's sheet stopped at an earlier bill): this bill's
   // pipe use from its AOP laying quantities, so the next bill's FIM carries on right.
   if (raNo && fimHistory.length && !fimHistory.some((entry) => entry.raNo === raNo)) {

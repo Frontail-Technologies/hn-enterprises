@@ -339,9 +339,16 @@ export function buildRaBill(
   const retentionCurrent = overrides.retention ?? (contract.retentionPercent ? (totalWork.current * contract.retentionPercent) / 100 : 0);
   const retention = row(prevMop.retention, retentionCurrent);
   const retentionRelease = row(prevMop.retentionRelease, overrides.retentionRelease ?? 0);
-  // As the client's MOP: net payable = total incl. GST - deductions - retention - retention release (sr. 6 - 10 - 16).
-  const net = (key: "previous" | "current" | "cumulative") => totalInclGst[key] - totalDeduction[key] - retention[key] - retentionRelease[key];
-  const netPayable: MopRow = { previous: net("previous"), current: net("current"), cumulative: net("cumulative") };
+  // Exactly as the client's MOP sheet works it out (its own formulas, kept as they are):
+  //   Upto previous bill  = D21 - D25 - D31   (total incl. GST - deductions - retention release)
+  //   In this bill        = E21 - E25         (total incl. GST - deductions)
+  //   Cumulative          = F21 - F25 - F31
+  // The retention rows (27 / 28) are shown but not taken off.
+  const netPayable: MopRow = {
+    previous: totalInclGst.previous - totalDeduction.previous - retentionRelease.previous,
+    current: totalInclGst.current - totalDeduction.current,
+    cumulative: totalInclGst.cumulative - totalDeduction.cumulative - retentionRelease.cumulative,
+  };
   const contractValue = contract.contractValueInclGst ?? toNumber(project.contractValue);
   const mop: MopView = {
     contractValue,
@@ -367,13 +374,17 @@ export function buildRaBill(
   const sivTotal = Object.fromEntries(SIV_MATERIALS.map(({ key }) => [key, sum(sivRows.map((siv) => toNumber(siv.quantities[key])))])) as Record<SivMaterial, number>;
   const history = previous?.fim ?? [];
   // An imported bill keeps the material use its FIM (or AOP) gave it.
-  const thisBill: Partial<Record<SivMaterial, number>> = options.fimThisBill ?? Object.fromEntries(PIPE_SIZES.map((size) => [`mdpe${size}`, measures[`pe${size}.laying`] ?? 0]));
+  // Pipe used in this bill = the laying quantity billed (the AOP laying line, typed or worked out), as the
+  // client's FIM "IN THIS BILL" column has it.
+  const laidBilled = (size: string) => Math.max(0, ...allLines.filter((line) => line.breakup.measure === `pe${size}.laying`).map((line) => line.current));
+  const thisBill: Partial<Record<SivMaterial, number>> = options.fimThisBill ?? Object.fromEntries(PIPE_SIZES.map((size) => [`mdpe${size}`, laidBilled(size)]));
   const fim: FimRow[] = SIV_MATERIALS.filter(({ key }) => sivTotal[key] || history.some((entry) => toNumber(entry.qty[key])) || toNumber(thisBill[key])).map(({ key, label, unit }) => {
     const past = history.map((entry) => ({ raNo: entry.raNo, qty: toNumber(entry.qty[key]) }));
     const current = toNumber(thisBill[key]);
     const consumed = sum(past.map((entry) => entry.qty)) + current;
     const returned = toNumber(previous?.fimReturned?.[key]);
-    return { key, label: label.toUpperCase(), unit, issued: sivTotal[key], history: past, thisBill: current, consumed, returned, balance: sivTotal[key] - consumed - returned };
+    // As the client's FIM: balance = issued - consumed (=D-O; the returned column isn't taken off).
+    return { key, label: label.toUpperCase(), unit, issued: sivTotal[key], history: past, thisBill: current, consumed, returned, balance: sivTotal[key] - consumed };
   });
 
   const gstView = {

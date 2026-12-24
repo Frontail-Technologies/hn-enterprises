@@ -175,7 +175,14 @@ function fillMop(workbook: Workbook, view: RaBillView) {
 
 /** The template filled with this bill and worked out again. */
 export async function filledWorkbook(projectId: string, templateUrl: string, view: RaBillView) {
-  const workbook = await loadTemplate(projectId, templateUrl);
+  return fillWorkbook(await loadTemplate(projectId, templateUrl), view).workbook;
+}
+
+/**
+ * Writes the bill into a template workbook and works every formula out again. `fixed` = the cells the
+ * app sets over a formula (their value stands; saved as plain values for Excel).
+ */
+export function fillWorkbook(workbook: Workbook, view: RaBillView) {
   const fixed = new Set<string>();
   fillInvoice(workbook, view);
   fillAop(workbook, view, fixed);
@@ -194,7 +201,7 @@ export async function filledWorkbook(projectId: string, templateUrl: string, vie
     fixInvoiceAmount(workbook, view, fixed);
     recalcWorkbook(workbook, fixed);
   }
-  return workbook;
+  return { workbook, fixed };
 }
 
 /** The amount on GST INVOICE row "A". */
