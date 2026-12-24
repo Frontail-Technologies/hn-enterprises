@@ -118,7 +118,7 @@ export function RaBillPage({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2">
             {view ? (
               <>
-                <RaDocumentButtons view={view} />
+                <RaDocumentButtons view={view} projectId={bill.projectId} templateUrl={data.project.contract?.billTemplate?.url} />
                 <Button
                   type="button"
                   variant="outline"

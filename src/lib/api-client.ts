@@ -141,6 +141,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return parseResponse<T>(response);
 }
 
+/** A file from the API (its bytes, not JSON); a failed request throws the server's message. */
+export async function apiRequestBytes(path: string, options: RequestOptions = {}): Promise<ArrayBuffer> {
+  const response = await fetchWithAuth(path, options);
+  if (!response.ok) await readEnvelope<unknown>(response);
+  return response.arrayBuffer();
+}
+
 /**
  * Same as apiRequest, but also surfaces the server's pagination meta
  * (page/limit/total/totalPages) instead of discarding it - for genuine

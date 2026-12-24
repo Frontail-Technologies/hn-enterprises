@@ -18,6 +18,8 @@ export type ProjectContract = {
   incomeTaxTdsPercent?: number;
   gstTdsPercent?: number;
   retentionPercent?: number;
+  /** The client's own Excel bill (the last one imported): the template every RA bill is printed from. */
+  billTemplate?: { url: string; fileName?: string; raNo?: string; savedAt?: string };
 };
 
 export type CompanyDetails = { name?: string; address?: string; pan?: string; gstin?: string; signatory?: string };

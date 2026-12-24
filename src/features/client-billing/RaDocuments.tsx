@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
+import { toast } from "sonner";
 import { Document, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import { DownloadSimpleIcon, FilePdfIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -195,21 +196,51 @@ function StickerPdf({ view }: { view: RaBillView }) {
 }
 
 const DOCUMENTS = [
-  { id: "invoice", label: "GST invoice", file: "TAX-INVOICE", make: (view: RaBillView) => <GstInvoicePdf view={view} /> },
-  { id: "letter", label: "Covering letter", file: "COVERING-LETTER", make: (view: RaBillView) => <CoveringLetterPdf view={view} /> },
-  { id: "check", label: "Check list", file: "BILL-CHECK-LIST", make: (view: RaBillView) => <CheckListPdf view={view} /> },
-  { id: "sticker", label: "Bill sticker", file: "BILL-STICKER", make: (view: RaBillView) => <StickerPdf view={view} /> },
+  { id: "invoice", label: "GST invoice", file: "TAX-INVOICE", sheets: ["GST INVOICE"], make: (view: RaBillView) => <GstInvoicePdf view={view} /> },
+  { id: "letter", label: "Covering letter", file: "COVERING-LETTER", sheets: ["COVERING LETTER"], make: (view: RaBillView) => <CoveringLetterPdf view={view} /> },
+  { id: "check", label: "Check list", file: "BILL-CHECK-LIST", sheets: null, make: (view: RaBillView) => <CheckListPdf view={view} /> },
+  { id: "sticker", label: "Bill sticker", file: "BILL-STICKER", sheets: null, make: (view: RaBillView) => <StickerPdf view={view} /> },
 ] as const;
 
+type Doc = (typeof DOCUMENTS)[number];
+
+/**
+ * The document as a PDF: from the client's own Excel (the project's bill template) when there is
+ * one and it has the sheet, filled with this bill; else the app's own layout.
+ */
+async function makeDocument(doc: Doc, view: RaBillView, template?: { projectId: string; url: string }): Promise<{ element: ReactElement; fromTemplate: boolean }> {
+  if (template && doc.sheets) {
+    try {
+      const [{ filledWorkbook, findSheet }, { SheetsDocument }] = await Promise.all([import("./template/bill-template"), import("./template/sheet-pdf")]);
+      const workbook = await filledWorkbook(template.projectId, template.url, view);
+      const sheets = doc.sheets.map((name) => findSheet(workbook, name)).filter((sheet) => sheet !== undefined);
+      if (sheets.length) return { element: <SheetsDocument workbook={workbook} sheets={sheets} title={`${doc.label} ${view.header.raNo}`} />, fromTemplate: true };
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't use the client's Excel: showing the app's layout");
+    }
+  }
+  return { element: doc.make(view), fromTemplate: false };
+}
+
 /** A button per document; each opens its PDF preview with Download. */
-export function RaDocumentButtons({ view }: { view: RaBillView }) {
-  const [open, setOpen] = useState<(typeof DOCUMENTS)[number] | null>(null);
+export function RaDocumentButtons({ view, projectId, templateUrl }: { view: RaBillView; projectId: string; templateUrl?: string }) {
+  const [open, setOpen] = useState<Doc | null>(null);
+  const [built, setBuilt] = useState<{ id: string; element: ReactElement; fromTemplate: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
-  const fileName = (doc: (typeof DOCUMENTS)[number]) => `${view.header.raNo.replace(/[^\w.-]+/g, "_")}-${doc.file}.pdf`;
-  const download = async (doc: (typeof DOCUMENTS)[number]) => {
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void makeDocument(open, view, templateUrl ? { projectId, url: templateUrl } : undefined).then((result) => live && setBuilt({ id: open.id, ...result }));
+    return () => {
+      live = false;
+    };
+  }, [open, view, projectId, templateUrl]);
+  const ready = open && built?.id === open.id ? built : null;
+  const fileName = (doc: Doc) => `${view.header.raNo.replace(/[^\w.-]+/g, "_")}-${doc.file}.pdf`;
+  const download = async (doc: Doc, element: ReactElement) => {
     setSaving(true);
     try {
-      const blob = await pdf(doc.make(view)).toBlob();
+      const blob = await pdf(element as never).toBlob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -236,15 +267,19 @@ export function RaDocumentButtons({ view }: { view: RaBillView }) {
               <div>
                 <DialogTitle>{open.label}</DialogTitle>
                 <DialogDescription>
-                  {view.header.raNo} · A4 PDF preview
+                  {view.header.raNo} · {ready?.fromTemplate ? "from the client's Excel" : "A4"} PDF preview
                 </DialogDescription>
               </div>
-              <Button type="button" disabled={saving} onClick={() => void download(open)}>
+              <Button type="button" disabled={saving || !ready} onClick={() => ready && void download(open, ready.element)}>
                 <DownloadSimpleIcon size={15} /> {saving ? "Preparing..." : "Download PDF"}
               </Button>
             </DialogHeader>
             <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-muted">
-              <PdfFrame document={open.make(view)} signature={JSON.stringify([open.id, view.header, view.gst])} />
+              {ready ? (
+                <PdfFrame document={ready.element} signature={JSON.stringify([open.id, ready.fromTemplate, view.header, view.gst])} />
+              ) : (
+                <p className="p-6 text-sm text-muted-foreground">Preparing the PDF...</p>
+              )}
             </div>
           </DialogContent>
         </Dialog>
