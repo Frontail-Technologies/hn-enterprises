@@ -13,7 +13,7 @@ import { clientBillingApi } from "./client-billing.api";
 import { importBillWorkbook, type ImportedWorkbook } from "./import-workbook";
 import { longDate } from "./ra-bill";
 import { qty, rupees } from "./sheet-ui";
-import { SIV_MATERIALS, type ProjectContract } from "./types";
+import { SIV_MATERIALS, type ProjectContract, type RaBill } from "./types";
 
 /**
  * Client Billing → Import the client's Excel bill (SAP BILL workbook), on the same import page as the
@@ -64,6 +64,27 @@ function RowEditor({ data, onChange, errors }: RowEditorProps<Row>) {
       )}
     </div>
   );
+}
+
+const inr = (value: number) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value);
+
+/**
+ * Does this Excel carry on from the bill before it in the app? Its "previous" must be that bill's
+ * cumulative (else work is billed twice or left out), and its period must come after that bill's.
+ */
+function continuityWarnings(opening: NonNullable<ImportedWorkbook["opening"]>, bills: RaBill[]) {
+  const before = bills.filter((bill) => bill.sequence < opening.sequence && bill.snapshot).sort((a, b) => b.sequence - a.sequence)[0];
+  if (!before?.snapshot) return [];
+  const warnings: string[] = [];
+  const appDone = before.snapshot.mop?.workDone;
+  const xlPrevious = opening.snapshot.mopPrevious?.workDone;
+  if (typeof appDone === "number" && typeof xlPrevious === "number" && Math.abs(appDone - xlPrevious) > 1)
+    warnings.push(`"Upto previous bill" here is ₹${inr(xlPrevious)}, but ${before.raNo} in the app comes to ₹${inr(appDone)} (difference ₹${inr(xlPrevious - appDone)}): this Excel doesn't carry on from ${before.raNo}`);
+  const lines = Object.entries(opening.snapshot.previousQty ?? {}).filter(([id, qty]) => id in (before.snapshot?.cumulative ?? {}) && Math.abs(qty - (before.snapshot?.cumulative[id] ?? 0)) > 1e-6);
+  if (lines.length) warnings.push(`${lines.length} line(s) have a previous quantity different from ${before.raNo}'s cumulative (AOP rows ${lines.slice(0, 6).map(([id]) => id.replace(/^R/, "")).join(", ")}${lines.length > 6 ? "…" : ""})`);
+  if (before.periodTo && opening.periodFrom && opening.periodFrom.slice(0, 10) <= before.periodTo.slice(0, 10))
+    warnings.push(`Measurement period starts ${longDate(opening.periodFrom)}, not after ${before.raNo}'s period (to ${longDate(before.periodTo)})`);
+  return warnings;
 }
 
 /** Upload the workbook and make it the project's bill template (the contract's other fields are kept). */
@@ -122,6 +143,7 @@ export function ClientBillImport() {
         if (opening) {
           const clash = bills.find((bill) => bill.sequence === opening.sequence && !bill.snapshot?.imported);
           const later = bills.filter((bill) => bill.sequence > opening.sequence);
+          const continuity = continuityWarnings(opening, bills);
           push(
             {
               kind: "Opening bill",
@@ -133,6 +155,7 @@ export function ClientBillImport() {
             },
             clash ? `${clash.raNo} already exists in the app (${clash.status}): delete it first, or import a later bill` : undefined,
             [
+              ...continuity,
               ...parsed.warnings,
               ...(later.length ? [`The app already has ${later.map((bill) => bill.raNo).join(", ")} after this one: their "previous" figures will come from this import`] : []),
             ],
