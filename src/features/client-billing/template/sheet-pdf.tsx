@@ -436,12 +436,17 @@ function pictures(sheet: Worksheet, workbook: Workbook, layout: Layout) {
     if (!/png|jpe?g|gif/.test(ext)) continue; // EMF / WMF can't be drawn in a PDF here
     const base64 = media.base64 ?? (media.buffer ? btoa(String.fromCharCode(...new Uint8Array(media.buffer as ArrayBuffer))) : "");
     if (!base64) continue;
-    const range = image.range as unknown as { tl: { col: number; row: number }; br?: { col: number; row: number }; ext?: { width: number; height: number } };
-    const at = (anchor: { col: number; row: number }) => {
-      const col = Math.floor(anchor.col) + 1;
-      const row = Math.floor(anchor.row) + 1;
-      const x = (layout.colX[col] ?? 0) + (anchor.col % 1) * (layout.colW[col] ?? 0);
-      const y = rowTop(row) + (anchor.row % 1) * (layout.rowH[row] ?? 15);
+    // Anchors as Excel stores them: a cell plus an offset in EMU (12,700 per point). An offset past its
+    // cell's edge is held at the edge, as Excel draws it.
+    type Anchor = { nativeCol: number; nativeColOff: number; nativeRow: number; nativeRowOff: number; col: number; row: number };
+    const range = image.range as unknown as { tl: Anchor; br?: Anchor; ext?: { width: number; height: number } };
+    const at = (anchor: Anchor) => {
+      const col = (anchor.nativeCol ?? Math.floor(anchor.col)) + 1;
+      const row = (anchor.nativeRow ?? Math.floor(anchor.row)) + 1;
+      const colOff = anchor.nativeColOff !== undefined ? anchor.nativeColOff / 12700 : (anchor.col % 1) * (layout.colW[col] ?? 0);
+      const rowOff = anchor.nativeRowOff !== undefined ? anchor.nativeRowOff / 12700 : (anchor.row % 1) * (layout.rowH[row] ?? 15);
+      const x = (layout.colX[col] ?? 0) + Math.min(colOff, layout.colW[col] ?? colOff);
+      const y = rowTop(row) + Math.min(rowOff, layout.rowH[row] ?? rowOff);
       return { x, y, row };
     };
     const tl = at(range.tl);
