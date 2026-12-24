@@ -20,7 +20,12 @@ const files = new Map<string, Promise<ArrayBuffer>>();
  */
 export async function loadTemplate(projectId: string, url: string): Promise<Workbook> {
   if (!files.has(url)) {
-    const bytes = /^https?:\/\//i.test(url)
+    const bytes = url.startsWith("/templates/")
+      ? fetch(url).then((response) => {
+          if (!response.ok) throw new Error("Couldn't load the bill format");
+          return response.arrayBuffer();
+        })
+      : /^https?:\/\//i.test(url)
       ? apiRequestBytes(`/client-billing/projects/${projectId}/bill-template`)
       : fetch(resolveFileUrl(url) ?? url).then((response) => {
           if (!response.ok) throw new Error("Couldn't load the bill template (the client's Excel)");
@@ -92,7 +97,54 @@ function fillInvoice(workbook: Workbook, view: RaBillView) {
   set(/^INVOICE NO/i, h.invoiceNo);
   set(/^INVOICE DATE/i, h.invoiceDate);
   set(/^NET AMOUNT IN WORDS/i, clientWords(view.gst.words));
+  projectValues(workbook, view);
   renameBill(workbook, view);
+}
+
+/** The number part of "PBGPL/.../05, 14.10.2025" or "PBGPL/.../05 DATED 14.10.2025". */
+const refNumber = (value: string) => value.split(/,|\s+DATED\s+/i)[0].replace(/\s+/g, "").toUpperCase();
+
+/**
+ * The fixed format carries the contract it was made from (LOA, RO, our PAN / GSTIN, contractor). For
+ * another contract, its own values go in wherever the format's values stand, on every sheet.
+ */
+function projectValues(workbook: Workbook, view: RaBillView) {
+  const sheet = findSheet(workbook, "GST INVOICE");
+  if (!sheet) return;
+  const h = view.header;
+  const valueOf = (pattern: RegExp) => {
+    const at = labelled(sheet, pattern);
+    return at ? text(sheet, at.row, at.valueCol) : "";
+  };
+  const swaps: [string, string][] = [];
+  const swapRef = (old: string, next: string) => {
+    if (old && next && refNumber(old) !== refNumber(next)) swaps.push([old, next]);
+  };
+  swapRef(valueOf(/^LOA NO/i), h.loa);
+  swapRef(valueOf(/^RO NO/i), h.ro);
+  const swapPlain = (old: string, next: string) => {
+    if (old && next && old.trim().toUpperCase() !== next.trim().toUpperCase()) swaps.push([old.trim(), next.trim()]);
+  };
+  swapPlain(valueOf(/^PAN NO/i), h.companyPan);
+  swapPlain(valueOf(/^GSTIN NO/i), h.companyGstin);
+  const contractor = text(sheet, labelled(sheet, /^FOR\s/i)?.row ?? 0, 2).replace(/^FOR\s+/i, "");
+  swapPlain(contractor, h.contractor.toUpperCase());
+  // Longer values first (our GSTIN holds our PAN).
+  swaps.sort((a, b) => b[0].length - a[0].length);
+  if (swaps.length)
+    for (const target of workbook.worksheets)
+      target.eachRow({ includeEmpty: false }, (row) =>
+        row.eachCell({ includeEmpty: false }, (cell) => {
+          if (typeof cell.value !== "string") return;
+          let next = cell.value;
+          for (const [old, value] of swaps) next = next.split(old).join(value);
+          if (next !== cell.value) cell.value = next;
+        }),
+      );
+  // MOP: the contract value (incl. GST) the % of work done is worked out from.
+  const mop = findSheet(workbook, "MOP");
+  const at = mop ? labelled(mop, /^Total ARC Contract Value/i) : null;
+  if (mop && at && view.mop.contractValue > 0) mop.getCell(at.row, at.valueCol).value = view.mop.contractValue;
 }
 
 /**

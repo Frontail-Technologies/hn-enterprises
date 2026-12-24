@@ -19,6 +19,7 @@ import { downloadRaBillWorkbook } from "./ra-excel";
 import { EditRaBillDialog } from "./EditRaBillDialog";
 import { RaBillTables } from "./RaBillTables";
 import { RaDocumentButtons } from "./RaDocuments";
+import { BILL_TEMPLATE_URL } from "./template/sheet-names";
 import { rupees } from "./sheet-ui";
 import type { BillData, BillSnapshot, RaBillOverrides } from "./types";
 import { useDeleteSiv, useRaBillActions, useRaBillData } from "./useClientBilling";
@@ -118,7 +119,7 @@ export function RaBillPage({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2">
             {view ? (
               <>
-                <RaDocumentButtons view={view} projectId={bill.projectId} templateUrl={data.project.contract?.billTemplate?.url} />
+                <RaDocumentButtons view={view} projectId={bill.projectId} templateUrl={BILL_TEMPLATE_URL} />
                 <Button
                   type="button"
                   variant="outline"
@@ -213,7 +214,7 @@ export function RaBillPage({ id }: { id: string }) {
       ) : null}
 
       {editingDetails && bill ? <EditRaBillDialog bill={bill} onClose={() => setEditingDetails(false)} /> : null}
-      {view ? <RaBillTables view={view} projectId={bill.projectId} templateUrl={data.project.contract?.billTemplate?.url} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} onDeleteSiv={(sivId) => deleteSiv.mutate(sivId)} /> : null}
+      {view ? <RaBillTables view={view} projectId={bill.projectId} templateUrl={BILL_TEMPLATE_URL} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} onDeleteSiv={(sivId) => deleteSiv.mutate(sivId)} /> : null}
     </div>
   );
 }

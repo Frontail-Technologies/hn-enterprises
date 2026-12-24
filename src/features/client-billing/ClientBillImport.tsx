@@ -3,17 +3,14 @@
 import { useMemo, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { ImportWorkspace, type ImportPreviewColumn, type ImportRowDraft, type ImportWorkspaceConfig, type RowEditorProps } from "@/components/shared/import-workspace";
 import { FormField } from "@/components/shared/FormField";
 import { Input } from "@/components/ui/input";
-import { apiRequest } from "@/lib/api-client";
-import { uploadFile } from "@/lib/upload";
 import { clientBillingApi } from "./client-billing.api";
 import { importBillWorkbook, type ImportedWorkbook } from "./import-workbook";
 import { longDate } from "./ra-bill";
 import { qty, rupees } from "./sheet-ui";
-import { SIV_MATERIALS, type ProjectContract, type RaBill } from "./types";
+import { SIV_MATERIALS, type RaBill } from "./types";
 
 /**
  * Client Billing → Import the client's Excel bill (SAP BILL workbook), on the same import page as the
@@ -87,13 +84,6 @@ function continuityWarnings(opening: NonNullable<ImportedWorkbook["opening"]>, b
   return warnings;
 }
 
-/** Upload the workbook and make it the project's bill template (the contract's other fields are kept). */
-async function saveTemplate(projectId: string, file: File, raNo: string) {
-  const uploaded = await uploadFile(file, "client-bills", projectId);
-  const project = await apiRequest<{ contract?: ProjectContract | null }>(`/projects/${projectId}`);
-  await clientBillingApi.saveContract(projectId, { ...(project.contract ?? {}), billTemplate: { url: uploaded.url, fileName: file.name, raNo, savedAt: new Date().toISOString() } });
-}
-
 const check = (data: Row) => (data.kind === "Rate" && !(Number(data.rate) >= 0 && data.rate.trim() !== "") ? "Rate must be a number" : undefined);
 
 export function ClientBillImport() {
@@ -101,8 +91,6 @@ export function ClientBillImport() {
   const queryClient = useQueryClient();
   // The workbook read at preview; the commit sends it (with the rows kept and rates corrected).
   const workbook = useRef<ImportedWorkbook | null>(null);
-  // The file itself: a bill workbook is kept as the project's print template (its sheets print every RA bill).
-  const source = useRef<File | null>(null);
 
   const config = useMemo<ImportWorkspaceConfig<Row>>(
     () => ({
@@ -118,7 +106,6 @@ export function ClientBillImport() {
         if (!projectId) throw new Error("Open the import from Client Billing → RA Bills (the project is missing)");
         const [parsed, bills, sivs] = await Promise.all([importBillWorkbook(await file.arrayBuffer()), clientBillingApi.bills(projectId), clientBillingApi.sivs(projectId).catch(() => [])]);
         workbook.current = parsed;
-        source.current = file;
         const rows: ImportRowDraft<Row>[] = [];
         let number = 1;
         const push = (data: Row, error?: string, warnings: string[] = []) =>
@@ -201,13 +188,6 @@ export function ClientBillImport() {
         } catch (error) {
           const message = error instanceof Error ? error.message : "Couldn't import the workbook";
           return { imported: 0, failed: rows.map((row) => ({ tempId: row.tempId, message })) };
-        }
-        if (parsed.opening && bill && source.current) {
-          try {
-            await saveTemplate(projectId, source.current, parsed.opening.raNo);
-          } catch {
-            toast.warning("Imported, but the Excel couldn't be kept as the print template");
-          }
         }
         await queryClient.invalidateQueries({ queryKey: ["client-billing"] });
         return { imported: rows.length, failed: [] };

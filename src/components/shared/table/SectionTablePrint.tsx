@@ -44,7 +44,10 @@ async function tableDocument<T extends { id: string }>(print: TablePrint, column
   const align = (column: SectionColumn<T>) => (column.align === "end" ? "right" : column.align === "center" ? "center" : "left") as "left" | "center" | "right";
   const fontSize = columns.length > 12 ? 6.5 : columns.length > 8 ? 7.5 : 8.5;
   const cell = (column: SectionColumn<T>, bold = false, fill?: string) => ({
-    width: width(column),
+    // Shares of the row (not fixed widths), so the columns always fit the page.
+    flexGrow: width(column),
+    flexShrink: 1,
+    flexBasis: 0,
     borderRightWidth: 0.5,
     borderBottomWidth: 0.5,
     borderColor: "#555",
@@ -80,7 +83,7 @@ async function tableDocument<T extends { id: string }>(print: TablePrint, column
           {hasGroups ? (
             <View style={{ flexDirection: "row", borderLeftWidth: 0.5, borderTopWidth: 0.5, borderColor: "#555" }}>
               {groups.map((group, index) => (
-                <Text key={index} style={{ width: group.width, borderRightWidth: 0.5, borderBottomWidth: 0.5, borderColor: "#555", padding: 2.5, textAlign: "center", fontFamily: "Helvetica-Bold", backgroundColor: "#eeeeee" }}>
+                <Text key={index} style={{ flexGrow: group.width, flexShrink: 1, flexBasis: 0, borderRightWidth: 0.5, borderBottomWidth: 0.5, borderColor: "#555", padding: 2.5, textAlign: "center", fontFamily: "Helvetica-Bold", backgroundColor: "#eeeeee" }}>
                   {(group.label ?? "").toUpperCase()}
                 </Text>
               ))}

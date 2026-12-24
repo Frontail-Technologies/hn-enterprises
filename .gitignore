@@ -42,3 +42,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# The client RA bill format (client data): kept out of git, bundled into the desktop build from this folder
+public/templates/client-ra-bill.xlsx
