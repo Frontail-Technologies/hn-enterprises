@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { toast } from "sonner";
 import { Document, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
-import { DownloadSimpleIcon, FilePdfIcon } from "@phosphor-icons/react";
+import { DownloadSimpleIcon, FilePdfIcon, PrinterIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PdfFrame } from "@/features/report-templates/components/pdf/PdfFrame";
@@ -195,62 +195,105 @@ function StickerPdf({ view }: { view: RaBillView }) {
   );
 }
 
-const DOCUMENTS = [
-  { id: "invoice", label: "GST invoice", file: "TAX-INVOICE", sheets: ["GST INVOICE"], make: (view: RaBillView) => <GstInvoicePdf view={view} /> },
-  { id: "letter", label: "Covering letter", file: "COVERING-LETTER", sheets: ["COVERING LETTER"], make: (view: RaBillView) => <CoveringLetterPdf view={view} /> },
-  { id: "check", label: "Check list", file: "BILL-CHECK-LIST", sheets: null, make: (view: RaBillView) => <CheckListPdf view={view} /> },
-  { id: "sticker", label: "Bill sticker", file: "BILL-STICKER", sheets: null, make: (view: RaBillView) => <StickerPdf view={view} /> },
-] as const;
+type Doc = { id: string; label: string; file: string; sheets: readonly string[] | null; make?: (view: RaBillView) => ReactElement };
 
-type Doc = (typeof DOCUMENTS)[number];
+const DOCUMENTS: Doc[] = [
+  { id: "invoice", label: "GST invoice", file: "TAX-INVOICE", sheets: ["GST INVOICE"], make: (view) => <GstInvoicePdf view={view} /> },
+  { id: "letter", label: "Covering letter", file: "COVERING-LETTER", sheets: ["COVERING LETTER"], make: (view) => <CoveringLetterPdf view={view} /> },
+  { id: "check", label: "Check list", file: "BILL-CHECK-LIST", sheets: null, make: (view) => <CheckListPdf view={view} /> },
+  { id: "sticker", label: "Bill sticker", file: "BILL-STICKER", sheets: null, make: (view) => <StickerPdf view={view} /> },
+];
+
+/** Sheets of the client's Excel the app fills for a bill (the others still hold the template bill's rows). */
+export const PRINTABLE_SHEETS: Record<string, Doc> = {
+  aom: { id: "aom", label: "AOM", file: "AOM", sheets: ["AOM"] },
+  aop: { id: "aop", label: "AOP", file: "AOP", sheets: ["AOP"] },
+  mop: { id: "mop", label: "MOP", file: "MOP", sheets: ["MOP"] },
+};
+
+type Template = { projectId: string; url: string };
 
 /**
  * The document as a PDF: from the client's own Excel (the project's bill template) when there is
  * one and it has the sheet, filled with this bill; else the app's own layout.
  */
-async function makeDocument(doc: Doc, view: RaBillView, template?: { projectId: string; url: string }): Promise<{ element: ReactElement; fromTemplate: boolean }> {
+async function makeDocument(doc: Doc, view: RaBillView, template?: Template): Promise<{ element: ReactElement; fromTemplate: boolean }> {
   if (template && doc.sheets) {
     try {
       const [{ filledWorkbook, findSheet }, { SheetsDocument }] = await Promise.all([import("./template/bill-template"), import("./template/sheet-pdf")]);
       const workbook = await filledWorkbook(template.projectId, template.url, view);
       const sheets = doc.sheets.map((name) => findSheet(workbook, name)).filter((sheet) => sheet !== undefined);
       if (sheets.length) return { element: <SheetsDocument workbook={workbook} sheets={sheets} title={`${doc.label} ${view.header.raNo}`} />, fromTemplate: true };
+      if (!doc.make) throw new Error(`The client's Excel has no ${doc.sheets.join(" / ")} sheet`);
     } catch (error) {
+      if (!doc.make) throw error;
       toast.error(error instanceof Error ? error.message : "Couldn't use the client's Excel: showing the app's layout");
     }
   }
+  if (!doc.make) throw new Error("Import the client's Excel bill once to print this sheet in its format");
   return { element: doc.make(view), fromTemplate: false };
 }
 
-/** A button per document; each opens its PDF preview with Download. */
-export function RaDocumentButtons({ view, projectId, templateUrl }: { view: RaBillView; projectId: string; templateUrl?: string }) {
-  const [open, setOpen] = useState<Doc | null>(null);
-  const [built, setBuilt] = useState<{ id: string; element: ReactElement; fromTemplate: boolean } | null>(null);
+/** The PDF preview of one document, with Download. */
+function PreviewDialog({ doc, view, template, onClose }: { doc: Doc; view: RaBillView; template?: Template; onClose: () => void }) {
+  const [built, setBuilt] = useState<{ element: ReactElement; fromTemplate: boolean } | { error: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const templateUrl = template?.url;
+  const projectId = template?.projectId;
   useEffect(() => {
-    if (!open) return;
     let live = true;
-    void makeDocument(open, view, templateUrl ? { projectId, url: templateUrl } : undefined).then((result) => live && setBuilt({ id: open.id, ...result }));
+    void makeDocument(doc, view, templateUrl && projectId ? { projectId, url: templateUrl } : undefined).then(
+      (result) => live && setBuilt(result),
+      (error: unknown) => live && setBuilt({ error: error instanceof Error ? error.message : "Couldn't make the PDF" }),
+    );
     return () => {
       live = false;
     };
-  }, [open, view, projectId, templateUrl]);
-  const ready = open && built?.id === open.id ? built : null;
-  const fileName = (doc: Doc) => `${view.header.raNo.replace(/[^\w.-]+/g, "_")}-${doc.file}.pdf`;
-  const download = async (doc: Doc, element: ReactElement) => {
+  }, [doc, view, projectId, templateUrl]);
+  const ready = built && "element" in built ? built : null;
+  const download = async (element: ReactElement) => {
     setSaving(true);
     try {
       const blob = await pdf(element as never).toBlob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = fileName(doc);
+      link.download = `${view.header.raNo.replace(/[^\w.-]+/g, "_")}-${doc.file}.pdf`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     } finally {
       setSaving(false);
     }
   };
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="flex h-[92vh] flex-col gap-3 sm:max-w-4xl">
+        <DialogHeader className="flex-row items-center justify-between gap-3 pr-8">
+          <div>
+            <DialogTitle>{doc.label}</DialogTitle>
+            <DialogDescription>
+              {view.header.raNo} · {ready?.fromTemplate ? "from the client's Excel" : "A4"} PDF preview
+            </DialogDescription>
+          </div>
+          <Button type="button" disabled={saving || !ready} onClick={() => ready && void download(ready.element)}>
+            <DownloadSimpleIcon size={15} /> {saving ? "Preparing..." : "Download PDF"}
+          </Button>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-muted">
+          {ready ? (
+            <PdfFrame document={ready.element} signature={JSON.stringify([doc.id, ready.fromTemplate, view.header, view.gst, view.totals])} />
+          ) : (
+            <p className="p-6 text-sm text-muted-foreground">{built && "error" in built ? built.error : "Preparing the PDF..."}</p>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** A button per document; each opens its PDF preview with Download. */
+export function RaDocumentButtons({ view, projectId, templateUrl }: { view: RaBillView; projectId: string; templateUrl?: string }) {
+  const [open, setOpen] = useState<Doc | null>(null);
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -260,30 +303,22 @@ export function RaDocumentButtons({ view, projectId, templateUrl }: { view: RaBi
           </Button>
         ))}
       </div>
-      {open ? (
-        <Dialog open onOpenChange={(next) => !next && setOpen(null)}>
-          <DialogContent className="flex h-[92vh] flex-col gap-3 sm:max-w-4xl">
-            <DialogHeader className="flex-row items-center justify-between gap-3 pr-8">
-              <div>
-                <DialogTitle>{open.label}</DialogTitle>
-                <DialogDescription>
-                  {view.header.raNo} · {ready?.fromTemplate ? "from the client's Excel" : "A4"} PDF preview
-                </DialogDescription>
-              </div>
-              <Button type="button" disabled={saving || !ready} onClick={() => ready && void download(open, ready.element)}>
-                <DownloadSimpleIcon size={15} /> {saving ? "Preparing..." : "Download PDF"}
-              </Button>
-            </DialogHeader>
-            <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-muted">
-              {ready ? (
-                <PdfFrame document={ready.element} signature={JSON.stringify([open.id, ready.fromTemplate, view.header, view.gst])} />
-              ) : (
-                <p className="p-6 text-sm text-muted-foreground">Preparing the PDF...</p>
-              )}
-            </div>
-          </DialogContent>
-        </Dialog>
-      ) : null}
+      {open ? <PreviewDialog doc={open} view={view} template={templateUrl ? { projectId, url: templateUrl } : undefined} onClose={() => setOpen(null)} /> : null}
+    </>
+  );
+}
+
+/** Print one sheet tab of the bill, in the client's Excel format. */
+export function SheetPrintButton({ sheet, view, projectId, templateUrl }: { sheet: string; view: RaBillView; projectId: string; templateUrl?: string }) {
+  const [open, setOpen] = useState(false);
+  const doc = PRINTABLE_SHEETS[sheet];
+  if (!doc || !templateUrl) return null;
+  return (
+    <>
+      <Button type="button" variant="outline" size="compact" onClick={() => setOpen(true)}>
+        <PrinterIcon size={14} /> Print {doc.label}
+      </Button>
+      {open ? <PreviewDialog doc={doc} view={view} template={{ projectId, url: templateUrl }} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }

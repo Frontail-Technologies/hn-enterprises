@@ -179,6 +179,10 @@ function layoutOf(sheet: Worksheet): Layout {
 const isEmpty = (sheet: Worksheet, layout: Layout, row: number, col: number) =>
   !layout.covered.has(`${row}:${col}`) && !layout.masters.has(`${row}:${col}`) && shownText(sheet.getCell(row, col)) === "";
 
+/** About how many lines a wrapped text takes in a box (a generous average letter width, so a tight fit counts as taller). */
+const wrappedLines = (text: string, size: number, width: number) =>
+  text.split(/\r?\n/).reduce((sum, paragraph) => sum + Math.max(1, Math.ceil((paragraph.length * size * 0.52) / Math.max(width, 1))), 0);
+
 function CellBox({ sheet, layout, row, col, top, height, k }: { sheet: Worksheet; layout: Layout; row: number; col: number; top: number; height: number; k: number }) {
   const merge = layout.masters.get(`${row}:${col}`);
   const right = Math.min(merge?.right ?? col, layout.area.right);
@@ -293,7 +297,13 @@ function CellBox({ sheet, layout, row, col, top, height, k }: { sheet: Worksheet
               <Text style={textStyle}>{renderRuns(accounting.number)}</Text>
             </View>
           ) : wrap ? (
-            <Text style={{ ...textStyle, textAlign }}>{renderRuns(text)}</Text>
+            // Wrapped text taller than its box: placed from the top and cut by the box, as Excel shows it
+            // (in the flow react-pdf would cut it with "...").
+            wrappedLines(text, font.size ?? 11, textWidth - 3.2) * (font.size ?? 11) * 1.18 > height ? (
+              <Text style={{ ...textStyle, textAlign, position: "absolute", top: 0, left: (1.6 + (align.indent ?? 0) * 6) * k, width: (textWidth - 3.2 - (align.indent ?? 0) * 6) * k }}>{renderRuns(text)}</Text>
+            ) : (
+              <Text style={{ ...textStyle, textAlign }}>{renderRuns(text)}</Text>
+            )
           ) : (
             // One line: an absolutely placed text box (react-pdf would otherwise wrap and cut it with "..."), cut by the cell's box.
             <View style={{ position: "relative", height: (font.size ?? 11) * k * 1.18 }}>

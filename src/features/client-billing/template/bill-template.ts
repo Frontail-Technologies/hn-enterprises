@@ -76,7 +76,7 @@ export function clientWords(words: string) {
  * its amount and the amount in words. Everything else (LOA, RO, PAN, the client's address, the
  * description) stays as the client wrote it.
  */
-function fillInvoice(workbook: Workbook, view: RaBillView, fixed: Set<string>) {
+function fillInvoice(workbook: Workbook, view: RaBillView) {
   const sheet = findSheet(workbook, "GST INVOICE");
   if (!sheet) return;
   const h = view.header;
@@ -88,28 +88,113 @@ function fillInvoice(workbook: Workbook, view: RaBillView, fixed: Set<string>) {
   set(/^RA BILL NO/i, h.raNo);
   set(/^INVOICE NO/i, h.invoiceNo);
   set(/^INVOICE DATE/i, h.invoiceDate);
-  // The amount table: row "A" is the work done; B / C / D are worked out from it by the sheet.
+  set(/^NET AMOUNT IN WORDS/i, clientWords(view.gst.words));
+}
+
+const setFixed = (sheet: Worksheet, row: number, col: number, value: number | string, fixed: Set<string>) => {
+  const cell = sheet.getCell(row, col);
+  // A formula cell keeps its formula (so the file still reads as the client's) but shows this bill's value.
+  cell.value = cell.formula ? ({ formula: cell.formula, result: value } as never) : value;
+  fixed.add(fixedKey(sheet.name, row, col));
+};
+
+/** The AOM row an AOP cell reads ("=AOM!I45" → 45). */
+const aomRow = (sheet: Worksheet, row: number, col: number) => {
+  const formula = sheet.getCell(row, col).formula ?? "";
+  const match = formula.match(/^\+?AOM!\$?[A-Z]+\$?(\d+)$/i);
+  return match ? Number(match[1]) : null;
+};
+
+/**
+ * AOP (and the AOM rows it reads): each break-up line's previous and current quantity, at the row the
+ * line was imported from (its id "R<row>"). Amounts, totals, GST, the MOP, the GST invoice and the
+ * covering letter are then the sheets' own formulas. Returns how many lines were placed.
+ */
+function fillAop(workbook: Workbook, view: RaBillView, fixed: Set<string>) {
+  const aop = findSheet(workbook, "AOP");
+  const aom = findSheet(workbook, "AOM");
+  if (!aop) return 0;
+  let placed = 0;
+  const done = new Set<number>();
+  for (const item of view.aom)
+    for (const line of item.lines) {
+      const row = Number(line.breakup.id.match(/^R(\d+)$/)?.[1]);
+      if (!row) continue;
+      // The row must still be this break-up (same %), else the template is from another schedule.
+      const percent = plainValue(aop.getCell(row, 7).value);
+      if (typeof percent !== "number" || Math.abs(percent - line.breakup.percent) > 1e-6) continue;
+      const previousAt = aomRow(aop, row, 9);
+      const currentAt = aomRow(aop, row, 10);
+      setFixed(aop, row, 9, line.previous, fixed);
+      setFixed(aop, row, 10, line.current, fixed);
+      if (aom && previousAt) setFixed(aom, previousAt, 9, line.previous, fixed);
+      if (aom && currentAt) setFixed(aom, currentAt, 10, line.current, fixed);
+      done.add(row);
+      placed++;
+    }
+  // Break-up rows the bill has no line for: nothing done in this bill (the template's own bill had its quantities there).
+  for (let row = 1; row <= aop.rowCount; row++) {
+    if (done.has(row)) continue;
+    const percent = plainValue(aop.getCell(row, 7).value);
+    if (typeof percent !== "number" || percent <= 0 || percent > 1) continue;
+    if (!plainValue(aop.getCell(row, 10).value)) continue;
+    const currentAt = aomRow(aop, row, 10);
+    setFixed(aop, row, 10, 0, fixed);
+    if (aom && currentAt) setFixed(aom, currentAt, 10, 0, fixed);
+  }
+  return placed;
+}
+
+/** GST INVOICE row "A" (work done): fixed to this bill's amount when the AOP couldn't be filled to match. */
+function fixInvoiceAmount(workbook: Workbook, view: RaBillView, fixed: Set<string>) {
+  const sheet = findSheet(workbook, "GST INVOICE");
+  if (!sheet) return;
   for (let row = 1; row <= Math.min(sheet.rowCount, 60); row++) {
     if (text(sheet, row, 2) !== "A") continue;
     for (let col = sheet.columnCount; col >= 3; col--) {
       const cell = sheet.getCell(row, col);
-      const value = plainValue(cell.value);
-      if (typeof value === "number" || cell.formula) {
-        cell.value = cell.formula ? { formula: cell.formula, result: view.gst.taxable } : view.gst.taxable;
-        fixed.add(fixedKey(sheet.name, row, col));
-        break;
+      if (typeof plainValue(cell.value) === "number" || cell.formula) {
+        setFixed(sheet, row, col, view.gst.taxable, fixed);
+        return;
       }
     }
-    break;
   }
-  set(/^NET AMOUNT IN WORDS/i, clientWords(view.gst.words));
+}
+
+/** MOP: the net payable in words (typed in the client's file). */
+function fillMop(workbook: Workbook, view: RaBillView) {
+  const sheet = findSheet(workbook, "MOP");
+  if (!sheet) return;
+  const at = labelled(sheet, /^NET AMOUNT PAYABLE \(IN WORDS\)/i);
+  if (at) sheet.getCell(at.row, at.valueCol).value = clientWords(view.netWords);
 }
 
 /** The template filled with this bill and worked out again. */
 export async function filledWorkbook(projectId: string, templateUrl: string, view: RaBillView) {
   const workbook = await loadTemplate(projectId, templateUrl);
   const fixed = new Set<string>();
-  fillInvoice(workbook, view, fixed);
+  fillInvoice(workbook, view);
+  fillAop(workbook, view, fixed);
+  fillMop(workbook, view);
   recalcWorkbook(workbook, fixed);
+  // If the sheets' total isn't this bill's (lines the template doesn't have), the invoice still prints the bill's amount.
+  const invoice = findSheet(workbook, "GST INVOICE");
+  const total = invoice ? labelledAmount(invoice) : null;
+  if (total === null || Math.abs(total - view.gst.taxable) > 0.5) {
+    fixInvoiceAmount(workbook, view, fixed);
+    recalcWorkbook(workbook, fixed);
+  }
   return workbook;
+}
+
+/** The amount on GST INVOICE row "A". */
+function labelledAmount(sheet: Worksheet) {
+  for (let row = 1; row <= Math.min(sheet.rowCount, 60); row++) {
+    if (text(sheet, row, 2) !== "A") continue;
+    for (let col = sheet.columnCount; col >= 3; col--) {
+      const value = plainValue(sheet.getCell(row, col).value);
+      if (typeof value === "number") return value;
+    }
+  }
+  return null;
 }

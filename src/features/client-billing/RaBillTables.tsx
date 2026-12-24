@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { longDate, type LayingSheet, type RaBillView } from "./ra-bill";
 import { qty, rupees } from "./sheet-ui";
 import { MARKER_KEYS, MARKER_LABELS, SIV_MATERIALS, type MarkerKey, type SivMaterial } from "./types";
+import { SheetPrintButton } from "./RaDocuments";
 
 /**
  * The RA bill on screen as report tables: grouped headings (Quantity / Amount, Fittings, Valve
@@ -440,8 +441,12 @@ export function RaBillTables({
   typed,
   onType,
   onDeleteSiv,
+  projectId,
+  templateUrl,
 }: {
   view: RaBillView;
+  projectId: string;
+  templateUrl?: string;
   editable: boolean;
   typed: Record<string, number>;
   onType?: (breakupId: string, value: number | undefined) => void;
@@ -467,8 +472,11 @@ export function RaBillTables({
   const com = view.commissioning.find((sheet) => `com-${sheet.size}` === tab);
   return (
     <div className="space-y-3">
-      <div>
-        <UnderlineTabs items={tabs.map((item) => ({ ...item, label: item.label.toUpperCase() }))} active={tab} onChange={setTab} />
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <UnderlineTabs items={tabs.map((item) => ({ ...item, label: item.label.toUpperCase() }))} active={tab} onChange={setTab} />
+        </div>
+        <SheetPrintButton sheet={tab} view={view} projectId={projectId} templateUrl={templateUrl} />
       </div>
       {tab === "aom" || tab === "aop" ? <AopTable key={tab} kind={tab} view={view} editable={editable} typed={typed} onType={onType} /> : null}
       {tab === "mop" ? <MopTable view={view} /> : null}

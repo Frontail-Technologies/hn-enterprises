@@ -213,7 +213,7 @@ export function RaBillPage({ id }: { id: string }) {
       ) : null}
 
       {editingDetails && bill ? <EditRaBillDialog bill={bill} onClose={() => setEditingDetails(false)} /> : null}
-      {view ? <RaBillTables view={view} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} onDeleteSiv={(sivId) => deleteSiv.mutate(sivId)} /> : null}
+      {view ? <RaBillTables view={view} projectId={bill.projectId} templateUrl={data.project.contract?.billTemplate?.url} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} onDeleteSiv={(sivId) => deleteSiv.mutate(sivId)} /> : null}
     </div>
   );
 }
