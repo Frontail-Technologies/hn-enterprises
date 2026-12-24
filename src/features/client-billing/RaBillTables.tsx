@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { UnderlineTabs } from "@/components/shared/UnderlineTabs";
+import type { TablePrint } from "@/components/shared/table/SectionTablePrint";
 import { SectionTable, type SectionColumn, type TableSection } from "@/components/shared/table/SectionTable";
 import { TrashIcon } from "@phosphor-icons/react";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { longDate, type LayingSheet, type RaBillView } from "./ra-bill";
 import { qty, rupees } from "./sheet-ui";
 import { MARKER_KEYS, MARKER_LABELS, SIV_MATERIALS, type MarkerKey, type SivMaterial } from "./types";
-import { SheetPrintButton } from "./RaDocuments";
+import { clientSheetDocument } from "./RaDocuments";
 
 /**
  * The RA bill on screen as report tables: grouped headings (Quantity / Amount, Fittings, Valve
@@ -65,7 +66,9 @@ function AopTable({
   editable,
   typed,
   onType,
+  print,
 }: {
+  print?: TablePrint;
   kind: "aom" | "aop";
   view: RaBillView;
   editable: boolean;
@@ -165,6 +168,7 @@ function AopTable({
         </p>
       ) : null}
       <SectionTable
+        print={print}
         storageKey={`ra-bill-${kind}`}
         columns={columns}
         sections={sections}
@@ -194,7 +198,7 @@ function AopTable({
 
 type MopLine = { id: string; label: string; previous: number; current: number; cumulative: number };
 
-function MopTable({ view }: { view: RaBillView }) {
+function MopTable({ view, print }: { view: RaBillView; print?: TablePrint }) {
   const m = view.mop;
   const line = (id: "workDone" | "extraWork" | "totalWork" | "sgst" | "cgst" | "totalInclGst" | "incomeTaxTds" | "gstTds" | "totalDeduction" | "retention" | "retentionRelease", label: string): MopLine => ({ id, label, ...m[id] });
   const sub = (row: MopLine) => ({ label: row.label, previous: rupees(row.previous), current: rupees(row.current), cumulative: rupees(row.cumulative) });
@@ -220,6 +224,7 @@ function MopTable({ view }: { view: RaBillView }) {
         ]}
       />
       <SectionTable
+        print={print}
         storageKey="ra-bill-mop"
         columns={columns}
         sections={sections}
@@ -242,7 +247,7 @@ const LAY_FIGURES: { id: keyof LayingSheet["total"]; header: string; group: stri
   { id: "pcc", header: "PCC", group: "Restoration" },
 ];
 
-function LayingTable({ sheet, kind }: { sheet: LayingSheet; kind: "laying" | "commissioning" }) {
+function LayingTable({ sheet, kind, print }: { sheet: LayingSheet; kind: "laying" | "commissioning"; print?: TablePrint }) {
   // One section per road / area, its shots under it.
   const sections = useMemo<TableSection<LayRow>[]>(() => {
     const byPlace = new Map<string, LayRow[]>();
@@ -274,6 +279,7 @@ function LayingTable({ sheet, kind }: { sheet: LayingSheet; kind: "laying" | "co
         {sheet.size} mm {kind === "laying" ? "laid" : "tested / commissioned"}: <b className="text-foreground tabular-nums">{qty(t.openCut + t.hdd)} m</b> (open cut {qty(t.openCut)} + HDD {qty(t.hdd)})
       </p>
       <SectionTable
+        print={print}
         storageKey="ra-bill-laying"
         columns={columns}
         sections={sections}
@@ -310,7 +316,7 @@ const MARKER_SHORT: Record<MarkerKey, string> = {
 
 type MarkRow = RaBillView["markers"]["rows"][number];
 
-function MarkerTable({ view }: { view: RaBillView }) {
+function MarkerTable({ view, print }: { view: RaBillView; print?: TablePrint }) {
   const sections = useMemo<TableSection<MarkRow>[]>(() => {
     const byPlace = new Map<string, MarkRow[]>();
     [...view.markers.rows].sort((a, b) => a.date.localeCompare(b.date)).forEach((row) => byPlace.set(row.location || "—", [...(byPlace.get(row.location || "—") ?? []), row]));
@@ -328,6 +334,7 @@ function MarkerTable({ view }: { view: RaBillView }) {
   ];
   return (
     <SectionTable
+      print={print}
       storageKey="ra-bill-markers"
       columns={columns}
       sections={sections}
@@ -342,7 +349,7 @@ function MarkerTable({ view }: { view: RaBillView }) {
 
 type FinalRow = RaBillView["finalSummary"][number] & { id: string };
 
-function FinalTable({ view }: { view: RaBillView }) {
+function FinalTable({ view, print }: { view: RaBillView; print?: TablePrint }) {
   const rows: FinalRow[] = view.finalSummary.map((row) => ({ ...row, id: row.size }));
   const columns: SectionColumn<FinalRow>[] = [
     { id: "size", header: "Pipe", width: 90, pin: true, cell: (row) => <b>{row.size} mm</b> },
@@ -354,7 +361,7 @@ function FinalTable({ view }: { view: RaBillView }) {
   const marks = MARKER_KEYS.filter((key) => view.markers.total[key]);
   return (
     <div className="space-y-3">
-      <SectionTable storageKey="ra-bill-final" columns={columns} sections={[{ id: "pipes", rows }]} empty="No laying or commissioning in this bill's period." />
+      <SectionTable print={print} storageKey="ra-bill-final" columns={columns} sections={[{ id: "pipes", rows }]} empty="No laying or commissioning in this bill's period." />
       <Facts items={[["Restoration PCC", three(view.measures["restoration.pcc"] ?? 0)], ...marks.map((key): [string, ReactNode] => [MARKER_LABELS[key], three(view.markers.total[key])])]} />
     </div>
   );
@@ -367,7 +374,7 @@ const groupOf = (key: SivMaterial) => SIV_MATERIALS.find((material) => material.
 type SivRow = RaBillView["siv"]["rows"][number];
 
 /** Material issued: Inventory's PBG receipts and the rows imported from the Excel bill (those can be deleted here). */
-function SivTable({ view, onDelete }: { view: RaBillView; onDelete?: (id: string) => void }) {
+function SivTable({ view, onDelete, print }: { view: RaBillView; onDelete?: (id: string) => void; print?: TablePrint }) {
   const used = SIV_MATERIALS;
   const [deleting, setDeleting] = useState<SivRow | null>(null);
   const columns: SectionColumn<SivRow>[] = [
@@ -402,6 +409,7 @@ function SivTable({ view, onDelete }: { view: RaBillView; onDelete?: (id: string
       }}
     />
     <SectionTable
+      print={print}
       storageKey="ra-bill-siv"
       columns={columns}
       sections={[{ id: "siv", rows: view.siv.rows }]}
@@ -415,7 +423,7 @@ function SivTable({ view, onDelete }: { view: RaBillView; onDelete?: (id: string
 
 type FimLine = RaBillView["fim"][number] & { id: string; earlier: number };
 
-function FimTable({ view }: { view: RaBillView }) {
+function FimTable({ view, print }: { view: RaBillView; print?: TablePrint }) {
   const sections = useMemo<TableSection<FimLine>[]>(() => {
     const rows = view.fim.filter((row) => row.issued || row.consumed || row.thisBill).map((row) => ({ ...row, id: row.key, earlier: row.consumed - row.thisBill }));
     const names = [...new Set(rows.map((row) => groupOf(row.key)))];
@@ -430,7 +438,7 @@ function FimTable({ view }: { view: RaBillView }) {
     num<FimLine>("returned", "Returned", (row) => row.returned, { width: 110 }),
     { id: "balance", header: "Balance", align: "center", width: 120, cell: (row) => <b className={cn(row.balance < 0 && "text-destructive")}>{qty(row.balance)}</b> },
   ];
-  return <SectionTable storageKey="ra-bill-fim" columns={columns} sections={sections} empty="No material issued or used yet." />;
+  return <SectionTable print={print} storageKey="ra-bill-fim" columns={columns} sections={sections} empty="No material issued or used yet." />;
 }
 
 // ---------------------------------------------------------------- the view
@@ -470,22 +478,27 @@ export function RaBillTables({
   const [tab, setTab] = useState("markers");
   const lay = view.laying.find((sheet) => `lay-${sheet.size}` === tab);
   const com = view.commissioning.find((sheet) => `com-${sheet.size}` === tab);
+  // Print: the client's own sheet when its Excel is saved and the app fills that sheet, else the table.
+  const label = (tabs.find((item) => item.id === tab)?.label ?? "").toUpperCase();
+  const print: TablePrint = {
+    title: label,
+    subtitle: `${view.header.raNo}${view.header.periodText ? ` · ${view.header.periodText}` : ""}`,
+    fileName: `${view.header.raNo}-${label}`,
+    document: templateUrl ? () => clientSheetDocument(tab, view, { projectId, url: templateUrl }) : undefined,
+  };
   return (
     <div className="space-y-3">
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <UnderlineTabs items={tabs.map((item) => ({ ...item, label: item.label.toUpperCase() }))} active={tab} onChange={setTab} />
-        </div>
-        <SheetPrintButton sheet={tab} label={tabs.find((item) => item.id === tab)?.label.toUpperCase() ?? ""} view={view} projectId={projectId} templateUrl={templateUrl} />
+      <div>
+        <UnderlineTabs items={tabs.map((item) => ({ ...item, label: item.label.toUpperCase() }))} active={tab} onChange={setTab} />
       </div>
-      {tab === "aom" || tab === "aop" ? <AopTable key={tab} kind={tab} view={view} editable={editable} typed={typed} onType={onType} /> : null}
-      {tab === "mop" ? <MopTable view={view} /> : null}
-      {lay ? <LayingTable key={tab} sheet={lay} kind="laying" /> : null}
-      {com ? <LayingTable key={tab} sheet={com} kind="commissioning" /> : null}
-      {tab === "markers" ? <MarkerTable view={view} /> : null}
-      {tab === "final" ? <FinalTable view={view} /> : null}
-      {tab === "siv" ? <SivTable view={view} onDelete={onDeleteSiv} /> : null}
-      {tab === "fim" ? <FimTable view={view} /> : null}
+      {tab === "aom" || tab === "aop" ? <AopTable key={tab} kind={tab} view={view} editable={editable} typed={typed} onType={onType} print={print} /> : null}
+      {tab === "mop" ? <MopTable view={view} print={print} /> : null}
+      {lay ? <LayingTable key={tab} sheet={lay} kind="laying" print={print} /> : null}
+      {com ? <LayingTable key={tab} sheet={com} kind="commissioning" print={print} /> : null}
+      {tab === "markers" ? <MarkerTable view={view} print={print} /> : null}
+      {tab === "final" ? <FinalTable view={view} print={print} /> : null}
+      {tab === "siv" ? <SivTable view={view} onDelete={onDeleteSiv} print={print} /> : null}
+      {tab === "fim" ? <FimTable view={view} print={print} /> : null}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { FullViewPortal } from "./FullViewPortal";
 import { FullViewToggleButton } from "./FullViewToggleButton";
+import { SectionTablePrintButton, type TablePrint } from "./SectionTablePrint";
 
 /**
  * A report-style table: column groups over the headings (e.g. "Quantity" over Previous / This bill /
@@ -65,6 +66,7 @@ export function SectionTable<T extends { id: string }>({
   toolbar,
   maxHeightClassName = "max-h-[calc(100vh-260px)]",
   className,
+  print,
 }: {
   columns: SectionColumn<T>[];
   sections: TableSection<T>[];
@@ -76,6 +78,8 @@ export function SectionTable<T extends { id: string }>({
   toolbar?: ReactNode;
   maxHeightClassName?: string;
   className?: string;
+  /** Shows Print: the table (or the screen's own document) as a PDF, preview first. */
+  print?: TablePrint;
 }) {
   const [widths, setWidths] = useState<Record<string, number>>(() => readWidths(storageKey));
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
@@ -184,6 +188,7 @@ export function SectionTable<T extends { id: string }>({
           ) : null}
           <div className="ml-auto flex items-center gap-2">
             {toolbar}
+            {print ? <SectionTablePrintButton print={print} columns={columns} sections={sections} total={total} /> : null}
             <FullViewToggleButton active={fullView} onToggle={() => setFullView((current) => !current)} />
           </div>
         </div>
