@@ -3,14 +3,10 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CoinsIcon, FileArrowUpIcon, PencilSimpleIcon, HourglassIcon, ListBulletsIcon, PlusIcon, ReceiptIcon, TrashIcon } from "@phosphor-icons/react";
+import { FileArrowUpIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { ActionTooltip } from "@/components/shared/ActionTooltip";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { LockedMark, LockToggle } from "@/components/shared/RecordLock";
-import { CompactStatGrid } from "@/components/shared/CompactStatGrid";
-import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
-import { PaymentDialog } from "@/features/commercial/components/billing/PaymentDialog";
-import { cn } from "@/lib/utils";
 import { DatePicker } from "@/components/shared/DatePicker";
 import { FormField } from "@/components/shared/FormField";
 import { PageShell } from "@/components/shared/PageShell";
@@ -112,15 +108,11 @@ const dayAfter = (iso: string) => {
 
 type BillRow = RaBill & { period: string; invoice: string; statusLabel: string };
 
-/** Received in full / part / not yet, from its Payments row. */
-const paymentLabel = (row: RaBill) =>
-  !row.payment ? "Submitted" : row.payment.status === "completed" ? "Received" : row.payment.status === "overdue" ? "Overdue" : row.payment.received > 0 ? "Part received" : "Pending";
-
 const BILL_COLUMNS: ListColumn<BillRow>[] = [
   {
     id: "raNo",
     header: "RA bill no.",
-    width: 180,
+    width: 160,
     isTitle: true,
     value: (row) => row.raNo,
     sortable: true,
@@ -133,35 +125,18 @@ const BILL_COLUMNS: ListColumn<BillRow>[] = [
       </span>
     ),
   },
-  { id: "period", header: "Measurement period", width: 190, value: (row) => row.periodFrom, cell: (row) => row.period, sortable: true },
-  { id: "invoice", header: "Invoice", width: 200, grow: true, value: (row) => row.invoice, sortable: true },
+  { id: "period", header: "Measurement period", width: 180, value: (row) => row.periodFrom, cell: (row) => row.period, sortable: true },
+  { id: "invoice", header: "Invoice", width: 210, grow: true, value: (row) => row.invoice, sortable: true },
   {
     id: "status",
     header: "Status",
     width: 150,
-    // A draft, else where its payment stands (from Excel bills marked so).
-    value: (row) => (row.status === "draft" ? "Draft" : paymentLabel(row)),
-    cell: (row) =>
-      row.status === "draft" ? (
-        <Badge variant="warning">Draft</Badge>
-      ) : (
-        <span className="inline-flex items-center gap-1.5">
-          <Badge title={row.snapshot?.imported ? "Imported from the Excel bill" : undefined} variant={row.payment?.status === "completed" ? "success" : row.payment?.status === "overdue" ? "destructive" : row.payment ? "warning" : "secondary"}>{paymentLabel(row)}</Badge>
-        </span>
-      ),
+    value: (row) => row.statusLabel,
+    cell: (row) => <Badge variant={row.status === "draft" ? "warning" : row.snapshot?.imported ? "secondary" : "success"}>{row.statusLabel}</Badge>,
     columnFilter: true,
   },
-  { sortable: true, id: "total", header: "This bill incl. GST", align: "center", width: 150, value: (row) => Number(row.totalInclGst ?? 0), cell: (row) => (row.totalInclGst ? rupees(Number(row.totalInclGst)) : "—") },
+  { sortable: true, id: "total", header: "This bill incl. GST", align: "center", width: 140, value: (row) => Number(row.totalInclGst ?? 0), cell: (row) => (row.totalInclGst ? rupees(Number(row.totalInclGst)) : "—") },
   { sortable: true, id: "net", header: "Net payable", align: "center", width: 130, value: (row) => Number(row.netPayable ?? 0), cell: (row) => (row.netPayable ? rupees(Number(row.netPayable)) : "—") },
-  { sortable: true, id: "received", header: "Received", align: "center", width: 130, value: (row) => row.payment?.received ?? 0, cell: (row) => (row.payment ? rupees(row.payment.received) : "—") },
-  {
-    id: "pending",
-    header: "Pending",
-    align: "center",
-    width: 130,
-    value: (row) => row.payment?.pending ?? 0,
-    cell: (row) => (row.payment ? <span className={cn(row.payment.pending > 5 && "font-semibold text-warning-foreground")}>{rupees(Math.max(0, row.payment.pending))}</span> : "—"),
-  },
 ];
 
 function RaBillsPanel({ projectId }: { projectId: string }) {
@@ -189,18 +164,8 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
       .join(", ");
   const state = useListState({ pageSize: 50, storageKey: "client-billing-ra-bills" });
   const { pageRows, total } = useClientRows(all, state, { columns: BILL_COLUMNS });
-  const withPayments = bills.filter((bill) => bill.payment);
-  const sumOf = (pick: (bill: RaBill) => number) => withPayments.reduce((total, bill) => total + pick(bill), 0);
   return (
     <>
-      {withPayments.length ? (
-        <CompactStatGrid columns={4} className="mb-4">
-          <DashboardStatCard label="Billed (incl. GST)" value={rupees(sumOf((bill) => Number(bill.totalInclGst ?? 0)))} icon={ReceiptIcon} tone="info" dense />
-          <DashboardStatCard label="Net receivable" value={rupees(sumOf((bill) => bill.payment?.netReceivable ?? 0))} icon={ReceiptIcon} tone="primary" dense />
-          <DashboardStatCard label="Received" value={rupees(sumOf((bill) => bill.payment?.received ?? 0))} icon={CoinsIcon} tone="success" dense />
-          <DashboardStatCard label="Pending" value={rupees(Math.max(0, sumOf((bill) => bill.payment?.pending ?? 0)))} icon={HourglassIcon} tone="warning" dense />
-        </CompactStatGrid>
-      ) : null}
       <ListTable
         wrapHeaders
         renderRowActions={(row) => (
@@ -212,7 +177,6 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
                   </Button>
                 </ActionTooltip>
               )}
-              {row.payment?.locked || !row.ledgerBillId ? null : <PaymentDialog billId={row.ledgerBillId} iconOnly icon={<CoinsIcon size={15} />} />}
               {row.ledgerBillId ? <LockToggle type="bill" id={row.ledgerBillId} record={{ isLocked: Boolean(row.payment?.locked), lockedByName: row.payment?.lockedByName ?? "" }} /> : null}
               {row.payment?.locked ? null : (
                 <DeleteConfirmDialog
@@ -231,16 +195,9 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
                   }
                 />
               )}
-              {row.ledgerBillId ? (
-              <ActionTooltip label="Payments received">
-                <Button variant="ghost" size="icon-xs" nativeButton={false} render={<Link href={`/billing/client/${row.ledgerBillId}`} />} aria-label="Payments received">
-                  <ListBulletsIcon size={15} />
-                </Button>
-              </ActionTooltip>
-              ) : null}
             </span>
         )}
-        rowActionsWidth={176}
+        rowActionsWidth={120}
         itemLabel="RA bill"
         rows={pageRows}
         total={total}
