@@ -164,3 +164,26 @@ export function useRaBillActions(id: string, projectId: string) {
     remove: useMutation({ mutationFn: () => clientBillingApi.removeBill(id), onSuccess: refresh, onError: failed("delete the RA bill") }),
   };
 }
+
+/**
+ * Delete an RA bill from the list. A submitted bill (made in the app) is reopened first, as the server
+ * asks; one with payments entered stays (the server says so).
+ */
+export function useDeleteRaBill(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (bill: { id: string; status: string; snapshot?: BillSnapshot | null }) => {
+      if (bill.status === "submitted" && !bill.snapshot?.imported) await clientBillingApi.reopenBill(bill.id);
+      return clientBillingApi.removeBill(bill.id);
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: cbKeys.bills(projectId) });
+      void client.invalidateQueries({ queryKey: ["bills"] });
+      toast.success("RA bill deleted");
+    },
+    onError: (error: Error) => {
+      void client.invalidateQueries({ queryKey: cbKeys.bills(projectId) });
+      failed("delete the RA bill")(error);
+    },
+  });
+}

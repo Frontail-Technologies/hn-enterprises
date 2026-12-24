@@ -22,7 +22,7 @@ import { RaDocumentButtons } from "./RaDocuments";
 import { BILL_TEMPLATE_URL } from "./template/sheet-names";
 import { rupees } from "./sheet-ui";
 import type { BillData, BillSnapshot, RaBillOverrides } from "./types";
-import { useDeleteSiv, useRaBillActions, useRaBillData } from "./useClientBilling";
+import { useDeleteRaBill, useDeleteSiv, useRaBillActions, useRaBillData } from "./useClientBilling";
 
 type Draft = { raNo: string; periodFrom: string; periodTo: string; invoiceNo: string; invoiceDate: string; overrides: RaBillOverrides };
 
@@ -33,6 +33,7 @@ export function RaBillPage({ id }: { id: string }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const actions = useRaBillActions(id, data?.bill.projectId ?? "");
   const deleteSiv = useDeleteSiv(data?.bill.projectId ?? "");
+  const removeBill = useDeleteRaBill(data?.bill.projectId ?? "");
   useBreadcrumbLabel(id, data?.bill.raNo);
 
   const bill = data?.bill;
@@ -157,6 +158,19 @@ export function RaBillPage({ id }: { id: string }) {
               <Button type="button" variant="outline" onClick={() => setEditingDetails(true)}>
                 <PencilSimpleIcon /> Edit
               </Button>
+            ) : null}
+            {!editable && !locked ? (
+              <DeleteConfirmDialog
+                itemName={bill.raNo}
+                description={`${bill.raNo} will be deleted with its Payments entry. A bill with payments entered can't be deleted: delete the payments first.`}
+                isConfirming={removeBill.isPending}
+                onConfirm={() => removeBill.mutate(bill, { onSuccess: () => router.push(back) })}
+                trigger={
+                  <Button type="button" variant="outline">
+                    <TrashIcon /> Delete
+                  </Button>
+                }
+              />
             ) : null}
             {editable ? null : imported || locked ? null : (
               <Button type="button" variant="outline" disabled={actions.reopen.isPending} onClick={() => actions.reopen.mutate()}>

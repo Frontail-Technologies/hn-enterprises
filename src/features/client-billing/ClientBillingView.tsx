@@ -3,8 +3,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CoinsIcon, FileArrowUpIcon, PencilSimpleIcon, HourglassIcon, ListBulletsIcon, PlusIcon, ReceiptIcon } from "@phosphor-icons/react";
+import { CoinsIcon, FileArrowUpIcon, PencilSimpleIcon, HourglassIcon, ListBulletsIcon, PlusIcon, ReceiptIcon, TrashIcon } from "@phosphor-icons/react";
 import { ActionTooltip } from "@/components/shared/ActionTooltip";
+import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { LockedMark, LockToggle } from "@/components/shared/RecordLock";
 import { CompactStatGrid } from "@/components/shared/CompactStatGrid";
 import { DashboardStatCard } from "@/components/shared/DashboardStatCard";
@@ -30,6 +31,7 @@ import { SheetTable, rupees } from "./sheet-ui";
 import { type RaBill, type SorItem } from "./types";
 import {
   useCreateRaBill,
+  useDeleteRaBill,
   useRaBills,
   useSaveSor,
   useSor,
@@ -179,6 +181,12 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
       })),
     [bills],
   );
+  const remove = useDeleteRaBill(projectId);
+  const later = (row: RaBill) =>
+    bills
+      .filter((bill) => bill.sequence > row.sequence)
+      .map((bill) => bill.raNo)
+      .join(", ");
   const state = useListState({ pageSize: 50, storageKey: "client-billing-ra-bills" });
   const { pageRows, total } = useClientRows(all, state, { columns: BILL_COLUMNS });
   const withPayments = bills.filter((bill) => bill.payment);
@@ -206,6 +214,23 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
               )}
               {row.payment?.locked || !row.ledgerBillId ? null : <PaymentDialog billId={row.ledgerBillId} iconOnly icon={<CoinsIcon size={15} />} />}
               {row.ledgerBillId ? <LockToggle type="bill" id={row.ledgerBillId} record={{ isLocked: Boolean(row.payment?.locked), lockedByName: row.payment?.lockedByName ?? "" }} /> : null}
+              {row.payment?.locked ? null : (
+                <DeleteConfirmDialog
+                  itemName={row.raNo}
+                  description={
+                    later(row)
+                      ? `${row.raNo} will be deleted with its Payments entry. ${later(row)} come after it: their "previous" figures stay as they were worked out.`
+                      : `${row.raNo} will be deleted with its Payments entry. A bill with payments entered can't be deleted: delete the payments first.`
+                  }
+                  isConfirming={remove.isPending}
+                  onConfirm={() => remove.mutate(row)}
+                  trigger={
+                    <Button variant="ghost" size="icon-xs" aria-label="Delete RA bill" className="text-destructive hover:text-destructive">
+                      <TrashIcon size={15} />
+                    </Button>
+                  }
+                />
+              )}
               {row.ledgerBillId ? (
               <ActionTooltip label="Payments received">
                 <Button variant="ghost" size="icon-xs" nativeButton={false} render={<Link href={`/billing/client/${row.ledgerBillId}`} />} aria-label="Payments received">
@@ -215,7 +240,7 @@ function RaBillsPanel({ projectId }: { projectId: string }) {
               ) : null}
             </span>
         )}
-        rowActionsWidth={148}
+        rowActionsWidth={176}
         itemLabel="RA bill"
         rows={pageRows}
         total={total}
