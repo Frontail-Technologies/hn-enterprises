@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactElement } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Document, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import { DownloadSimpleIcon, FilePdfIcon, PrinterIcon } from "@phosphor-icons/react";
@@ -309,16 +310,36 @@ export function RaDocumentButtons({ view, projectId, templateUrl }: { view: RaBi
 }
 
 /** Print one sheet tab of the bill, in the client's Excel format. */
-export function SheetPrintButton({ sheet, view, projectId, templateUrl }: { sheet: string; view: RaBillView; projectId: string; templateUrl?: string }) {
+export function SheetPrintButton({ sheet, label, view, projectId, templateUrl }: { sheet: string; label: string; view: RaBillView; projectId: string; templateUrl?: string }) {
   const [open, setOpen] = useState(false);
   const doc = PRINTABLE_SHEETS[sheet];
-  if (!doc || !templateUrl) return null;
   return (
     <>
       <Button type="button" variant="outline" size="compact" onClick={() => setOpen(true)}>
-        <PrinterIcon size={14} /> Print {doc.label}
+        <PrinterIcon size={14} /> Print
       </Button>
-      {open ? <PreviewDialog doc={doc} view={view} template={{ projectId, url: templateUrl }} onClose={() => setOpen(false)} /> : null}
+      {open && doc && templateUrl ? <PreviewDialog doc={doc} view={view} template={{ projectId, url: templateUrl }} onClose={() => setOpen(false)} /> : null}
+      {open && !(doc && templateUrl) ? (
+        <Dialog open onOpenChange={(next) => !next && setOpen(false)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Print {label}</DialogTitle>
+              <DialogDescription>
+                {!templateUrl
+                  ? "Sheets print in the client's own Excel format. Import this project's last client Excel bill once (Client Billing → RA Bills → Import); after that every sheet prints from it."
+                  : "This sheet isn't filled from the app yet: for now AOM, AOP, MOP, the GST invoice and the covering letter print in the client's format."}
+              </DialogDescription>
+            </DialogHeader>
+            {!templateUrl ? (
+              <div className="flex justify-end">
+                <Button nativeButton={false} render={<Link href={`/billing/client/import?projectId=${projectId}`} />}>
+                  Import the client&apos;s Excel
+                </Button>
+              </div>
+            ) : null}
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </>
   );
 }

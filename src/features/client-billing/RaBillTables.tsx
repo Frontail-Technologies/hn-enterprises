@@ -476,7 +476,7 @@ export function RaBillTables({
         <div className="min-w-0 flex-1">
           <UnderlineTabs items={tabs.map((item) => ({ ...item, label: item.label.toUpperCase() }))} active={tab} onChange={setTab} />
         </div>
-        <SheetPrintButton sheet={tab} view={view} projectId={projectId} templateUrl={templateUrl} />
+        <SheetPrintButton sheet={tab} label={tabs.find((item) => item.id === tab)?.label.toUpperCase() ?? ""} view={view} projectId={projectId} templateUrl={templateUrl} />
       </div>
       {tab === "aom" || tab === "aop" ? <AopTable key={tab} kind={tab} view={view} editable={editable} typed={typed} onType={onType} /> : null}
       {tab === "mop" ? <MopTable view={view} /> : null}
