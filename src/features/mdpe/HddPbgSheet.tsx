@@ -460,7 +460,6 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
   return (
     <g fill={INK}>
       <line x1={PLOT.left - 66} y1={PLAN.frameTop} x2={PLOT.right + 20} y2={PLAN.frameTop} stroke={INK} strokeWidth={1} />
-      <line x1={PLOT.left - 66} y1={PLAN.frameBottom} x2={PLOT.right + 20} y2={PLAN.frameBottom} stroke={INK} strokeWidth={1} />
 
       {/* The road: its two edges and the dashed centre line. */}
       <line x1={PLOT.left - 10} y1={roadTop} x2={PLOT.right + 10} y2={roadTop} stroke={INK} strokeWidth={1.4} />

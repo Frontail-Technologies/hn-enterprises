@@ -73,8 +73,7 @@ export function HddShotEditor({ projectId, shotId }: { projectId: string; shotId
 }
 
 const SECTIONS = [
-  { id: "shot", label: "Shot" },
-  { id: "rods", label: "Rods" },
+  { id: "shot", label: "Shot & rods" },
   { id: "asgraph", label: "AS GRAPH" },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
@@ -124,7 +123,7 @@ function toInput(draft: HddSheetShot): HddShotInput {
 
 function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: ReturnType<typeof useProjectQuery>["data"] }) {
   const { draft, setDraft, undo, redo, reset, canUndo, canRedo } = useDraftHistory<HddSheetShot>(() => toDraft(shot));
-  const [section, setSection] = useState<SectionId>("rods");
+  const [section, setSection] = useState<SectionId>("shot");
   const [busy, setBusy] = useState(false);
   const save = useSaveHddShot(shot.id);
   const sheetRef = useRef<SVGSVGElement>(null);
@@ -252,7 +251,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   return (
     <div className="space-y-4">
       <PageHeader title={`HDD Shot ${draft.shotNo || shot.shotNo}`} eyebrow={[project?.name, shot.line?.name].filter(Boolean).join(" · ")} backHref={`/projects/${shot.projectId}/mdpe/${shot.lineId}`} actions={actions} />
-      <div className={cn("grid h-[calc(100vh-190px)] min-h-[560px] overflow-hidden rounded-card border border-border bg-card shadow-card", section === "rods" ? "grid-cols-[640px_minmax(0,1fr)]" : "grid-cols-[460px_minmax(0,1fr)]")}>
+      <div className={cn("grid h-[calc(100vh-190px)] min-h-[560px] overflow-hidden rounded-card border border-border bg-card shadow-card", section === "shot" ? "grid-cols-[640px_minmax(0,1fr)]" : "grid-cols-[460px_minmax(0,1fr)]")}>
         <div className="flex min-h-0 flex-col border-r border-border">
           <div className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-2">
             {SECTIONS.map((entry) => (
@@ -275,8 +274,15 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
             </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            {section === "shot" ? <ShotSection draft={draft} set={set} setDraft={setDraft} /> : null}
-            {section === "rods" ? <RodsSection draft={draft} set={set} setDraft={setDraft} /> : null}
+            {section === "shot" ? (
+              <div className="space-y-4">
+                <ShotSection draft={draft} set={set} setDraft={setDraft} />
+                <div className="border-t border-border pt-3">
+                  <p className="mb-2 text-xs font-semibold text-muted-foreground">Rods, offsets and landmarks</p>
+                  <RodsSection draft={draft} set={set} setDraft={setDraft} />
+                </div>
+              </div>
+            ) : null}
             {section === "asgraph" ? <AsGraphSection draft={draft} set={set} setDraft={setDraft} asGraphHref={`/projects/${shot.projectId}/mdpe/${shot.lineId}/as-graph`} /> : null}
           </div>
         </div>
@@ -325,113 +331,119 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   );
 }
 
-function Grid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-3">{children}</div>;
+
+/** A small labelled field for the shot's details (the compact form above the rods). */
+function Field({ label, title, span, required, children }: { label: string; title?: string; span?: 2; required?: boolean; children: ReactNode }) {
+  return (
+    <div title={title} className={span === 2 ? "col-span-2" : undefined}>
+      <FormField label={label} required={required} className="space-y-0.5">
+        {children}
+      </FormField>
+    </div>
+  );
 }
+
+const small = "h-8 px-2 text-xs md:text-xs";
 
 function ShotSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patch: Partial<HddSheetShot>) => void; setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void }) {
   const setPlan = (patch: Partial<HddSheetShot["plan"]>) => setDraft((current) => ({ ...current, plan: { ...current.plan, ...patch } }));
   const setSheet = (patch: Partial<HddSheetShot["sheet"]>) => set({ sheet: { ...draft.sheet, ...patch } });
+  const heading = (text: string) => <p className="col-span-4 pt-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{text}</p>;
   return (
-    <div className="space-y-4">
-      <Grid>
-        <FormField label="Shot no." required>
-          <Input value={draft.shotNo} onChange={(event) => set({ shotNo: event.target.value })} />
-        </FormField>
-        <FormField label="Date">
-          <DatePicker value={draft.date ?? ""} onChange={(date) => set({ date })} />
-        </FormField>
-        <FormField label="Pipe size">
-          <Select value={draft.pipeSize ?? ""} onValueChange={(value) => set({ pipeSize: (value as MdpePipeSize) || null })}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Line's size" />
-            </SelectTrigger>
-            <SelectContent>
-              {MDPE_PIPE_SIZES.map((size) => (
-                <SelectItem key={size} value={size}>
-                  {size} mm
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FormField>
-        <FormField label="Rod length (m)">
-          <Input type="number" inputMode="decimal" step="0.1" min="0.1" value={draft.rodLengthMetres} onChange={(event) => set({ rodLengthMetres: event.target.value })} />
-        </FormField>
-        <FormField label="Chainage from" helper='e.g. "12+671"'>
-          <Input value={draft.chainageFrom ?? ""} onChange={(event) => set({ chainageFrom: event.target.value })} />
-        </FormField>
-        <FormField label="Chainage to">
-          <Input value={draft.chainageTo ?? ""} onChange={(event) => set({ chainageTo: event.target.value })} />
-        </FormField>
-      </Grid>
-      <p className="text-xs font-semibold text-muted-foreground">PBG sheet header</p>
-      <Grid>
-        <FormField label="Report no." helper="e.g. HDD/PKG/HN/09">
-          <Input value={draft.sheet.reportNo ?? ""} onChange={(event) => setSheet({ reportNo: event.target.value })} />
-        </FormField>
-        <FormField label="Laying method" helper="Open cut: no bore on the depth graph; billed as open cut">
-          <Select value={draft.params.method ?? "hdd"} onValueChange={(value) => set({ params: { ...draft.params, method: value === "open_cut" ? "open_cut" : undefined } })}>
-            <SelectTrigger className="w-full">
-              <SelectValue>{draft.params.method === "open_cut" ? "Open cut" : "HDD (drilled)"}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="hdd">HDD (drilled)</SelectItem>
-              <SelectItem value="open_cut">Open cut</SelectItem>
-            </SelectContent>
-          </Select>
-        </FormField>
-        <FormField label="MDPE shot length (m)" helper="Blank: where the last rod ends">
-          <Input inputMode="decimal" value={draft.params.drillingLength ?? ""} onChange={(event) => set({ params: { ...draft.params, drillingLength: event.target.value } })} />
-        </FormField>
-        <FormField label="Machine name">
-          <Input value={draft.params.machineName ?? ""} placeholder="DRILLTO" onChange={(event) => set({ params: { ...draft.params, machineName: event.target.value } })} />
-        </FormField>
-        <FormField label="Road name" helper="Blank: the line's name">
-          <Input value={draft.plan.roadName ?? ""} onChange={(event) => setPlan({ roadName: event.target.value })} />
-        </FormField>
-        <FormField label="Pipe moves to the other edge at (m)" helper="Blank: one edge from entry to exit">
-          <OptionalNumberInput value={draft.plan.crossAtMetres} className="h-9" onChange={(value) => setPlan({ crossAtMetres: value })} />
-        </FormField>
-      </Grid>
-      <p className="text-xs font-semibold text-muted-foreground">Laying report (Client Billing: a row of the 32 / 63 / 90 MM LAYING and COMMISSIONING sheets)</p>
-      <Grid>
-        <FormField label="Laying report no." helper="e.g. PKG/LAY/32/57">
-          <Input value={draft.laying?.reportNo ?? ""} onChange={(event) => set({ laying: { ...draft.laying, reportNo: event.target.value } })} />
-        </FormField>
-        {(
-          [
-            ["openCutMetres", "Open cut (m)"],
-            ["coupler", "Coupler"],
-            ["tee", "Tee"],
-            ["saddle", "Saddle"],
-            ["endcap", "Endcap"],
-            ["pcc", "PCC restoration (m)"],
-          ] as const
-        ).map(([key, label]) => (
-          <FormField key={key} label={label}>
-            <OptionalNumberInput value={draft.laying?.[key]} className="h-9" onChange={(value) => set({ laying: { ...draft.laying, [key]: value } })} />
-          </FormField>
-        ))}
-        <FormField label="Testing / commissioning date">
-          <DatePicker value={draft.laying?.commissioningDate ?? ""} onChange={(date) => set({ laying: { ...draft.laying, commissioningDate: date || undefined } })} />
-        </FormField>
-      </Grid>
-      <p className="text-xs font-semibold text-muted-foreground">Entry / exit GPS (printed under the title)</p>
-      <Grid>
-        <FormField label="Entry latitude">
-          <Input inputMode="decimal" value={draft.entryLat ?? ""} onChange={(event) => set({ entryLat: event.target.value })} />
-        </FormField>
-        <FormField label="Entry longitude">
-          <Input inputMode="decimal" value={draft.entryLng ?? ""} onChange={(event) => set({ entryLng: event.target.value })} />
-        </FormField>
-        <FormField label="Exit latitude">
-          <Input inputMode="decimal" value={draft.exitLat ?? ""} onChange={(event) => set({ exitLat: event.target.value })} />
-        </FormField>
-        <FormField label="Exit longitude">
-          <Input inputMode="decimal" value={draft.exitLng ?? ""} onChange={(event) => set({ exitLng: event.target.value })} />
-        </FormField>
-      </Grid>
+    <div className="grid grid-cols-4 gap-x-2 gap-y-2">
+      <Field label="Shot no." required>
+        <Input className={small} value={draft.shotNo} onChange={(event) => set({ shotNo: event.target.value })} />
+      </Field>
+      <Field label="Date">
+        <DatePicker className={small} value={draft.date ?? ""} onChange={(date) => set({ date })} />
+      </Field>
+      <Field label="Pipe size">
+        <Select value={draft.pipeSize ?? ""} onValueChange={(value) => set({ pipeSize: (value as MdpePipeSize) || null })}>
+          <SelectTrigger size="sm" className="w-full text-xs">
+            <SelectValue placeholder="Line's size" />
+          </SelectTrigger>
+          <SelectContent>
+            {MDPE_PIPE_SIZES.map((size) => (
+              <SelectItem key={size} value={size}>
+                {size} mm
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field label="Laying method" title="Open cut: no bore on the depth graph; billed as open cut">
+        <Select value={draft.params.method ?? "hdd"} onValueChange={(value) => set({ params: { ...draft.params, method: value === "open_cut" ? "open_cut" : undefined } })}>
+          <SelectTrigger size="sm" className="w-full text-xs">
+            <SelectValue>{draft.params.method === "open_cut" ? "Open cut" : "HDD (drilled)"}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="hdd">HDD (drilled)</SelectItem>
+            <SelectItem value="open_cut">Open cut</SelectItem>
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field label="Rod length (m)">
+        <Input className={small} type="number" inputMode="decimal" step="0.1" min="0.1" value={draft.rodLengthMetres} onChange={(event) => set({ rodLengthMetres: event.target.value })} />
+      </Field>
+      <Field label="Shot length (m)" title="MDPE shot length. Blank: where the last rod ends">
+        <Input className={small} inputMode="decimal" placeholder="Last rod" value={draft.params.drillingLength ?? ""} onChange={(event) => set({ params: { ...draft.params, drillingLength: event.target.value } })} />
+      </Field>
+      <Field label="Chainage from">
+        <Input className={small} placeholder="12+671" value={draft.chainageFrom ?? ""} onChange={(event) => set({ chainageFrom: event.target.value })} />
+      </Field>
+      <Field label="Chainage to">
+        <Input className={small} value={draft.chainageTo ?? ""} onChange={(event) => set({ chainageTo: event.target.value })} />
+      </Field>
+
+      {heading("PBG sheet")}
+      <Field label="Report no.">
+        <Input className={small} placeholder="HDD/PKG/HN/09" value={draft.sheet.reportNo ?? ""} onChange={(event) => setSheet({ reportNo: event.target.value })} />
+      </Field>
+      <Field label="Machine name">
+        <Input className={small} placeholder="DRILLTO" value={draft.params.machineName ?? ""} onChange={(event) => set({ params: { ...draft.params, machineName: event.target.value } })} />
+      </Field>
+      <Field label="Road name" title="Blank: the line's name">
+        <Input className={small} placeholder="Line's name" value={draft.plan.roadName ?? ""} onChange={(event) => setPlan({ roadName: event.target.value })} />
+      </Field>
+      <Field label="Edge change at (m)" title="Pipe moves to the other edge of the road at this distance. Blank: one edge from entry to exit">
+        <OptionalNumberInput value={draft.plan.crossAtMetres} className={small} placeholder="None" onChange={(value) => setPlan({ crossAtMetres: value })} />
+      </Field>
+
+      {heading("Laying report (client billing)")}
+      <Field label="Laying report no.">
+        <Input className={small} placeholder="PKG/LAY/32/57" value={draft.laying?.reportNo ?? ""} onChange={(event) => set({ laying: { ...draft.laying, reportNo: event.target.value } })} />
+      </Field>
+      <Field label="Commissioning date">
+        <DatePicker className={small} value={draft.laying?.commissioningDate ?? ""} onChange={(date) => set({ laying: { ...draft.laying, commissioningDate: date || undefined } })} />
+      </Field>
+      {(
+        [
+          ["openCutMetres", "Open cut (m)"],
+          ["pcc", "PCC (m)"],
+          ["coupler", "Coupler"],
+          ["tee", "Tee"],
+          ["saddle", "Saddle"],
+          ["endcap", "Endcap"],
+        ] as const
+      ).map(([key, label]) => (
+        <Field key={key} label={label}>
+          <OptionalNumberInput value={draft.laying?.[key]} className={small} onChange={(value) => set({ laying: { ...draft.laying, [key]: value } })} />
+        </Field>
+      ))}
+
+      {heading("Entry / exit GPS")}
+      <Field label="Entry lat">
+        <Input className={small} inputMode="decimal" value={draft.entryLat ?? ""} onChange={(event) => set({ entryLat: event.target.value })} />
+      </Field>
+      <Field label="Entry long">
+        <Input className={small} inputMode="decimal" value={draft.entryLng ?? ""} onChange={(event) => set({ entryLng: event.target.value })} />
+      </Field>
+      <Field label="Exit lat">
+        <Input className={small} inputMode="decimal" value={draft.exitLat ?? ""} onChange={(event) => set({ exitLat: event.target.value })} />
+      </Field>
+      <Field label="Exit long">
+        <Input className={small} inputMode="decimal" value={draft.exitLng ?? ""} onChange={(event) => set({ exitLng: event.target.value })} />
+      </Field>
     </div>
   );
 }
@@ -732,7 +744,7 @@ function PasteRodsDialog({ open, onOpenChange, rodLength, onApply }: { open: boo
 /**
  * The shot's part of the line's AS GRAPH: the length line printed over the job, the fittings on
  * this shot (for the bill of materials), and the line's AS GRAPH settings. Distances and names
- * come from the Rods tab.
+ * come from the Shot & rods tab.
  */
 function AsGraphSection({ draft, set, setDraft, asGraphHref }: { draft: HddSheetShot; set: (patch: Partial<HddSheetShot>) => void; setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void; asGraphHref: string }) {
   return (
@@ -751,7 +763,7 @@ function AsGraphSection({ draft, set, setDraft, asGraphHref }: { draft: HddSheet
       <FittingsSection draft={draft} setDraft={setDraft} />
       <div className="space-y-1.5 rounded-lg border border-border bg-muted/40 p-3">
         <p className="text-xs text-muted-foreground">
-          Offsets and names on the AS GRAPH come from the Rods tab (Left: road centre to pipe, Right: pipe to property and what is there). The title block, warning mat, HDPE pipe and line pressure are set for the whole line.
+          Offsets and names on the AS GRAPH come from the Shot & rods tab (Left: road centre to pipe, Right: pipe to property and what is there). The title block, warning mat, HDPE pipe and line pressure are set for the whole line.
         </p>
         <Link href={asGraphHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
           AS GRAPH settings
