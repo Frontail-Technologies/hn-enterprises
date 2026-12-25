@@ -283,7 +283,10 @@ function RodTable({ page }: { page: PbgPage }) {
 
 /** "HDD Depth Graph": rod numbers along the top, depth down, a red smooth line through the readings. */
 /** The depth graph; an open cut shot (no drilling) leaves it blank: grid only, no bore line. */
-function DepthGraph({ page, rows, pages, openCut = false }: { page: PbgPage; rows: ProfileRow[]; pages: number; openCut?: boolean }) {
+function DepthGraph({ page, rows, pages, openCut: openCutShot = false }: { page: PbgPage; rows: ProfileRow[]; pages: number; openCut?: boolean }) {
+  // No line either when the shot is open cut or no depth was read at all (only distances / offsets
+  // typed): a line along 0 m would show a bore that isn't there.
+  const openCut = openCutShot || !rows.some((row) => Number(row.depth) > 0);
   const rodsOnPage = page.lastNo - page.firstNo + 1;
   const toX = (no: number) => PLOT.left + ((no - (page.firstNo - 1)) / rodsOnPage) * (PLOT.right - PLOT.left);
   const deepest = Math.max(4, Math.ceil(Math.max(0, ...page.rows.map((row) => row.depth))));
