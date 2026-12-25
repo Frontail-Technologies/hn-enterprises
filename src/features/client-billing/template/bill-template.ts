@@ -117,18 +117,19 @@ function projectValues(workbook: Workbook, view: RaBillView) {
     return at ? text(sheet, at.row, at.valueCol) : "";
   };
   const swaps: [string, string][] = [];
+  // The project's own LOA / RO and our PAN / GSTIN; not set in the app = left blank (never the format's).
   const swapRef = (old: string, next: string) => {
-    if (old && next && refNumber(old) !== refNumber(next)) swaps.push([old, next]);
+    if (old && (!next.trim() || refNumber(old) !== refNumber(next))) swaps.push([old, next.trim()]);
   };
   swapRef(valueOf(/^LOA NO/i), h.loa);
   swapRef(valueOf(/^RO NO/i), h.ro);
   const swapPlain = (old: string, next: string) => {
-    if (old && next && old.trim().toUpperCase() !== next.trim().toUpperCase()) swaps.push([old.trim(), next.trim()]);
+    if (old && old.trim().toUpperCase() !== next.trim().toUpperCase()) swaps.push([old.trim(), next.trim()]);
   };
   swapPlain(valueOf(/^PAN NO/i), h.companyPan);
   swapPlain(valueOf(/^GSTIN NO/i), h.companyGstin);
   const contractor = text(sheet, labelled(sheet, /^FOR\s/i)?.row ?? 0, 2).replace(/^FOR\s+/i, "");
-  swapPlain(contractor, h.contractor.toUpperCase());
+  if (h.contractor.trim()) swapPlain(contractor, h.contractor.toUpperCase());
   // Longer values first (our GSTIN holds our PAN).
   swaps.sort((a, b) => b[0].length - a[0].length);
   if (swaps.length)
