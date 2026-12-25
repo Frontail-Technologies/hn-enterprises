@@ -292,9 +292,12 @@ function DepthGraph({ page, rows, pages, openCut: openCutShot = false }: { page:
   const deepest = Math.max(4, Math.ceil(Math.max(0, ...page.rows.map((row) => row.depth))));
   const toY = (depth: number) => CHART.plotTop + (depth / deepest) * (CHART.plotBottom - CHART.plotTop);
   // As the Excel chart: the line starts at the first reading (page 2 carries on from the page before).
-  const before = rows[page.firstNo - 2];
-  const points = [...(before ? [[toX(before.no), toY(before.depth)] as const] : []), ...page.rows.map((row) => [toX(row.no), toY(row.depth)] as const)];
-  const last = page.rows.at(-1);
+  // Rods with no depth typed (blank / 0) are no reading: the line skips them instead of going to 0 m.
+  const read = (row: ProfileRow) => Number(row.depth) > 0;
+  const readings = page.rows.filter(read);
+  const before = rows.slice(0, page.firstNo - 1).filter(read).at(-1);
+  const points = [...(before ? [[toX(before.no), toY(before.depth)] as const] : []), ...readings.map((row) => [toX(row.no), toY(row.depth)] as const)];
+  const last = readings.at(-1);
   const isLastPage = page.index === pages - 1;
   return (
     <g fill={INK}>
@@ -331,7 +334,7 @@ function DepthGraph({ page, rows, pages, openCut: openCutShot = false }: { page:
 
       {/* The bore: a smooth red line through every reading, a square marker at each. */}
       {!openCut && points.length > 1 ? <path d={smoothPath(points)} fill="none" stroke={GRAPH} strokeWidth={1.4} strokeLinejoin="round" /> : null}
-      {(openCut ? [] : page.rows).map((row) => (
+      {(openCut ? [] : readings).map((row) => (
         <rect key={row.no} x={toX(row.no) - 2} y={toY(row.depth) - 2} width={4} height={4} fill={GRAPH} stroke="#7f0000" strokeWidth={0.4} />
       ))}
       {!openCut && page.index === 0 ? <PitBox x={toX(0) + 6} y={CHART.plotTop + 36} label="Entry pit" /> : null}
@@ -339,7 +342,7 @@ function DepthGraph({ page, rows, pages, openCut: openCutShot = false }: { page:
       {!openCut && isLastPage && last ? (
         <PitBox
           x={Math.min(toX(last.no) - 26, PLOT.right - 54)}
-          y={Math.max(CHART.plotTop + 2, Math.min(CHART.plotTop + 36, Math.min(...page.rows.slice(-4).map((row) => toY(row.depth))) - 24))}
+          y={Math.max(CHART.plotTop + 2, Math.min(CHART.plotTop + 36, Math.min(...readings.slice(-4).map((row) => toY(row.depth))) - 24))}
           label="Exit pit"
         />
       ) : null}
