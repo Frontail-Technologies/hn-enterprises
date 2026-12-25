@@ -72,7 +72,7 @@ const STATE_FILE = path.join(app.getPath("userData"), "window-state.json");
 // Kept in its own file and re-applied on every load so it survives restarts.
 // ---------------------------------------------------------------------------
 const SCALE_FILE = path.join(app.getPath("userData"), "display-scale.json");
-const SCALE_STEPS = [0.9, 1, 1.1, 1.25, 1.4];
+const SCALE_STEPS = [0.5, 0.9, 1, 1.1, 1.25, 1.4];
 
 function readDisplayScale() {
   try {

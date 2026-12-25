@@ -29,6 +29,7 @@ declare global {
 }
 
 const SCALES = [
+  { value: 0.5, label: 'Smallest' },
   { value: 0.9, label: 'Compact' },
   { value: 1, label: 'Default' },
   { value: 1.1, label: 'Large' },
