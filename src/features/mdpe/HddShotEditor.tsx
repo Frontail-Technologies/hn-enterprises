@@ -482,6 +482,15 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
     const no = (last?.no ?? 0) + 1;
     setRods([...draft.rods, { no, distance: Math.round(((last?.distance ?? 0) + rodLength) * 100) / 100, angle: "", depth: last?.depth ?? 1 }]);
   };
+  // Many rods at once: "3-150" (every 3 m up to 150 m), "50x3" (50 rods of 3 m), "+10" (10 more rods).
+  const [many, setMany] = useState("");
+  const [manyDepth, setManyDepth] = useState("");
+  const planned = planRods(many, manyDepth, draft.rods, rodLength);
+  const addMany = () => {
+    if (!planned.rods.length) return;
+    setRods([...draft.rods, ...planned.rods]);
+    setMany("");
+  };
 
   const readWorkbook = async (file: File) => {
     setReading(true);
@@ -619,9 +628,19 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
         </table>
         {!draft.rods.length ? <p className="p-4 text-center text-sm text-muted-foreground">No rods yet. Paste them from the drill sheet, or import the workbook.</p> : null}
       </div>
-      <Button type="button" size="sm" variant="outline" onClick={addRod}>
-        <PlusIcon /> Add rod
-      </Button>
+      <div className="flex flex-wrap items-start gap-2">
+        <Button type="button" size="sm" variant="outline" onClick={addRod}>
+          <PlusIcon /> Add rod
+        </Button>
+        <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2 rounded-lg border border-dashed border-border p-2">
+          <Input className="h-8 w-40 px-2 text-xs md:text-xs" value={many} placeholder="3-150 · 50x3 · +10" title='"3-150": a rod every 3 m up to 150 m · "50x3": 50 rods of 3 m · "+10": 10 more rods of the rod length' onChange={(event) => setMany(event.target.value)} onKeyDown={(event) => event.key === "Enter" && addMany()} />
+          <Input className="h-8 w-36 px-2 text-xs md:text-xs" value={manyDepth} placeholder="Depth: 1.2 or 1.2-1.5" title='Depth of the new rods: one value ("1.2"), or from - to ("1.2-1.5", spread evenly). Blank: the last rod&apos;s depth' onChange={(event) => setManyDepth(event.target.value)} onKeyDown={(event) => event.key === "Enter" && addMany()} />
+          <Button type="button" size="sm" disabled={!planned.rods.length} onClick={addMany}>
+            <PlusIcon /> {planned.rods.length ? `Add ${planned.rods.length} rods` : "Add rods"}
+          </Button>
+          {many.trim() ? <span className={cn("basis-full text-xs", planned.error ? "text-destructive" : "text-muted-foreground")}>{planned.error ?? planned.summary}</span> : null}
+        </div>
+      </div>
 
       <PasteRodsDialog open={pasting} onOpenChange={setPasting} rodLength={rodLength} onApply={(rods) => setRods(rods)} />
       <Dialog open={Boolean(importing)} onOpenChange={(open) => !open && setImporting(null)}>
@@ -866,3 +885,45 @@ function MiniField({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
+
+/**
+ * The rods asked for in one go, after the last one: "3-150" (a rod every 3 m up to 150 m), "50x3" /
+ * "50*3" (50 rods of 3 m), "+10" (10 more rods of the shot's rod length). Depth: one value, or
+ * "from-to" spread evenly over them; blank = the last rod's depth.
+ */
+function planRods(text: string, depthText: string, rods: HddRod[], rodLength: number): { rods: HddRod[]; summary?: string; error?: string } {
+  const value = text.replace(/\s+/g, "").toLowerCase();
+  if (!value) return { rods: [] };
+  const last = rods.at(-1);
+  const start = last?.distance ?? 0;
+  let step = rodLength;
+  let count = 0;
+  const upTo = value.match(/^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/);
+  const times = value.match(/^(\d+)[x*](\d+(?:\.\d+)?)$/);
+  const more = value.match(/^\+?(\d+)$/);
+  if (upTo) {
+    step = Number(upTo[1]);
+    const end = Number(upTo[2]);
+    if (!(step > 0) || end <= start) return { rods: [], error: `Up to ${end} m: the rods already reach ${start} m` };
+    count = Math.ceil((end - start) / step - 1e-9);
+  } else if (times) {
+    count = Number(times[1]);
+    step = Number(times[2]);
+  } else if (more) count = Number(more[1]);
+  else return { rods: [], error: 'Write it as "3-150", "50x3" or "+10"' };
+  if (!(step > 0) || !(count > 0)) return { rods: [], error: "Nothing to add" };
+  if (count > 500) return { rods: [], error: `${count} rods is too many at once (500 at most)` };
+  const depthRange = depthText.replace(/\s+/g, "").match(/^(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?$/);
+  if (depthText.trim() && !depthRange) return { rods: [], error: 'Depth: one value ("1.2") or from - to ("1.2-1.5")' };
+  const from = depthRange ? Number(depthRange[1]) : (last?.depth ?? 1);
+  const to = depthRange?.[2] ? Number(depthRange[2]) : from;
+  const end = upTo ? Number(upTo[2]) : Infinity;
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const added: HddRod[] = Array.from({ length: count }, (_, index) => ({
+    no: (last?.no ?? 0) + index + 1,
+    distance: round(Math.min(start + step * (index + 1), end)),
+    angle: "",
+    depth: round(count > 1 ? from + ((to - from) * index) / (count - 1) : from),
+  }));
+  return { rods: added, summary: `${count} rods: ${added[0].distance} m to ${added.at(-1)!.distance} m, depth ${from === to ? from : `${from} to ${to}`} m` };
+}
