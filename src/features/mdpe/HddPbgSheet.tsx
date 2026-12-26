@@ -332,6 +332,27 @@ function DepthGraph({ page, rows, pages, openCut: openCutShot = false }: { page:
   const points = [...(before ? [[toX(before.no), toY(Number(before.depth))] as const] : []), ...readings.map((row) => [toX(row.no), toY(Number(row.depth))] as const)];
   const last = readings.at(-1);
   const isLastPage = page.index === pages - 1;
+  // First page: from 0 (the entry pit, no reading there) a straight line at the first rod's depth up to
+  // the first rod; no marker at 0. Not when the first rod has no depth.
+  const firstRod = page.index === 0 ? page.rows[0] : undefined;
+  const lead = !openCut && firstRod && read(firstRod) ? { x1: toX(0), x2: toX(firstRod.no), y: toY(Number(firstRod.depth)) } : null;
+  // Where the drawn line is at x (for keeping the pit boxes off it).
+  const drawn = [...(lead ? [[lead.x1, lead.y] as const] : []), ...points];
+  const lineYAt = (x: number) => {
+    if (!drawn.length) return null;
+    if (x <= drawn[0][0]) return x < drawn[0][0] - 0.5 ? null : drawn[0][1];
+    for (let i = 1; i < drawn.length; i++) if (x <= drawn[i][0]) return drawn[i - 1][1] + ((drawn[i][1] - drawn[i - 1][1]) * (x - drawn[i - 1][0])) / (drawn[i][0] - drawn[i - 1][0] || 1);
+    return null;
+  };
+  /** A pit box over x (52 wide): above the line where there is room, else under it; never on it. */
+  const pitAt = (centre: number) => {
+    const x = Math.min(Math.max(centre - 26, PLOT.left + 2), PLOT.right - 54);
+    const ys = Array.from({ length: 14 }, (_, i) => lineYAt(x - 4 + (i * 60) / 13)).filter((y): y is number => y != null);
+    const high = ys.length ? Math.min(...ys) : CHART.plotTop + 52;
+    const low = ys.length ? Math.max(...ys) : CHART.plotTop + 52;
+    const y = high - 6 - 16 >= CHART.plotTop + 2 ? high - 6 - 16 : Math.min(low + 6, CHART.plotBottom - 18);
+    return { x, y };
+  };
   return (
     <g fill={INK}>
       <rect x={PLOT.left - 66} y={CHART.top} width={PLOT.right - PLOT.left + 90} height={CHART.plotBottom - CHART.top + 10} fill="none" stroke={GRID} strokeWidth={0.6} />
@@ -366,19 +387,14 @@ function DepthGraph({ page, rows, pages, openCut: openCutShot = false }: { page:
       <line x1={PLOT.left} y1={CHART.plotTop} x2={PLOT.right} y2={CHART.plotTop} stroke={GRID} strokeWidth={0.8} />
 
       {/* The bore: a smooth red line through every reading, a square marker at each. */}
+      {lead ? <line x1={lead.x1} y1={lead.y} x2={lead.x2} y2={lead.y} stroke={GRAPH} strokeWidth={1.4} /> : null}
       {!openCut && points.length > 1 ? <path d={smoothPath(points)} fill="none" stroke={GRAPH} strokeWidth={1.4} strokeLinejoin="round" /> : null}
       {(openCut ? [] : readings).map((row) => (
         <rect key={row.no} x={toX(row.no) - 2} y={toY(Number(row.depth)) - 2} width={4} height={4} fill={GRAPH} stroke="#7f0000" strokeWidth={0.4} />
       ))}
-      {!openCut && page.index === 0 ? <PitBox x={toX(0) + 6} y={CHART.plotTop + 36} label="Entry pit" /> : null}
-      {/* Over the bore's last stretch (not across the line): above its shallowest point there. */}
-      {!openCut && isLastPage && last ? (
-        <PitBox
-          x={Math.min(toX(last.no) - 26, PLOT.right - 54)}
-          y={Math.max(CHART.plotTop + 2, Math.min(CHART.plotTop + 36, Math.min(...readings.slice(-4).map((row) => toY(Number(row.depth)))) - 24))}
-          label="Exit pit"
-        />
-      ) : null}
+      {/* The pits: "Entry pit" at 0, "Exit pit" at the last rod, each clear of the line. */}
+      {!openCut && page.index === 0 ? <PitBox {...pitAt(toX(0) + 26)} label="Entry pit" /> : null}
+      {!openCut && isLastPage && last ? <PitBox {...pitAt(toX(last.no))} label="Exit pit" /> : null}
     </g>
   );
 }
@@ -394,7 +410,12 @@ function PitBox({ x, y, label }: { x: number; y: number; label: string }) {
   );
 }
 
-type Placed = HddLandmark & { x: number; row: number };
+/** `x`: the landmark (its arrow); `labelX`: the label's centre (moved sideways only when it must). */
+type Placed = HddLandmark & { x: number; row: number; labelX: number };
+
+const LABEL_SIZE = 6.5;
+/** About how wide bold Arial text is at `size`. */
+const textWidth = (text: string, size: number) => text.length * size * 0.63;
 
 /** Landmarks of one side on this page by distance, stepped to a second row where they would overlap. */
 function placeSide(landmarks: HddLandmark[], side: HddLandmark["side"], toX: (m: number) => number, minGap = 64): Placed[] {
@@ -404,9 +425,85 @@ function placeSide(landmarks: HddLandmark[], side: HddLandmark["side"], toX: (m:
     const x = toX(landmark.atMetres);
     const row = x - lastX[0] >= minGap ? 0 : x - lastX[1] >= minGap ? 1 : 0;
     lastX[row] = x;
-    placed.push({ ...landmark, x, row });
+    placed.push({ ...landmark, x, row, labelX: x });
   }
   return placed;
+}
+
+/**
+ * The labels of one side: as placeSide puts them when nothing is in the way; otherwise each label
+ * gets a row (three a side, nearest the road first) and, if needed, a sideways move that still keeps
+ * it over its own arrow, so that no label sits on another label, on another landmark's arrow or on a
+ * side road. Searched for the whole side together (a label may move so the next one fits).
+ */
+function placeLabels(landmarks: HddLandmark[], side: HddLandmark["side"], toX: (m: number) => number, sideRoads: [number, number][], xRange: [number, number]): Placed[] {
+  const start = placeSide(landmarks, side, toX);
+  const size = start.map((item) => {
+    const lines = twoLines(landmarkText(item), 24);
+    return { w: Math.max(...lines.map((line) => textWidth(line, LABEL_SIZE))) + 4, lines: lines.length };
+  });
+  type Spot = { row: number; labelX: number };
+  // A row r sits r * 13 from the road; a two-line label also takes the row past it. An arrow runs from
+  // its label to the road, so through the rows nearer the road than its label.
+  const fits = (index: number, spot: Spot, taken: (Spot | null)[]) => {
+    const { w, lines } = size[index];
+    const left = spot.labelX - w / 2;
+    const right = spot.labelX + w / 2;
+    if (left < xRange[0] || right > xRange[1] || spot.row + lines - 1 > 2) return false;
+    if (sideRoads.some(([from, to]) => left < to + 3 && right > from - 3)) return false;
+    return taken.every((other, at) => {
+      if (!other || at === index) return true;
+      const theirs = size[at];
+      const oLeft = other.labelX - theirs.w / 2;
+      const oRight = other.labelX + theirs.w / 2;
+      const sameRows = spot.row <= other.row + theirs.lines - 1 && other.row <= spot.row + lines - 1;
+      if (sameRows && left < oRight && right > oLeft) return false;
+      if (start[at].x > left && start[at].x < right && spot.row < other.row) return false;
+      if (start[index].x > oLeft && start[index].x < oRight && other.row < spot.row) return false;
+      return true;
+    });
+  };
+  const options = (index: number): Spot[] => {
+    const item = start[index];
+    const reach = Math.max(0, size[index].w / 2 - 5);
+    const shifts = [0, ...[0.25, 0.5, 0.75, 1].flatMap((part) => [-reach * part, reach * part])];
+    const rows = [item.row, ...[0, 1, 2].filter((row) => row !== item.row)];
+    return rows.flatMap((row) => shifts.map((shift) => ({ row, labelX: item.x + shift })));
+  };
+  const taken: (Spot | null)[] = start.map(() => null);
+  let budget = 20000;
+  const search = (index: number): boolean => {
+    if (index === start.length) return true;
+    for (const spot of options(index)) {
+      if (budget-- <= 0) return false;
+      if (!fits(index, spot, taken)) continue;
+      taken[index] = spot;
+      if (search(index + 1)) return true;
+    }
+    taken[index] = null;
+    return false;
+  };
+  if (search(0)) return start.map((item, index) => ({ ...item, row: taken[index]!.row, labelX: taken[index]!.labelX }));
+  // No layout without any clash: one at a time, the spot with the fewest clashes (side roads worst).
+  const chosen: Spot[] = [];
+  return start.map((item, index) => {
+    const cost = (spot: Spot) => {
+      const { w } = size[index];
+      const left = spot.labelX - w / 2;
+      const right = spot.labelX + w / 2;
+      let total = sideRoads.some(([from, to]) => left < to + 3 && right > from - 3) ? 100 : 0;
+      chosen.forEach((other, at) => {
+        const oLeft = other.labelX - size[at].w / 2;
+        const oRight = other.labelX + size[at].w / 2;
+        if (spot.row <= other.row + size[at].lines - 1 && other.row <= spot.row + size[index].lines - 1 && left < oRight && right > oLeft) total += 50;
+        if ((start[at].x > left && start[at].x < right && spot.row < other.row) || (item.x > oLeft && item.x < oRight && other.row < spot.row)) total += 5;
+      });
+      return total + (left < xRange[0] || right > xRange[1] ? 1000 : 0);
+    };
+    const best = options(index).reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    chosen.push(best);
+    return { ...item, row: best.row, labelX: best.labelX };
+  });
 }
 
 /** "WALL 1.1" / "5.9 GATE H.NO-2": the name with its offset, as the Excel labels. */
@@ -450,9 +547,31 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
   // at the road edge of its side instead.
   const named = onPage.filter((item) => item.label.trim() || item.kind === "road");
   const readings = onPage.filter((item) => !item.label.trim() && item.kind !== "road" && item.offsetMetres != null && Number.isFinite(item.offsetMetres));
-  const above = placeSide(named, "above", toX);
-  const below = placeSide(named, "below", toX);
   const roads = onPage.filter((item) => item.kind === "road");
+  // Side roads: 32 wide at their chainage, kept on the page; where two meet or overlap they make one opening.
+  const ROAD_W = 32;
+  const edgeFrom = PLOT.left - 10;
+  const edgeTo = PLOT.right + 10;
+  const openings = (side: HddLandmark["side"]): [number, number][] => {
+    const spans = roads
+      .filter((road) => road.side === side)
+      .map((road) => toX(road.atMetres))
+      .map((x) => [Math.max(edgeFrom, x - ROAD_W / 2), Math.min(edgeTo, x + ROAD_W / 2)] as [number, number])
+      .filter(([from, to]) => to - from > 2)
+      .sort((a, b) => a[0] - b[0]);
+    const merged: [number, number][] = [];
+    for (const span of spans) {
+      const lastSpan = merged.at(-1);
+      if (lastSpan && span[0] <= lastSpan[1] + 2) lastSpan[1] = Math.max(lastSpan[1], span[1]);
+      else merged.push([...span]);
+    }
+    return merged;
+  };
+  const openAbove = openings("above");
+  const openBelow = openings("below");
+  const labelRange: [number, number] = [PLOT.left - 62, PLOT.right + 18];
+  const above = placeLabels(named, "above", toX, openAbove, labelRange);
+  const below = placeLabels(named, "below", toX, openBelow, labelRange);
   const cross = shot.plan.crossAtMetres;
   const crossing = cross != null && Number.isFinite(cross) && cross > 0;
   const last = page.rows.at(-1);
@@ -500,25 +619,36 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
     <g fill={INK}>
       <line x1={PLOT.left - 66} y1={PLAN.frameTop} x2={PLOT.right + 20} y2={PLAN.frameTop} stroke={INK} strokeWidth={1} />
 
-      {/* The road: its two edges and the dashed centre line. */}
-      <line x1={PLOT.left - 10} y1={roadTop} x2={PLOT.right + 10} y2={roadTop} stroke={INK} strokeWidth={1.4} />
-      <line x1={PLOT.left - 10} y1={roadBottom} x2={PLOT.right + 10} y2={roadBottom} stroke={INK} strokeWidth={1.4} />
+      {/* The road: its two edges, cut open where a side road joins, and the dashed centre line. */}
+      {(
+        [
+          [roadTop, openAbove],
+          [roadBottom, openBelow],
+        ] as const
+      ).map(([y, open]) =>
+        edgePieces(edgeFrom, edgeTo, open).map(([x1, x2]) => <line key={`${y}-${x1}`} x1={x1} y1={y} x2={x2} y2={y} stroke={INK} strokeWidth={1.4} />),
+      )}
 
-      {/* Side roads crossing the road. */}
+      {/* Side roads: only their two sides, from the road edge out to the frame (open at both ends). */}
+      {(
+        [
+          ["above", openAbove, PLAN.frameTop, roadTop],
+          ["below", openBelow, roadBottom, PLAN.frameBottom],
+        ] as const
+      ).map(([side, open, top, bottom]) =>
+        open.map(([from, to]) => (
+          <g key={`${side}-${from}`} stroke={INK} strokeWidth={1.2}>
+            {from > edgeFrom + 0.5 ? <line x1={from} y1={top} x2={from} y2={bottom} /> : null}
+            {to < edgeTo - 0.5 ? <line x1={to} y1={top} x2={to} y2={bottom} /> : null}
+          </g>
+        )),
+      )}
       {roads.map((road) => {
-        const x = toX(road.atMetres);
-        // A side road joins from its own side: drawn from that road edge out to the frame.
+        const open = (road.side === "below" ? openBelow : openAbove).find(([from, to]) => toX(road.atMetres) >= from - 0.5 && toX(road.atMetres) <= to + 0.5);
+        if (!open) return null;
         const top = road.side === "below" ? roadBottom : PLAN.frameTop;
         const bottom = road.side === "below" ? PLAN.frameBottom : roadTop;
-        const mid = (top + bottom) / 2;
-        return (
-          <g key={road.id}>
-            <rect x={x - 16} y={top} width={32} height={bottom - top} fill="#fff" stroke={INK} strokeWidth={1} />
-            <text x={x} y={mid} textAnchor="middle" fontSize={7} fontWeight={700} transform={`rotate(-90 ${x} ${mid})`}>
-              {road.label.toUpperCase()}
-            </text>
-          </g>
-        );
+        return <SideRoadName key={road.id} name={road.label.toUpperCase()} x={(open[0] + open[1]) / 2} width={open[1] - open[0]} top={top} bottom={bottom} side={road.side} />;
       })}
 
       {/* Over the side roads, so it runs unbroken. The road centre as drawings mark a centre line (long dash, dot), arrow heads at both
@@ -581,10 +711,10 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
         const lines = twoLines(landmarkText(landmark), 24);
         const depthHere = up || !above.some((other) => Math.abs(other.x - landmark.x) < 1);
         return (
-          <g key={landmark.id} fontSize={6.5} fontWeight={700} textAnchor="middle">
+          <g key={landmark.id} fontSize={LABEL_SIZE} fontWeight={700} textAnchor="middle">
             {lines.map((text, index) => (
               // Above the road the lines stack upwards (the last one nearest the arrow), below it downwards.
-              <text key={index} x={landmark.x} y={up ? y - (lines.length - 1 - index) * 7 : y + index * 7}>
+              <text key={index} x={landmark.labelX} y={up ? y - (lines.length - 1 - index) * 7 : y + index * 7}>
                 {text}
               </text>
             ))}
@@ -616,6 +746,53 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
         </text>
       ) : null}
     </g>
+  );
+}
+
+/** The road edge from `from` to `to` without the side roads' openings. */
+function edgePieces(from: number, to: number, openings: [number, number][]): [number, number][] {
+  const pieces: [number, number][] = [];
+  let at = from;
+  for (const [a, b] of openings) {
+    if (a > at) pieces.push([at, a]);
+    at = Math.max(at, b);
+  }
+  if (at < to) pieces.push([at, to]);
+  return pieces;
+}
+
+/**
+ * A side road's name inside it, running along it: one line, else two, at 7 then smaller (down to 5);
+ * if it still doesn't fit, beside the side road (never into the graph or the main road).
+ */
+function SideRoadName({ name, x, width, top, bottom, side }: { name: string; x: number; width: number; top: number; bottom: number; side: HddLandmark["side"] }) {
+  const room = bottom - top - 6;
+  const mid = (top + bottom) / 2;
+  for (const size of [7, 6.5, 6, 5.5, 5]) {
+    for (const lines of [[name], twoLines(name, Math.ceil(name.length / 2) + 2)]) {
+      if (lines.length > 1 && lines.length * (size + 1) > width - 6) continue;
+      if (Math.max(...lines.map((line) => textWidth(line, size))) > room) continue;
+      const gap = size + 1;
+      return (
+        <g fontSize={size} fontWeight={700} textAnchor="middle">
+          {lines.map((line, index) => {
+            const lx = x + (index - (lines.length - 1) / 2) * gap + size * 0.35;
+            return (
+              <text key={index} x={lx} y={mid} transform={`rotate(-90 ${lx} ${mid})`}>
+                {line}
+              </text>
+            );
+          })}
+        </g>
+      );
+    }
+  }
+  // Too long even then: across, beside the side road, in its own band (row nearest the frame).
+  const y = side === "below" ? bottom - 4 : top + 9;
+  return (
+    <text x={x + width / 2 + 3} y={y} fontSize={6} fontWeight={700} textAnchor="start">
+      {name}
+    </text>
   );
 }
 
