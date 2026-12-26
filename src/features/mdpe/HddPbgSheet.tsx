@@ -334,10 +334,10 @@ function DepthGraph({ page, rows, pages, openCut: openCutShot = false }: { page:
   const points = [...(before ? [[toX(before.no), toY(Number(before.depth))] as const] : []), ...readings.map((row) => [toX(row.no), toY(Number(row.depth))] as const)];
   const last = readings.at(-1);
   const isLastPage = page.index === pages - 1;
-  // First page: from the ground at 0 (0.00 m, the entry pit; no reading there, so no marker and no
-  // table row) down to the first rod's depth. Not when the first rod has no depth.
+  // First page: a straight line from 0 at the first rod's depth to the first rod (no reading at 0, so
+  // no marker and no table row). Not when the first rod has no depth.
   const firstRod = page.index === 0 ? page.rows[0] : undefined;
-  const lead = !openCut && firstRod && read(firstRod) ? { x1: toX(0), y1: toY(0), x2: toX(firstRod.no), y2: toY(Number(firstRod.depth)) } : null;
+  const lead = !openCut && firstRod && read(firstRod) ? { x1: toX(0), y1: toY(Number(firstRod.depth)), x2: toX(firstRod.no), y2: toY(Number(firstRod.depth)) } : null;
   // Where the drawn line is at x (for keeping the pit boxes off it).
   const drawn = [...(lead ? [[lead.x1, lead.y1] as const] : []), ...points];
   const lineYAt = (x: number) => {
