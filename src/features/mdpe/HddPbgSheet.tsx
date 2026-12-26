@@ -11,6 +11,7 @@ import type { HddSheetShot } from "./HddSheet";
 import type { HddLandmark, HddRoadRoute, MdpeLine } from "./types";
 import { planOfRoute, roadEngine, type RoadLandmark } from "./road/road-engine";
 import { pipeSides, startSide, usesShorterRule } from "./pipe-side";
+import { PIPE_COLOURS, pipeColourOf } from "./pipe-colours";
 
 /**
  * PBG's HDD sheet, as the contractor's Excel workbook prints it on A4 landscape: the header grid,
@@ -32,8 +33,9 @@ const AXIS = "#00b050";
  * The pipe's colour on the plan by its size, as the contractor's workbook draws it:
  * 32 mm purple, 63 mm green, 90 mm blue (20 and 125 mm don't occur there: light blue and orange).
  */
-export const PBG_PIPE_COLOURS: Record<string, string> = { "20": "#00b0f0", "32": "#8064a2", "63": "#00b050", "90": "#0070c0", "125": "#ffc000" };
-const pipeColour = (size: string | null | undefined) => PBG_PIPE_COLOURS[String(size ?? "").replace(/\D/g, "")] ?? PBG_PIPE_COLOURS["63"];
+/** The app's one colour per pipe size (pipe-colours.ts); unknown size: 63 mm's, as before. */
+export const PBG_PIPE_COLOURS: Record<string, string> = PIPE_COLOURS;
+const pipeColour = (size: string | null | undefined) => pipeColourOf(size, PIPE_COLOURS["63"]);
 const GRIDLINE = "#9ccc65";
 const M = 16;
 
@@ -51,7 +53,7 @@ const TABLE = { left: M + 6, right: 176, top: 160, rowH: 8.72 };
  * legend. Landmarks as on the plan: "above" the road = left looking from the entry pit to the exit;
  * offsets from the pipe, as the plan's. The pipe on the plan's edge (left = above).
  */
-function roadLayoutSvg(shot: HddSheetShot, route: HddRoadRoute, rodLength: number, roadName: string, width: number, height: number) {
+function roadLayoutSvg(shot: HddSheetShot, route: HddRoadRoute, rodLength: number, roadName: string, width: number, height: number, size?: string | null) {
   try {
     const plan = planOfRoute(route, rodLength);
     const byChainage = new Map<number, RoadLandmark>();
@@ -68,7 +70,7 @@ function roadLayoutSvg(shot: HddSheetShot, route: HddRoadRoute, rodLength: numbe
     }
     // The same side(s) as the sheet's plan draws.
     const sides = pipeSides(shot);
-    const svg = roadEngine.renderSvg(plan, { width, height, roadName, pipeSide: sides[0].side, pipeSides: sides, landmarks: [...byChainage.values()], offsetFrom: "pipe", source: route.source });
+    const svg = roadEngine.renderSvg(plan, { width, height, roadName, pipeColour: pipeColour(shot.pipeSize || size), pipeSide: sides[0].side, pipeSides: sides, landmarks: [...byChainage.values()], offsetFrom: "pipe", source: route.source });
     // The drawing's own <svg> wrapper is dropped: the page's nested <svg> takes its contents.
     return svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
   } catch {
@@ -332,12 +334,12 @@ function DepthGraph({ page, rows, pages, openCut: openCutShot = false }: { page:
   const points = [...(before ? [[toX(before.no), toY(Number(before.depth))] as const] : []), ...readings.map((row) => [toX(row.no), toY(Number(row.depth))] as const)];
   const last = readings.at(-1);
   const isLastPage = page.index === pages - 1;
-  // First page: from 0 (the entry pit, no reading there) a straight line at the first rod's depth up to
-  // the first rod; no marker at 0. Not when the first rod has no depth.
+  // First page: from the ground at 0 (0.00 m, the entry pit; no reading there, so no marker and no
+  // table row) down to the first rod's depth. Not when the first rod has no depth.
   const firstRod = page.index === 0 ? page.rows[0] : undefined;
-  const lead = !openCut && firstRod && read(firstRod) ? { x1: toX(0), x2: toX(firstRod.no), y: toY(Number(firstRod.depth)) } : null;
+  const lead = !openCut && firstRod && read(firstRod) ? { x1: toX(0), y1: toY(0), x2: toX(firstRod.no), y2: toY(Number(firstRod.depth)) } : null;
   // Where the drawn line is at x (for keeping the pit boxes off it).
-  const drawn = [...(lead ? [[lead.x1, lead.y] as const] : []), ...points];
+  const drawn = [...(lead ? [[lead.x1, lead.y1] as const] : []), ...points];
   const lineYAt = (x: number) => {
     if (!drawn.length) return null;
     if (x <= drawn[0][0]) return x < drawn[0][0] - 0.5 ? null : drawn[0][1];
@@ -387,7 +389,7 @@ function DepthGraph({ page, rows, pages, openCut: openCutShot = false }: { page:
       <line x1={PLOT.left} y1={CHART.plotTop} x2={PLOT.right} y2={CHART.plotTop} stroke={GRID} strokeWidth={0.8} />
 
       {/* The bore: a smooth red line through every reading, a square marker at each. */}
-      {lead ? <line x1={lead.x1} y1={lead.y} x2={lead.x2} y2={lead.y} stroke={GRAPH} strokeWidth={1.4} /> : null}
+      {lead ? <line x1={lead.x1} y1={lead.y1} x2={lead.x2} y2={lead.y2} stroke={GRAPH} strokeWidth={1.4} /> : null}
       {!openCut && points.length > 1 ? <path d={smoothPath(points)} fill="none" stroke={GRAPH} strokeWidth={1.4} strokeLinejoin="round" /> : null}
       {(openCut ? [] : readings).map((row) => (
         <rect key={row.no} x={toX(row.no) - 2} y={toY(Number(row.depth)) - 2} width={4} height={4} fill={GRAPH} stroke="#7f0000" strokeWidth={0.4} />
@@ -551,13 +553,18 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
   const roads = onPage.filter((item) => item.kind === "road");
   // Side roads: 32 wide at their chainage, kept on the page; where two meet or overlap they make one opening.
   const ROAD_W = 32;
-  const edgeFrom = PLOT.left - 10;
-  const edgeTo = PLOT.right + 10;
+  // The road's edges, its centre line and the pipe run the same length: from 0 (first page; the page's
+  // start on the next pages) to the last rod (last page; the page's end before that, so pages join up).
+  const lastRow = page.rows.at(-1);
+  const lastOfShot = !lastRow || lastRow.no === shot.rods.length || page.rows.length < 50;
+  const edgeFrom = page.index === 0 ? toX(0) : PLOT.left;
+  const edgeTo = lastOfShot && lastRow ? toX(lastRow.cumulative) : PLOT.right;
   const openings = (side: HddLandmark["side"]): [number, number][] => {
     const spans = roads
       .filter((road) => road.side === side)
       .map((road) => toX(road.atMetres))
-      .map((x) => [Math.max(edgeFrom, x - ROAD_W / 2), Math.min(edgeTo, x + ROAD_W / 2)] as [number, number])
+      // On the road: cut to its ends; a side road wholly past them is drawn on its own.
+      .map((x) => (x + ROAD_W / 2 > edgeFrom && x - ROAD_W / 2 < edgeTo ? [Math.max(edgeFrom, x - ROAD_W / 2), Math.min(edgeTo, x + ROAD_W / 2)] : [x - ROAD_W / 2, x + ROAD_W / 2]) as [number, number])
       .filter(([from, to]) => to - from > 2)
       .sort((a, b) => a[0] - b[0]);
     const merged: [number, number][] = [];
@@ -576,8 +583,8 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
   const cross = shot.plan.crossAtMetres;
   const crossing = cross != null && Number.isFinite(cross) && cross > 0;
   const last = page.rows.at(-1);
-  const endX = last ? toX(last.cumulative) : PLOT.right;
-  const startX = page.index === 0 ? toX(0) : PLOT.left;
+  const endX = edgeTo;
+  const startX = edgeFrom;
   const isFirst = page.index === 0;
   const isLast = !last || last.no === shot.rods.length || page.rows.length < 50;
 
@@ -664,9 +671,9 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
       {/* Over the side roads, so it runs unbroken. The road centre as drawings mark a centre line (long dash, dot), arrow heads at both
           ends, its name in a small tag in the middle. */}
       {(() => {
-        const mid = (PLOT.left + PLOT.right) / 2;
-        const from = PLOT.left - 6;
-        const to = PLOT.right + 6;
+        const mid = (edgeFrom + edgeTo) / 2;
+        const from = edgeFrom;
+        const to = edgeTo;
         return (
           <g>
             <line x1={from + 6} y1={centre} x2={to - 6} y2={centre} stroke="#555" strokeWidth={0.9} strokeDasharray="14 3 2 3" />
@@ -750,8 +757,9 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
           </g>
         );
       })}
+      {roadName ? <rect x={(edgeFrom + edgeTo) / 2 - textWidth(roadName, 10) / 2 - 5} y={nameY - 10} width={textWidth(roadName, 10) + 10} height={13} fill="#fff" /> : null}
       {roadName ? (
-        <text x={(PLOT.left + PLOT.right) / 2} y={nameY} textAnchor="middle" fontSize={10} fontWeight={700}>
+        <text x={(edgeFrom + edgeTo) / 2} y={nameY} textAnchor="middle" fontSize={10} fontWeight={700}>
           {roadName}
         </text>
       ) : null}
@@ -844,11 +852,11 @@ const ROAD_VIEW = { width: 936, height: 560 } as const;
  * or the page count): the road with its bends, pipe, pits, stretch lengths, straight line, side lanes,
  * offsets, north arrow, scale and legend, marked "Preview only, not in report".
  */
-export function RoadMapPreview({ shot, roadName, className }: { shot: HddSheetShot; roadName: string; className?: string }) {
+export function RoadMapPreview({ shot, roadName, size, className }: { shot: HddSheetShot; roadName: string; size?: string | null; className?: string }) {
   const route = shot.plan.route;
   if (!route) return null;
   const rodLength = Number(shot.rodLengthMetres) || 3;
-  const drawing = roadLayoutSvg(shot, route, rodLength, roadName, ROAD_VIEW.width, ROAD_VIEW.height - 28);
+  const drawing = roadLayoutSvg(shot, route, rodLength, roadName, ROAD_VIEW.width, ROAD_VIEW.height - 28, size);
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${ROAD_VIEW.width} ${ROAD_VIEW.height}`} className={className} fontFamily={FONT} role="img" aria-label={`Road map preview, shot ${shot.shotNo}`}>
       <rect width={ROAD_VIEW.width} height={ROAD_VIEW.height} fill="#fff" />

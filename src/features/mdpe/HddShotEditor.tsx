@@ -388,7 +388,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
                 {Array.from({ length: pageCount }, (_, index) => (
                   <HddPbgSheet key={index} shot={draft} line={shot.line} project={project} page={index} workOnly className="block h-auto w-full rounded-md bg-white shadow-card" />
                 ))}
-                {roadPreview ? <RoadMapPreview shot={withRoad(draft)} roadName={(draft.plan.roadName?.trim() || shot.line?.name || "").toUpperCase()} className="block h-auto w-full rounded-md bg-white shadow-card" /> : null}
+                {roadPreview ? <RoadMapPreview shot={withRoad(draft)} size={draft.pipeSize || shot.line?.pipeSize} roadName={(draft.plan.roadName?.trim() || shot.line?.name || "").toUpperCase()} className="block h-auto w-full rounded-md bg-white shadow-card" /> : null}
                 {/* Room under the last page, so the zoom buttons never sit over it. */}
                 <div className="h-14 shrink-0" aria-hidden />
               </div>

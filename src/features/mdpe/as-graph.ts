@@ -10,7 +10,8 @@ import type { HddShot, HddStation, MdpeLine, MdpePipeSize } from "./types";
 export const GRAPH_SHEET = { width: 3179, height: 2245 } as const;
 
 /** Pipe colours by size, as the AS GRAPH legend. */
-export const PIPE_COLOURS: Record<MdpePipeSize, string> = { "20": "#06b6d4", "32": "#1d4ed8", "63": "#16a34a", "90": "#d946ef", "125": "#dc2626" };
+/** The app's one colour per pipe size (pipe-colours.ts). */
+export { PIPE_COLOURS } from "./pipe-colours";
 
 /** "12+671" -> 12671; anything else NaN. */
 const chainage = (value: string | null) => {

@@ -1,4 +1,5 @@
 import { uploadedSymbol } from "@/features/customers/isometric/drawing-registry";
+import { PIPE_COLOURS } from "@/features/mdpe/pipe-colours";
 import type { Customer } from "@/features/customers/types/customer.types";
 
 /**
@@ -170,7 +171,8 @@ export type LaneShape =
 const INK = "#111111";
 const ARROW = "#4472c4";
 /** Pipe colours of the client's GC sheets by size (legend: 20 mm orange, 32 mm purple, 63 mm green, 90 mm dark blue). */
-export const SIZE_COLOUR: Record<string, string> = { "20": "#f79646", "32": "#7030a0", "63": "#00b050", "90": "#1f4e79", "125": "#ffc000" };
+/** The app's one colour per pipe size (features/mdpe/pipe-colours.ts). */
+export const SIZE_COLOUR: Record<string, string> = PIPE_COLOURS;
 /** Height of a house as a part of its width. */
 export const HOUSE_RATIO = 0.8;
 

@@ -290,7 +290,8 @@ export const HddRoad = (function () {
         start = end;
       }
     }
-    out.push(`<path d="${d(pipe)}" fill="none" stroke="#0a9bdc" stroke-width="4" stroke-linejoin="round"/>`);
+    const pipeColour = o.pipeColour || '#0a9bdc';       // the pipe size's colour (pipe-colours.ts)
+    out.push(`<path d="${d(pipe)}" fill="none" stroke="${pipeColour}" stroke-width="4" stroke-linejoin="round"/>`);
 
     const pit = (name, ll, end, color) => {
       const q = v.to(plan.toXY(ll));
@@ -419,7 +420,7 @@ export const HddRoad = (function () {
     const dash = (c, w, da) => x => `<path d="M${x} ${H - 54}h20" stroke="${c}" stroke-width="${w}"${da ? ` stroke-dasharray="${da}"` : ''}/>`;
     const ring = x => `<circle cx="${x + 9}" cy="${H - 54}" r="5" fill="#fff" stroke="#f76b00" stroke-width="3"/>`;
     let lx = 20;
-    [['Entry pit', dot('#15803d'), 1], ['Exit pit', dot('#c81e1e'), 1], ['Pipe', dash('#0a9bdc', 4), 1], ['Straight line', dash('#2563eb', 2.5, '6 4'), straightOn],
+    [['Entry pit', dot('#15803d'), 1], ['Exit pit', dot('#c81e1e'), 1], ['Pipe', dash(pipeColour, 4), 1], ['Straight line', dash('#2563eb', 2.5, '6 4'), straightOn],
       ['Bend', ring, plan.bends.length], ['Tee point', dot('#1d4ed8'), tees.length],
       ['Offset', dash('#111827', 1.6), (o.landmarks || []).some(m => (m.left || '').trim() || (m.right || '').trim())]]
       .filter(k => k[2]).forEach(([t, draw]) => {
