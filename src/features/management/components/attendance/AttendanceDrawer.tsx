@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FormField } from "@/components/shared/FormField";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -126,10 +127,7 @@ export function AttendanceDrawer({
             </p>
           ) : null}
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">
-                Status
-              </span>
+            <FormField label="Status">
               <Select
                 value={status}
                 onValueChange={(value) => {
@@ -155,33 +153,24 @@ export function AttendanceDrawer({
                   ))}
                 </SelectContent>
               </Select>
-            </label>
-            <label className="space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">
-                Working Hours
-              </span>
+            </FormField>
+            <FormField label="Working Hours">
               <Input value={record?.workHours ?? "-"} readOnly />
-            </label>
-            <label className="space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">
-                Check-in Time
-              </span>
+            </FormField>
+            <FormField label="Check-in Time">
               <Input
                 type="time"
                 value={checkInTime}
                 onChange={(event) => setCheckInTime(event.target.value)}
               />
-            </label>
-            <label className="space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">
-                Check-out Time
-              </span>
+            </FormField>
+            <FormField label="Check-out Time">
               <Input
                 type="time"
                 value={checkOutTime}
                 onChange={(event) => setCheckOutTime(event.target.value)}
               />
-            </label>
+            </FormField>
           </div>
 
           <section className="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-3">
@@ -232,16 +221,13 @@ export function AttendanceDrawer({
             )}
           </section>
 
-          <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-muted-foreground">
-              Remarks
-            </span>
+          <FormField label="Remarks">
             <Textarea
               value={remarks}
               onChange={(event) => setRemarks(event.target.value)}
               className="min-h-24"
             />
-          </label>
+          </FormField>
 
           {upsertAttendance.isError ? (
             <p className="text-xs text-destructive">

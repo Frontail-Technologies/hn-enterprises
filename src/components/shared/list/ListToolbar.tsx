@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useState, type ReactNode } from "react";
 import { format, parseISO } from "date-fns";
 import {
@@ -110,7 +111,7 @@ function MultiFilterSelect({ filter, state }: { filter: SelectFilter; state: Lis
 
   return (
     <Popover open={open} onOpenChange={openChange}>
-      <PopoverTrigger render={<Button variant="outline" className="h-9 w-full justify-between font-normal" />}>
+      <PopoverTrigger render={<Button variant="outline" data-field-picker="" className="h-9 w-full justify-between font-normal" />}>
         <span className={cn("truncate", !values.length && "text-muted-foreground")}>
           {values.length ? labels.join(", ") : `All ${filter.label.toLowerCase()}`}
         </span>
@@ -195,20 +196,29 @@ function FiltersPanel({ filters, state, resultCount }: { filters: ListFilter[]; 
                 ) : null}
                 {groupFilters.map((filter) => (
                   <section key={filter.id} className="flex flex-col gap-2">
-                    <h3 className="text-[13px] font-semibold text-foreground">{filter.label}</h3>
+                    {/* A dropdown carries its name as the field's label; a date range keeps a heading. */}
+                    {isSelect(filter) ? null : <h3 className="text-[13px] font-semibold text-foreground">{filter.label}</h3>}
                     {isSelect(filter) && filter.multiple ? (
-                      <MultiFilterSelect filter={filter} state={state} />
+                      <FormField label={filter.label}>
+                        <MultiFilterSelect filter={filter} state={state} />
+                      </FormField>
                     ) : isSelect(filter) ? (
-                      <SearchableSelect
-                        value={state.filters[filter.id] ?? "all"}
-                        onValueChange={(value) => state.setFilter(filter.id, value === "all" ? "" : value)}
-                        options={[{ value: "all", label: `All ${filter.label.toLowerCase()}` }, ...filter.options]}
-                        className="h-9 w-full"
-                      />
+                      <FormField label={filter.label}>
+                        <SearchableSelect
+                          value={state.filters[filter.id] ?? "all"}
+                          onValueChange={(value) => state.setFilter(filter.id, value === "all" ? "" : value)}
+                          options={[{ value: "all", label: `All ${filter.label.toLowerCase()}` }, ...filter.options]}
+                          className="h-9 w-full"
+                        />
+                      </FormField>
                     ) : (
                       <div className="grid grid-cols-2 gap-2">
-                        <DatePicker value={state.filters[filter.id]} onChange={(value) => state.setFilter(filter.id, value)} placeholder="From" className="h-9" />
-                        <DatePicker value={state.filters[filter.toId]} onChange={(value) => state.setFilter(filter.toId, value)} placeholder="To" className="h-9" />
+                        <FormField label="From">
+                          <DatePicker value={state.filters[filter.id]} onChange={(value) => state.setFilter(filter.id, value)} placeholder="From" className="h-9" />
+                        </FormField>
+                        <FormField label="To">
+                          <DatePicker value={state.filters[filter.toId]} onChange={(value) => state.setFilter(filter.toId, value)} placeholder="To" className="h-9" />
+                        </FormField>
                       </div>
                     )}
                   </section>

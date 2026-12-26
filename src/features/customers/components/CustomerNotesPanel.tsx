@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useState } from "react";
 import { PlusIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -84,12 +85,14 @@ function AddNoteDialog({
           <DialogTitle>Add Note</DialogTitle>
           <DialogDescription>Add a note to this customer&apos;s record.</DialogDescription>
         </DialogHeader>
-        <Textarea
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          rows={4}
-          placeholder="Write a note..."
-        />
+        <FormField label="Note">
+          <Textarea
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            rows={4}
+            placeholder="Write a note..."
+          />
+        </FormField>
         {createNote.isError ? (
           <p className="text-sm text-destructive">
             {createNote.error instanceof Error ? createNote.error.message : "Unable to save note"}

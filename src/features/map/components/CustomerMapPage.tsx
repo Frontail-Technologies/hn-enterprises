@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
@@ -96,6 +97,7 @@ export function CustomerMapPage() {
               <MagnifyingGlassIcon size={15} className="absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" />
               <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search customer or BP no." className="h-8 pl-8 text-[13px]" />
             </div>
+            <FormField label="Project">
             <SearchableSelect
               value={projectId || "all"}
               onValueChange={(value) => {
@@ -107,6 +109,8 @@ export function CustomerMapPage() {
               searchPlaceholder="Search projects..."
               className="h-8 w-full text-[13px]"
             />
+            </FormField>
+            <FormField label="Stage">
             <SearchableSelect
               value={stageKey || "all"}
               onValueChange={(value) => {
@@ -119,6 +123,7 @@ export function CustomerMapPage() {
               searchPlaceholder="Search stages..."
               className="h-8 w-full text-[13px]"
             />
+            </FormField>
             {stageKey ? (
               <div className="grid grid-cols-2 gap-1.5">
                 {(

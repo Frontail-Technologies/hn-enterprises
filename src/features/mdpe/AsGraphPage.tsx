@@ -156,13 +156,13 @@ function Workspace({ line, project }: { line: MdpeLineWithShots; project?: Retur
             {[0, 1, 2].slice(0, Math.min(3, revisions.length + 1)).map((index) => (
               <div key={index} className="grid grid-cols-2 gap-1.5 rounded-lg border border-border p-2">
                 {REVISION_FIELDS.map((field) => (
-                  <Input
-                    key={field.key}
-                    className={field.key === "subject" ? "col-span-2 h-8" : "h-8"}
-                    placeholder={field.label}
-                    value={revisions[index]?.[field.key] ?? ""}
-                    onChange={(event) => setRevision(index, { [field.key]: event.target.value })}
-                  />
+                  <FormField key={field.key} label={field.label} className={field.key === "subject" ? "col-span-2" : undefined}>
+                    <Input
+                      className="h-8"
+                      value={revisions[index]?.[field.key] ?? ""}
+                      onChange={(event) => setRevision(index, { [field.key]: event.target.value })}
+                    />
+                  </FormField>
                 ))}
               </div>
             ))}

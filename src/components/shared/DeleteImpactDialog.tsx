@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useState, type ReactElement } from "react";
 import { WarningCircleIcon } from "@phosphor-icons/react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -176,15 +177,20 @@ export function DeleteImpactDialog({
 
               {isHighImpact ? (
                 <div className="space-y-1.5 rounded-md border border-destructive/30 bg-destructive/5 p-3">
-                  <label className="block text-xs font-medium text-foreground">
-                    Type <span className="font-semibold">{impact.entity.label}</span> to confirm
-                  </label>
-                  <Input
-                    value={confirmText}
-                    onChange={(event) => setConfirmText(event.target.value)}
-                    placeholder={impact.entity.label}
-                    autoComplete="off"
-                  />
+                  <FormField
+                    label={
+                      <>
+                        Type <span className="font-semibold">{impact.entity.label}</span> to confirm
+                      </>
+                    }
+                  >
+                    <Input
+                      value={confirmText}
+                      onChange={(event) => setConfirmText(event.target.value)}
+                      placeholder={impact.entity.label}
+                      autoComplete="off"
+                    />
+                  </FormField>
                 </div>
               ) : null}
             </>

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useState } from "react";
 import { ArrowUUpLeftIcon, CheckCircleIcon, ClockIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -127,13 +128,15 @@ function SendBackDialog({
             The supervisor sees this reason in the mobile app, fixes the section and submits it again.
           </DialogDescription>
         </DialogHeader>
-        <Textarea
-          autoFocus
-          rows={4}
-          placeholder="What needs to be fixed?"
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
-        />
+        <FormField label="Reason">
+          <Textarea
+            autoFocus
+            rows={4}
+            placeholder="What needs to be fixed?"
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+          />
+        </FormField>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             Cancel

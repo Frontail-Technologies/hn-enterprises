@@ -15,7 +15,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth'
 import { loginSchema, LoginFormValues } from '@/features/auth/schemas/login.schema'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { FormField } from '@/components/shared/FormField'
 import { cn } from '@/lib/utils'
 
 const fieldClass =
@@ -63,12 +63,8 @@ export function LoginForm() {
         </div>
       )}
 
-      <div className="space-y-1.5">
-        <Label htmlFor="username" className="text-sm font-medium text-foreground">
-          Username
-        </Label>
-        <div className="relative">
-          <User size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <FormField label="Username">
+          <User size={18} data-field-icon="" className="pointer-events-none absolute top-5 left-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
             id="username"
             type="text"
@@ -79,16 +75,11 @@ export function LoginForm() {
             {...register('username')}
             className={fieldClass}
           />
-        </div>
         {errors.username && <p className="text-xs text-destructive">{errors.username.message}</p>}
-      </div>
+      </FormField>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="password" className="text-sm font-medium text-foreground">
-          Password
-        </Label>
-        <div className="relative">
-          <LockSimple size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <FormField label="Password">
+          <LockSimple size={18} data-field-icon="" className="pointer-events-none absolute top-5 left-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
             id="password"
             type={showPassword ? 'text' : 'password'}
@@ -103,19 +94,18 @@ export function LoginForm() {
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="absolute top-5 right-1.5 z-[2] flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             aria-label={showPassword ? 'Hide password' : 'Show password'}
             aria-pressed={showPassword}
           >
             {showPassword ? <EyeSlash size={18} /> : <Eye size={18} />}
           </button>
-        </div>
         {errors.password ? (
           <p className="text-xs text-destructive">{errors.password.message}</p>
         ) : capsLock ? (
           <p className="text-xs text-warning-foreground">Caps Lock is on.</p>
         ) : null}
-      </div>
+      </FormField>
 
       <Button type="submit" disabled={isSubmitting} id="btn-login" className="h-11 w-full text-[15px] font-semibold">
         {isSubmitting ? (

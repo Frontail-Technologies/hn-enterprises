@@ -181,7 +181,8 @@ export function DynamicFieldDialog({
             {valueType === "Dropdown" ? (
               <div className="space-y-2 sm:col-span-2">
                 <span className="text-xs font-medium text-muted-foreground">Dropdown Options</span>
-                <div className="flex gap-2">
+                <div className="flex items-end gap-2">
+                  <FormField label="New option" className="flex-1">
                   <Input
                     value={optionInput}
                     onChange={(event) => setOptionInput(event.target.value)}
@@ -193,7 +194,8 @@ export function DynamicFieldDialog({
                     }}
                     placeholder="Enter option"
                   />
-                  <Button type="button" size="icon" onClick={addOption} aria-label="Add option">
+                  </FormField>
+                  <Button type="button" size="icon" className="size-10" onClick={addOption} aria-label="Add option">
                     <PlusIcon size={15} />
                   </Button>
                 </div>

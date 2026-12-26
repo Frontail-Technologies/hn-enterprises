@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useState } from "react";
 import { EyeIcon, TrashIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -147,8 +148,9 @@ function ReverseTransactionDialog({ transaction, materialName }: { transaction: 
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
-          <span className="text-xs font-medium text-muted-foreground">Reason (optional)</span>
-          <Textarea value={reason} onChange={(event) => setReason(event.target.value)} className="min-h-16" placeholder="Why is this being deleted?" />
+          <FormField label="Reason (optional)">
+            <Textarea value={reason} onChange={(event) => setReason(event.target.value)} className="min-h-16" placeholder="Why is this being deleted?" />
+          </FormField>
           {error ? <p className="text-xs text-destructive">{error}</p> : null}
         </div>
         <DialogFooter>

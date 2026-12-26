@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CopySimpleIcon, KeyIcon, LockSimpleIcon, LockSimpleOpenIcon } from "@phosphor-icons/react";
@@ -172,8 +173,7 @@ function LockDialog({
           </DialogDescription>
         </DialogHeader>
         {PIN_TYPES.has(type) ? (
-        <div className="space-y-1.5 text-sm font-medium">
-          <span>A PIN opens it for</span>
+        <FormField label="A PIN opens it for">
           <Select value={minutes} onValueChange={(value) => value && setMinutes(String(value))}>
             <SelectTrigger className="w-full" aria-label="A PIN opens it for">
               <SelectValue />
@@ -186,7 +186,7 @@ function LockDialog({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </FormField>
         ) : null}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
@@ -331,8 +331,7 @@ function PinDialog({ type, id, onClose }: { type: LockableType; id: string; onCl
           </div>
         ) : (
           <>
-            <div className="space-y-1.5 text-sm font-medium">
-              <span>For</span>
+            <FormField label="For">
               <Select value={forUserId} onValueChange={(value) => value && setForUserId(String(value))}>
                 <SelectTrigger className="w-full" aria-label="PIN for">
                   <SelectValue />
@@ -346,7 +345,7 @@ function PinDialog({ type, id, onClose }: { type: LockableType; id: string; onCl
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </FormField>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>
                 Cancel

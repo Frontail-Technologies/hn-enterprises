@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useMemo } from "react";
 import { TrashIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -80,6 +81,7 @@ export function FittingsMaterialsEditor({
           {kind === "mdpe" ? "No GC fittings yet. Add them from the stock list (saddle, coupler, tee...)." : "No fittings yet. Add them from the stock list, or fill them from the isometric drawing."}
         </p>
       )}
+      <FormField label="Add material">
       <SearchableSelect
         options={options}
         value=""
@@ -89,6 +91,7 @@ export function FittingsMaterialsEditor({
         searchPlaceholder={kind === "mdpe" ? "Search material (saddle 63, coupler 32...)" : kind === "gimaterial" ? "Search material (ball valve, regulator, tee, nipple 3/4...)" : "Search material (tee, nipple 3/4, gutka...)"}
         emptyMessage="Not in the stock master. Add it under Inventory first."
       />
+      </FormField>
     </div>
   );
 }

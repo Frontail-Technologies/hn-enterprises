@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { TaskWorkersEditor } from "./TaskWorkersEditor";
 
 import { useState } from "react";
@@ -184,13 +185,15 @@ export function PlanningPlanPage() {
               </Table>
             </section>
             <section className="rounded-card border border-border bg-card px-3 py-2.5 shadow-card">
-              <p className="mb-1 text-xs font-medium text-muted-foreground">Remarks</p>
+              {editing ? null : <p className="mb-1 text-xs font-medium text-muted-foreground">Remarks</p>}
               {editing ? (
-                <Textarea
-                  value={draft?.remarks ?? ""}
-                  onChange={(event) => setDraft((current) => (current ? { ...current, remarks: event.target.value } : current))}
-                  className="min-h-20"
-                />
+                <FormField label="Remarks">
+                  <Textarea
+                    value={draft?.remarks ?? ""}
+                    onChange={(event) => setDraft((current) => (current ? { ...current, remarks: event.target.value } : current))}
+                    className="min-h-20"
+                  />
+                </FormField>
               ) : (
                 <p className="text-sm whitespace-pre-wrap text-foreground">{plan.remarks || "—"}</p>
               )}

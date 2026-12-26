@@ -86,6 +86,7 @@ export function SearchableSelect({
           <Button
             variant="outline"
             role="combobox"
+            data-field-picker=""
             aria-expanded={open}
             className={cn("w-full justify-between font-normal", className)}
           />

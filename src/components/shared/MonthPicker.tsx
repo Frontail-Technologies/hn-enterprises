@@ -34,6 +34,7 @@ export function MonthPicker({ value, onChange, placeholder = "All time", classNa
           <Button
             type="button"
             variant="outline"
+            data-field-picker=""
             className={cn("h-8 justify-between px-2.5 font-normal", !value && "text-muted-foreground", className)}
           />
         }

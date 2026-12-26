@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FormField } from "@/components/shared/FormField";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -42,7 +43,9 @@ export function SendBackDialog({
           <DialogTitle>Send back {count === 1 ? "this plan" : `${count} plans`}?</DialogTitle>
           <DialogDescription>The supervisor is notified with your reason, fixes the plan and submits again.</DialogDescription>
         </DialogHeader>
-        <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Reason, e.g. quantity too high for one day" className="min-h-24" autoFocus />
+        <FormField label="Reason">
+          <Textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Reason, e.g. quantity too high for one day" className="min-h-24" autoFocus />
+        </FormField>
         <DialogFooter>
           <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
           <Button type="button" disabled={!note.trim() || busy} onClick={() => void onConfirm(note.trim())}>

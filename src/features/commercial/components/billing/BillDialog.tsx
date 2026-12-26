@@ -339,18 +339,18 @@ function DeductionFields({
   return (
     <div className="grid gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:col-span-2 sm:grid-cols-2">
       <p className="text-xs font-medium text-muted-foreground sm:col-span-2">Deductions by the client</p>
-      <FormField label="TDS (Income tax)">
-        <div className="flex items-center gap-2">
+      <div className="flex items-end gap-2">
+        <FormField label="TDS (Income tax)" className="min-w-0 flex-1">
           <Input type="number" step="0.01" min="0" inputMode="decimal" {...register("tdsIncome")} placeholder="0.00" />
-          {quick("tdsIncome", [1, 2])}
-        </div>
-      </FormField>
-      <FormField label={tdsGstLabel}>
-        <div className="flex items-center gap-2">
+        </FormField>
+        <div className="flex h-10 items-center gap-2">{quick("tdsIncome", [1, 2])}</div>
+      </div>
+      <div className="flex items-end gap-2">
+        <FormField label={tdsGstLabel} className="min-w-0 flex-1">
           <Input type="number" step="0.01" min="0" inputMode="decimal" {...register("tdsGst")} placeholder="0.00" />
-          {quick("tdsGst", [2])}
-        </div>
-      </FormField>
+        </FormField>
+        <div className="flex h-10 items-center gap-2">{quick("tdsGst", [2])}</div>
+      </div>
       <FormField label="PRS">
         <Input type="number" step="0.01" min="0" inputMode="decimal" {...register("prs")} placeholder="0.00" />
       </FormField>

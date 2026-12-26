@@ -555,12 +555,14 @@ export function MaterialDrawer({
                 Save anyway
               </label>
               {shortage.confirmed ? (
-                <Input
-                  value={shortage.reason}
-                  onChange={(event) => setShortage((current) => (current ? { ...current, reason: event.target.value } : current))}
-                  placeholder="Why? e.g. purchase not entered yet"
-                  autoFocus
-                />
+                <FormField label="Reason">
+                  <Input
+                    value={shortage.reason}
+                    onChange={(event) => setShortage((current) => (current ? { ...current, reason: event.target.value } : current))}
+                    placeholder="Why? e.g. purchase not entered yet"
+                    autoFocus
+                  />
+                </FormField>
               ) : null}
             </div>
           ) : null}

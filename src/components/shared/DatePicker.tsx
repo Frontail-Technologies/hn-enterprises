@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { useFormFieldControlId } from "@/components/ui/form-field-context";
 
 interface DatePickerProps {
   value?: string;
@@ -23,7 +22,6 @@ export function DatePicker({
   className,
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
-  const fieldId = useFormFieldControlId();
   const selectedDate = value ? parseISO(value) : undefined;
 
   return (
@@ -33,8 +31,7 @@ export function DatePicker({
           <Button
             type="button"
             variant="outline"
-            id={fieldId}
-            data-date-picker=""
+            data-field-picker=""
             className={cn(
               "h-8 w-full justify-between px-2.5 font-normal",
               !selectedDate && "text-muted-foreground",

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,13 +43,15 @@ export function BulkRemarkDialog({ open, onOpenChange, selectedCount, isSubmitti
           </DialogDescription>
         </DialogHeader>
 
-        <Textarea
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="Type a remark to add to all selected customers..."
-          rows={4}
-          autoFocus
-        />
+        <FormField label="Remark">
+          <Textarea
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Type a remark to add to all selected customers..."
+            rows={4}
+            autoFocus
+          />
+        </FormField>
 
         <DialogFooter>
           <DialogClose render={<Button type="button" variant="outline" disabled={isSubmitting} />}>

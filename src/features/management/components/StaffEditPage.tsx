@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -175,10 +176,9 @@ function StaffEditForm({ id, staffMember }: { id: string; staffMember: Staff }) 
           <DateField label="Salary effective from" control={control} name="salaryEffectiveFrom" />
           <DateField label="Last revision" control={control} name="lastSalaryRevisionDate" />
           <DateField label="Next review" control={control} name="nextSalaryReviewDate" />
-          <label className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className="text-[13px] font-medium text-foreground">Remarks</span>
+          <FormField label="Remarks" className="sm:col-span-2">
             <Textarea {...register("remarks")} className="min-h-24" />
-          </label>
+          </FormField>
         </FormSection>
       </div>
 
@@ -232,13 +232,9 @@ function EditField({
   required?: boolean;
 }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[13px] font-medium text-foreground">
-        {label}
-        {required ? <span className="ml-0.5 text-destructive">*</span> : null}
-      </span>
+    <FormField label={label} required={required} className="min-w-0">
       <Input type={type} {...registration} />
-    </label>
+    </FormField>
   );
 }
 
@@ -254,8 +250,7 @@ function SelectField<Name extends keyof StaffEditFormValues & string>({
   options: readonly string[];
 }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[13px] font-medium text-foreground">{label}</span>
+    <FormField label={label} className="min-w-0">
       <Controller
         control={control}
         name={name}
@@ -274,7 +269,7 @@ function SelectField<Name extends keyof StaffEditFormValues & string>({
           </Select>
         )}
       />
-    </label>
+    </FormField>
   );
 }
 
@@ -288,13 +283,12 @@ function DateField<Name extends keyof StaffEditFormValues & string>({
   name: Name;
 }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[13px] font-medium text-foreground">{label}</span>
+    <FormField label={label} className="min-w-0">
       <Controller
         control={control}
         name={name}
         render={({ field }) => <DatePicker value={field.value as string} onChange={field.onChange} />}
       />
-    </label>
+    </FormField>
   );
 }

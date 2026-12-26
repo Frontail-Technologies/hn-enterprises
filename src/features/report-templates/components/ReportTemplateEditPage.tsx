@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -7,7 +8,6 @@ import { toast } from "sonner";
 import { ArrowCounterClockwiseIcon, EyeIcon, FloppyDiskIcon } from "@phosphor-icons/react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -133,16 +133,13 @@ function TemplateEditForm({ template, loadFailed }: { template: EffectiveReportT
       <div className="grid items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
         <SectionCard title="Template details" description="Leave a field empty to keep the default.">
           <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="template-title" className="text-xs">Title</Label>
+            <FormField label="Title">
               <Input id="template-title" value={title} placeholder={defaults.title} maxLength={200} onChange={(event) => setTitle(event.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="template-category" className="text-xs">Category</Label>
+            </FormField>
+            <FormField label="Category">
               <Input id="template-category" value={category} placeholder={defaults.category} maxLength={80} onChange={(event) => setCategory(event.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="template-description" className="text-xs">Description</Label>
+            </FormField>
+            <FormField label="Description">
               <Textarea
                 id="template-description"
                 value={description}
@@ -151,7 +148,7 @@ function TemplateEditForm({ template, loadFailed }: { template: EffectiveReportT
                 rows={4}
                 onChange={(event) => setDescription(event.target.value)}
               />
-            </div>
+            </FormField>
             {!customerId ? (
               <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
                 Pick a customer on the templates page to see real sample values next to each label.

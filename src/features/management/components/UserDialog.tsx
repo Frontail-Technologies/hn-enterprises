@@ -218,9 +218,9 @@ export function UserDialog({
                 <p className="mt-1 text-xs text-muted-foreground">
                   Leave blank if you do not want to change it.
                 </p>
-                <div className="mt-3">
-                  <Input type="password" placeholder="New password" {...register("newPassword")} />
-                </div>
+                <FormField label="New password" className="mt-3">
+                  <Input type="password" {...register("newPassword")} />
+                </FormField>
               </div>
             ) : (
               <FormField label="Password" required className="sm:col-span-2">

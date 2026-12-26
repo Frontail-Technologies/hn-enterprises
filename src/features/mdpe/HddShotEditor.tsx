@@ -676,8 +676,12 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
           <PlusIcon /> Add rod
         </Button>
         <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2 rounded-lg border border-dashed border-border p-2">
-          <Input className="h-8 w-40 px-2 text-xs md:text-xs" value={many} placeholder="3-150 · 50x3 · +10" title='"3-150": a rod every 3 m up to 150 m · "50x3": 50 rods of 3 m · "+10": 10 more rods of the rod length' onChange={(event) => setMany(event.target.value)} onKeyDown={(event) => event.key === "Enter" && addMany()} />
-          <Input className="h-8 w-36 px-2 text-xs md:text-xs" value={manyDepth} placeholder="Depth: 1.2 or 1.2-1.5" title='Depth of the new rods: one value ("1.2"), or from - to ("1.2-1.5", spread evenly). Blank: the last rod&apos;s depth' onChange={(event) => setManyDepth(event.target.value)} onKeyDown={(event) => event.key === "Enter" && addMany()} />
+          <FormField label="Add rods" className="w-40">
+            <Input className="px-2" value={many} placeholder="3-150 · 50x3 · +10" title='"3-150": a rod every 3 m up to 150 m · "50x3": 50 rods of 3 m · "+10": 10 more rods of the rod length' onChange={(event) => setMany(event.target.value)} onKeyDown={(event) => event.key === "Enter" && addMany()} />
+          </FormField>
+          <FormField label="Depth" className="w-36">
+            <Input className="px-2" value={manyDepth} placeholder="1.2 or 1.2-1.5" title='Depth of the new rods: one value ("1.2"), or from - to ("1.2-1.5", spread evenly). Blank: the last rod&apos;s depth' onChange={(event) => setManyDepth(event.target.value)} onKeyDown={(event) => event.key === "Enter" && addMany()} />
+          </FormField>
           <Button type="button" size="sm" disabled={!planned.rods.length} onClick={addMany}>
             <PlusIcon /> {planned.rods.length ? `Add ${planned.rods.length} rods` : "Add rods"}
           </Button>
@@ -780,7 +784,9 @@ function PasteRodsDialog({ open, onOpenChange, rodLength, onApply }: { open: boo
             Copy the rod rows from Excel (Sl.No, Distance, Angle, Depth) and paste them here. Three columns (Distance, Angle, Depth), two (Distance, Depth) or only the depths work too.
           </DialogDescription>
         </DialogHeader>
-        <Textarea rows={10} className="font-mono text-xs" placeholder={"1\t3\t-26\t1.00\n2\t6\t-14\t1.60\n..."} value={text} onChange={(event) => setText(event.target.value)} />
+        <FormField label="Rows from Excel">
+          <Textarea rows={10} className="font-mono text-xs" placeholder={"1\t3\t-26\t1.00\n2\t6\t-14\t1.60\n..."} value={text} onChange={(event) => setText(event.target.value)} />
+        </FormField>
         <p className="text-xs text-muted-foreground">{rods.length ? `${rods.length} rods read · last at ${rods.at(-1)?.distance} m, depth ${rods.at(-1)?.depth} m` : "Nothing read yet."}</p>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

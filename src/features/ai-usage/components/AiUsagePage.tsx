@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -20,7 +21,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { formatInr, formatUsd, useAiUsage, useSaveAiCredit, type AiUsage } from "../ai-usage.service";
@@ -287,10 +287,9 @@ function CreditDialog({
             off it. Update it again after adding credit.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-1.5">
-          <Label htmlFor="ai-credit">Balance (USD)</Label>
+        <FormField label="Balance (USD)">
           <Input id="ai-credit" inputMode="decimal" value={balance} placeholder="5.00" onChange={(event) => setBalance(event.target.value)} />
-        </div>
+        </FormField>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
           <Button onClick={() => void submit()} disabled={save.isPending}>

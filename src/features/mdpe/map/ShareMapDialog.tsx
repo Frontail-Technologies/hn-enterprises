@@ -67,14 +67,14 @@ export function ShareMapDialog({ projectId, projectName, onClose }: { projectId:
             </Select>
           </FormField>
         ) : (
-          <FormField label="View-only link" helper={`Valid till ${link.expiresAt.slice(0, 10).split("-").reverse().join(".")}`}>
-            <div className="flex gap-2">
+          <div className="flex items-start gap-2">
+            <FormField label="View-only link" helper={`Valid till ${link.expiresAt.slice(0, 10).split("-").reverse().join(".")}`} className="min-w-0 flex-1">
               <Input className="h-9" readOnly value={link.url} onFocus={(event) => event.currentTarget.select()} />
-              <Button type="button" variant="outline" onClick={() => void copy()}>
-                <CopySimpleIcon /> Copy
-              </Button>
-            </div>
-          </FormField>
+            </FormField>
+            <Button type="button" variant="outline" className="mt-1.5 h-10" onClick={() => void copy()}>
+              <CopySimpleIcon /> Copy
+            </Button>
+          </div>
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>

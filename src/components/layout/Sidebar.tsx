@@ -81,6 +81,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/shared/FormField";
 import { Input } from "@/components/ui/input";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 
@@ -508,14 +509,13 @@ function PasswordField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="block space-y-1.5">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+    <FormField label={label}>
       <Input
         type="password"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         autoComplete="new-password"
       />
-    </label>
+    </FormField>
   );
 }

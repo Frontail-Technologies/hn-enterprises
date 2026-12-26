@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { PackageIcon, WarningIcon } from "@phosphor-icons/react";
@@ -126,8 +127,7 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
           </DialogHeader>
           {!result?.posted ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">Plumber who took the material</p>
+              <FormField label="Plumber who took the material">
                 <SearchableSelect
                   options={plumberOptions}
                   value={target.plumberId}
@@ -137,9 +137,8 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
                   searchPlaceholder="Search plumber..."
                   emptyMessage="No plumbers."
                 />
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">Supervisor (optional, name on the entry)</p>
+              </FormField>
+              <FormField label="Supervisor (optional, name on the entry)">
                 <SearchableSelect
                   options={[{ value: "", label: "None" }, ...supervisors.map((user) => ({ value: user.id, label: user.name }))]}
                   value={target.supervisorId}
@@ -149,7 +148,7 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
                   searchPlaceholder="Search supervisor..."
                   emptyMessage="No active supervisors."
                 />
-              </div>
+              </FormField>
             </div>
           ) : null}
           {!result ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/shared/FormField";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -107,10 +108,7 @@ export function MaintenanceCard() {
               entries on their phones may be lost. Admins are not affected.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="maintenance-message" className="text-sm font-medium">
-              Message shown in the app
-            </label>
+          <FormField label="Message shown in the app">
             <Textarea
               id="maintenance-message"
               value={message}
@@ -118,7 +116,7 @@ export function MaintenanceCard() {
               onChange={(event) => setMessage(event.target.value)}
               placeholder="The app is under maintenance. Please try again in a little while."
             />
-          </div>
+          </FormField>
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
             <Button
