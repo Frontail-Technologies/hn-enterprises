@@ -290,10 +290,53 @@ export const HddRoad = (function () {
     pitLabel(qe, inset, 'ENTRY PIT', '#15803d');
     pitLabel(qx, plan.length - inset, 'EXIT PIT', '#c81e1e');
 
+    // The straight line between the pits first: everything else is drawn over it.
+    const straightOn = o.showStraight !== false;
+    let straightAt = null;
+    if (straightOn) {
+      const a = v.to(plan.toXY(plan.entry)), b = v.to(plan.toXY(plan.exit)), L = hyp(a, b) || 1;
+      const m = { x: a.x + (b.x - a.x) * 0.4, y: a.y + (b.y - a.y) * 0.4 }, r = v.to(plan.at(plan.length / 2));
+      let nx = (b.y - a.y) / L, ny = -(b.x - a.x) / L;          // label goes to the side away from the road
+      if ((r.x - m.x) * nx + (r.y - m.y) * ny > 0) { nx = -nx; ny = -ny; }
+      out.push(`<path d="${d([a, b])}" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="9 6" fill="none"/>`);
+      straightAt = { m, nx, ny };
+    }
+
+    // Each stretch's length next, right beside the road, in its own colour (before the landmarks take the room).
+    plan.segments.forEach(g => {
+      if (g.length * v.s < 60) return;
+      const w2 = 28, free = t => { const q = frame(g.from + g.length * t);   // slide along the road to a free spot
+        return !boxes.some(b => q.x - w2 < b.x + b.w && b.x < q.x + w2 && q.y - 10 < b.y + b.h && b.y < q.y + 10); };
+      const c = frame(g.from + g.length * ([0.5, 0.42, 0.58, 0.34, 0.66, 0.25, 0.75].find(free) || 0.5));
+      out.push(place(c.x + c.nx * (half + 3), c.y + c.ny * (half + 3), g.length.toFixed(1) + ' m', c.nx, c.ny, { size: 12, weight: 700, bg: '#f5f3ff', line: '#7c3aed', fg: '#5b21b6' }));
+    });
+
+    plan.bends.forEach(b => {
+      const c = frame(b.chainage), sg = b.side === 'left' ? -1 : 1;   // outside of the bend
+      out.push(`<circle cx="${f(c.x)}" cy="${f(c.y)}" r="6" fill="#fff" stroke="#f76b00" stroke-width="3"/>`,
+        place(c.x + c.nx * sg * (half + 8), c.y + c.ny * sg * (half + 8), `Bend ${b.no} · ${b.angle.toFixed(0)}°`, c.nx * sg, c.ny * sg, { size: 12, bg: '#fff4ea', line: '#f76b00', fg: '#a34400' }));
+    });
+
+    // How far along the road (screen) a point is: labels of one side keep the landmarks' order.
+    const cumScreen = [0];
+    for (let i = 1; i < line.length; i++) cumScreen.push(cumScreen[i - 1] + hyp(line[i - 1], line[i]));
+    const along = (px, py) => {
+      let best = { d: Infinity, s: 0 };
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1], b = line[i], L = hyp(a, b) || 1;
+        const t = Math.max(0, Math.min(1, ((px - a.x) * (b.x - a.x) + (py - a.y) * (b.y - a.y)) / (L * L)));
+        const dd = Math.hypot(a.x + t * (b.x - a.x) - px, a.y + t * (b.y - a.y) - py);
+        if (dd < best.d) best = { d: dd, s: cumScreen[i - 1] + t * L };
+      }
+      return best.s;
+    };
+
     // Landmarks typed by the user. Drawn at right angles to the road, so they follow every bend.
+    // Their labels go outwards, else forwards along the road, never ahead of the next landmark's.
+    const marks = [];
     (o.landmarks || []).forEach(m => {
       if (m.chainage > plan.length + 1e-6) return;
-      const c = frame(m.chainage);
+      const c = frame(m.chainage), p = plan.at(m.chainage);
       [['left', 1], ['right', -1]].forEach(([s, sg]) => {
         const name = (m[s] || '').trim(), raw = m[s + 'Offset'];
         const has = raw !== '' && raw !== null && raw !== undefined && isFinite(raw) && Number(raw) >= 0;
@@ -301,12 +344,39 @@ export const HddRoad = (function () {
         const nx = c.nx * sg, ny = c.ny * sg, fromPipe = o.offsetFrom !== 'edge';
         const base = fromPipe ? side * sg * half * 0.68 : half + 2;       // where the tape starts
         const r1 = base, r2 = has ? base + Math.max(Number(raw) * lat, 6) : half + 14;
-        const x2 = c.x + nx * r2, y2 = c.y + ny * r2;
-        out.push(`<path d="M${f(c.x + nx * r1)} ${f(c.y + ny * r1)}L${f(x2)} ${f(y2)}" stroke="#111827" stroke-width="1.6"/>`,
-          `<circle cx="${f(x2)}" cy="${f(y2)}" r="3" fill="#111827"/>`,
-          place(x2 + nx * 5, y2 + ny * 5, (name || 'Offset') + (has ? ' ' + Number(raw) : ''), nx, ny, { size: 12, weight: 700, bg: '#fff', line: '#c9ced6', fg: '#111827' }));
+        marks.push({ side: s, chainage: m.chainage, nx, ny, tx: p.tx, ty: -p.ty, x1: c.x + nx * r1, y1: c.y + ny * r1, x2: c.x + nx * r2, y2: c.y + ny * r2,
+          text: (name || 'Offset') + (has ? ' ' + Number(raw) : '') });
       });
     });
+    const tapes = [], labels = [];
+    marks.forEach(k => boxes.push({ x: k.x2 - 4, y: k.y2 - 4, w: 8, h: 8 }));
+    ['left', 'right'].forEach(s => {
+      let last = -Infinity;
+      marks.filter(k => k.side === s).sort((a, b) => a.chainage - b.chainage).forEach(k => {
+        const st = { size: 12, weight: 700, bg: '#fff', line: '#c9ced6', fg: '#111827' };
+        const w = k.text.length * st.size * 0.6 + 12, h = st.size + 8;
+        let pick = null, pickScore = Infinity, any = null, anyScore = Infinity;
+        search: for (let step = 0; step < 40; step++) for (const shift of [0, 1, 2, 3, 4, -1, -2]) {
+          const cx = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, k.x2 + k.nx * (8 + step * 9 + w / 2 * Math.abs(k.nx)) + k.tx * shift * (h + 2)));
+          const cy = Math.max(h / 2 + 2, Math.min(H - h / 2 - 2, k.y2 + k.ny * (8 + step * 9 + h / 2 * Math.abs(k.ny)) + k.ty * shift * (h + 2)));
+          const b = { x: cx - w / 2, y: cy - h / 2, w, h, cx, cy }, score = overlap(b), inOrder = along(cx, cy) >= last - 2;
+          if (score < anyScore) { any = b; anyScore = score; }
+          if (inOrder && score < pickScore) { pick = b; pickScore = score; }
+          if (inOrder && !score) break search;
+        }
+        const b = pick || any;
+        boxes.push(b);
+        last = Math.max(last, along(b.cx, b.cy));
+        tapes.push(`<path d="M${f(k.x1)} ${f(k.y1)}L${f(k.x2)} ${f(k.y2)}" stroke="#111827" stroke-width="1.6"/>`);
+        // A label moved off its point keeps a thin line back to it.
+        const ex = Math.max(b.x, Math.min(k.x2, b.x + b.w)), ey = Math.max(b.y, Math.min(k.y2, b.y + b.h));
+        if (Math.hypot(ex - k.x2, ey - k.y2) > 8) tapes.push(`<path d="M${f(k.x2)} ${f(k.y2)}L${f(ex)} ${f(ey)}" stroke="#6b7280" stroke-width="1"/>`);
+        tapes.push(`<circle cx="${f(k.x2)}" cy="${f(k.y2)}" r="3" fill="#111827"/>`);
+        labels.push(`<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(w)}" height="${h}" rx="4" fill="${st.bg}" stroke="${st.line}"/>` +
+          `<text x="${f(b.cx)}" y="${f(b.cy + st.size * 0.36)}" text-anchor="middle" font-size="${st.size}" font-weight="${st.weight}" fill="${st.fg}">${esc(k.text)}</text>`);
+      });
+    });
+    out.push(...tapes, ...labels);
 
     // Tee points: branch line at right angles to the pipe.
     const tees = (o.tees || []).filter(t => t.chainage <= plan.length + 1e-6);
@@ -320,27 +390,7 @@ export const HddRoad = (function () {
         place(c.x + nx * (b1 + 5), c.y + ny * (b1 + 5), `Tee ${i + 1} · ${off} m`, nx, ny, { size: 12, weight: 700, bg: '#e8effe', line: '#1d4ed8', fg: '#1a3fae' }));
     });
 
-    plan.bends.forEach(b => {
-      const c = frame(b.chainage), sg = b.side === 'left' ? -1 : 1;   // outside of the bend
-      out.push(`<circle cx="${f(c.x)}" cy="${f(c.y)}" r="6" fill="#fff" stroke="#f76b00" stroke-width="3"/>`,
-        place(c.x + c.nx * sg * (half + 8), c.y + c.ny * sg * (half + 8), `Bend ${b.no} · ${b.angle.toFixed(0)}°`, c.nx * sg, c.ny * sg, { size: 12, bg: '#fff4ea', line: '#f76b00', fg: '#a34400' }));
-    });
-    plan.segments.forEach(g => {
-      if (g.length * v.s < 60) return;
-      const w2 = 28, free = t => { const q = frame(g.from + g.length * t);   // slide along the road to a free spot
-        return !boxes.some(b => q.x - w2 < b.x + b.w && b.x < q.x + w2 && q.y - 10 < b.y + b.h && b.y < q.y + 10); };
-      const c = frame(g.from + g.length * ([0.5, 0.42, 0.58, 0.34, 0.66, 0.25, 0.75].find(free) || 0.5));
-      out.push(place(c.x + c.nx * (half + 4), c.y + c.ny * (half + 4), g.length.toFixed(1) + ' m', c.nx, c.ny, { size: 12, bg: '#fff', line: '#c9ced6', fg: '#1d2733' }));
-    });
-    const straightOn = o.showStraight !== false;
-    if (straightOn) {
-      const a = v.to(plan.toXY(plan.entry)), b = v.to(plan.toXY(plan.exit)), L = hyp(a, b) || 1;
-      const m = { x: a.x + (b.x - a.x) * 0.4, y: a.y + (b.y - a.y) * 0.4 }, r = v.to(plan.at(plan.length / 2));
-      let nx = (b.y - a.y) / L, ny = -(b.x - a.x) / L;          // label goes to the side away from the road
-      if ((r.x - m.x) * nx + (r.y - m.y) * ny > 0) { nx = -nx; ny = -ny; }
-      out.push(`<path d="${d([a, b])}" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="9 6" fill="none"/>`,
-        place(m.x + nx * 8, m.y + ny * 8, `Straight ${plan.straight.toFixed(1)} m`, nx, ny, { size: 12, bg: '#eff5ff', line: '#2563eb', fg: '#1a3fae' }));
-    }
+    if (straightAt) out.push(place(straightAt.m.x + straightAt.nx * 8, straightAt.m.y + straightAt.ny * 8, `Straight ${plan.straight.toFixed(1)} m`, straightAt.nx, straightAt.ny, { size: 12, bg: '#eff5ff', line: '#2563eb', fg: '#1a3fae' }));
     if (o.roadName) out.push(`<text x="20" y="32" font-size="18" font-weight="700" fill="#0b2545">${esc(o.roadName)}</text>`);
     out.push(`<text x="20" y="${o.roadName ? 52 : 30}" font-size="13" fill="#4b5563">Along road ${plan.length.toFixed(1)} m · Straight ${plan.straight.toFixed(1)} m</text>`);
 
@@ -361,7 +411,8 @@ export const HddRoad = (function () {
     out.push(`<path d="M${W - 34} 20l9 26l-9 -6l-9 6z" fill="#0b2545"/><text x="${W - 34}" y="62" text-anchor="middle" font-size="13" font-weight="700" fill="#0b2545">N</text>`);
     const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].filter(n => n * v.s <= 160).pop() || 1;
     out.push(`<path d="M20 ${H - 26}v6h${f(nice * v.s)}v-6" fill="none" stroke="#1d2733" stroke-width="1.6"/><text x="${f(28 + nice * v.s)}" y="${H - 18}" font-size="12" fill="#1d2733">${nice} m</text>`);
-    out.push(`<text x="${W - 16}" y="${H - 18}" text-anchor="end" font-size="11" fill="#4b5563">${exaggerated ? 'Road width and offsets enlarged to be readable. ' : ''}${o.source === 'map' ? 'Road data © OpenStreetMap contributors' : ''}</text>`);
+    // Left, after the scale: clear of anything drawn over the page's bottom-right corner.
+    out.push(`<text x="${f(110 + nice * v.s)}" y="${H - 18}" font-size="11" fill="#4b5563">${o.source === 'map' ? 'Road data © OpenStreetMap contributors' : ''}${exaggerated ? ' · Road width and offsets enlarged to be readable.' : ''}</text>`);
 
     if (o.editable) line.forEach((q, i) =>
       out.push(`<circle data-handle="${i}" cx="${f(q.x)}" cy="${f(q.y)}" r="9" fill="#f76b00" stroke="#fff" stroke-width="3" style="cursor:grab"/>`));

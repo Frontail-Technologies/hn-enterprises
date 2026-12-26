@@ -43,6 +43,7 @@ import { AsGraphSheet } from "./AsGraphSheet";
 import { mdpeApi } from "./mdpe.api";
 import { useHddShot, useMdpeLine, useSaveHddShot } from "./useMdpe";
 import { fetchRoadRoute, pitsOf, planOfRoute, samePits } from "./road/road-engine";
+import type { HddRoadRoute } from "./types";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   MDPE_PIPE_SIZES,
@@ -137,7 +138,13 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   const pbg = true;
   const pageCount = pbg ? pbgSheetPages(draft).length : 1;
   // The road from the map: in the preview only (under the sheet's pages), never in PNG / PDF / Print or the page count.
-  const roadPreview = pbg && draft.plan.showRoadPage !== false && Boolean(draft.plan.route) && samePits(draft.plan.route, pitsOf(draft));
+  // The road fetched for these pits (kept out of the draft, so opening a shot doesn't make it "changed").
+  // It goes into the shot only when the user saves other changes.
+  const [mapRoute, setMapRoute] = useState<HddRoadRoute | null>(null);
+  const pits = pitsOf(draft);
+  const road = samePits(mapRoute ?? undefined, pits) ? mapRoute! : samePits(draft.plan.route, pits) ? draft.plan.route! : undefined;
+  const withRoad = (shotDraft: HddSheetShot): HddSheetShot => (road && road !== shotDraft.plan.route ? { ...shotDraft, plan: { ...shotDraft.plan, route: road } } : shotDraft);
+  const roadPreview = pbg && draft.plan.showRoadPage !== false && Boolean(road);
   const paper = pbg ? A4_LANDSCAPE : A3_LANDSCAPE;
   /** The sheet's SVGs: the PBG pages, or the one A3 sheet. */
   const sheets = () => (pbg ? pageRefs.current.slice(0, pageCount).filter((svg): svg is SVGSVGElement => Boolean(svg)) : sheetRef.current ? [sheetRef.current] : []);
@@ -217,7 +224,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
           Discard
         </Button>
       ) : null}
-      <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate(toInput(draft))}>
+      <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate(toInput(withRoad(draft)))}>
         {save.isPending ? "Saving..." : "Save"}
       </Button>
     </>
@@ -246,7 +253,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
           Discard
         </Button>
       ) : null}
-      <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate(toInput(draft))}>
+      <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate(toInput(withRoad(draft)))}>
         {save.isPending ? "Saving..." : "Save"}
       </Button>
     </>
@@ -280,7 +287,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             {section === "shot" ? (
               <div className="space-y-4">
-                <ShotSection draft={draft} set={set} setDraft={setDraft} />
+                <ShotSection draft={draft} set={set} setDraft={setDraft} road={road} onRoad={setMapRoute} />
                 <div className="border-t border-border pt-3">
                   <p className="mb-2 text-xs font-semibold text-muted-foreground">Rods, offsets and landmarks</p>
                   <RodsSection draft={draft} set={set} setDraft={setDraft} />
@@ -305,7 +312,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
             <SheetZoom
               fit="width"
               sheetWidth={PBG_WORK_VIEW.width}
-              sheetHeight={PBG_WORK_VIEW.height * (pageCount + (roadPreview ? 1 : 0)) + 24 * (pageCount - (roadPreview ? 0 : 1))}
+              sheetHeight={PBG_WORK_VIEW.height * (pageCount + (roadPreview ? 1 : 0)) + 24 * (pageCount - (roadPreview ? 0 : 1)) + 80}
               maxWidth={2000}
               className="h-full bg-muted/40"
             >
@@ -313,7 +320,9 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
                 {Array.from({ length: pageCount }, (_, index) => (
                   <HddPbgSheet key={index} shot={draft} line={shot.line} project={project} page={index} workOnly className="block h-auto w-full rounded-md bg-white shadow-card" />
                 ))}
-                {roadPreview ? <RoadMapPreview shot={draft} roadName={(draft.plan.roadName?.trim() || shot.line?.name || "").toUpperCase()} className="block h-auto w-full rounded-md bg-white shadow-card" /> : null}
+                {roadPreview ? <RoadMapPreview shot={withRoad(draft)} roadName={(draft.plan.roadName?.trim() || shot.line?.name || "").toUpperCase()} className="block h-auto w-full rounded-md bg-white shadow-card" /> : null}
+                {/* Room under the last page, so the zoom buttons never sit over it. */}
+                <div className="h-14 shrink-0" aria-hidden />
               </div>
             </SheetZoom>
             <div className="pointer-events-none fixed -left-[20000px] top-0 w-[1123px]" aria-hidden>
@@ -356,7 +365,19 @@ function Field({ label, title, span, required, children }: { label: string; titl
 
 const small = "h-8 px-2 text-xs md:text-xs";
 
-function ShotSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patch: Partial<HddSheetShot>) => void; setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void }) {
+function ShotSection({
+  draft,
+  set,
+  setDraft,
+  road,
+  onRoad,
+}: {
+  draft: HddSheetShot;
+  set: (patch: Partial<HddSheetShot>) => void;
+  setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void;
+  road?: HddRoadRoute;
+  onRoad: (route: HddRoadRoute) => void;
+}) {
   const setPlan = (patch: Partial<HddSheetShot["plan"]>) => setDraft((current) => ({ ...current, plan: { ...current.plan, ...patch } }));
   const setSheet = (patch: Partial<HddSheetShot["sheet"]>) => set({ sheet: { ...draft.sheet, ...patch } });
   const heading = (text: string) => <p className="col-span-4 pt-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{text}</p>;
@@ -456,7 +477,7 @@ function ShotSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
         <Input className={small} inputMode="decimal" value={draft.exitLng ?? ""} onChange={(event) => set({ exitLng: event.target.value })} />
       </Field>
       <div className="col-span-4">
-        <RoadFromGps draft={draft} setDraft={setDraft} />
+        <RoadFromGps draft={draft} setDraft={setDraft} route={road} onRoute={onRoad} />
       </div>
     </div>
   );
@@ -948,11 +969,20 @@ function planRods(text: string, depthText: string, rods: HddRod[], rodLength: nu
  * "Redo" button and a switch for the page. Rods are made from it only when the rod table is empty
  * (depths left blank). The road's length is shown and checked against the drilled length, never used.
  */
-function RoadFromGps({ draft, setDraft }: { draft: HddSheetShot; setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void }) {
+function RoadFromGps({
+  draft,
+  setDraft,
+  route,
+  onRoute,
+}: {
+  draft: HddSheetShot;
+  setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void;
+  route?: HddRoadRoute;
+  onRoute: (route: HddRoadRoute) => void;
+}) {
   const pits = pitsOf(draft);
-  const route = draft.plan.route;
   const on = draft.plan.showRoadPage !== false;
-  const current = samePits(route, pits);
+  const current = Boolean(route);
   const [state, setState] = useState<{ loading?: boolean; error?: string }>({});
   const [again, setAgain] = useState(0);
   const key = pits ? `${pits.entry.lat},${pits.entry.lng},${pits.exit.lat},${pits.exit.lng}` : "";
@@ -967,7 +997,7 @@ function RoadFromGps({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
         .then((next) => {
           if (!live) return;
           setState({});
-          setDraft((shot) => ({ ...shot, plan: { ...shot.plan, route: next } }));
+          onRoute(next);
         })
         .catch((error: unknown) => live && setState({ error: error instanceof Error ? error.message : "Couldn't get the road" }))
         .finally(() => live && setAgain(0));
@@ -984,6 +1014,8 @@ function RoadFromGps({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
   // Side lanes on the road itself (as the page draws them): not the junctions at the pits.
   const lanes = route && current ? lanesOn(route, rodLength) : 0;
   const off = route && current && drilled > 0 ? Math.abs(route.length - drilled) > Math.max(drilled * 0.15, 10) : false;
+  // Landmarks further along than the map's road ends: not drawn on it.
+  const beyond = route ? draft.plan.landmarks.filter((landmark) => landmark.kind !== "road" && landmark.atMetres > route.length + 1e-6).length : 0;
   return (
     <div className="space-y-1.5 rounded-lg border border-dashed border-border p-2 text-xs">
       <div className="flex flex-wrap items-center gap-3">
@@ -1035,6 +1067,11 @@ function RoadFromGps({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
         </span>
       </div>
       {state.error ? <p className="text-destructive">{state.error}</p> : null}
+      {beyond ? (
+        <p className="font-medium text-warning-foreground">
+          {beyond} landmark{beyond === 1 ? " is" : "s are"} beyond the exit pit on the map, so {beyond === 1 ? "it is" : "they are"} not drawn. Check GPS.
+        </p>
+      ) : null}
       {off ? (
         <p className="font-medium text-warning-foreground">
           Check GPS: the road on the map is {metres(route!.length)} m but the drilled length is {metres(drilled)} m.
