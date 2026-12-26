@@ -19,9 +19,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { metres, profileRows, shotFigures } from "./hdd";
+import { orderShots } from "./as-graph";
+import { gpsText } from "./gps";
+import { lineRoadOf } from "./line-road";
+import { LineRoadPreview } from "./LineRoadPreview";
 import { mdpeApi } from "./mdpe.api";
 import { MdpeLineDialog } from "./MdpeLineDialog";
-import { useCreateHddShots, useDeleteHddShot, useDeleteMdpeLine, useMdpeLine } from "./useMdpe";
+import { useCreateHddShots, useDeleteHddShot, useDeleteMdpeLine, useMdpeLine, useSaveMdpeLine } from "./useMdpe";
 import type { HddShot, MdpeLineWithShots, ParsedHddShot } from "./types";
 
 const paperDate = (value: string | null) => {
@@ -60,6 +64,22 @@ function LineView({ line, projectName, project }: { line: MdpeLineWithShots; pro
   const removeLine = useDeleteMdpeLine(line.projectId);
   const nextNo = String(line.shots.reduce((max, shot) => Math.max(max, Number(shot.shotNo) || 0), 0) + 1);
   const shotHref = (shot: { id: string }) => `/projects/${line.projectId}/mdpe/${line.id}/${shot.id}`;
+  const lineRoad = lineRoadOf(line);
+  const roadLength = lineRoad ? Math.round(lineRoad.length) : null;
+  // What the shots drill in all (where each one's last rod ends), against the road on the map.
+  const drilledInAll = line.shots.reduce((sum, shot) => sum + shotFigures(profileRows(shot.rods, Number(shot.rodLengthMetres) || 3)).drillingLength, 0);
+  const tooLong = roadLength != null && drilledInAll > roadLength + 0.5;
+  const saveLine = useSaveMdpeLine(line.projectId);
+  // Only on the button: the total and HDD lengths are never changed by themselves.
+  const takeRoadLength = () => {
+    if (roadLength != null) saveLine.mutate({ id: line.id, name: line.name, totalLengthMetres: roadLength });
+  };
+  /** A new shot's entry pit: the shot before it's exit pit; the first shot: the line's start. */
+  const entryFor = (shotNo: string) => {
+    const before = orderShots(line.shots).filter((shot) => (Number(shot.shotNo) || 0) < (Number(shotNo) || 0)).at(-1);
+    if (before) return before.exitLat != null && before.exitLng != null && String(before.exitLat) !== "" ? { lat: Number(before.exitLat), lng: Number(before.exitLng) } : null;
+    return line.graph?.gps?.start ?? null;
+  };
 
   const readWorkbook = async (file: File) => {
     setReading(true);
@@ -111,6 +131,26 @@ function LineView({ line, projectName, project }: { line: MdpeLineWithShots; pro
             </div>
           ))}
         </dl>
+        {lineRoad ? (
+          <div className="mt-4 space-y-2">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span>
+                Road on map: <b>{roadLength} m</b>
+              </span>
+              {Number(line.totalLengthMetres) !== roadLength ? (
+                <Button type="button" size="sm" variant="outline" disabled={saveLine.isPending} onClick={takeRoadLength}>
+                  Use this length
+                </Button>
+              ) : null}
+            </div>
+            {tooLong ? (
+              <p className="text-sm font-medium text-warning-foreground">
+                {`The shots drill ${metres(drilledInAll, 0)} m in all, more than the road on the map (${roadLength} m). Check the shots' lengths or the line's GPS.`}
+              </p>
+            ) : null}
+            <LineRoadPreview road={lineRoad} shots={line.shots} />
+          </div>
+        ) : null}
       </SectionCard>
 
       <SectionCard
@@ -188,7 +228,12 @@ function LineView({ line, projectName, project }: { line: MdpeLineWithShots; pro
         defaultNo={nextNo}
         pending={create.isPending}
         onAdd={async (shotNo) => {
-          const [shot] = await create.mutateAsync([{ shotNo, pipeSize: line.pipeSize ?? "" }]);
+          const entry = entryFor(shotNo);
+          const [shot] = await create.mutateAsync([
+            entry
+              ? { shotNo, pipeSize: line.pipeSize ?? "", entryLat: Number(gpsText(entry.lat)), entryLng: Number(gpsText(entry.lng)), plan: { landmarks: [], gpsFromLine: { entry: true } } }
+              : { shotNo, pipeSize: line.pipeSize ?? "" },
+          ]);
           setAdding(false);
           router.push(shotHref(shot));
         }}

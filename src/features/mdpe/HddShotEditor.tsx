@@ -1,6 +1,9 @@
 "use client";
 
 import { offsetsAlmostEqual, usesShorterRule } from "./pipe-side";
+import { GpsFields } from "./GpsFields";
+import { gpsText, pointOf } from "./gps";
+import { lineRoadOf, placeOnRoad, pointAtChainage, shotRoadFromLine, ON_ROAD_METRES } from "./line-road";
 import { useFoldedSidebar } from "@/components/layout/useFoldedSidebar";
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import {
@@ -156,6 +159,17 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   const dirty = JSON.stringify(toInput(draft)) !== JSON.stringify(toInput(toDraft(shot)));
   const fileName = `HDD-${shot.line?.name ?? "line"}-shot-${draft.shotNo || shot.shotNo}`.replace(/[^\w.-]+/g, "_");
   const set = (patch: Partial<HddSheetShot>) => setDraft((current) => ({ ...current, ...patch }));
+  // The line's road (its start / end GPS): the shot's exit pit from the line, while it is blank or still the
+  // line's own guess. Only after the user changes something, so opening a shot never changes it.
+  const lineRoad = lineRoadOf(shot.line);
+  const autoExit = exitFromLine(lineRoad, draft);
+  const autoExitKey = autoExit ? `${autoExit.lat},${autoExit.lng}` : "";
+  useEffect(() => {
+    if (!dirty || !autoExit) return;
+    if (draft.exitLat === gpsText(autoExit.lat) && draft.exitLng === gpsText(autoExit.lng)) return;
+    setDraft((current) => ({ ...current, exitLat: gpsText(autoExit.lat), exitLng: gpsText(autoExit.lng), plan: { ...current.plan, gpsFromLine: { ...current.plan.gpsFromLine, exit: true } } }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the point (as a key) and the first change start it
+  }, [dirty, autoExitKey]);
   // The AS GRAPH tab shows the line's AS GRAPH (all its shots, this one as being edited).
   const lineQuery = useMdpeLine(shot.lineId);
   const asGraph = section === "asgraph";
@@ -303,7 +317,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             {section === "shot" ? (
               <div className="space-y-4">
-                <ShotSection draft={draft} set={set} setDraft={setDraft} road={road} onRoad={setMapRoute} />
+                <ShotSection draft={draft} set={set} setDraft={setDraft} road={road} onRoad={setMapRoute} lineRoad={lineRoad} />
                 <div className="border-t border-border pt-3">
                   <p className="mb-2 text-xs font-semibold text-muted-foreground">Rods, offsets and landmarks</p>
                   <RodsSection draft={draft} set={set} setDraft={setDraft} />
@@ -387,13 +401,23 @@ function ShotSection({
   setDraft,
   road,
   onRoad,
+  lineRoad,
 }: {
   draft: HddSheetShot;
   set: (patch: Partial<HddSheetShot>) => void;
   setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void;
   road?: HddRoadRoute;
   onRoad: (route: HddRoadRoute) => void;
+  lineRoad?: HddRoadRoute;
 }) {
+  // Typing a pit's GPS makes it the user's own: never filled in from the line again.
+  const setPit = (end: "entry" | "exit", lat: string, lng: string) =>
+    setDraft((current) => ({
+      ...current,
+      ...(end === "entry" ? { entryLat: lat, entryLng: lng } : { exitLat: lat, exitLng: lng }),
+      plan: { ...current.plan, gpsFromLine: { ...current.plan.gpsFromLine, [end]: undefined } },
+    }));
+  const fromLine = "From line, check on site";
   const setPlan = (patch: Partial<HddSheetShot["plan"]>) => setDraft((current) => ({ ...current, plan: { ...current.plan, ...patch } }));
   const setSheet = (patch: Partial<HddSheetShot["sheet"]>) => set({ sheet: { ...draft.sheet, ...patch } });
   const heading = (text: string) => <p className="col-span-4 pt-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{text}</p>;
@@ -480,20 +504,15 @@ function ShotSection({
       ))}
 
       {heading("Entry / exit GPS")}
-      <Field label="Entry lat">
-        <Input className={small} inputMode="decimal" value={draft.entryLat ?? ""} onChange={(event) => set({ entryLat: event.target.value })} />
-      </Field>
-      <Field label="Entry long">
-        <Input className={small} inputMode="decimal" value={draft.entryLng ?? ""} onChange={(event) => set({ entryLng: event.target.value })} />
-      </Field>
-      <Field label="Exit lat">
-        <Input className={small} inputMode="decimal" value={draft.exitLat ?? ""} onChange={(event) => set({ exitLat: event.target.value })} />
-      </Field>
-      <Field label="Exit long">
-        <Input className={small} inputMode="decimal" value={draft.exitLng ?? ""} onChange={(event) => set({ exitLng: event.target.value })} />
-      </Field>
+      <GpsFields label="Entry" lat={draft.entryLat ?? ""} lng={draft.entryLng ?? ""} inputClassName={small} onChange={(lat, lng) => setPit("entry", lat, lng)} />
+      <GpsFields label="Exit" lat={draft.exitLat ?? ""} lng={draft.exitLng ?? ""} inputClassName={small} onChange={(lat, lng) => setPit("exit", lat, lng)} />
+      {draft.plan.gpsFromLine?.entry || draft.plan.gpsFromLine?.exit ? (
+        <p className="col-span-4 -mt-1 text-xs font-medium text-warning-foreground">
+          {[draft.plan.gpsFromLine.entry ? "Entry" : "", draft.plan.gpsFromLine.exit ? "Exit" : ""].filter(Boolean).join(" and ")} GPS: {fromLine}.
+        </p>
+      ) : null}
       <div className="col-span-4">
-        <RoadFromGps draft={draft} setDraft={setDraft} route={road} onRoute={onRoad} />
+        <RoadFromGps draft={draft} setDraft={setDraft} route={road} onRoute={onRoad} lineRoad={lineRoad} />
       </div>
     </div>
   );
@@ -1031,11 +1050,13 @@ function RoadFromGps({
   setDraft,
   route,
   onRoute,
+  lineRoad,
 }: {
   draft: HddSheetShot;
   setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void;
   route?: HddRoadRoute;
   onRoute: (route: HddRoadRoute) => void;
+  lineRoad?: HddRoadRoute;
 }) {
   const pits = pitsOf(draft);
   const on = draft.plan.showRoadPage !== false;
@@ -1049,6 +1070,14 @@ function RoadFromGps({
     if (!pits || !on || (current && !again)) return;
     let live = true;
     const timer = setTimeout(() => {
+      // Both pits on the line's road (within 20 m): the shot's road is that piece of it, no fetch.
+      const piece = lineRoad ? shotRoadFromLine(lineRoad, pits, rodLength) : null;
+      if (piece) {
+        setState({});
+        setAgain(0);
+        onRoute(piece);
+        return;
+      }
       setState({ loading: true });
       fetchRoadRoute(pits.entry, pits.exit, rodLength)
         .then((next) => {
@@ -1145,3 +1174,22 @@ const lanesOn = (route: NonNullable<HddSheetShot["plan"]["route"]>, rodLength: n
     return 0;
   }
 };
+
+/**
+ * The exit pit from the line's road: the entry pit carried along the road by the shot's drilled
+ * length (where its last rod ends; no rods yet: the typed shot length). Only while the exit is blank
+ * or still the line's own guess, and the entry is on the line's road; otherwise null.
+ */
+function exitFromLine(lineRoad: HddRoadRoute | undefined, draft: HddSheetShot) {
+  if (!lineRoad) return null;
+  const exitBlank = !String(draft.exitLat ?? "").trim() && !String(draft.exitLng ?? "").trim();
+  if (!exitBlank && !draft.plan.gpsFromLine?.exit) return null;
+  const entry = pointOf(draft.entryLat, draft.entryLng);
+  if (!entry) return null;
+  const rodLength = Number(draft.rodLengthMetres) || 3;
+  const drilled = shotFigures(profileRows(draft.rods, rodLength)).drillingLength || Number(draft.params.drillingLength) || 0;
+  if (!(drilled > 0)) return null;
+  const at = placeOnRoad(lineRoad.points, entry);
+  if (at.offRoad > ON_ROAD_METRES) return null;
+  return pointAtChainage(lineRoad.points, at.chainage + drilled);
+}

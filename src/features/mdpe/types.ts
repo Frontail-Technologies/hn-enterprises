@@ -140,10 +140,16 @@ export type HddRoadRoute = {
   junctions: { lat: number; lng: number; bearing: number; side: "left" | "right" }[];
   length: number;
   bends: { no: number; chainage: number; angle: number; side: "left" | "right" }[];
-  source: "map" | "manual";
+  /** map: fetched for the shot; line: a piece of its line's road; manual: drawn. */
+  source: "map" | "manual" | "line";
   entry: { lat: number; lng: number };
   exit: { lat: number; lng: number };
+  /** The line road's via points (the road goes through them). */
+  via?: { lat: number; lng: number }[];
 };
+
+/** A line's own GPS and the road between start and end (separate from the network map's `route`). */
+export type LineGps = { start?: { lat: number; lng: number }; end?: { lat: number; lng: number }; via?: { lat: number; lng: number }[]; road?: HddRoadRoute };
 
 export type HddShotPlan = {
   roadName?: string;
@@ -157,6 +163,8 @@ export type HddShotPlan = {
   pipeSide?: "left" | "right";
   /** "shorter": the pipe on the side with the shorter offsets (shots made since this rule); unset: the old rule. */
   pipeSideRule?: "shorter";
+  /** Pit GPS filled in from the line's road (shown "From line, check on site") until someone types their own. */
+  gpsFromLine?: { entry?: boolean; exit?: boolean };
   /** The road between the pits from the map (sheet's "Road Layout (Map)" page); never used for lengths or billing. */
   route?: HddRoadRoute;
   /** The "Road Layout (Map)" page on the sheet (default on). */
@@ -190,6 +198,8 @@ export type MdpeLineGraph = {
   route?: MdpeRoute;
   /** Network map: pins on the line (valves, chambers, markers...). */
   pins?: MdpePin[];
+  /** The line's own GPS: start / end / via points and the road between them (for laying shots along it). */
+  gps?: LineGps;
 };
 
 export type MdpeRoute = { points: [number, number][]; source?: "kml" | "drawn" | "shots"; layer?: string };
