@@ -224,15 +224,31 @@ export const HddRoad = (function () {
     const line = plan.xy.map(v.to);
     const d = p => 'M' + p.map(q => f(q.x) + ' ' + f(q.y)).join('L');
     const out = [], boxes = [{ x: 0, y: 0, w: 330, h: 60 }, { x: 0, y: H - 74, w: W, h: 74 }];
+    // The road itself: no label on it.
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], n = Math.max(1, Math.ceil(hyp(a, b) / 8));
+      for (let j = 0; j <= n; j++) {
+        const x = a.x + (b.x - a.x) * j / n, y = a.y + (b.y - a.y) * j / n, r = half + 2;
+        boxes.push({ x: x - r, y: y - r, w: 2 * r, h: 2 * r });
+      }
+    }
 
-    const place = (x, y, text, dx, dy, st) => {         // label that steps away from others
+    // Label that steps away from the others, from the road and from the title / legend bands: first
+    // outwards, then also sideways; if no spot is free, the one with the least overlap.
+    const overlap = b => boxes.reduce((sum, q) => sum + Math.max(0, Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x)) * Math.max(0, Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y)), 0);
+    const place = (x, y, text, dx, dy, st) => {
       const w = text.length * st.size * 0.6 + 12, h = st.size + 8;
-      let k = 0, b;
-      do {
-        const cx = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x + dx * k * 9 + dx * w / 2));
-        const cy = Math.max(h / 2 + 2, Math.min(H - h / 2 - 2, y + dy * k * 9 + dy * h / 2));
-        b = { x: cx - w / 2, y: cy - h / 2, w, h, cx, cy };
-      } while (++k < 24 && boxes.some(q => b.x < q.x + q.w && q.x < b.x + b.w && b.y < q.y + q.h && q.y < b.y + b.h));
+      const L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, sx = -uy, sy = ux;
+      let best = null, bestScore = Infinity;
+      search: for (let k = 0; k < 40; k++) for (const side of [0, 1, -1, 2, -2, 3, -3]) {
+        const cx = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x + ux * (k * 9 + w / 2 * Math.abs(ux)) + sx * side * (h + 2)));
+        const cy = Math.max(h / 2 + 2, Math.min(H - h / 2 - 2, y + uy * (k * 9 + h / 2 * Math.abs(uy)) + sy * side * (h + 2)));
+        const b = { x: cx - w / 2, y: cy - h / 2, w, h, cx, cy };
+        const score = overlap(b);
+        if (score < bestScore) { best = b; bestScore = score; }
+        if (!score) break search;
+      }
+      const b = best;
       boxes.push(b);
       return `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(w)}" height="${h}" rx="4" fill="${st.bg}" stroke="${st.line || 'none'}"/>` +
         `<text x="${f(b.cx)}" y="${f(b.cy + st.size * 0.36)}" text-anchor="middle" font-size="${st.size}" font-weight="${st.weight || 600}" fill="${st.fg}">${esc(text)}</text>`;
@@ -314,7 +330,7 @@ export const HddRoad = (function () {
       const w2 = 28, free = t => { const q = frame(g.from + g.length * t);   // slide along the road to a free spot
         return !boxes.some(b => q.x - w2 < b.x + b.w && b.x < q.x + w2 && q.y - 10 < b.y + b.h && b.y < q.y + 10); };
       const c = frame(g.from + g.length * ([0.5, 0.42, 0.58, 0.34, 0.66, 0.25, 0.75].find(free) || 0.5));
-      out.push(place(c.x, c.y, g.length.toFixed(1) + ' m', 0, 0, { size: 12, bg: '#fff', line: '#c9ced6', fg: '#1d2733' }));
+      out.push(place(c.x + c.nx * (half + 4), c.y + c.ny * (half + 4), g.length.toFixed(1) + ' m', c.nx, c.ny, { size: 12, bg: '#fff', line: '#c9ced6', fg: '#1d2733' }));
     });
     const straightOn = o.showStraight !== false;
     if (straightOn) {

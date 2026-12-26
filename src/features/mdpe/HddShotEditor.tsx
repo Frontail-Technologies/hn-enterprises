@@ -42,7 +42,7 @@ import { GRAPH_SHEET } from "./as-graph";
 import { AsGraphSheet } from "./AsGraphSheet";
 import { mdpeApi } from "./mdpe.api";
 import { useHddShot, useMdpeLine, useSaveHddShot } from "./useMdpe";
-import { fetchRoadRoute, pitsOf, samePits } from "./road/road-engine";
+import { fetchRoadRoute, pitsOf, planOfRoute, samePits } from "./road/road-engine";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   MDPE_PIPE_SIZES,
@@ -987,6 +987,8 @@ function RoadFromGps({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
   }, [key, on, again]);
 
   const drilled = Number(draft.params.drillingLength) || shotFigures(profileRows(draft.rods, rodLength)).drillingLength;
+  // Side lanes on the road itself (as the page draws them): not the junctions at the pits.
+  const lanes = route && current ? lanesOn(route, rodLength) : 0;
   const off = route && current && drilled > 0 ? Math.abs(route.length - drilled) > Math.max(drilled * 0.15, 10) : false;
   return (
     <div className="space-y-1.5 rounded-lg border border-dashed border-border p-2 text-xs">
@@ -1008,7 +1010,7 @@ function RoadFromGps({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
               : state.loading
                 ? "Getting the road..."
                 : route && current
-                  ? `Road ${metres(route.length)} m along the map · ${route.bends.length} bend${route.bends.length === 1 ? "" : "s"}${route.junctions.length ? ` · ${route.junctions.length} side lane${route.junctions.length === 1 ? "" : "s"}` : ""}`
+                  ? `Road ${metres(route.length)} m along the map · ${route.bends.length} bend${route.bends.length === 1 ? "" : "s"}${lanes ? ` · ${lanes} side lane${lanes === 1 ? "" : "s"}` : ""}`
                   : ""}
         </span>
       </div>
@@ -1021,3 +1023,11 @@ function RoadFromGps({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
     </div>
   );
 }
+
+const lanesOn = (route: NonNullable<HddSheetShot["plan"]["route"]>, rodLength: number) => {
+  try {
+    return planOfRoute(route, rodLength).junctions.length;
+  } catch {
+    return 0;
+  }
+};

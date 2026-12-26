@@ -40,7 +40,14 @@ export function pitsOf(shot: { entryLat?: string | null; entryLng?: string | nul
 /** The road between the pits, through the app's API (which calls the router, one request a second). */
 export async function fetchRoadRoute(entry: LatLng, exit: LatLng, rodLength: number): Promise<HddRoadRoute> {
   const query = new URLSearchParams({ entryLat: String(entry.lat), entryLng: String(entry.lng), exitLat: String(exit.lat), exitLng: String(exit.lng) });
-  const data = await apiRequest<unknown>(`/hdd-road-route?${query}`);
+  // The server gives up on the router after 10 s; the screen doesn't wait more than 15 s either way.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const data = await Promise.race([
+    apiRequest<unknown>(`/hdd-road-route?${query}`),
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("The road service did not answer in time")), 15_000);
+    }),
+  ]).finally(() => clearTimeout(timer));
   const road = roadEngine.processRoute(data, entry, exit);
   const plan = roadEngine.buildPlan(road.points, { entry, exit, rodLength, junctions: road.junctions });
   return {
