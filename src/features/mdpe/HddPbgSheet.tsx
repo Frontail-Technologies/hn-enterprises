@@ -44,9 +44,6 @@ const PLAN = { frameTop: 452, frameBottom: 696 };
 const SIGN = { top: 704, bottom: PBG_SHEET.height - M };
 const TABLE = { left: M + 6, right: 176, top: 160, rowH: 8.72 };
 
-/** The "Road Layout (Map)" page's drawing box: between the header and the signatures. */
-const ROAD_BOX = { left: M + 6, top: 160, width: PBG_SHEET.width - 2 * M - 12, height: SIGN.top - 6 - 160 };
-
 /**
  * The road layout drawing (vendored road engine): the road from the map with its bends, the pipe,
  * the pits, each stretch's length, the straight line, side lanes, offsets, north arrow, scale and
@@ -124,10 +121,6 @@ export type HddPbgSheetProps = {
   page?: number;
   /** Only the graph and the plan, cropped to them (the editor's working view). */
   workOnly?: boolean;
-  /** The extra "Road Layout (Map)" page (after the sheet's pages), drawn from `shot.plan.route`. */
-  roadLayout?: boolean;
-  /** All the pages, the road layout page included (for "PAGE x OF y"). */
-  totalPages?: number;
   svgRef?: Ref<SVGSVGElement>;
   className?: string;
 };
@@ -138,7 +131,7 @@ export function pbgSheetPages(shot: Pick<HddSheetShot, "rods" | "rodLengthMetres
   return pbgPages(profileRows(shot.rods, rodLength), rodLength);
 }
 
-export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, roadLayout = false, totalPages, svgRef, className }: HddPbgSheetProps) {
+export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, svgRef, className }: HddPbgSheetProps) {
   const rodLength = Number(shot.rodLengthMetres) || 3;
   const rows = profileRows(shot.rods, rodLength);
   const figures = shotFigures(rows);
@@ -178,42 +171,6 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, r
   ];
   const site = linePlace(line).toUpperCase();
 
-  const total = totalPages ?? pages.length;
-
-  if (roadLayout) {
-    const route = shot.plan.route;
-    const box = ROAD_BOX;
-    const drawing = route ? roadLayoutSvg(shot, route, rodLength, roadName, box.width, box.height - 24) : "";
-    const body = (
-      <>
-        <rect x={box.left} y={box.top} width={box.width} height={box.height} fill="none" stroke={INK} strokeWidth={1} />
-        <text x={box.left + box.width / 2} y={box.top + 16} textAnchor="middle" fontSize={11} fontWeight={700}>
-          ROAD LAYOUT (MAP)
-        </text>
-        {drawing ? <svg x={box.left} y={box.top + 24} width={box.width} height={box.height - 24} viewBox={`0 0 ${box.width} ${box.height - 24}`} dangerouslySetInnerHTML={{ __html: drawing }} /> : null}
-      </>
-    );
-    if (workOnly)
-      return (
-        <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`${box.left - 4} ${box.top - 4} ${box.width + 8} ${box.height + 8}`} className={className} fontFamily={FONT} role="img" aria-label={`Road layout, shot ${shot.shotNo}`}>
-          <rect x={box.left - 4} y={box.top - 4} width={box.width + 8} height={box.height + 8} fill="#fff" />
-          {body}
-        </svg>
-      );
-    return (
-      <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${PBG_SHEET.width} ${PBG_SHEET.height}`} className={className} fontFamily={FONT} role="img" aria-label={`Road layout, shot ${shot.shotNo}`}>
-        <rect width={PBG_SHEET.width} height={PBG_SHEET.height} fill="#fff" />
-        <rect x={M} y={M} width={PBG_SHEET.width - 2 * M} height={PBG_SHEET.height - 2 * M} fill="none" stroke={INK} strokeWidth={1.6} />
-        <Header rows={header} site={site} client={client.toUpperCase()} consultantLogo={consultantLogo} clientLogo={clientLogo} />
-        {body}
-        <Signatures contractor={contractor} consultant={consultant} client={client} />
-        <text x={PBG_SHEET.width - M - 6} y={PBG_SHEET.height - M - 4} textAnchor="end" fontSize={7} fill={GRID}>
-          PAGE {total} OF {total}
-        </text>
-      </svg>
-    );
-  }
-
   if (workOnly) {
     return (
       <svg
@@ -228,9 +185,9 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, r
         <rect x={PBG_WORK_VIEW.left} y={PBG_WORK_VIEW.top} width={PBG_WORK_VIEW.width} height={PBG_WORK_VIEW.height} fill="#fff" />
         <DepthGraph page={current} rows={rows} pages={pages.length} openCut={shot.params.method === "open_cut"} />
         <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} size={size} />
-        {total > 1 ? (
+        {pages.length > 1 ? (
           <text x={PBG_SHEET.width - M - 6} y={PBG_WORK_VIEW.top + 12} textAnchor="end" fontSize={8} fill={GRID}>
-            PAGE {current.index + 1} OF {total}
+            PAGE {current.index + 1} OF {pages.length}
           </text>
         ) : null}
       </svg>
@@ -255,9 +212,9 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, r
       <DepthGraph page={current} rows={rows} pages={pages.length} openCut={shot.params.method === "open_cut"} />
       <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} size={size} />
       <Signatures contractor={contractor} consultant={consultant} client={client} />
-      {total > 1 ? (
+      {pages.length > 1 ? (
         <text x={PBG_SHEET.width - M - 6} y={PBG_SHEET.height - M - 4} textAnchor="end" fontSize={7} fill={GRID}>
-          PAGE {current.index + 1} OF {total}
+          PAGE {current.index + 1} OF {pages.length}
         </text>
       ) : null}
     </svg>
@@ -686,5 +643,32 @@ function Signatures({ contractor, consultant, client }: { contractor: string; co
         </g>
       ))}
     </g>
+  );
+}
+
+const ROAD_VIEW = { width: 936, height: 560 } as const;
+
+/**
+ * The road between the pits from the map, for the editor's preview only (never in PNG / PDF / Print
+ * or the page count): the road with its bends, pipe, pits, stretch lengths, straight line, side lanes,
+ * offsets, north arrow, scale and legend, marked "Preview only, not in report".
+ */
+export function RoadMapPreview({ shot, roadName, className }: { shot: HddSheetShot; roadName: string; className?: string }) {
+  const route = shot.plan.route;
+  if (!route) return null;
+  const rodLength = Number(shot.rodLengthMetres) || 3;
+  const drawing = roadLayoutSvg(shot, route, rodLength, roadName, ROAD_VIEW.width, ROAD_VIEW.height - 28);
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${ROAD_VIEW.width} ${ROAD_VIEW.height}`} className={className} fontFamily={FONT} role="img" aria-label={`Road map preview, shot ${shot.shotNo}`}>
+      <rect width={ROAD_VIEW.width} height={ROAD_VIEW.height} fill="#fff" />
+      <rect x={0.5} y={0.5} width={ROAD_VIEW.width - 1} height={27} fill="#fff7ed" stroke="#fdba74" />
+      <text x={12} y={18} fontSize={12} fontWeight={700} fill={INK}>
+        ROAD LAYOUT (MAP)
+      </text>
+      <text x={ROAD_VIEW.width - 12} y={18} textAnchor="end" fontSize={11} fontWeight={700} fill="#c2410c">
+        Preview only, not in report
+      </text>
+      {drawing ? <svg x={0} y={28} width={ROAD_VIEW.width} height={ROAD_VIEW.height - 28} viewBox={`0 0 ${ROAD_VIEW.width} ${ROAD_VIEW.height - 28}`} dangerouslySetInnerHTML={{ __html: drawing }} /> : null}
+    </svg>
   );
 }

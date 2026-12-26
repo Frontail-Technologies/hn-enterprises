@@ -37,7 +37,7 @@ import { useMdpeMaterials } from "@/features/customers/fittings/useFittingMateri
 import { cn } from "@/lib/utils";
 import { SHEET, guessLandmarkKind, landmarkAtRod, metres, newLandmarkId, parseRodTable, profileRows, shotFigures } from "./hdd";
 import { HddSheet, type HddSheetShot } from "./HddSheet";
-import { HddPbgSheet, PBG_WORK_VIEW, pbgSheetPages } from "./HddPbgSheet";
+import { HddPbgSheet, PBG_WORK_VIEW, RoadMapPreview, pbgSheetPages } from "./HddPbgSheet";
 import { GRAPH_SHEET } from "./as-graph";
 import { AsGraphSheet } from "./AsGraphSheet";
 import { mdpeApi } from "./mdpe.api";
@@ -135,10 +135,9 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   const pageRefs = useRef<(SVGSVGElement | null)[]>([]);
   // The PBG depth graph sheet (the A3 bore plan is no longer offered).
   const pbg = true;
-  const sheetPages = pbg ? pbgSheetPages(draft).length : 1;
-  // The "Road Layout (Map)" page after the sheet's pages: when the road is there, the GPS is filled and the switch is on.
-  const roadPage = pbg && draft.plan.showRoadPage !== false && Boolean(draft.plan.route) && Boolean(pitsOf(draft)) && samePits(draft.plan.route, pitsOf(draft));
-  const pageCount = sheetPages + (roadPage ? 1 : 0);
+  const pageCount = pbg ? pbgSheetPages(draft).length : 1;
+  // The road from the map: in the preview only (under the sheet's pages), never in PNG / PDF / Print or the page count.
+  const roadPreview = pbg && draft.plan.showRoadPage !== false && Boolean(draft.plan.route) && samePits(draft.plan.route, pitsOf(draft));
   const paper = pbg ? A4_LANDSCAPE : A3_LANDSCAPE;
   /** The sheet's SVGs: the PBG pages, or the one A3 sheet. */
   const sheets = () => (pbg ? pageRefs.current.slice(0, pageCount).filter((svg): svg is SVGSVGElement => Boolean(svg)) : sheetRef.current ? [sheetRef.current] : []);
@@ -303,11 +302,18 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
         ) : pbg ? (
           <>
             {/* The working view: the graph and the plan, big. The full pages are drawn out of sight for PNG / PDF / print. */}
-            <SheetZoom fit="width" sheetWidth={PBG_WORK_VIEW.width} sheetHeight={PBG_WORK_VIEW.height * pageCount + 24 * (pageCount - 1)} maxWidth={2000} className="h-full bg-muted/40">
+            <SheetZoom
+              fit="width"
+              sheetWidth={PBG_WORK_VIEW.width}
+              sheetHeight={PBG_WORK_VIEW.height * (pageCount + (roadPreview ? 1 : 0)) + 24 * (pageCount - (roadPreview ? 0 : 1))}
+              maxWidth={2000}
+              className="h-full bg-muted/40"
+            >
               <div className="flex flex-col gap-6">
                 {Array.from({ length: pageCount }, (_, index) => (
-                  <HddPbgSheet key={index} shot={draft} line={shot.line} project={project} page={index} roadLayout={roadPage && index === sheetPages} totalPages={pageCount} workOnly className="block h-auto w-full rounded-md bg-white shadow-card" />
+                  <HddPbgSheet key={index} shot={draft} line={shot.line} project={project} page={index} workOnly className="block h-auto w-full rounded-md bg-white shadow-card" />
                 ))}
+                {roadPreview ? <RoadMapPreview shot={draft} roadName={(draft.plan.roadName?.trim() || shot.line?.name || "").toUpperCase()} className="block h-auto w-full rounded-md bg-white shadow-card" /> : null}
               </div>
             </SheetZoom>
             <div className="pointer-events-none fixed -left-[20000px] top-0 w-[1123px]" aria-hidden>
@@ -318,8 +324,6 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
                   line={shot.line}
                   project={project}
                   page={index}
-                  roadLayout={roadPage && index === sheetPages}
-                  totalPages={pageCount}
                   svgRef={(svg) => {
                     pageRefs.current[index] = svg;
                   }}
@@ -963,18 +967,7 @@ function RoadFromGps({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
         .then((next) => {
           if (!live) return;
           setState({});
-          setDraft((shot) => {
-            // Rods only into an empty table: a rod every rod length to the road's end, depth blank.
-            const rods = shot.rods.length
-              ? shot.rods
-              : Array.from({ length: Math.max(1, Math.ceil(next.length / rodLength - 1e-9)) }, (_, index) => ({
-                  no: index + 1,
-                  distance: Math.round(Math.min((index + 1) * rodLength, next.length) * 100) / 100,
-                  angle: "",
-                  depth: 0,
-                }));
-            return { ...shot, rods, plan: { ...shot.plan, route: next } };
-          });
+          setDraft((shot) => ({ ...shot, plan: { ...shot.plan, route: next } }));
         })
         .catch((error: unknown) => live && setState({ error: error instanceof Error ? error.message : "Couldn't get the road" }))
         .finally(() => live && setAgain(0));
@@ -986,7 +979,8 @@ function RoadFromGps({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the pits (as a key), the switch and Redo start it
   }, [key, on, again]);
 
-  const drilled = Number(draft.params.drillingLength) || shotFigures(profileRows(draft.rods, rodLength)).drillingLength;
+  // The drilled length as the line's shot list shows it: where the last rod ends (not the typed shot length).
+  const drilled = shotFigures(profileRows(draft.rods, rodLength)).drillingLength;
   // Side lanes on the road itself (as the page draws them): not the junctions at the pits.
   const lanes = route && current ? lanesOn(route, rodLength) : 0;
   const off = route && current && drilled > 0 ? Math.abs(route.length - drilled) > Math.max(drilled * 0.15, 10) : false;
@@ -995,18 +989,44 @@ function RoadFromGps({ draft, setDraft }: { draft: HddSheetShot; setDraft: (upda
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-1.5 font-medium">
           <Checkbox checked={on} onCheckedChange={(checked) => setDraft((shot) => ({ ...shot, plan: { ...shot.plan, showRoadPage: checked === true ? undefined : false } }))} />
-          Show map road page
+          Show map road <span className="font-normal text-muted-foreground">(preview only)</span>
         </label>
         {pits && on ? (
           <Button type="button" size="xs" variant="outline" disabled={state.loading} onClick={() => setAgain((n) => n + 1)}>
             Redo road
           </Button>
         ) : null}
+        {route && current ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={draft.rods.length > 0}
+            title={draft.rods.length ? "Only into an empty rod table" : `A rod every ${rodLength} m to the road's end, depth blank`}
+            onClick={() =>
+              setDraft((shot) =>
+                shot.rods.length
+                  ? shot
+                  : {
+                      ...shot,
+                      rods: Array.from({ length: Math.max(1, Math.ceil(route.length / rodLength - 1e-9)) }, (_, index) => ({
+                        no: index + 1,
+                        distance: Math.round(Math.min((index + 1) * rodLength, route.length) * 100) / 100,
+                        angle: "",
+                        depth: 0,
+                      })),
+                    },
+              )
+            }
+          >
+            Make rods from road
+          </Button>
+        ) : null}
         <span className="text-muted-foreground">
           {!pits
             ? "Fill all four GPS values to draw the road from the map."
             : !on
-              ? "Map road page off."
+              ? "Map road off."
               : state.loading
                 ? "Getting the road..."
                 : route && current
