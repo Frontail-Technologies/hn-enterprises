@@ -11,7 +11,14 @@ export const SHEET = { width: 1587, height: 1123 } as const;
 /** The drawing columns: the plan view and the profile share one distance scale. */
 export const AXIS_X = { left: 236, right: 1012 } as const;
 
-export type ProfileRow = { no: number; step: number; cumulative: number; depth: number; angle: string };
+/** `depth` null: no reading typed for the rod (left blank, e.g. rods made from the map road). */
+export type ProfileRow = { no: number; step: number; cumulative: number; depth: number | null; angle: string };
+
+/** A depth was read for the rod (a blank depth is no reading, never 0). */
+export const hasDepth = (value: number | null | undefined): value is number => value != null && Number.isFinite(value);
+
+/** How many rods have no depth typed. */
+export const missingDepths = (rods: { depth: number | null }[]) => rods.filter((rod) => !hasDepth(rod.depth)).length;
 
 const round = (value: number, places = 2) => Math.round(value * 10 ** places) / 10 ** places;
 
@@ -31,8 +38,8 @@ export function profileRows(rods: HddRod[], rodLength: number): ProfileRow[] {
 export type ShotFigures = {
   /** Where the last rod ends (Excel: Distance = previous + rod length). */
   drillingLength: number;
-  /** The deepest reading. */
-  maxDepth: number;
+  /** The deepest reading; null when no rod has a depth. */
+  maxDepth: number | null;
 };
 
 /**
@@ -42,7 +49,7 @@ export type ShotFigures = {
 export function shotFigures(rows: ProfileRow[]): ShotFigures {
   return {
     drillingLength: rows.at(-1)?.cumulative ?? 0,
-    maxDepth: rows.length ? Math.max(...rows.map((row) => row.depth)) : 0,
+    maxDepth: rows.some((row) => hasDepth(row.depth)) ? Math.max(...rows.filter((row) => hasDepth(row.depth)).map((row) => row.depth as number)) : null,
   };
 }
 
@@ -105,8 +112,8 @@ export function landmarkAtRod(landmarks: HddLandmark[], side: HddLandmark["side"
 
 /** The rod reading at (or nearest to, within half a rod of) a distance along the bore. */
 export function rodDepthAt(rows: ProfileRow[], metres: number, rodLength: number) {
-  const nearest = rows.filter((row) => Math.abs(row.cumulative - metres) <= rodLength / 2 + 1e-6).sort((a, b) => Math.abs(a.cumulative - metres) - Math.abs(b.cumulative - metres))[0];
-  return nearest?.depth;
+  const nearest = rows.filter((row) => hasDepth(row.depth) && Math.abs(row.cumulative - metres) <= rodLength / 2 + 1e-6).sort((a, b) => Math.abs(a.cumulative - metres) - Math.abs(b.cumulative - metres))[0];
+  return nearest?.depth ?? undefined;
 }
 
 /** Distance along the bore (m) to x on the sheet. */

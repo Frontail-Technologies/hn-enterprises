@@ -6,7 +6,7 @@ import { useEffect, useState, type Ref } from "react";
 import type { Project } from "@/features/projects/types/project.types";
 import { PBG_DEFAULTS } from "@/features/report-templates/layout/builtin";
 import { resolveFileUrl } from "@/lib/upload";
-import { metres, pbgPages, profileRows, rodDepthAt, shotFigures, smoothPath, type PbgPage, type ProfileRow } from "./hdd";
+import { hasDepth, metres, pbgPages, profileRows, rodDepthAt, shotFigures, smoothPath, type PbgPage, type ProfileRow } from "./hdd";
 import type { HddSheetShot } from "./HddSheet";
 import type { HddLandmark, HddRoadRoute, MdpeLine } from "./types";
 import { planOfRoute, roadEngine, type RoadLandmark } from "./road/road-engine";
@@ -298,7 +298,7 @@ function RodTable({ page }: { page: PbgPage }) {
       })}
       {page.rows.map((row, index) => {
         const y = rowsTop + index * TABLE.rowH;
-        const cells = [String(row.no), metres(row.cumulative), row.angle || "", metres(row.depth)];
+        const cells = [String(row.no), metres(row.cumulative), row.angle || "", hasDepth(row.depth) ? metres(row.depth) : ""];
         return (
           <g key={row.no}>
             <line x1={TABLE.left} y1={y + TABLE.rowH} x2={TABLE.right} y2={y + TABLE.rowH} stroke={GRID} strokeWidth={0.3} />
@@ -322,14 +322,14 @@ function DepthGraph({ page, rows, pages, openCut: openCutShot = false }: { page:
   const openCut = openCutShot || !rows.some((row) => Number(row.depth) > 0);
   const rodsOnPage = page.lastNo - page.firstNo + 1;
   const toX = (no: number) => PLOT.left + ((no - (page.firstNo - 1)) / rodsOnPage) * (PLOT.right - PLOT.left);
-  const deepest = Math.max(4, Math.ceil(Math.max(0, ...page.rows.map((row) => row.depth))));
+  const deepest = Math.max(4, Math.ceil(Math.max(0, ...page.rows.map((row) => row.depth ?? 0))));
   const toY = (depth: number) => CHART.plotTop + (depth / deepest) * (CHART.plotBottom - CHART.plotTop);
   // As the Excel chart: the line starts at the first reading (page 2 carries on from the page before).
   // Rods with no depth typed (blank / 0) are no reading: the line skips them instead of going to 0 m.
   const read = (row: ProfileRow) => Number(row.depth) > 0;
   const readings = page.rows.filter(read);
   const before = rows.slice(0, page.firstNo - 1).filter(read).at(-1);
-  const points = [...(before ? [[toX(before.no), toY(before.depth)] as const] : []), ...readings.map((row) => [toX(row.no), toY(row.depth)] as const)];
+  const points = [...(before ? [[toX(before.no), toY(Number(before.depth))] as const] : []), ...readings.map((row) => [toX(row.no), toY(Number(row.depth))] as const)];
   const last = readings.at(-1);
   const isLastPage = page.index === pages - 1;
   return (
@@ -368,14 +368,14 @@ function DepthGraph({ page, rows, pages, openCut: openCutShot = false }: { page:
       {/* The bore: a smooth red line through every reading, a square marker at each. */}
       {!openCut && points.length > 1 ? <path d={smoothPath(points)} fill="none" stroke={GRAPH} strokeWidth={1.4} strokeLinejoin="round" /> : null}
       {(openCut ? [] : readings).map((row) => (
-        <rect key={row.no} x={toX(row.no) - 2} y={toY(row.depth) - 2} width={4} height={4} fill={GRAPH} stroke="#7f0000" strokeWidth={0.4} />
+        <rect key={row.no} x={toX(row.no) - 2} y={toY(Number(row.depth)) - 2} width={4} height={4} fill={GRAPH} stroke="#7f0000" strokeWidth={0.4} />
       ))}
       {!openCut && page.index === 0 ? <PitBox x={toX(0) + 6} y={CHART.plotTop + 36} label="Entry pit" /> : null}
       {/* Over the bore's last stretch (not across the line): above its shallowest point there. */}
       {!openCut && isLastPage && last ? (
         <PitBox
           x={Math.min(toX(last.no) - 26, PLOT.right - 54)}
-          y={Math.max(CHART.plotTop + 2, Math.min(CHART.plotTop + 36, Math.min(...readings.slice(-4).map((row) => toY(row.depth))) - 24))}
+          y={Math.max(CHART.plotTop + 2, Math.min(CHART.plotTop + 36, Math.min(...readings.slice(-4).map((row) => toY(Number(row.depth)))) - 24))}
           label="Exit pit"
         />
       ) : null}

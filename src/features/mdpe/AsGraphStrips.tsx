@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { dms, orderShots, shotLength, sortedStations } from "./as-graph";
-import { metres, profileRows, rodDepthAt } from "./hdd";
+import { hasDepth, metres, profileRows, rodDepthAt } from "./hdd";
 import type { HddShot } from "./types";
 
 /**
@@ -342,9 +342,12 @@ function Elevation({ shot, length, x, width, y, colour }: { shot: HddShot; lengt
   const toX = (at: number) => x + (Math.min(Math.max(at, 0), length) / length) * width;
   const bandTop = y + 44;
   const bandBottom = bandTop + 22;
-  const deepest = Math.max(...rows.map((row) => row.depth), 0.5);
+  const deepest = Math.max(...rows.map((row) => row.depth ?? 0), 0.5);
   const boreY = (depth: number) => bandTop + 3 + (depth / deepest) * 15;
-  const startDepth = rodDepthAt(rows, 0, rodLength) ?? rows[0].depth;
+  const startDepth = rodDepthAt(rows, 0, rodLength) ?? rows[0].depth ?? 0;
+  // The bore runs through the readings only; a rod with no depth has no point.
+  const readings = rows.filter((row): row is typeof row & { depth: number } => hasDepth(row.depth));
+  const endDepth = readings.at(-1)?.depth ?? 0;
   const small = width / rows.length < 14;
   return (
     <g>
@@ -354,13 +357,13 @@ function Elevation({ shot, length, x, width, y, colour }: { shot: HddShot; lengt
       <line x1={toX(0)} y1={bandTop} x2={toX(length)} y2={bandTop} stroke={INK} strokeWidth={0.7} />
       <line x1={toX(0)} y1={(bandTop + bandBottom) / 2} x2={toX(length)} y2={(bandTop + bandBottom) / 2} stroke={INK} strokeWidth={0.4} />
       <line x1={toX(0)} y1={bandBottom} x2={toX(length)} y2={bandBottom} stroke={INK} strokeWidth={0.7} />
-      <polyline points={[[toX(0), boreY(startDepth)], ...rows.map((row) => [toX(row.cumulative), boreY(row.depth)])].map((point) => point.join(",")).join(" ")} fill="none" stroke={colour} strokeWidth={1.2} />
+      <polyline points={[[toX(0), boreY(startDepth)], ...readings.map((row) => [toX(row.cumulative), boreY(row.depth)])].map((point) => point.join(",")).join(" ")} fill="none" stroke={colour} strokeWidth={1.2} />
       <rect x={toX(0) - 9} y={boreY(startDepth) - 2.5} width={9} height={5} fill="#fff" stroke={INK} strokeWidth={0.6} />
       <text x={toX(0) - 11} y={boreY(startDepth) + 2} textAnchor="end" fontSize={6} fill={INK}>
         ENTRY
       </text>
-      <rect x={toX(length)} y={boreY(rows.at(-1)!.depth) - 2.5} width={9} height={5} fill="#fff" stroke={INK} strokeWidth={0.6} />
-      <text x={toX(length) + 11} y={boreY(rows.at(-1)!.depth) + 2} fontSize={6} fill={INK}>
+      <rect x={toX(length)} y={boreY(endDepth) - 2.5} width={9} height={5} fill="#fff" stroke={INK} strokeWidth={0.6} />
+      <text x={toX(length) + 11} y={boreY(endDepth) + 2} fontSize={6} fill={INK}>
         EXIT
       </text>
       {rows.map((row) => {
@@ -373,7 +376,7 @@ function Elevation({ shot, length, x, width, y, colour }: { shot: HddShot; lengt
             <line x1={rx} y1={bandTop - 9} x2={rx} y2={bandBottom + 26} stroke={INK} strokeWidth={0.5} />
             <polygon points={`${rx},${bandTop} ${rx - 1.4},${bandTop - 4} ${rx + 1.4},${bandTop - 4}`} fill={INK} />
             <text x={rx - 2} y={bandBottom + 14} textAnchor="middle" fontSize={small ? 5.5 : 7} fill={INK} transform={`rotate(-90 ${rx - 2} ${bandBottom + 14})`}>
-              {row.depth.toFixed(2)}
+              {hasDepth(row.depth) ? row.depth.toFixed(2) : ""}
             </text>
           </g>
         );

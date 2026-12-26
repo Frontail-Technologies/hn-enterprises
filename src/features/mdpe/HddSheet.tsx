@@ -6,6 +6,7 @@ import {
   SHEET,
   defaultNotes,
   distanceScale,
+  hasDepth,
   metres,
   paperScale,
   pxPerMetre,
@@ -97,7 +98,7 @@ export function HddSheet({
   const pipeName = shot.params.carrierPipe?.trim() || (size ? `Ø${size}MM MDPE PIPE` : "MDPE PIPE");
   const title = sheetTitle(shot, line);
   const depthScale = profileRatio(shot.sheet.profileScale, rows, length).pxPerM;
-  const gl = groundLevel(figures.maxDepth, depthScale);
+  const gl = groundLevel(figures.maxDepth ?? 0, depthScale);
   // Half the room between the plan's lowest things (about y 470) and the profile's top dimension.
   const planShift = Math.round(Math.max(0, Math.min(120, (gl - 96 - 30 - 470) / 2)));
   const typedNotes = (shot.sheet.notes ?? []).map((note) => note.trim()).filter(Boolean);
@@ -164,7 +165,7 @@ export function HddSheet({
  */
 function profileRatio(choice: string | undefined, rows: ProfileRow[], length: number) {
   const horizontal = pxPerMetre(length);
-  const deepest = Math.max(rows.length ? Math.max(...rows.map((row) => row.depth)) : 0, 0.5);
+  const deepest = Math.max(rows.length ? Math.max(...rows.map((row) => row.depth ?? 0)) : 0, 0.5);
   const room = (PROFILE.deepest - PROFILE.gl) / deepest;
   if (choice === "fit") return { pxPerM: Math.min(room, 90), label: "NOT TO SCALE" };
   const wanted = horizontal * (Number(choice) || 2);
@@ -457,13 +458,14 @@ function ProfileView({
   depthScale: number;
   gl: number;
 }) {
-  const deepest = Math.max(figures.maxDepth, 0.5);
+  const deepest = Math.max(figures.maxDepth ?? 0, 0.5);
   const scale = depthScale;
   const dim1 = gl - 96;
   const dim2 = gl - 68;
   const y = (depth: number) => gl + depth * scale;
-  // As the drill sheet's depth graph: one point per rod reading.
-  const points = [...rows.map((row) => [toX(row.cumulative), y(row.depth)] as const)];
+  // As the drill sheet's depth graph: one point per rod reading (a rod with no depth has none).
+  const readings = rows.filter((row): row is ProfileRow & { depth: number } => hasDepth(row.depth));
+  const points = [...readings.map((row) => [toX(row.cumulative), y(row.depth)] as const)];
   const ticks: number[] = [];
   // Depth marks at least 14 px apart.
   const stepM = [0.5, 1, 2, 5, 10].find((step) => step * scale >= 14) ?? 10;
@@ -484,7 +486,7 @@ function ProfileView({
   const endAt = boreLength - scaleLeg(exitLeg || spare);
   /** Where the bore is at distance `metres` (between the readings). */
   const boreY = (metres: number) => {
-    const all = [{ cumulative: 0, depth: 0 }, ...rows];
+    const all = [{ cumulative: 0, depth: 0 }, ...readings];
     const next = all.findIndex((row) => row.cumulative >= metres);
     if (next <= 0) return y(next === 0 ? 0 : all.at(-1)?.depth ?? 0);
     const [a, b] = [all[next - 1], all[next]];
@@ -558,7 +560,7 @@ function ProfileView({
       ))}
       <path d={smoothPath([[toX(0), gl], ...points])} fill="none" stroke={PIPE} strokeWidth={2.6} strokeLinejoin="round" strokeLinecap="round" />
       {/* Up from the last reading to the exit point on the ground (no reading there: dashed). */}
-      {last && last.depth > 0.05 ? (
+      {last && hasDepth(last.depth) && last.depth > 0.05 ? (
         <line x1={toX(last.cumulative)} y1={y(last.depth)} x2={toX(last.cumulative)} y2={gl} stroke={PIPE} strokeWidth={1.4} strokeDasharray="5 3" />
       ) : null}
 
@@ -592,7 +594,7 @@ function ProfileView({
       {/* The pipe's name with a leader to the bore. */}
       {midRow ? (
         <g>
-          <line x1={toX(midRow.cumulative)} y1={y(midRow.depth)} x2={toX(midRow.cumulative) - 60} y2={gl - 40} stroke={PIPE} strokeWidth={1} />
+          <line x1={toX(midRow.cumulative)} y1={y(midRow.depth ?? 0)} x2={toX(midRow.cumulative) - 60} y2={gl - 40} stroke={PIPE} strokeWidth={1} />
           <text x={toX(midRow.cumulative) - 64} y={gl - 44} textAnchor="end" fontSize={16} fontFamily={TYPE} fontWeight={700} fill={PIPE}>
             {pipeName.replace(/ PIPE$/, " GAS PIPELINE")}
           </text>
@@ -660,7 +662,7 @@ function RodTable({ rows, toX }: { rows: ProfileRow[]; toX: (metres: number) => 
   const gap = rows.length > 1 ? Math.min(...xs.slice(1).map((x, index) => x - xs[index])) : 60;
   const turn = gap < 30;
   const fontSize = Math.max(6, Math.min(9, gap * 0.55));
-  const values = (row: ProfileRow) => [String(row.no), metres(row.step), metres(row.depth), metres(row.cumulative, row.cumulative % 1 ? 2 : 0)];
+  const values = (row: ProfileRow) => [String(row.no), metres(row.step), hasDepth(row.depth) ? metres(row.depth) : "", metres(row.cumulative, row.cumulative % 1 ? 2 : 0)];
   return (
     <g>
       <rect x={TABLE.labelX} y={TABLE.top} width={TABLE.rightEnd - TABLE.labelX} height={bottom - TABLE.top} fill="none" stroke={INK} strokeWidth={1} />
@@ -792,7 +794,8 @@ function ParamsTable({ shot, figures, pipeName, drilling }: { shot: HddSheetShot
     ["Radius of Curvature", mtr(p.radiusOfCurvature)],
     ["Horizontal Length", mtr(p.horizontalLength)],
     ["Curved Length", mtr(p.curvedLength)],
-    ["Maximum Depth/Cover", mtr(p.maxDepth?.trim() || metres(figures.maxDepth))],
+    // No depth read on any rod: "-" (a shot with no rods at all keeps printing 0.00 as before).
+    ["Maximum Depth/Cover", mtr(p.maxDepth?.trim() || (figures.maxDepth != null ? metres(figures.maxDepth) : shot.rods.length ? "" : metres(0)))],
     ["HDD Rig Capacity", p.rigCapacity?.trim() || "-"],
   ];
   const x = RIGHT.x + 12;

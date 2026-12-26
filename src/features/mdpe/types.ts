@@ -5,7 +5,8 @@ export type MdpePipeSize = "20" | "32" | "63" | "90" | "125";
 export const MDPE_PIPE_SIZES: MdpePipeSize[] = ["20", "32", "63", "90", "125"];
 
 /** One drill rod: where the bore is after it (cumulative metres), its angle as read on site ("-2", "+00") and depth. */
-export type HddRod = { no: number; distance: number; angle: string; depth: number };
+/** `depth` null: not read / not typed yet (blank in the table, never 0). */
+export type HddRod = { no: number; distance: number; angle: string; depth: number | null };
 
 export type HddShotParams = {
   /** HDD length as written on the drill sheet (blank: where the last rod ends). */

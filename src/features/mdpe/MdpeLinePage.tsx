@@ -161,7 +161,7 @@ function LineView({ line, projectName, project }: { line: MdpeLineWithShots; pro
                       <td className="px-3 py-2">{shot.pipeSize || line.pipeSize ? `${shot.pipeSize || line.pipeSize} mm` : "—"}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{shot.rods.length}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{metres(figures.drillingLength)} m</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{metres(figures.maxDepth)} m</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{figures.maxDepth == null ? "—" : `${metres(figures.maxDepth)} m`}</td>
                       <td className="px-3 py-2 whitespace-nowrap tabular-nums">{latLong(shot.entryLat, shot.entryLng)}</td>
                       <td className="px-3 py-2 whitespace-nowrap tabular-nums">{latLong(shot.exitLat, shot.exitLng)}</td>
                       <td className="px-3 py-2 text-right">

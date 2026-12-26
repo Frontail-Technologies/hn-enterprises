@@ -36,7 +36,7 @@ import { useProjectQuery } from "@/features/projects/hooks/useProjects";
 import { mdpeSignature } from "@/features/customers/fittings/fittings";
 import { useMdpeMaterials } from "@/features/customers/fittings/useFittingMaterials";
 import { cn } from "@/lib/utils";
-import { SHEET, guessLandmarkKind, landmarkAtRod, metres, newLandmarkId, parseRodTable, profileRows, shotFigures } from "./hdd";
+import { SHEET, guessLandmarkKind, landmarkAtRod, metres, missingDepths, newLandmarkId, parseRodTable, profileRows, shotFigures } from "./hdd";
 import { HddSheet, type HddSheetShot } from "./HddSheet";
 import { HddPbgSheet, PBG_WORK_VIEW, RoadMapPreview, pbgSheetPages } from "./HddPbgSheet";
 import { GRAPH_SHEET } from "./as-graph";
@@ -197,9 +197,16 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
+  /** Blank depths are left out of the sheet (no point, blank cell): say so whenever it is made. */
+  const warnMissingDepths = () => {
+    const missing = missingDepths(draft.rods);
+    if (missing) toast.warning(missingDepthText(missing));
+  };
+
   const withSheet = async (work: (svgs: SVGSVGElement[]) => Promise<void> | void) => {
     const svgs = sheets();
     if (!svgs.length) return;
+    warnMissingDepths();
     setBusy(true);
     try {
       await work(svgs);
@@ -250,7 +257,11 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
       <Button type="button" variant="outline" disabled={busy} onClick={() => void withSheet((svgs) => downloadSheetPdf(svgs, fileName, paper))}>
         <FilePdfIcon /> PDF
       </Button>
-      <Button type="button" variant="outline" onClick={() => sheets().length && printSheet(sheets(), fileName, paper)}>
+      <Button type="button" variant="outline" onClick={() => {
+          if (!sheets().length) return;
+          warnMissingDepths();
+          printSheet(sheets(), fileName, paper);
+        }}>
         <PrinterIcon /> Print
       </Button>
       {dirty ? (
@@ -520,7 +531,7 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
   const addRod = () => {
     const last = draft.rods.at(-1);
     const no = (last?.no ?? 0) + 1;
-    setRods([...draft.rods, { no, distance: Math.round(((last?.distance ?? 0) + rodLength) * 100) / 100, angle: "", depth: last?.depth ?? 1 }]);
+    setRods([...draft.rods, { no, distance: Math.round(((last?.distance ?? 0) + rodLength) * 100) / 100, angle: "", depth: last ? last.depth : 1 }]);
   };
   // Many rods at once: "3-150" (every 3 m up to 150 m), "50x3" (50 rods of 3 m), "+10" (10 more rods).
   const [many, setMany] = useState("");
@@ -565,8 +576,9 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
       <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-muted/40 p-3 text-center">
         <Figure label="Rods" value={String(draft.rods.length)} />
         <Figure label="Drilling length" value={`${metres(figures.drillingLength)} m`} />
-        <Figure label="Max depth" value={`${metres(figures.maxDepth)} m`} />
+        <Figure label="Max depth" value={figures.maxDepth == null ? "—" : `${metres(figures.maxDepth)} m`} />
       </div>
+      {missingDepths(draft.rods) ? <p className="text-xs font-medium text-warning-foreground">{missingDepthText(missingDepths(draft.rods))}</p> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="outline" onClick={() => setPasting(true)}>
           <ClipboardTextIcon /> Paste from Excel
@@ -638,7 +650,7 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
                   <Input className="h-7 px-2 tabular-nums" value={rod.angle} onChange={(event) => update(index, { angle: event.target.value })} />
                 </td>
                 <td className="px-1 py-1">
-                  <CellInput value={rod.depth} onChange={(value) => update(index, { depth: value })} />
+                  <DepthCellInput value={rod.depth} onChange={(value) => update(index, { depth: value })} />
                 </td>
                 {(["above", "below"] as const).map((side) => {
                   const landmark = beside(rod, side);
@@ -771,6 +783,35 @@ function CellInput({ value, onChange }: { value: number; onChange: (value: numbe
     />
   );
 }
+
+/** A rod's depth: blank is allowed (no reading yet) and stays blank, never 0. */
+function DepthCellInput({ value, onChange }: { value: number | null; onChange: (value: number | null) => void }) {
+  const [text, setText] = useState(value == null ? "" : String(value));
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setText(value == null ? "" : String(value));
+  }
+  return (
+    <Input
+      className="h-7 px-2 tabular-nums"
+      inputMode="decimal"
+      placeholder="—"
+      value={text}
+      onChange={(event) => {
+        setText(event.target.value);
+        const parsed = Number(event.target.value);
+        const next = !event.target.value.trim() ? null : Number.isFinite(parsed) ? parsed : seen;
+        if (next !== seen) {
+          setSeen(next);
+          onChange(next);
+        }
+      }}
+    />
+  );
+}
+
+export const missingDepthText = (count: number) => `Depth is missing on ${count} rod${count === 1 ? "" : "s"}.`;
 
 function PasteRodsDialog({ open, onOpenChange, rodLength, onApply }: { open: boolean; onOpenChange: (open: boolean) => void; rodLength: number; onApply: (rods: HddRod[]) => void }) {
   const [text, setText] = useState("");
@@ -964,7 +1005,8 @@ function planRods(text: string, depthText: string, rods: HddRod[], rodLength: nu
   if (count > 500) return { rods: [], error: `${count} rods is too many at once (500 at most)` };
   const depthRange = depthText.replace(/\s+/g, "").match(/^(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?$/);
   if (depthText.trim() && !depthRange) return { rods: [], error: 'Depth: one value ("1.2") or from - to ("1.2-1.5")' };
-  const from = depthRange ? Number(depthRange[1]) : (last?.depth ?? 1);
+  // No depth typed: the last rod's (blank stays blank); no rods yet: 1.
+  const from = depthRange ? Number(depthRange[1]) : last ? last.depth : 1;
   const to = depthRange?.[2] ? Number(depthRange[2]) : from;
   const end = upTo ? Number(upTo[2]) : Infinity;
   const round = (n: number) => Math.round(n * 100) / 100;
@@ -972,9 +1014,10 @@ function planRods(text: string, depthText: string, rods: HddRod[], rodLength: nu
     no: (last?.no ?? 0) + index + 1,
     distance: round(Math.min(start + step * (index + 1), end)),
     angle: "",
-    depth: round(count > 1 ? from + ((to - from) * index) / (count - 1) : from),
+    depth: from == null || to == null ? null : round(count > 1 ? from + ((to - from) * index) / (count - 1) : from),
   }));
-  return { rods: added, summary: `${count} rods: ${added[0].distance} m to ${added.at(-1)!.distance} m, depth ${from === to ? from : `${from} to ${to}`} m` };
+  const depth = from == null ? "blank" : `${from === to ? from : `${from} to ${to}`} m`;
+  return { rods: added, summary: `${count} rods: ${added[0].distance} m to ${added.at(-1)!.distance} m, depth ${depth}` };
 }
 
 /**
@@ -1059,7 +1102,7 @@ function RoadFromGps({
                         no: index + 1,
                         distance: Math.round(Math.min((index + 1) * rodLength, route.length) * 100) / 100,
                         angle: "",
-                        depth: 0,
+                        depth: null,
                       })),
                     },
               )
