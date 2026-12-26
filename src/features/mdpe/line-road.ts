@@ -131,3 +131,46 @@ function toPoint(lat: string | null | undefined, lng: string | null | undefined)
 }
 
 export { measure as roadMeasure };
+
+/** A following shot's pits moved along the line's road (only the ones filled in from the line). */
+export type ChainUpdate = { id: string; shotNo: string; entry: LatLng | null; exit: LatLng | null; entryMoved: boolean; exitMoved: boolean; metres: number };
+
+const pointOfShot = (lat: string | null | undefined, lng: string | null | undefined): LatLng | null => toPoint(lat, lng);
+const shotNumber = (shotNo: string) => (Number.isFinite(Number(shotNo)) ? Number(shotNo) : Infinity);
+
+/**
+ * After a shot's exit pit moves: the shots after it, in order, with their "From line" pits carried
+ * along (entry = the shot before's exit; exit = the entry carried by the shot's drilled length).
+ * A pit someone typed is never moved; the chain carries on from it as it is. Only shots that change.
+ */
+export function nextShotsUpdates(
+  lineRoad: HddRoadRoute,
+  others: Pick<HddShot, "id" | "shotNo" | "entryLat" | "entryLng" | "exitLat" | "exitLng" | "rods" | "rodLengthMetres" | "params" | "plan">[],
+  current: { shotNo: string; exit: LatLng | null },
+  drilledOf: (shot: Pick<HddShot, "rods" | "rodLengthMetres" | "params">) => number,
+): ChainUpdate[] {
+  const after = others.filter((shot) => shotNumber(shot.shotNo) > shotNumber(current.shotNo)).sort((a, b) => shotNumber(a.shotNo) - shotNumber(b.shotNo));
+  const updates: ChainUpdate[] = [];
+  let previousExit = current.exit;
+  for (const shot of after) {
+    const fromLine = shot.plan?.gpsFromLine ?? {};
+    const oldEntry = pointOfShot(shot.entryLat, shot.entryLng);
+    const oldExit = pointOfShot(shot.exitLat, shot.exitLng);
+    const entry = fromLine.entry && previousExit ? previousExit : oldEntry;
+    let exit = oldExit;
+    const drilled = drilledOf(shot);
+    if (fromLine.exit && entry && drilled > 0) {
+      const at = placeOnRoad(lineRoad.points, entry);
+      if (at.offRoad <= ON_ROAD_METRES) exit = pointAtChainage(lineRoad.points, at.chainage + drilled);
+    }
+    const same = (a: LatLng | null, b: LatLng | null) => (!a && !b) || Boolean(a && b && Math.abs(a.lat - b.lat) < 5e-7 && Math.abs(a.lng - b.lng) < 5e-7);
+    const entryMoved = !same(entry, oldEntry);
+    const exitMoved = !same(exit, oldExit);
+    if (entryMoved || exitMoved) {
+      const moved = entryMoved && entry && oldEntry ? Math.abs(placeOnRoad(lineRoad.points, entry).chainage - placeOnRoad(lineRoad.points, oldEntry).chainage) : exit && oldExit ? Math.abs(placeOnRoad(lineRoad.points, exit).chainage - placeOnRoad(lineRoad.points, oldExit).chainage) : 0;
+      updates.push({ id: shot.id, shotNo: shot.shotNo, entry, exit, entryMoved, exitMoved, metres: moved });
+    }
+    previousExit = exit;
+  }
+  return updates;
+}

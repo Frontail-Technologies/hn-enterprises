@@ -367,4 +367,6 @@ export type ParsedHddShot = {
   crossAtMetres: number | null;
   /** Revision copies, copied rods and such; the import list shows them and unticks the sheet. */
   warnings: string[];
+  /** Shown with the shot but not a problem (the sheet's prefilled rows that were left out). */
+  notes?: string[];
 };

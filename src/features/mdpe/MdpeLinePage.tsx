@@ -387,8 +387,13 @@ function ImportList({
               </span>
               <span className="block truncate text-xs text-muted-foreground">{[paperDate(shot.date), shot.pipeSize && `${shot.pipeSize} mm`, shot.roadName || shot.location].filter(Boolean).join(" · ")}</span>
               {shot.warnings?.map((warning) => (
-                <span key={warning} className="block truncate text-xs text-amber-700">
+                <span key={warning} className="block truncate text-xs text-amber-700" title={warning}>
                   {warning}
+                </span>
+              ))}
+              {shot.notes?.map((note) => (
+                <span key={note} className="block truncate text-xs text-muted-foreground" title={note}>
+                  {note}
                 </span>
               ))}
             </span>

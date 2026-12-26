@@ -3,7 +3,8 @@
 import { offsetsAlmostEqual, usesShorterRule } from "./pipe-side";
 import { GpsFields } from "./GpsFields";
 import { gpsText, pointOf } from "./gps";
-import { lineRoadOf, placeOnRoad, pointAtChainage, shotRoadFromLine, ON_ROAD_METRES } from "./line-road";
+import { lineRoadOf, nextShotsUpdates, placeOnRoad, pointAtChainage, shotRoadFromLine, ON_ROAD_METRES, type ChainUpdate } from "./line-road";
+import { useQueryClient } from "@tanstack/react-query";
 import { useFoldedSidebar } from "@/components/layout/useFoldedSidebar";
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import {
@@ -170,6 +171,42 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
     setDraft((current) => ({ ...current, exitLat: gpsText(autoExit.lat), exitLng: gpsText(autoExit.lng), plan: { ...current.plan, gpsFromLine: { ...current.plan.gpsFromLine, exit: true } } }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the point (as a key) and the first change start it
   }, [dirty, autoExitKey]);
+  // Save: when this shot's exit moved and later shots have pits filled in from the line, ask first
+  // whether they move along too (pits someone typed never move).
+  const queryClient = useQueryClient();
+  const [chain, setChain] = useState<ChainUpdate[] | null>(null);
+  const chainFor = () =>
+    lineRoad && lineQuery.data
+      ? nextShotsUpdates(lineRoad, lineQuery.data.shots.filter((other) => other.id !== shot.id), { shotNo: draft.shotNo || shot.shotNo, exit: pointOf(draft.exitLat, draft.exitLng) }, drilledLength)
+      : [];
+  const saveShot = () => {
+    const updates = chainFor();
+    if (updates.length) setChain(updates);
+    else save.mutate(toInput(withRoad(draft)));
+  };
+  const finishSave = async (alsoNext: boolean) => {
+    const updates = chain ?? [];
+    setChain(null);
+    try {
+      await save.mutateAsync(toInput(withRoad(draft)));
+    } catch {
+      return;
+    }
+    if (!alsoNext) return;
+    try {
+      for (const update of updates) {
+        await mdpeApi.updateShot(update.id, {
+          ...(update.entryMoved ? { entryLat: update.entry?.lat ?? null, entryLng: update.entry?.lng ?? null } : {}),
+          ...(update.exitMoved ? { exitLat: update.exit?.lat ?? null, exitLng: update.exit?.lng ?? null } : {}),
+        });
+      }
+      toast.success(`Shot${updates.length === 1 ? "" : "s"} ${updates.map((update) => update.shotNo).join(", ")} moved along the line too`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't move the next shots");
+    } finally {
+      void queryClient.invalidateQueries();
+    }
+  };
   // The AS GRAPH tab shows the line's AS GRAPH (all its shots, this one as being edited).
   const lineQuery = useMdpeLine(shot.lineId);
   const asGraph = section === "asgraph";
@@ -250,7 +287,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
           Discard
         </Button>
       ) : null}
-      <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate(toInput(withRoad(draft)))}>
+      <Button type="button" disabled={!dirty || save.isPending} onClick={saveShot}>
         {save.isPending ? "Saving..." : "Save"}
       </Button>
     </>
@@ -283,7 +320,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
           Discard
         </Button>
       ) : null}
-      <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate(toInput(withRoad(draft)))}>
+      <Button type="button" disabled={!dirty || save.isPending} onClick={saveShot}>
         {save.isPending ? "Saving..." : "Save"}
       </Button>
     </>
@@ -291,6 +328,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
 
   return (
     <div className="space-y-4">
+      <ChainDialog updates={chain} onAnswer={(alsoNext) => void finishSave(alsoNext)} />
       <PageHeader title={`HDD Shot ${draft.shotNo || shot.shotNo}`} eyebrow={[project?.name, shot.line?.name].filter(Boolean).join(" · ")} backHref={`/projects/${shot.projectId}/mdpe/${shot.lineId}`} actions={actions} />
       <div className={cn("grid h-[calc(100vh-190px)] min-h-[560px] overflow-hidden rounded-card border border-border bg-card shadow-card", section === "shot" ? "grid-cols-[640px_minmax(0,1fr)]" : "grid-cols-[460px_minmax(0,1fr)]")}>
         <div className="flex min-h-0 flex-col border-r border-border">
@@ -477,7 +515,7 @@ function ShotSection({
       <Field label="Road name" title="Blank: the line's name">
         <Input className={small} placeholder="Line's name" value={draft.plan.roadName ?? ""} onChange={(event) => setPlan({ roadName: event.target.value })} />
       </Field>
-      <Field label="Edge change at (m)" title="Pipe moves to the other edge of the road at this distance. Blank: one edge from entry to exit">
+      <Field label="Edge change at (m)" span={2} title="The pipe moves to the other edge of the road at this distance. Blank: one edge from entry to exit">
         <OptionalNumberInput value={draft.plan.crossAtMetres} className={small} placeholder="None" onChange={(value) => setPlan({ crossAtMetres: value })} />
       </Field>
 
@@ -588,6 +626,8 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
     });
     setImporting(null);
     toast.success(`${parsed.rods.length} rods taken from ${parsed.sheetNames.join(" + ")}`);
+    // Rows the sheet had without a depth: said, never dropped quietly.
+    for (const message of [...(parsed.warnings ?? []), ...(parsed.notes ?? [])].filter((text) => /depth/i.test(text))) toast.warning(message);
   };
 
   return (
@@ -1186,10 +1226,43 @@ function exitFromLine(lineRoad: HddRoadRoute | undefined, draft: HddSheetShot) {
   if (!exitBlank && !draft.plan.gpsFromLine?.exit) return null;
   const entry = pointOf(draft.entryLat, draft.entryLng);
   if (!entry) return null;
-  const rodLength = Number(draft.rodLengthMetres) || 3;
-  const drilled = shotFigures(profileRows(draft.rods, rodLength)).drillingLength || Number(draft.params.drillingLength) || 0;
+  const drilled = drilledLength(draft);
   if (!(drilled > 0)) return null;
   const at = placeOnRoad(lineRoad.points, entry);
   if (at.offRoad > ON_ROAD_METRES) return null;
   return pointAtChainage(lineRoad.points, at.chainage + drilled);
+}
+
+/** The length a shot drills along the line: where its last rod ends; no rods yet: the typed shot length. */
+function drilledLength(shot: Pick<HddSheetShot, "rods" | "rodLengthMetres" | "params">) {
+  return shotFigures(profileRows(shot.rods, Number(shot.rodLengthMetres) || 3)).drillingLength || Number(shot.params?.drillingLength) || 0;
+}
+
+/** "Update the next shots too?": the later shots whose "From line" pits would move with this one. */
+function ChainDialog({ updates, onAnswer }: { updates: ChainUpdate[] | null; onAnswer: (alsoNext: boolean) => void }) {
+  return (
+    <Dialog open={Boolean(updates)} onOpenChange={(open) => !open && onAnswer(false)}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Update the next shots too?</DialogTitle>
+          <DialogDescription>This shot&apos;s exit pit moved. The GPS filled in from the line on these shots can move with it, so there is no gap or overlap. GPS someone typed is not changed.</DialogDescription>
+        </DialogHeader>
+        <ul className="space-y-1 text-sm">
+          {(updates ?? []).map((update) => (
+            <li key={update.id}>
+              Shot {update.shotNo}: {[update.entryMoved ? "entry" : "", update.exitMoved ? "exit" : ""].filter(Boolean).join(" and ")} move{update.entryMoved && update.exitMoved ? "" : "s"} {metres(update.metres, 0)} m along the road
+            </li>
+          ))}
+        </ul>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onAnswer(false)}>
+            No, only this shot
+          </Button>
+          <Button type="button" onClick={() => onAnswer(true)}>
+            Yes, update them
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
