@@ -154,6 +154,8 @@ export type HddShotPlan = {
   crossAtMetres?: number;
   /** PBG sheet: which edge of the road the pipe runs along (left = above on the sheet); blank = by the offsets. */
   pipeSide?: "left" | "right";
+  /** "shorter": the pipe on the side with the shorter offsets (shots made since this rule); unset: the old rule. */
+  pipeSideRule?: "shorter";
   /** The road between the pits from the map (sheet's "Road Layout (Map)" page); never used for lengths or billing. */
   route?: HddRoadRoute;
   /** The "Road Layout (Map)" page on the sheet (default on). */

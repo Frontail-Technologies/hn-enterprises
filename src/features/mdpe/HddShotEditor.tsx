@@ -1,5 +1,6 @@
 "use client";
 
+import { offsetsAlmostEqual, usesShorterRule } from "./pipe-side";
 import { useFoldedSidebar } from "@/components/layout/useFoldedSidebar";
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import {
@@ -578,11 +579,14 @@ function RodsSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="auto">By the offsets (side with the longer offsets)</SelectItem>
+            <SelectItem value="auto">{usesShorterRule(draft.plan) ? "By the offsets (side with the shorter offsets)" : "By the offsets (side with the longer offsets)"}</SelectItem>
             <SelectItem value="left">Left side of the road</SelectItem>
             <SelectItem value="right">Right side of the road</SelectItem>
           </SelectContent>
         </Select>
+        {usesShorterRule(draft.plan) && !draft.plan.pipeSide && offsetsAlmostEqual(draft.plan) ? (
+          <p className="text-xs font-medium text-warning-foreground">Offsets are almost equal. Choose the pipe side.</p>
+        ) : null}
       </FormField>
 
       <div className="overflow-hidden rounded-lg border border-border">

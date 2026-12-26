@@ -22,7 +22,7 @@ export const roadEngine = HddRoad as unknown as {
   buildPlan(points: LatLng[], options: { entry: LatLng; exit: LatLng; rodLength: number; junctions?: HddRoadRoute["junctions"] }): RoadPlan;
   renderSvg(
     plan: RoadPlan,
-    options: { width?: number; height?: number; roadName?: string; roadWidth?: number; pipeSide?: "left" | "right"; landmarks?: RoadLandmark[]; offsetFrom?: "pipe" | "edge"; showStraight?: boolean; source?: string },
+    options: { width?: number; height?: number; roadName?: string; roadWidth?: number; pipeSide?: "left" | "right"; pipeSides?: { from: number; side: "left" | "right" }[]; landmarks?: RoadLandmark[]; offsetFrom?: "pipe" | "edge"; showStraight?: boolean; source?: string },
   ): string;
   parsePoint(lat: unknown, lng: unknown, name: string): LatLng;
   distance(a: LatLng, b: LatLng): number;

@@ -268,8 +268,28 @@ export const HddRoad = (function () {
       `<path d="${d(line)}" fill="none" stroke="#e9ebee" stroke-width="${f(2 * half)}" stroke-linejoin="round" stroke-linecap="butt"/>`,
       `<path d="${d(line)}" fill="none" stroke="#5b6675" stroke-width="1.4" stroke-dasharray="14 5 3 5"/>`);
 
-    const side = o.pipeSide === 'left' ? 1 : -1;
-    const pipe = offsetPath(line, side * half * 0.68);
+    // pipeSides: [{ from, side }] from the entry pit on (the sheet's edge change / pages); else pipeSide.
+    const spans = Array.isArray(o.pipeSides) && o.pipeSides.length ? [...o.pipeSides].sort((a, b) => a.from - b.from) : null;
+    const sideAt = ch => {
+      if (!spans) return o.pipeSide === 'left' ? 1 : -1;
+      let s = spans[0].side;
+      for (const span of spans) if (ch >= span.from - 1e-6) s = span.side;
+      return s === 'left' ? 1 : -1;
+    };
+    let pipe;
+    if (!spans || spans.length === 1) pipe = offsetPath(line, sideAt(0) * half * 0.68);
+    else {                                              // one piece a side, joined across the road
+      const cum = [0];
+      for (let i = 1; i < plan.xy.length; i++) cum.push(cum[i - 1] + hyp(plan.xy[i - 1], plan.xy[i]));
+      const cuts = spans.map(span => span.from).filter(c => c > 1e-6 && c < plan.length - 1e-6);
+      pipe = [];
+      let start = 0;
+      for (const end of [...cuts, plan.length]) {
+        const pts = [v.to(plan.at(start)), ...plan.xy.filter((p, i) => cum[i] > start + 1e-6 && cum[i] < end - 1e-6).map(v.to), v.to(plan.at(end))];
+        pipe.push(...offsetPath(pts, sideAt((start + end) / 2) * half * 0.68));
+        start = end;
+      }
+    }
     out.push(`<path d="${d(pipe)}" fill="none" stroke="#0a9bdc" stroke-width="4" stroke-linejoin="round"/>`);
 
     const pit = (name, ll, end, color) => {
@@ -342,7 +362,7 @@ export const HddRoad = (function () {
         const has = raw !== '' && raw !== null && raw !== undefined && isFinite(raw) && Number(raw) >= 0;
         if (!name && !has) return;
         const nx = c.nx * sg, ny = c.ny * sg, fromPipe = o.offsetFrom !== 'edge';
-        const base = fromPipe ? side * sg * half * 0.68 : half + 2;       // where the tape starts
+        const base = fromPipe ? sideAt(m.chainage) * sg * half * 0.68 : half + 2;       // where the tape starts
         const r1 = base, r2 = has ? base + Math.max(Number(raw) * lat, 6) : half + 14;
         marks.push({ side: s, chainage: m.chainage, nx, ny, tx: p.tx, ty: -p.ty, x1: c.x + nx * r1, y1: c.y + ny * r1, x2: c.x + nx * r2, y2: c.y + ny * r2,
           text: (name || 'Offset') + (has ? ' ' + Number(raw) : '') });
@@ -382,7 +402,7 @@ export const HddRoad = (function () {
     const tees = (o.tees || []).filter(t => t.chainage <= plan.length + 1e-6);
     tees.forEach((t, i) => {
       const c = frame(t.chainage), sg = t.side === 'left' ? 1 : -1, off = Number(t.offset) || 0;
-      const nx = c.nx * sg, ny = c.ny * sg, b0 = side * sg * half * 0.68, b1 = b0 + Math.max(off * lat, 26);
+      const nx = c.nx * sg, ny = c.ny * sg, b0 = sideAt(t.chainage) * sg * half * 0.68, b1 = b0 + Math.max(off * lat, 26);
       const x = c.x + nx * b0, y = c.y + ny * b0;
       boxes.push({ x: x - 11, y: y - 11, w: 22, h: 22 });
       out.push(`<path d="M${f(x)} ${f(y)}L${f(c.x + nx * b1)} ${f(c.y + ny * b1)}" stroke="#1d4ed8" stroke-width="4"/>`,

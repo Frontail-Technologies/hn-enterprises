@@ -10,6 +10,7 @@ import { metres, pbgPages, profileRows, rodDepthAt, shotFigures, smoothPath, typ
 import type { HddSheetShot } from "./HddSheet";
 import type { HddLandmark, HddRoadRoute, MdpeLine } from "./types";
 import { planOfRoute, roadEngine, type RoadLandmark } from "./road/road-engine";
+import { pipeSides, startSide, usesShorterRule } from "./pipe-side";
 
 /**
  * PBG's HDD sheet, as the contractor's Excel workbook prints it on A4 landscape: the header grid,
@@ -65,12 +66,9 @@ function roadLayoutSvg(shot: HddSheetShot, route: HddRoadRoute, rodLength: numbe
       }
       byChainage.set(chainage, entry);
     }
-    const mean = (side: HddLandmark["side"]) => {
-      const values = shot.plan.landmarks.filter((item) => item.side === side && item.label.trim() && item.offsetMetres != null && item.offsetMetres > 0).map((item) => item.offsetMetres!);
-      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
-    };
-    const pipeSide = shot.plan.pipeSide ?? (mean("above") >= mean("below") ? "left" : "right");
-    const svg = roadEngine.renderSvg(plan, { width, height, roadName, pipeSide, landmarks: [...byChainage.values()], offsetFrom: "pipe", source: route.source });
+    // The same side(s) as the sheet's plan draws.
+    const sides = pipeSides(shot);
+    const svg = roadEngine.renderSvg(plan, { width, height, roadName, pipeSide: sides[0].side, pipeSides: sides, landmarks: [...byChainage.values()], offsetFrom: "pipe", source: route.source });
     // The drawing's own <svg> wrapper is dropped: the page's nested <svg> takes its contents.
     return svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
   } catch {
@@ -473,11 +471,17 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
     const values = items.map((item) => item.offsetMetres).filter((value): value is number => value != null && Number.isFinite(value) && value > 0);
     return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
   };
-  const nearTop = shot.plan.pipeSide ? shot.plan.pipeSide === "left" : mean(above) >= mean(below);
+  // New shots: one side for the shot (shorter offsets, or as chosen), an edge change moves it to the
+  // other edge. Older shots: as they were always drawn (this page's longer offsets; edge change: top
+  // then bottom).
+  const shorterRule = usesShorterRule(shot.plan);
+  const nearTop = shorterRule ? startSide(shot.plan) === "left" : shot.plan.pipeSide ? shot.plan.pipeSide === "left" : mean(above) >= mean(below);
   const EDGE = 18;
   const pipeTopY = roadTop + EDGE;
   const pipeBottomY = roadBottom - EDGE;
-  const pipeY = crossing || nearTop ? pipeTopY : pipeBottomY;
+  const startsTop = crossing && !shorterRule ? true : nearTop;
+  const pipeY = startsTop ? pipeTopY : pipeBottomY;
+  const otherY = startsTop ? pipeBottomY : pipeTopY;
   // Road name in the half away from the pipe.
   const nameY = pipeY < centre ? centre + 24 : centre - 16;
   const labelY = (item: Placed) => (item.side === "above" ? roadTop - 10 - item.row * ROW : roadBottom + 16 + item.row * ROW);
@@ -542,7 +546,7 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
           const at = Math.min(Math.max(toX(cross), startX), endX);
           return (
             <g stroke={colour} strokeWidth={2.2} fill="none">
-              <polyline points={`${startX},${pipeTopY} ${at - 8},${pipeTopY} ${at + 8},${pipeBottomY} ${endX},${pipeBottomY}`} />
+              <polyline points={`${startX},${pipeY} ${at - 8},${pipeY} ${at + 8},${otherY} ${endX},${otherY}`} />
             </g>
           );
         })()
@@ -551,12 +555,12 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
       )}
       {/* The pits at the pipe's ends: bold names right against it (no box). */}
       {isFirst ? (
-        <text x={startX - 4} y={(crossing ? pipeTopY : pipeY) + 3} textAnchor="end" fontSize={8} fontWeight={700}>
+        <text x={startX - 4} y={pipeY + 3} textAnchor="end" fontSize={8} fontWeight={700}>
           ENTRY PIT
         </text>
       ) : null}
       {isLast ? (
-        <text x={endX + 4} y={(crossing ? pipeBottomY : pipeY) + 3} textAnchor="start" fontSize={8} fontWeight={700}>
+        <text x={endX + 4} y={(crossing ? otherY : pipeY) + 3} textAnchor="start" fontSize={8} fontWeight={700}>
           EXIT PIT
         </text>
       ) : null}
@@ -585,7 +589,7 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
               </text>
             ))}
             {depthHere && depthAt(landmark) ? (
-              <text x={landmark.x + 4} y={(crossing && toX(cross!) <= landmark.x ? pipeBottomY : pipeY) + 10} fontSize={6.5} textAnchor="start">
+              <text x={landmark.x + 4} y={(crossing && toX(cross!) <= landmark.x ? otherY : pipeY) + 10} fontSize={6.5} textAnchor="start">
                 {depthAt(landmark)}
               </text>
             ) : null}
