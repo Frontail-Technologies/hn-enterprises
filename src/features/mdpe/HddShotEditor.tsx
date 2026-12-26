@@ -482,10 +482,10 @@ function ShotSection({
       </Field>
 
       {heading("Laying report (client billing)")}
-      <Field label="Laying report no.">
+      <Field label="Laying no." title="Laying report no.">
         <Input className={small} placeholder="PKG/LAY/32/57" value={draft.laying?.reportNo ?? ""} onChange={(event) => set({ laying: { ...draft.laying, reportNo: event.target.value } })} />
       </Field>
-      <Field label="Commissioning date">
+      <Field label="Comm. date" title="Commissioning date">
         <DatePicker className={small} value={draft.laying?.commissioningDate ?? ""} onChange={(date) => set({ laying: { ...draft.laying, commissioningDate: date || undefined } })} />
       </Field>
       {(

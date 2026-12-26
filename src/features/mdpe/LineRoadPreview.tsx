@@ -1,87 +1,143 @@
 "use client";
 
-import { metres } from "./hdd";
-import { roadMeasure, shotsOnRoad, pointAtChainage } from "./line-road";
+import { metres, profileRows, shotFigures } from "./hdd";
+import { placeOnRoad, pointAtChainage, roadMeasure, shotsOnRoad } from "./line-road";
 import type { HddRoadRoute, HddShot } from "./types";
 
 const W = 960;
-const H = 300;
-const PAD = 40;
+const TOP = 40;
+const BOTTOM = 44;
+const SIDE = 36;
 const SHOT_COLOURS = ["#ea580c", "#2563eb", "#16a34a", "#9333ea", "#0891b2", "#be123c"];
+const RED = "#dc2626";
+
+/** The scale bar's length: a round number of metres about a fifth of the drawing wide. */
+function scaleBar(pxPerMetre: number) {
+  const target = (W / 5) / pxPerMetre;
+  const metres = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000].find((step) => step >= target * 0.6) ?? 5000;
+  return { metres, px: metres * pxPerMetre };
+}
 
 /**
  * The line's whole road from the map: start, end, via points, bends, its length, and each HDD shot's
- * piece of it (numbered) for shots whose pits are on the road. A preview only: not printed anywhere.
+ * piece of it (numbered) for shots whose pits are on the road; with a north arrow, a scale and the
+ * map data's credit. Under it: shots that drill past the line's end, and how much of the road no
+ * shot covers yet. A preview only: not printed anywhere.
  */
 export function LineRoadPreview({ road, shots }: { road: HddRoadRoute; shots: HddShot[] }) {
-  const { pr, xy, cum } = roadMeasure(road.points);
+  const { pr, xy, cum, length } = roadMeasure(road.points);
   const xs = xy.map((point) => point.x);
   const ys = xy.map((point) => point.y);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const scale = Math.min((W - 2 * PAD) / Math.max(x1 - x0, 1), (H - 2 * PAD - 20) / Math.max(y1 - y0, 1));
+  // As tall as the road needs (a road running north-south gets a taller box), within limits.
+  const spanX = Math.max(x1 - x0, 1);
+  const spanY = Math.max(y1 - y0, 1);
+  const H = Math.round(Math.min(620, Math.max(300, TOP + BOTTOM + (spanY / spanX) * (W - 2 * SIDE))));
+  const scale = Math.min((W - 2 * SIDE) / spanX, (H - TOP - BOTTOM) / spanY);
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
+  const midY = TOP + (H - TOP - BOTTOM) / 2;
   const toScreen = (point: { lat: number; lng: number }) => {
     const p = pr.toXY(point);
-    return { x: W / 2 + (p.x - cx) * scale, y: H / 2 + 10 - (p.y - cy) * scale };
+    return { x: W / 2 + (p.x - cx) * scale, y: midY - (p.y - cy) * scale };
   };
   const line = (points: { lat: number; lng: number }[]) => points.map((point) => toScreen(point)).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-  const pieces = shotsOnRoad(road, shots);
+
+  // Each shot on the road, and how far it drills past the line's end (entry carried along the road by its drilled length).
+  const pieces = shotsOnRoad(road, shots).map((piece) => {
+    const shot = shots.find((item) => item.id === piece.id)!;
+    const drilled = shotFigures(profileRows(shot.rods, Number(shot.rodLengthMetres) || 3)).drillingLength;
+    const entry = placeOnRoad(road.points, { lat: Number(shot.entryLat), lng: Number(shot.entryLng) });
+    return { ...piece, past: Math.max(0, entry.chainage + drilled - length) };
+  });
+  const overshoots = pieces.filter((piece) => piece.past >= 0.5);
+  // The road no shot covers yet (overlaps counted once).
+  const covered = [...pieces]
+    .sort((a, b) => a.from - b.from)
+    .reduce<{ total: number; end: number }>((acc, piece) => ({ total: acc.total + Math.max(0, piece.to - Math.max(piece.from, acc.end)), end: Math.max(acc.end, piece.to) }), { total: 0, end: 0 }).total;
+  const notDrilled = Math.max(0, length - covered);
+  const bar = scaleBar(scale);
   const start = toScreen(road.entry);
   const end = toScreen(road.exit);
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full rounded-md border border-border bg-white" role="img" aria-label="Line road from the map">
-      <text x={14} y={22} fontSize={13} fontWeight={700} fill="#0f172a">
-        Road on map: {metres(road.length, 0)} m · {road.bends.length} bend{road.bends.length === 1 ? "" : "s"}
-        {pieces.length ? ` · ${pieces.length} shot${pieces.length === 1 ? "" : "s"} on it` : ""}
-      </text>
-      <polyline points={line(road.points)} fill="none" stroke="#cbd5e1" strokeWidth={14} strokeLinecap="round" strokeLinejoin="round" />
-      <polyline points={line(road.points)} fill="none" stroke="#94a3b8" strokeWidth={1} strokeDasharray="6 4" />
-      {pieces.map((piece, index) => {
-        const colour = SHOT_COLOURS[index % SHOT_COLOURS.length];
-        const points = road.points.filter((_, at) => {
-          const along = cum[at];
-          return along > piece.from && along < piece.to;
-        });
-        const path = [pointAtChainage(road.points, piece.from), ...points, pointAtChainage(road.points, piece.to)];
-        const mid = toScreen(pointAtChainage(road.points, (piece.from + piece.to) / 2));
-        return (
-          <g key={piece.id}>
-            <polyline points={line(path)} fill="none" stroke={colour} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx={mid.x} cy={mid.y} r={10} fill={colour} stroke="#fff" strokeWidth={2} />
-            <text x={mid.x} y={mid.y + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">
-              {piece.shotNo}
+    <div className="space-y-1.5">
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full rounded-md border border-border bg-white" role="img" aria-label="Line road from the map">
+        <text x={14} y={24} fontSize={14} fontWeight={700} fill="#0f172a">
+          Road on map: {metres(road.length, 0)} m · {road.bends.length} bend{road.bends.length === 1 ? "" : "s"}
+          {pieces.length ? ` · ${pieces.length} shot${pieces.length === 1 ? "" : "s"} on it` : ""}
+        </text>
+        <polyline points={line(road.points)} fill="none" stroke="#cbd5e1" strokeWidth={16} strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={line(road.points)} fill="none" stroke="#94a3b8" strokeWidth={1} strokeDasharray="6 4" />
+        {pieces.map((piece, index) => {
+          const colour = SHOT_COLOURS[index % SHOT_COLOURS.length];
+          const inside = road.points.filter((_, at) => cum[at] > piece.from && cum[at] < piece.to);
+          const path = [pointAtChainage(road.points, piece.from), ...inside, pointAtChainage(road.points, piece.to)];
+          const mid = toScreen(pointAtChainage(road.points, (piece.from + piece.to) / 2));
+          const past = piece.past >= 0.5;
+          return (
+            <g key={piece.id}>
+              <polyline points={line(path)} fill="none" stroke={colour} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx={mid.x} cy={mid.y} r={12} fill={colour} stroke={past ? RED : "#fff"} strokeWidth={past ? 3.5 : 2} />
+              <text x={mid.x} y={mid.y + 4.5} textAnchor="middle" fontSize={13} fontWeight={700} fill="#fff">
+                {piece.shotNo}
+              </text>
+            </g>
+          );
+        })}
+        {road.bends.map((bend) => {
+          const at = toScreen(pointAtChainage(road.points, bend.chainage));
+          return (
+            <g key={bend.no}>
+              <circle cx={at.x} cy={at.y} r={5} fill="#fff" stroke="#475569" strokeWidth={1.8} />
+              <text x={at.x + 9} y={at.y - 8} fontSize={13} fontWeight={600} fill="#334155" paintOrder="stroke" stroke="#fff" strokeWidth={3}>
+                B{bend.no} {Math.round(bend.angle)}°
+              </text>
+            </g>
+          );
+        })}
+        {(road.via ?? []).map((point, index) => {
+          const at = toScreen(point);
+          return <rect key={index} x={at.x - 5} y={at.y - 5} width={10} height={10} fill="#fff" stroke="#0f172a" strokeWidth={1.8} transform={`rotate(45 ${at.x} ${at.y})`} />;
+        })}
+        {[
+          { at: start, label: "START", colour: "#15803d" },
+          { at: end, label: "END", colour: "#c81e1e" },
+        ].map(({ at, label, colour }) => (
+          <g key={label}>
+            <circle cx={at.x} cy={at.y} r={8} fill={colour} stroke="#fff" strokeWidth={2} />
+            <text x={at.x} y={at.y - 14} textAnchor="middle" fontSize={13} fontWeight={700} fill={colour} paintOrder="stroke" stroke="#fff" strokeWidth={3}>
+              {label}
             </text>
           </g>
-        );
-      })}
-      {road.bends.map((bend) => {
-        const at = toScreen(pointAtChainage(road.points, bend.chainage));
-        return (
-          <g key={bend.no}>
-            <circle cx={at.x} cy={at.y} r={4} fill="#fff" stroke="#475569" strokeWidth={1.5} />
-            <text x={at.x + 7} y={at.y - 7} fontSize={10} fill="#475569">
-              B{bend.no} {Math.round(bend.angle)}°
-            </text>
-          </g>
-        );
-      })}
-      {(road.via ?? []).map((point, index) => {
-        const at = toScreen(point);
-        return <rect key={index} x={at.x - 4} y={at.y - 4} width={8} height={8} fill="#fff" stroke="#0f172a" strokeWidth={1.5} transform={`rotate(45 ${at.x} ${at.y})`} />;
-      })}
-      {[
-        { at: start, label: "START", colour: "#15803d" },
-        { at: end, label: "END", colour: "#c81e1e" },
-      ].map(({ at, label, colour }) => (
-        <g key={label}>
-          <circle cx={at.x} cy={at.y} r={7} fill={colour} stroke="#fff" strokeWidth={2} />
-          <text x={at.x} y={at.y - 12} textAnchor="middle" fontSize={11} fontWeight={700} fill={colour}>
-            {label}
+        ))}
+
+        {/* North arrow (the drawing is north-up). */}
+        <g transform={`translate(${W - 34} 30)`}>
+          <polygon points="0,-14 8,10 0,5 -8,10" fill="#0f172a" />
+          <text y={26} textAnchor="middle" fontSize={12} fontWeight={700} fill="#0f172a">
+            N
           </text>
         </g>
+        {/* Scale bar and the map data's credit. */}
+        <g transform={`translate(16 ${H - 18})`}>
+          <line x1={0} y1={0} x2={bar.px} y2={0} stroke="#0f172a" strokeWidth={2} />
+          <line x1={0} y1={-5} x2={0} y2={5} stroke="#0f172a" strokeWidth={2} />
+          <line x1={bar.px} y1={-5} x2={bar.px} y2={5} stroke="#0f172a" strokeWidth={2} />
+          <text x={bar.px + 8} y={4} fontSize={12} fill="#0f172a">
+            {bar.metres} m
+          </text>
+        </g>
+        <text x={W - 12} y={H - 12} textAnchor="end" fontSize={11} fill="#64748b">
+          Road data © OpenStreetMap contributors
+        </text>
+      </svg>
+      {overshoots.map((piece) => (
+        <p key={piece.id} className="text-sm font-medium text-destructive">
+          {`Shot ${piece.shotNo} drills ${metres(piece.past, 0)} m past the line's end.`}
+        </p>
       ))}
-    </svg>
+      <p className="text-sm text-muted-foreground">{`Not drilled yet: ${metres(notDrilled, 0)} m`}</p>
+    </div>
   );
 }
