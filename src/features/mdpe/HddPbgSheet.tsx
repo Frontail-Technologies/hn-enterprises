@@ -8,7 +8,8 @@ import { PBG_DEFAULTS } from "@/features/report-templates/layout/builtin";
 import { resolveFileUrl } from "@/lib/upload";
 import { metres, pbgPages, profileRows, rodDepthAt, shotFigures, smoothPath, type PbgPage, type ProfileRow } from "./hdd";
 import type { HddSheetShot } from "./HddSheet";
-import type { HddLandmark, MdpeLine } from "./types";
+import type { HddLandmark, HddRoadRoute, MdpeLine } from "./types";
+import { planOfRoute, roadEngine, type RoadLandmark } from "./road/road-engine";
 
 /**
  * PBG's HDD sheet, as the contractor's Excel workbook prints it on A4 landscape: the header grid,
@@ -42,6 +43,43 @@ const CHART = { top: 172, plotTop: 226, plotBottom: 436 };
 const PLAN = { frameTop: 452, frameBottom: 696 };
 const SIGN = { top: 704, bottom: PBG_SHEET.height - M };
 const TABLE = { left: M + 6, right: 176, top: 160, rowH: 8.72 };
+
+/** The "Road Layout (Map)" page's drawing box: between the header and the signatures. */
+const ROAD_BOX = { left: M + 6, top: 160, width: PBG_SHEET.width - 2 * M - 12, height: SIGN.top - 6 - 160 };
+
+/**
+ * The road layout drawing (vendored road engine): the road from the map with its bends, the pipe,
+ * the pits, each stretch's length, the straight line, side lanes, offsets, north arrow, scale and
+ * legend. Landmarks as on the plan: "above" the road = left looking from the entry pit to the exit;
+ * offsets from the pipe, as the plan's. The pipe on the plan's edge (left = above).
+ */
+function roadLayoutSvg(shot: HddSheetShot, route: HddRoadRoute, rodLength: number, roadName: string, width: number, height: number) {
+  try {
+    const plan = planOfRoute(route, rodLength);
+    const byChainage = new Map<number, RoadLandmark>();
+    for (const landmark of shot.plan.landmarks) {
+      if (landmark.kind === "road") continue;
+      const chainage = Math.round(landmark.atMetres * 100) / 100;
+      const entry = byChainage.get(chainage) ?? { chainage };
+      const side = landmark.side === "above" ? "left" : "right";
+      if (!entry[side]) {
+        entry[side] = landmark.label.trim();
+        entry[`${side}Offset`] = landmark.offsetMetres != null && Number.isFinite(landmark.offsetMetres) ? landmark.offsetMetres : "";
+      }
+      byChainage.set(chainage, entry);
+    }
+    const mean = (side: HddLandmark["side"]) => {
+      const values = shot.plan.landmarks.filter((item) => item.side === side && item.label.trim() && item.offsetMetres != null && item.offsetMetres > 0).map((item) => item.offsetMetres!);
+      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+    };
+    const pipeSide = shot.plan.pipeSide ?? (mean("above") >= mean("below") ? "left" : "right");
+    const svg = roadEngine.renderSvg(plan, { width, height, roadName, pipeSide, landmarks: [...byChainage.values()], offsetFrom: "pipe", source: route.source });
+    // The drawing's own <svg> wrapper is dropped: the page's nested <svg> takes its contents.
+    return svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+  } catch {
+    return "";
+  }
+}
 
 const DEFAULT_LOGOS = { consultant: "/report-logos/mecon.png", client: "/report-logos/pbgpl.png" } as const;
 
@@ -86,6 +124,10 @@ export type HddPbgSheetProps = {
   page?: number;
   /** Only the graph and the plan, cropped to them (the editor's working view). */
   workOnly?: boolean;
+  /** The extra "Road Layout (Map)" page (after the sheet's pages), drawn from `shot.plan.route`. */
+  roadLayout?: boolean;
+  /** All the pages, the road layout page included (for "PAGE x OF y"). */
+  totalPages?: number;
   svgRef?: Ref<SVGSVGElement>;
   className?: string;
 };
@@ -96,7 +138,7 @@ export function pbgSheetPages(shot: Pick<HddSheetShot, "rods" | "rodLengthMetres
   return pbgPages(profileRows(shot.rods, rodLength), rodLength);
 }
 
-export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, svgRef, className }: HddPbgSheetProps) {
+export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, roadLayout = false, totalPages, svgRef, className }: HddPbgSheetProps) {
   const rodLength = Number(shot.rodLengthMetres) || 3;
   const rows = profileRows(shot.rods, rodLength);
   const figures = shotFigures(rows);
@@ -136,6 +178,42 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, s
   ];
   const site = linePlace(line).toUpperCase();
 
+  const total = totalPages ?? pages.length;
+
+  if (roadLayout) {
+    const route = shot.plan.route;
+    const box = ROAD_BOX;
+    const drawing = route ? roadLayoutSvg(shot, route, rodLength, roadName, box.width, box.height - 24) : "";
+    const body = (
+      <>
+        <rect x={box.left} y={box.top} width={box.width} height={box.height} fill="none" stroke={INK} strokeWidth={1} />
+        <text x={box.left + box.width / 2} y={box.top + 16} textAnchor="middle" fontSize={11} fontWeight={700}>
+          ROAD LAYOUT (MAP)
+        </text>
+        {drawing ? <svg x={box.left} y={box.top + 24} width={box.width} height={box.height - 24} viewBox={`0 0 ${box.width} ${box.height - 24}`} dangerouslySetInnerHTML={{ __html: drawing }} /> : null}
+      </>
+    );
+    if (workOnly)
+      return (
+        <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`${box.left - 4} ${box.top - 4} ${box.width + 8} ${box.height + 8}`} className={className} fontFamily={FONT} role="img" aria-label={`Road layout, shot ${shot.shotNo}`}>
+          <rect x={box.left - 4} y={box.top - 4} width={box.width + 8} height={box.height + 8} fill="#fff" />
+          {body}
+        </svg>
+      );
+    return (
+      <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${PBG_SHEET.width} ${PBG_SHEET.height}`} className={className} fontFamily={FONT} role="img" aria-label={`Road layout, shot ${shot.shotNo}`}>
+        <rect width={PBG_SHEET.width} height={PBG_SHEET.height} fill="#fff" />
+        <rect x={M} y={M} width={PBG_SHEET.width - 2 * M} height={PBG_SHEET.height - 2 * M} fill="none" stroke={INK} strokeWidth={1.6} />
+        <Header rows={header} site={site} client={client.toUpperCase()} consultantLogo={consultantLogo} clientLogo={clientLogo} />
+        {body}
+        <Signatures contractor={contractor} consultant={consultant} client={client} />
+        <text x={PBG_SHEET.width - M - 6} y={PBG_SHEET.height - M - 4} textAnchor="end" fontSize={7} fill={GRID}>
+          PAGE {total} OF {total}
+        </text>
+      </svg>
+    );
+  }
+
   if (workOnly) {
     return (
       <svg
@@ -150,9 +228,9 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, s
         <rect x={PBG_WORK_VIEW.left} y={PBG_WORK_VIEW.top} width={PBG_WORK_VIEW.width} height={PBG_WORK_VIEW.height} fill="#fff" />
         <DepthGraph page={current} rows={rows} pages={pages.length} openCut={shot.params.method === "open_cut"} />
         <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} size={size} />
-        {pages.length > 1 ? (
+        {total > 1 ? (
           <text x={PBG_SHEET.width - M - 6} y={PBG_WORK_VIEW.top + 12} textAnchor="end" fontSize={8} fill={GRID}>
-            PAGE {current.index + 1} OF {pages.length}
+            PAGE {current.index + 1} OF {total}
           </text>
         ) : null}
       </svg>
@@ -177,9 +255,9 @@ export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, s
       <DepthGraph page={current} rows={rows} pages={pages.length} openCut={shot.params.method === "open_cut"} />
       <PlanView shot={shot} page={current} roadName={roadName} rows={rows} rodLength={rodLength} size={size} />
       <Signatures contractor={contractor} consultant={consultant} client={client} />
-      {pages.length > 1 ? (
+      {total > 1 ? (
         <text x={PBG_SHEET.width - M - 6} y={PBG_SHEET.height - M - 4} textAnchor="end" fontSize={7} fill={GRID}>
-          PAGE {current.index + 1} OF {pages.length}
+          PAGE {current.index + 1} OF {total}
         </text>
       ) : null}
     </svg>

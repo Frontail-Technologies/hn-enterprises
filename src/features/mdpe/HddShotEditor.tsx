@@ -42,6 +42,8 @@ import { GRAPH_SHEET } from "./as-graph";
 import { AsGraphSheet } from "./AsGraphSheet";
 import { mdpeApi } from "./mdpe.api";
 import { useHddShot, useMdpeLine, useSaveHddShot } from "./useMdpe";
+import { fetchRoadRoute, pitsOf, samePits } from "./road/road-engine";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   MDPE_PIPE_SIZES,
   STATION_MARKS,
@@ -133,7 +135,10 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   const pageRefs = useRef<(SVGSVGElement | null)[]>([]);
   // The PBG depth graph sheet (the A3 bore plan is no longer offered).
   const pbg = true;
-  const pageCount = pbg ? pbgSheetPages(draft).length : 1;
+  const sheetPages = pbg ? pbgSheetPages(draft).length : 1;
+  // The "Road Layout (Map)" page after the sheet's pages: when the road is there, the GPS is filled and the switch is on.
+  const roadPage = pbg && draft.plan.showRoadPage !== false && Boolean(draft.plan.route) && Boolean(pitsOf(draft)) && samePits(draft.plan.route, pitsOf(draft));
+  const pageCount = sheetPages + (roadPage ? 1 : 0);
   const paper = pbg ? A4_LANDSCAPE : A3_LANDSCAPE;
   /** The sheet's SVGs: the PBG pages, or the one A3 sheet. */
   const sheets = () => (pbg ? pageRefs.current.slice(0, pageCount).filter((svg): svg is SVGSVGElement => Boolean(svg)) : sheetRef.current ? [sheetRef.current] : []);
@@ -301,7 +306,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
             <SheetZoom fit="width" sheetWidth={PBG_WORK_VIEW.width} sheetHeight={PBG_WORK_VIEW.height * pageCount + 24 * (pageCount - 1)} maxWidth={2000} className="h-full bg-muted/40">
               <div className="flex flex-col gap-6">
                 {Array.from({ length: pageCount }, (_, index) => (
-                  <HddPbgSheet key={index} shot={draft} line={shot.line} project={project} page={index} workOnly className="block h-auto w-full rounded-md bg-white shadow-card" />
+                  <HddPbgSheet key={index} shot={draft} line={shot.line} project={project} page={index} roadLayout={roadPage && index === sheetPages} totalPages={pageCount} workOnly className="block h-auto w-full rounded-md bg-white shadow-card" />
                 ))}
               </div>
             </SheetZoom>
@@ -313,6 +318,8 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
                   line={shot.line}
                   project={project}
                   page={index}
+                  roadLayout={roadPage && index === sheetPages}
+                  totalPages={pageCount}
                   svgRef={(svg) => {
                     pageRefs.current[index] = svg;
                   }}
@@ -444,6 +451,9 @@ function ShotSection({ draft, set, setDraft }: { draft: HddSheetShot; set: (patc
       <Field label="Exit long">
         <Input className={small} inputMode="decimal" value={draft.exitLng ?? ""} onChange={(event) => set({ exitLng: event.target.value })} />
       </Field>
+      <div className="col-span-4">
+        <RoadFromGps draft={draft} setDraft={setDraft} />
+      </div>
     </div>
   );
 }
@@ -926,4 +936,88 @@ function planRods(text: string, depthText: string, rods: HddRod[], rodLength: nu
     depth: round(count > 1 ? from + ((to - from) * index) / (count - 1) : from),
   }));
   return { rods: added, summary: `${count} rods: ${added[0].distance} m to ${added.at(-1)!.distance} m, depth ${from === to ? from : `${from} to ${to}`} m` };
+}
+
+/**
+ * The road between the pits from the map, for the sheet's "Road Layout (Map)" page: worked out by
+ * itself 0.8 s after all four GPS values are right (not again while they stay the same), with a
+ * "Redo" button and a switch for the page. Rods are made from it only when the rod table is empty
+ * (depths left blank). The road's length is shown and checked against the drilled length, never used.
+ */
+function RoadFromGps({ draft, setDraft }: { draft: HddSheetShot; setDraft: (update: (current: HddSheetShot) => HddSheetShot) => void }) {
+  const pits = pitsOf(draft);
+  const route = draft.plan.route;
+  const on = draft.plan.showRoadPage !== false;
+  const current = samePits(route, pits);
+  const [state, setState] = useState<{ loading?: boolean; error?: string }>({});
+  const [again, setAgain] = useState(0);
+  const key = pits ? `${pits.entry.lat},${pits.entry.lng},${pits.exit.lat},${pits.exit.lng}` : "";
+  const rodLength = Number(draft.rodLengthMetres) || 3;
+
+  useEffect(() => {
+    if (!pits || !on || (current && !again)) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      setState({ loading: true });
+      fetchRoadRoute(pits.entry, pits.exit, rodLength)
+        .then((next) => {
+          if (!live) return;
+          setState({});
+          setDraft((shot) => {
+            // Rods only into an empty table: a rod every rod length to the road's end, depth blank.
+            const rods = shot.rods.length
+              ? shot.rods
+              : Array.from({ length: Math.max(1, Math.ceil(next.length / rodLength - 1e-9)) }, (_, index) => ({
+                  no: index + 1,
+                  distance: Math.round(Math.min((index + 1) * rodLength, next.length) * 100) / 100,
+                  angle: "",
+                  depth: 0,
+                }));
+            return { ...shot, rods, plan: { ...shot.plan, route: next } };
+          });
+        })
+        .catch((error: unknown) => live && setState({ error: error instanceof Error ? error.message : "Couldn't get the road" }))
+        .finally(() => live && setAgain(0));
+    }, 800);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the pits (as a key), the switch and Redo start it
+  }, [key, on, again]);
+
+  const drilled = Number(draft.params.drillingLength) || shotFigures(profileRows(draft.rods, rodLength)).drillingLength;
+  const off = route && current && drilled > 0 ? Math.abs(route.length - drilled) > Math.max(drilled * 0.15, 10) : false;
+  return (
+    <div className="space-y-1.5 rounded-lg border border-dashed border-border p-2 text-xs">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-1.5 font-medium">
+          <Checkbox checked={on} onCheckedChange={(checked) => setDraft((shot) => ({ ...shot, plan: { ...shot.plan, showRoadPage: checked === true ? undefined : false } }))} />
+          Show map road page
+        </label>
+        {pits && on ? (
+          <Button type="button" size="xs" variant="outline" disabled={state.loading} onClick={() => setAgain((n) => n + 1)}>
+            Redo road
+          </Button>
+        ) : null}
+        <span className="text-muted-foreground">
+          {!pits
+            ? "Fill all four GPS values to draw the road from the map."
+            : !on
+              ? "Map road page off."
+              : state.loading
+                ? "Getting the road..."
+                : route && current
+                  ? `Road ${metres(route.length)} m along the map · ${route.bends.length} bend${route.bends.length === 1 ? "" : "s"}${route.junctions.length ? ` · ${route.junctions.length} side lane${route.junctions.length === 1 ? "" : "s"}` : ""}`
+                  : ""}
+        </span>
+      </div>
+      {state.error ? <p className="text-destructive">{state.error}</p> : null}
+      {off ? (
+        <p className="font-medium text-warning-foreground">
+          Check GPS: the road on the map is {metres(route!.length)} m but the drilled length is {metres(drilled)} m.
+        </p>
+      ) : null}
+    </div>
+  );
 }
