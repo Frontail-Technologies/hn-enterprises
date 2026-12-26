@@ -465,7 +465,8 @@ function placeLabels(landmarks: HddLandmark[], side: HddLandmark["side"], toX: (
   };
   const options = (index: number): Spot[] => {
     const item = start[index];
-    const reach = Math.max(0, size[index].w / 2 - 5);
+    // Sideways as far as the label still covers its own arrow.
+    const reach = Math.max(0, size[index].w / 2 - 2);
     const shifts = [0, ...[0.25, 0.5, 0.75, 1].flatMap((part) => [-reach * part, reach * part])];
     const rows = [item.row, ...[0, 1, 2].filter((row) => row !== item.row)];
     return rows.flatMap((row) => shifts.map((shift) => ({ row, labelX: item.x + shift })));
@@ -643,13 +644,22 @@ function PlanView({ shot, page, roadName, rows, rodLength, size }: { shot: HddSh
           </g>
         )),
       )}
-      {roads.map((road) => {
-        const open = (road.side === "below" ? openBelow : openAbove).find(([from, to]) => toX(road.atMetres) >= from - 0.5 && toX(road.atMetres) <= to + 0.5);
-        if (!open) return null;
-        const top = road.side === "below" ? roadBottom : PLAN.frameTop;
-        const bottom = road.side === "below" ? PLAN.frameBottom : roadTop;
-        return <SideRoadName key={road.id} name={road.label.toUpperCase()} x={(open[0] + open[1]) / 2} width={open[1] - open[0]} top={top} bottom={bottom} side={road.side} />;
-      })}
+      {/* One name per opening: side roads that make one opening share it ("BYLANE 3 / BYLANE 4"). */}
+      {(
+        [
+          ["above", openAbove, PLAN.frameTop, roadTop],
+          ["below", openBelow, roadBottom, PLAN.frameBottom],
+        ] as const
+      ).map(([side, open, top, bottom]) =>
+        open.map(([from, to]) => {
+          const names = roads
+            .filter((road) => road.side === side && toX(road.atMetres) >= from - 0.5 - ROAD_W / 2 && toX(road.atMetres) <= to + 0.5 + ROAD_W / 2)
+            .sort((a, b) => a.atMetres - b.atMetres)
+            .map((road) => road.label.trim().toUpperCase())
+            .filter(Boolean);
+          return names.length ? <SideRoadName key={`${side}-${from}-name`} name={names.join(" / ")} x={(from + to) / 2} width={to - from} top={top} bottom={bottom} side={side} /> : null;
+        }),
+      )}
 
       {/* Over the side roads, so it runs unbroken. The road centre as drawings mark a centre line (long dash, dot), arrow heads at both
           ends, its name in a small tag in the middle. */}
