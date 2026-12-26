@@ -19,7 +19,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { DatePicker } from "@/components/shared/DatePicker";
-import { FormField } from "@/components/shared/FormField";
+import { FloatingLabels, FormField } from "@/components/shared/FormField";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { PageLoading } from "@/components/shared/PageLoading";
@@ -73,7 +73,11 @@ export function HddShotEditor({ projectId, shotId }: { projectId: string; shotId
   if (isLoading) return <PageLoading />;
   if (isError || !shot) return <p className="p-4 text-sm text-destructive">Unable to load this HDD shot.</p>;
   // Keyed by the saved shot, so a save starts the editor afresh.
-  return <ShotWorkspace key={shot.updatedAt} shot={shot} project={project} />;
+  return (
+    <FloatingLabels>
+      <ShotWorkspace key={shot.updatedAt} shot={shot} project={project} />
+    </FloatingLabels>
+  );
 }
 
 const SECTIONS = [

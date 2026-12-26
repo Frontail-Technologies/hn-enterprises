@@ -4,6 +4,7 @@ import * as React from "react"
 import { Select as SelectPrimitive } from "@base-ui/react/select"
 
 import { cn } from "@/lib/utils"
+import { useFormFieldControlId } from "@/components/ui/form-field-context"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
 type SelectOption = {
@@ -104,12 +105,15 @@ function SelectTrigger({
   className,
   size = "default",
   children,
+  id,
   ...props
 }: SelectPrimitive.Trigger.Props & {
   size?: "xs" | "sm" | "default"
 }) {
+  const fieldId = useFormFieldControlId()
   return (
     <SelectPrimitive.Trigger
+      id={id ?? fieldId}
       data-slot="select-trigger"
       data-size={size}
       className={cn(

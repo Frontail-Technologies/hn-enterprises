@@ -544,3 +544,83 @@ html[data-desktop] .app-drag-strip {
     border: none;
   }
 }
+
+/* Floating labels (outlined style), FormField inside <FloatingLabels>. The label rests inside the
+   empty field and moves up onto the border on focus, with a value, or when the browser autofills.
+   Dropdowns and dates always show a value or a placeholder, so their label always sits on the
+   border. Example placeholders show only while the field has focus. Not on hover. */
+[data-floating-field] {
+  position: relative;
+  margin-top: 0.375rem; /* room for the label on the top border */
+}
+[data-floating-field] > :is([data-slot="input"], [data-slot="select-trigger"], [data-date-picker]) {
+  height: 2.5rem;
+  width: 100%;
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+}
+[data-floating-field] > [data-date-picker] {
+  border-color: var(--input); /* same edge as the other fields */
+  box-shadow: none;
+}
+[data-floating-field] > [data-slot="textarea"] {
+  padding: 0.75rem;
+  font-size: 0.875rem;
+}
+[data-floating-field] > [data-slot="floating-label"] {
+  position: absolute;
+  top: 1.25rem;
+  left: 0.5rem;
+  max-width: calc(100% - 1.5rem);
+  transform: translateY(-50%);
+  padding-inline: 0.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--muted-foreground);
+  background: transparent;
+  pointer-events: none;
+  transition:
+    top 120ms ease,
+    font-size 120ms ease,
+    color 120ms ease;
+}
+/* Up on the border. */
+[data-floating-field]:focus-within > [data-slot="floating-label"],
+[data-floating-field]:has(> :is(input, textarea):not(:placeholder-shown)) > [data-slot="floating-label"],
+[data-floating-field]:has(> :is([data-slot="select-trigger"], [data-date-picker])) > [data-slot="floating-label"] {
+  top: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--foreground);
+  background: var(--card); /* covers the border and the focus ring behind the text */
+}
+[data-floating-field]:has(> input:autofill) > [data-slot="floating-label"] {
+  top: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: var(--card); /* covers the border and the focus ring behind the text */
+}
+/* Focus: the app's orange. */
+[data-floating-field][data-floating-field]:focus-within > [data-slot="floating-label"] {
+  color: var(--ring);
+}
+/* Error: label red (the field's border is already red). */
+[data-floating-field][data-floating-field]:has(> [aria-invalid="true"]) > [data-slot="floating-label"] {
+  color: var(--destructive);
+}
+/* Disabled: grey. */
+[data-floating-field][data-floating-field]:has(> :disabled) > [data-slot="floating-label"] {
+  color: var(--muted-foreground);
+  opacity: 0.6;
+}
+/* Example placeholders only while typing, so they never sit under the label. */
+[data-floating-field] > :is(input, textarea)::placeholder {
+  color: transparent;
+}
+[data-floating-field] > :is(input, textarea):focus::placeholder {
+  color: var(--muted-foreground);
+}
