@@ -67,7 +67,8 @@ export function LineRoadPreview({ road, shots }: { road: HddRoadRoute; shots: Hd
   // As tall as the road needs (a road running north-south gets a taller box), within limits.
   const spanX = Math.max(x1 - x0, 1);
   const spanY = Math.max(y1 - y0, 1);
-  const H = Math.round(Math.min(620, Math.max(300, TOP + BOTTOM + (spanY / spanX) * (W - 2 * SIDE))));
+  // Kept short so the shots under it stay in sight.
+  const H = Math.round(Math.min(400, Math.max(260, TOP + BOTTOM + (spanY / spanX) * (W - 2 * SIDE))));
   const scale = Math.min((W - 2 * SIDE) / spanX, (H - TOP - BOTTOM) / spanY);
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
@@ -114,7 +115,7 @@ export function LineRoadPreview({ road, shots }: { road: HddRoadRoute; shots: Hd
 
   return (
     <div className="space-y-1.5">
-      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full rounded-md border border-border bg-white" role="img" aria-label="Line road from the map">
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full max-w-[900px] rounded-md border border-border bg-white" role="img" aria-label="Line road from the map">
         <text x={14} y={24} fontSize={14} fontWeight={700} fill="#0f172a">
           Road on map: {metres(road.length, 0)} m · {road.bends.length} bend{road.bends.length === 1 ? "" : "s"}
           {pieces.length ? ` · ${pieces.length} shot${pieces.length === 1 ? "" : "s"} on it` : ""}
