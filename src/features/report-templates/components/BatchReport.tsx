@@ -194,6 +194,7 @@ export function BatchReportDialog({
   projectId: knownProjectId,
   customerIds,
   batch,
+  templateId: initialTemplateId,
   onSaved,
 }: {
   open: boolean;
@@ -201,10 +202,12 @@ export function BatchReportDialog({
   projectId?: string;
   customerIds: string[];
   batch?: ReportBatchRecord;
+  /** The report to start on (a customer's page opens it on the report picked there). */
+  templateId?: string;
   onSaved?: (batch: ReportBatchRecord) => void;
 }) {
   const [projectId, setProjectId] = useState(batch?.projectId ?? knownProjectId ?? "");
-  const [templateId, setTemplateId] = useState(batch?.templateId ?? batchReportTemplates[0].id);
+  const [templateId, setTemplateId] = useState(batch?.templateId ?? (initialTemplateId as (typeof batchReportTemplates)[number]["id"] | undefined) ?? batchReportTemplates[0].id);
   const [name, setName] = useState(batch?.name ?? "");
   const [inputs, setInputs] = useState<Inputs>(batch?.inputs ?? {});
   const save = useSaveReportBatch(projectId);

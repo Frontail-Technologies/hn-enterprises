@@ -2,6 +2,8 @@
 
 import { PdfFrame } from "@/features/report-templates/components/pdf/PdfFrame";
 import { GroupReportsCard } from "@/features/report-templates/components/ProjectReportsTab";
+import { BatchReportDialog, BatchReportPreview } from "@/features/report-templates/components/BatchReport";
+import type { ReportBatchRecord } from "@/features/report-templates/layout/resolve";
 import { downloadGcSheet } from "@/features/report-templates/layout/gc-excel";
 import { useReportBatches } from "@/features/report-templates/hooks/useReportBatches";
 import type { LaneSketch } from "@/features/report-templates/lane-sketch/lane-sketch";
@@ -51,6 +53,7 @@ import {
   type ImagePreviewItem,
 } from "@/components/shared/ImageUploadPreview";
 import {
+  batchReportTemplates,
   customerReportTemplates,
   gcDrawingOf,
   resolveReportTemplateDataFromCustomer,
@@ -404,8 +407,8 @@ export function CustomerReportsPanel({
     <>
       <SectionCard title="Generated Reports">
       <p className="mb-3 text-xs text-muted-foreground">
-        Testing Report and Pre-Commissioning cover a group of customers: tick them in the Customers list and use &quot;Make report&quot;. They are
-        listed below.
+        Testing Report and Pre-Commissioning cover a group of customers: make one for this customer below, or tick many in the Customers list and
+        use &quot;Make report&quot;. Those made are listed under the group reports.
       </p>
       {!customerId ? (
         <p className="text-sm text-muted-foreground">
@@ -452,6 +455,8 @@ export function CustomerReportsPanel({
         </div>
       )}
 
+      {customerId && customer?.projectId ? <CustomerGroupReportRows customer={customer} /> : null}
+
       {customer ? (
         <CustomerReportPreviewSheet
           template={activeTemplate}
@@ -461,6 +466,44 @@ export function CustomerReportsPanel({
       ) : null}
       </SectionCard>
       {customer?.projectId ? <CustomerGroupReports projectId={customer.projectId} customerId={customer.id} /> : null}
+    </>
+  );
+}
+
+/**
+ * Testing Report MDPE and Pre-Commissioning cover a group of customers; from here they are made for
+ * this customer alone (a group report of one). Ones already made are listed under "Group reports".
+ */
+function CustomerGroupReportRows({ customer }: { customer: Customer }) {
+  const [making, setMaking] = useState<string | null>(null);
+  const [made, setMade] = useState<ReportBatchRecord | null>(null);
+  const groupTemplates = batchReportTemplates.filter((template) => template.kind === "testing" || template.kind === "pre_commissioning");
+  return (
+    <>
+      <div className="mt-2 divide-y divide-border overflow-hidden rounded-sm border border-border/70 bg-background">
+        {groupTemplates.map((template) => (
+          <div key={template.id} className="grid gap-3 px-3 py-3 md:grid-cols-[1fr_auto] md:items-center">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
+                <FilePdfIcon size={20} />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">{template.title}</p>
+                <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">Group report: make it for this customer here, or for many from the Customers list.</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 md:justify-end">
+              <Button type="button" size="sm" onClick={() => setMaking(template.id)}>
+                Make for this customer
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {making ? (
+        <BatchReportDialog open onOpenChange={(open) => !open && setMaking(null)} projectId={customer.projectId} customerIds={[customer.id]} templateId={making} onSaved={setMade} />
+      ) : null}
+      <BatchReportPreview batch={made} onClose={() => setMade(null)} />
     </>
   );
 }
