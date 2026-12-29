@@ -279,7 +279,8 @@ export const customersApi = {
       body: JSON.stringify({
         steps: steps.map((step) =>
           step.kind === "pipe"
-            ? { id: step.id, kind: "pipe", dir: step.dir, length: Number(step.length) || 0, size: step.size }
+            ? // `drawn` (where the mouse ended the pipe) and `nipple` too, or the drawing comes back drawn from the metres.
+              { id: step.id, kind: "pipe", dir: step.dir, length: Number(step.length) || 0, size: step.size, drawn: Number.isFinite(step.drawn) ? step.drawn : undefined, nipple: step.nipple || undefined }
             : step.kind === "branch"
               ? { id: step.id, kind: "branch", from: step.from ?? "" }
               : { id: step.id, kind: step.kind, label: step.label?.trim() || undefined, variant: step.variant || undefined },
