@@ -6,6 +6,7 @@ import {
   DIRECTIONS,
   PIPE_SIZES,
   countElbows,
+  drawingMaterials,
   formatMetres,
   layoutSteps,
   pipeColor,
@@ -368,6 +369,13 @@ export function IsometricSheet({
   const row2 = row1 + 34;
   const row3 = row2 + 34;
   const elbows = drawing.elbow?.trim() || info.elbowCount || String(autoElbows);
+  // Clamps and nipples placed in the drawing count too (as the job card does), when none are typed.
+  const drawnCount = (match: RegExp, except?: RegExp) => {
+    const qty = drawingMaterials(drawing.steps).filter((material) => match.test(material.label.toUpperCase()) && !except?.test(material.label.toUpperCase())).reduce((total, material) => total + material.qty, 0);
+    return qty ? String(qty) : "";
+  };
+  const clamps = drawing.clamp?.trim() || info.clampCount || drawnCount(/CLAMP/, /METER CLAMP/) || "-";
+  const nipples = drawing.nipple?.trim() || info.nippleCount || drawnCount(/NIPPLE/) || "-";
 
   return (
     <svg
@@ -441,8 +449,8 @@ export function IsometricSheet({
       <Field x={M + 12 + headerCol} y={FOOTER.top + 20} width={headerCol} label="Supervisor" value={drawing.supervisor?.trim() || info.supervisorName || "-"} />
       <Field x={M + 12 + headerCol * 2} y={FOOTER.top + 20} width={headerCol * 2} label="R. No. (regulator)" value={info.regulatorNo} />
       <Field x={M + 12} y={FOOTER.top + 56} width={headerCol} label="Elbow" value={elbows} />
-      <Field x={M + 12 + headerCol} y={FOOTER.top + 56} width={headerCol} label="Clamp" value={drawing.clamp?.trim() || info.clampCount || "-"} />
-      <Field x={M + 12 + headerCol * 2} y={FOOTER.top + 56} width={headerCol} label="Nipple" value={drawing.nipple?.trim() || info.nippleCount || "-"} />
+      <Field x={M + 12 + headerCol} y={FOOTER.top + 56} width={headerCol} label="Clamp" value={clamps} />
+      <Field x={M + 12 + headerCol * 2} y={FOOTER.top + 56} width={headerCol} label="Nipple" value={nipples} />
       <Field
         x={M + 12 + headerCol * 3}
         y={FOOTER.top + 56}

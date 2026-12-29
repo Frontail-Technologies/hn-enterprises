@@ -18,8 +18,12 @@ export function useInventoryExports(params: {
   plumberId?: string;
   from?: string;
   to?: string;
+  /** The list's search box (Stock, Total Issue, Plumber Balance search on the page). */
+  search?: string;
+  /** Stock: archived materials too ("Show archived"). */
+  includeArchived?: boolean;
 }) {
-  const { activeTab, projectId, source, plumberId, from, to } = params;
+  const { activeTab, projectId, source, plumberId, from, to, search, includeArchived } = params;
 
   const downloadStockSheet = useDownloadInventoryStockSheet();
   const downloadPurchaseRegister = useDownloadInventoryPurchaseRegister();
@@ -42,7 +46,7 @@ export function useInventoryExports(params: {
 
   function handleExport() {
     if (activeTab === "stock") {
-      void downloadStockSheet.mutateAsync({ projectId, source });
+      void downloadStockSheet.mutateAsync({ projectId, source, search, includeArchived });
     } else if (activeTab === "purchase") {
       void downloadPurchaseRegister.mutateAsync({ projectId, source, from, to });
     } else if (activeTab === "pbgIssue") {
@@ -52,9 +56,9 @@ export function useInventoryExports(params: {
     } else if (activeTab === "storeIssue") {
       void downloadStoreIssueBook.mutateAsync({ projectId, source, plumberId, from, to });
     } else if (activeTab === "totalIssue") {
-      void downloadTotalIssue.mutateAsync({ projectId, source, from, to });
+      void downloadTotalIssue.mutateAsync({ projectId, source, from, to, search });
     } else if (activeTab === "plumberBalance") {
-      void downloadPlumberBalance.mutateAsync({ projectId, source, plumberId });
+      void downloadPlumberBalance.mutateAsync({ projectId, source, plumberId, search });
     } else if (activeTab === "plumberConsumption") {
       void downloadConsumptionLog.mutateAsync({ projectId, source, plumberId, from, to });
     }

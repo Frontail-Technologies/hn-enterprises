@@ -114,11 +114,21 @@ const STAGE_FILTER_LABELS: Record<string, string> = {
   "survey-done": "survey done",
   "gi-done": "GI done",
   "gc-done": "GC done",
+  "laying-done": "laying done",
+  "flushing-testing-done": "flushing / testing done",
+  "pre-commissioning-done": "meter fixed (pre-commissioning)",
+  "commissioning-done": "commissioning done",
   "conversion-done": "conversion done",
+  "job-card-done": "job card done",
   "jmr-done": "JMR done",
+  "total-pbg-assignment": "JMR submitted in PBG",
   "gi-bill-done": "GI billed",
   "gc-bill-done": "GC billed",
   "conversion-bill-done": "conversion billed",
+  // Need attention.
+  "connection-remark": "on hold / sent back",
+  "pending-survey-approval": "waiting for approval",
+  "complaint-customer": "open complaint",
 };
 
 export function CustomersList({ projectId, embedded = false, statKey }: CustomersListProps = {}) {
@@ -486,7 +496,16 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
   );
 
   const downloadRegister = useDownloadCustomerRegister();
-  const handleExportRegister = () => downloadRegister.mutate({ projectId, statKey });
+  // The register has what the list shows: the same search and filters.
+  const handleExportRegister = () =>
+    downloadRegister.mutate({
+      projectId: projectFilter,
+      statKey: statKeyFilter,
+      stage: stageFilter,
+      search: debouncedSearch || undefined,
+      columnFilters: columnFiltersRecord,
+      tempIds: tempOnly || undefined,
+    });
 
   const newCustomerHref = projectId ? `/customers/new?projectId=${projectId}` : "/customers/new";
 
@@ -588,7 +607,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         total={matchingTotal}
         columns={masterSheetColumns}
         state={list}
-        searchPlaceholder="Search by name, BR/TR or mobile..."
+        searchPlaceholder="Search by name, BR/TR, mobile or meter no..."
         filters={listFilters}
         actions={toolbarActions}
         isLoading={isLoading || columnsLoading}

@@ -82,6 +82,8 @@ function AttendanceRegisterView({ tabs }: { tabs?: ReactNode }) {
     downloadAttendanceRegister.mutate({
       month: calendarMonth.getMonth() + 1,
       year: calendarMonth.getFullYear(),
+      // The supervisor picked on the page, else all.
+      userId: selectedSupervisor === "all" ? undefined : selectedSupervisor,
     });
 
   const visibleRecords = useMemo(

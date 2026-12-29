@@ -126,6 +126,7 @@ export function InventoryPage() {
   );
   const plumberBalanceRowsData = useMemo(() => plumberBalanceRows(plumberBalancesQuery.data ?? []), [plumberBalancesQuery.data]);
 
+  const [showArchived, setShowArchived] = useState(false);
   const { isExportPending, handleExport } = useInventoryExports({
     activeTab,
     projectId: projectFilter,
@@ -133,6 +134,9 @@ export function InventoryPage() {
     plumberId: effectivePlumberId,
     from,
     to,
+    // The export has what the list shows: its search and "Show archived".
+    search: list.debouncedSearch || undefined,
+    includeArchived: showArchived,
   });
 
   const counts: Partial<Record<InventoryTab, number>> = {
@@ -152,8 +156,7 @@ export function InventoryPage() {
   });
 
   // Client-side tabs: stock catalog and the two server aggregates are fully loaded.
-  // Archived materials (kept because they are used) only when asked for.
-  const [showArchived, setShowArchived] = useState(false);
+  // Archived materials (kept because they are used) only when asked for: see showArchived.
   const archivedCount = materials.filter((material) => material.archivedAt).length;
   const stockRows = useMemo(() => (showArchived ? materials : materials.filter((material) => !material.archivedAt)), [materials, showArchived]);
   const stockView = useClientRows(stockRows, list, { columns: stockColumns });

@@ -37,11 +37,12 @@ async function downloadXlsx(path: string, fallbackFilename: string) {
 }
 
 export const exportsApi = {
-  attendanceRegister(params: { month: number; year: number; projectId?: string }) {
+  attendanceRegister(params: { month: number; year: number; projectId?: string; userId?: string }) {
     const query = buildQuery({
       month: String(params.month),
       year: String(params.year),
       projectId: params.projectId,
+      userId: params.userId,
     });
     return downloadXlsx(`/exports/attendance?${query}`, "attendance-register.xlsx");
   },
@@ -51,6 +52,7 @@ export const exportsApi = {
     return downloadXlsx(`/exports/wages?${query}`, "wage-register.xlsx");
   },
 
+  /** The customers register with the list's filters (search, stage, work done, column filters, TEMP IDs). */
   customerRegister(params: {
     projectId?: string;
     siteId?: string;
@@ -58,6 +60,9 @@ export const exportsApi = {
     city?: string;
     search?: string;
     statKey?: string;
+    stage?: string;
+    columnFilters?: Record<string, string[]>;
+    tempIds?: boolean;
   } = {}) {
     const query = buildQuery({
       projectId: params.projectId,
@@ -66,12 +71,15 @@ export const exportsApi = {
       city: params.city,
       search: params.search,
       statKey: params.statKey,
+      stage: params.stage,
+      columnFilters: params.columnFilters && Object.keys(params.columnFilters).length ? JSON.stringify(params.columnFilters) : undefined,
+      tempIds: params.tempIds ? "true" : undefined,
     });
     return downloadXlsx(`/exports/customers${query ? `?${query}` : ""}`, "customer-register.xlsx");
   },
 
-  inventoryStockSheet(params: { projectId?: string; source?: string } = {}) {
-    const query = buildQuery({ projectId: params.projectId, source: params.source });
+  inventoryStockSheet(params: { projectId?: string; source?: string; search?: string; includeArchived?: boolean } = {}) {
+    const query = buildQuery({ projectId: params.projectId, source: params.source, search: params.search, includeArchived: params.includeArchived ? "true" : undefined });
     return downloadXlsx(`/exports/inventory/stock${query ? `?${query}` : ""}`, "Stock-Sheet.xlsx");
   },
 
@@ -119,17 +127,18 @@ export const exportsApi = {
     return downloadXlsx(`/exports/inventory/pbg-consumption${query ? `?${query}` : ""}`, "PBG-Consumption.xlsx");
   },
 
-  inventoryTotalIssue(params: { projectId?: string; source?: string; from?: string; to?: string } = {}) {
-    const query = buildQuery({ projectId: params.projectId, source: params.source, from: params.from, to: params.to });
+  inventoryTotalIssue(params: { projectId?: string; source?: string; from?: string; to?: string; search?: string } = {}) {
+    const query = buildQuery({ projectId: params.projectId, source: params.source, from: params.from, to: params.to, search: params.search });
     return downloadXlsx(`/exports/inventory/total-issue${query ? `?${query}` : ""}`, "Total-Issue.xlsx");
   },
 
-  inventoryPlumberBalance(params: { projectId?: string; source?: string; plumberId?: string; materialId?: string } = {}) {
+  inventoryPlumberBalance(params: { projectId?: string; source?: string; plumberId?: string; materialId?: string; search?: string } = {}) {
     const query = buildQuery({
       projectId: params.projectId,
       source: params.source,
       plumberId: params.plumberId,
       materialId: params.materialId,
+      search: params.search,
     });
     return downloadXlsx(`/exports/inventory/plumber-balance${query ? `?${query}` : ""}`, "Plumber-Balance.xlsx");
   },

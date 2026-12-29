@@ -110,7 +110,7 @@ export function InventoryDetailPage({ id }: { id: string }) {
 
   function handleExport() {
     if (activeTab === "plumberLedger") {
-      void exportRowsToExcel(`${material?.name}-plumber-ledger.xlsx`, toExportColumns(plumberBalanceColumns), plumberLedgerRows);
+      void exportRowsToExcel(`${material?.name}-plumber-ledger.xlsx`, toExportColumns(plumberBalanceColumns), plumberLedgerView.rows); // as searched on the page
       return;
     }
     // Exports exactly what's currently loaded for this tab (the current
