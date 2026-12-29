@@ -11,6 +11,41 @@ const SIDE = 36;
 const SHOT_COLOURS = ["#ea580c", "#2563eb", "#16a34a", "#9333ea", "#0891b2", "#be123c"];
 const RED = "#dc2626";
 
+type Box = { x: number; y: number; w: number; h: number };
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const LABEL_SIZE = 13;
+const textBox = (text: string, x: number, y: number, anchor: "start" | "end"): Box => {
+  const w = text.length * LABEL_SIZE * 0.62;
+  return { x: anchor === "start" ? x : x - w, y: y - LABEL_SIZE + 2, w, h: LABEL_SIZE + 2 };
+};
+
+/**
+ * Where each bend's label goes: beside its point, on the first side where it hits no other label,
+ * point, START / END, shot number or the north arrow (and, if it can, not the road either); else the
+ * short "B12" there; else no label (the point stays, its angle on hover).
+ */
+function placeBendLabels(bends: { no: number; angle: number; at: { x: number; y: number } }[], obstacles: Box[], road: { x: number; y: number }[]) {
+  const taken = [...obstacles, ...bends.map(({ at }) => ({ x: at.x - 6, y: at.y - 6, w: 12, h: 12 }))];
+  const onRoad = (box: Box) => road.some((point) => point.x > box.x && point.x < box.x + box.w && point.y > box.y && point.y < box.y + box.h);
+  const sides: [number, number, "start" | "end"][] = [[9, -8, "start"], [9, 18, "start"], [-9, -8, "end"], [-9, 18, "end"], [0, -14, "start"], [0, 26, "start"]];
+  return bends.map((bend) => {
+    for (const text of [`B${bend.no} ${Math.round(bend.angle)}°`, `B${bend.no}`]) {
+      for (const strict of [true, false]) {
+        for (const [dx, dy, anchor] of sides) {
+          const x = bend.at.x + dx;
+          const y = bend.at.y + dy;
+          const box = textBox(text, x, y, anchor);
+          if (box.x < 2 || box.x + box.w > W - 2 || box.y < TOP - 8) continue;
+          if (taken.some((other) => overlaps(box, other)) || (strict && onRoad(box))) continue;
+          taken.push(box);
+          return { ...bend, label: { text, x, y, anchor } };
+        }
+      }
+    }
+    return { ...bend, label: null };
+  });
+}
+
 /** The scale bar's length: a round number of metres about a fifth of the drawing wide. */
 function scaleBar(pxPerMetre: number) {
   const target = (W / 5) / pxPerMetre;
@@ -59,6 +94,23 @@ export function LineRoadPreview({ road, shots }: { road: HddRoadRoute; shots: Hd
   const bar = scaleBar(scale);
   const start = toScreen(road.entry);
   const end = toScreen(road.exit);
+  const roadOnScreen = road.points.map((point) => toScreen(point));
+  // North arrow in the top corner (right, else left) the road keeps away from.
+  const arrowRight = { x: W - 50, y: TOP - 4, w: 36, h: 48 };
+  const arrowLeft = { x: 14, y: TOP - 4, w: 36, h: 48 };
+  const near = (box: Box) => roadOnScreen.some((point) => point.x > box.x - 30 && point.x < box.x + box.w + 30 && point.y > box.y - 30 && point.y < box.y + box.h + 30);
+  const arrowBox = near(arrowRight) && !near(arrowLeft) ? arrowLeft : arrowRight;
+  const shotMarks = pieces.map((piece) => toScreen(pointAtChainage(road.points, (piece.from + piece.to) / 2)));
+  const bendLabels = placeBendLabels(
+    road.bends.map((bend) => ({ no: bend.no, angle: bend.angle, at: toScreen(pointAtChainage(road.points, bend.chainage)) })),
+    [
+      arrowBox,
+      ...[start, end].flatMap((at, index) => [{ x: at.x - 9, y: at.y - 9, w: 18, h: 18 }, textBox(index ? "END" : "START", at.x - (index ? 15 : 24), at.y - 14, "start")]),
+      ...shotMarks.map((at) => ({ x: at.x - 13, y: at.y - 13, w: 26, h: 26 })),
+    ],
+    roadOnScreen,
+  );
+  const unlabelled = bendLabels.filter((bend) => !bend.label);
 
   return (
     <div className="space-y-1.5">
@@ -85,17 +137,18 @@ export function LineRoadPreview({ road, shots }: { road: HddRoadRoute; shots: Hd
             </g>
           );
         })}
-        {road.bends.map((bend) => {
-          const at = toScreen(pointAtChainage(road.points, bend.chainage));
-          return (
-            <g key={bend.no}>
-              <circle cx={at.x} cy={at.y} r={5} fill="#fff" stroke="#475569" strokeWidth={1.8} />
-              <text x={at.x + 9} y={at.y - 8} fontSize={13} fontWeight={600} fill="#334155" paintOrder="stroke" stroke="#fff" strokeWidth={3}>
-                B{bend.no} {Math.round(bend.angle)}°
-              </text>
-            </g>
-          );
-        })}
+        {bendLabels.map(({ no, angle, at }) => (
+          <circle key={no} cx={at.x} cy={at.y} r={5} fill="#fff" stroke="#475569" strokeWidth={1.8}>
+            <title>{`B${no} ${Math.round(angle)}°`}</title>
+          </circle>
+        ))}
+        {bendLabels.map(({ no, label }) =>
+          label ? (
+            <text key={no} x={label.x} y={label.y} textAnchor={label.anchor} fontSize={LABEL_SIZE} fontWeight={600} fill="#334155" paintOrder="stroke" stroke="#fff" strokeWidth={3}>
+              {label.text}
+            </text>
+          ) : null,
+        )}
         {(road.via ?? []).map((point, index) => {
           const at = toScreen(point);
           return <rect key={index} x={at.x - 5} y={at.y - 5} width={10} height={10} fill="#fff" stroke="#0f172a" strokeWidth={1.8} transform={`rotate(45 ${at.x} ${at.y})`} />;
@@ -113,7 +166,7 @@ export function LineRoadPreview({ road, shots }: { road: HddRoadRoute; shots: Hd
         ))}
 
         {/* North arrow (the drawing is north-up). */}
-        <g transform={`translate(${W - 34} 30)`}>
+        <g transform={`translate(${arrowBox.x + arrowBox.w / 2} ${arrowBox.y + 18})`}>
           <polygon points="0,-14 8,10 0,5 -8,10" fill="#0f172a" />
           <text y={26} textAnchor="middle" fontSize={12} fontWeight={700} fill="#0f172a">
             N
@@ -132,6 +185,11 @@ export function LineRoadPreview({ road, shots }: { road: HddRoadRoute; shots: Hd
           Road data © OpenStreetMap contributors
         </text>
       </svg>
+      {unlabelled.length ? (
+        <p className="text-xs text-muted-foreground">
+          {`Bends too close together to label: ${unlabelled.map(({ no, angle }) => `B${no} ${Math.round(angle)}°`).join(", ")}`}
+        </p>
+      ) : null}
       {overshoots.map((piece) => (
         <p key={piece.id} className="text-sm font-medium text-destructive">
           {`Shot ${piece.shotNo} drills ${metres(piece.past, 0)} m past the line's end.`}
