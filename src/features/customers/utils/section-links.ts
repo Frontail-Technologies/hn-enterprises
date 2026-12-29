@@ -2,6 +2,7 @@ const customerSectionLinksBeforeGroups = [
   { href: "#customer-details", label: "Customer Details" },
   { href: "#survey", label: "Survey" },
   { href: "#commissioning", label: "Meter" },
+  { href: "#status", label: "Status" },
   { href: "#isometric", label: "GI · Isometric Drawing" },
   { href: "#gi", label: "GI · Pipe" },
   { href: "#isolation", label: "GI · Material" },

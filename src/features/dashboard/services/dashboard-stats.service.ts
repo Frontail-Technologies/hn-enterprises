@@ -8,6 +8,7 @@ export type DashboardStatKey =
   | "gc-done"
   | "conversion-done"
   | "jmr-done"
+  | "job-card-done"
   | "gi-bill-done"
   | "gc-bill-done"
   | "conversion-bill-done"
@@ -69,6 +70,11 @@ export const dashboardStatDefinitions: DashboardStatDefinition[] = [
     key: "conversion-done",
     title: "Conversion Done",
     helperText: "Conversion date available",
+  },
+  {
+    key: "job-card-done",
+    title: "Job Card Done",
+    helperText: "Job card marked done",
   },
   {
     key: "jmr-done",
@@ -213,6 +219,7 @@ function buildRow(customer: Customer, key: DashboardStatKey): DashboardStatRow {
     meterNo: commissioning.meterNo || "-",
     regulatorNo: commissioning.regulatorNo || "-",
     meterReading: commissioning.meterReading || "-",
+    jobCardDone: connection.jobCardDone || "-",
     jmrDone: formatBoolean(billing.jmrDone),
     jmrSubmittedInPbg: formatBoolean(billing.jmrSubmittedInPbg),
     giBillDone: formatBoolean(billing.giBillDone),

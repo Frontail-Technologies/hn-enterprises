@@ -139,6 +139,15 @@ function getStatColumns(statKey: DashboardStatKey): StatColumn[] {
     ];
   }
 
+  if (statKey === "job-card-done") {
+    return [
+      ...identityColumns,
+      { key: "giReportNo", label: "GI Report No.", width: 160, getValue: (row) => row.giReportNo },
+      { key: "jobCardDone", label: "Job Card Done", width: 140, getValue: (row) => row.jobCardDone },
+      { key: "jmrDone", label: "JMR Done", width: 130, getValue: (row) => row.jmrDone },
+    ];
+  }
+
   if (statKey === "jmr-done") {
     return [
       ...identityColumns,

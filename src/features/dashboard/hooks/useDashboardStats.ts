@@ -8,6 +8,7 @@ export type AdminDashboardStats = {
   "gc-done": number;
   "conversion-done": number;
   "jmr-done": number;
+  "job-card-done": number;
   "gi-bill-done": number;
   "gc-bill-done": number;
   "conversion-bill-done": number;

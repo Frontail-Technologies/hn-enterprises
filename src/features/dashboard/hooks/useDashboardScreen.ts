@@ -5,8 +5,8 @@ import { useDashboardPreferencesStore } from "@/features/dashboard/store/dashboa
 import { METRIC_ICON_BY_ID, DEFAULT_METRIC_ICON } from "@/features/dashboard/data/dashboard-metric-icons";
 import type { DashboardPeriod } from "@/features/dashboard/model/dashboard-overview.types";
 
-/** Cards hidden for now: the customer page no longer has Billing & Remarks, where these ticks were set. */
-const HIDDEN_METRIC_IDS = new Set(["jmr-done", "gi-bill-done", "gc-bill-done", "conversion-bill-done"]);
+/** Bill cards hidden: not wanted on the dashboard (JMR and job card are set from the app's Status tab / the panel). */
+const HIDDEN_METRIC_IDS = new Set(["gi-bill-done", "gc-bill-done", "conversion-bill-done"]);
 
 const PERIOD_VALUES = ["today", "this-month", "this-year", "custom-month", "custom-year"] as const;
 

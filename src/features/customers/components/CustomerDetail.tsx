@@ -137,6 +137,23 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       </SectionCard>
     ),
     "gc-drawing": <GcDrawingCard customer={customer} />,
+    // Job card / JMR paper work: set from the app's Status tab (sent for approval above) or here by Edit / Bulk Edit.
+    "status": (
+      <SectionCard title="Status">
+        <KeyValueGridFor
+          fields={[
+            { key: "jobCardDone", label: "Job Card Done" },
+            { key: "jmrDone", label: "JMR Done" },
+            { key: "jmrSubmittedInPbg", label: "JMR Submitted in PBG" },
+          ]}
+          values={{
+            jobCardDone: customer.customerConnection.jobCardDone || "-",
+            jmrDone: customer.billingCompletion.jmrDone ? "Yes" : "No",
+            jmrSubmittedInPbg: customer.billingCompletion.jmrSubmittedInPbg ? "Yes" : "No",
+          }}
+        />
+      </SectionCard>
+    ),
     "commissioning": (
       <CustomerCommissioningDetail
         commissioningConversion={customer.commissioningConversion}
@@ -203,7 +220,7 @@ const REVIEW_KEYS_BY_SECTION: Partial<Record<string, ReviewSectionKey[]>> = {
   lmc: ["lmcPipelineWork"],
   mdpe: ["mdpeFittings"],
   commissioning: ["commissioningConversion"],
-  billing: ["billingCompletion"],
+  status: ["billingCompletion"],
 };
 
 function KeyValueGridFor<T extends Record<string, string | boolean>>({
