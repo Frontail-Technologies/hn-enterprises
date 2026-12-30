@@ -36,6 +36,7 @@ import {
   type IsometricStep,
 } from "./isometric";
 import { DrawingMaterials, blankFieldsFromDrawing } from "./DrawingMaterials";
+import { StockFromDrawing, type StockFromDrawingHandle } from "./StockFromDrawing";
 import { IsometricCanvas, type CanvasTool } from "./IsometricCanvas";
 import { downloadSheetPng, printSheet } from "@/features/drawing/sheet-export";
 import { ToolMark } from "./ToolMark";
@@ -89,17 +90,25 @@ export function IsometricPage({ customerId }: { customerId: string }) {
   useBreadcrumbLabel(customerId, customer?.customerConnection.customerName);
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "super_admin";
+  // Out here, not in the workspace: a save re-keys the workspace, and the question comes right after it.
+  const stock = useRef<StockFromDrawingHandle>(null);
 
   if (isLoading) return <PageLoading />;
   if (isError || !customer) return <p className="p-4 text-sm text-destructive">Unable to load this customer.</p>;
 
   // Keyed by the saved drawing, so a fresh save resets the editor state.
-  return <IsometricWorkspace key={customer.isometricDrawing?.updatedAt ?? "new"} customer={customer} canEdit={canEdit} />;
+  return (
+    <>
+      <IsometricWorkspace key={customer.isometricDrawing?.updatedAt ?? "new"} customer={customer} canEdit={canEdit} onSaved={() => stock.current?.start(true)} />
+      {canEdit ? <StockFromDrawing hideButton handle={stock} steps={customer.isometricDrawing?.steps ?? []} customer={customer} /> : null}
+    </>
+  );
 }
 
 const KEY_DIRECTIONS: Record<string, IsometricDirection> = { u: "up", d: "down", r: "right", l: "left", f: "front", b: "back" };
 
-function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit: boolean }) {
+/** `onSaved`: after a save (and the material put in the customer), the page asks about the stock. */
+function IsometricWorkspace({ customer, canEdit, onSaved }: { customer: Customer; canEdit: boolean; onSaved: () => void }) {
   const saved = customer.isometricDrawing;
   const hasDrawing = Boolean(saved?.steps.length);
   const [editing, setEditing] = useState(canEdit && !hasDrawing);
@@ -251,12 +260,14 @@ function IsometricWorkspace({ customer, canEdit }: { customer: Customer; canEdit
 
   const handleSave = async () => {
     try {
-      await save.mutateAsync(draft);
+      // Not into stock yet: once saved, the page asks whether to add the material to inventory.
+      await save.mutateAsync({ drawing: draft, stock: false });
       setEditing(false);
       // The drawing's material goes into the customer's blank fields straight away (GI pipe,
       // valves, fittings); what is already typed stays, the card below shows any difference.
       const blank = blankFieldsFromDrawing(draft.steps, customer);
-      if (blank) await fill.mutateAsync({ ...blank, replace: [] }).catch(() => undefined);
+      if (blank) await fill.mutateAsync({ ...blank, replace: [], stock: false }).catch(() => undefined);
+      onSaved();
     } catch {
       // The mutation shows the error; the changes stay in the editor.
     }

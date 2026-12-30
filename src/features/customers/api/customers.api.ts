@@ -267,14 +267,15 @@ export const customersApi = {
   },
 
   /** Fills the customer's blank GI / valves / fittings fields from the drawing's material (typed values are kept). */
-  fillMaterialFromDrawing(id: string, body: Partial<Record<"giMeasurements" | "valvesRegulators" | "fittingsAccessories", Record<string, string>>> & { replace?: string[] }) {
+  fillMaterialFromDrawing(id: string, body: Partial<Record<"giMeasurements" | "valvesRegulators" | "fittingsAccessories", Record<string, string>>> & { replace?: string[]; stock?: boolean }) {
     return apiRequest<{ filled: { section: string; field: string; value: string; was?: string }[]; stockEntry?: StockEntry | null }>(`/customers/${id}/material-from-drawing`, {
       method: "PATCH",
       body: JSON.stringify(body),
     });
   },
 
-  async saveIsometricDrawing(id: string, drawing: IsometricDrawing): Promise<IsometricDrawing & { stockEntry?: StockEntry | null }> {
+  /** `stock` false: the material isn't entered in stock on this save (the page asks first). */
+  async saveIsometricDrawing(id: string, drawing: IsometricDrawing, options: { stock?: boolean } = {}): Promise<IsometricDrawing & { stockEntry?: StockEntry | null }> {
     const { steps, plumber, supervisor, elbow, clamp, nipple, notes } = drawing;
     return apiRequest<IsometricDrawing & { stockEntry?: StockEntry | null }>(`/customers/${id}/isometric`, {
       method: "PUT",
@@ -295,6 +296,7 @@ export const customersApi = {
         notes: notes?.trim() || undefined,
         // What the drawing counts, for the stock entries the server makes.
         materials: stockMaterials(steps),
+        ...(options.stock === false ? { stock: false } : {}),
       }),
     });
   },

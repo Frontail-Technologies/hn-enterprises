@@ -61,7 +61,7 @@ export function useSaveCustomerWithPipeRecords(mode: "create" | "edit", id: stri
 export function useSaveIsometricDrawing(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (drawing: IsometricDrawing) => customersApi.saveIsometricDrawing(id, drawing),
+    mutationFn: ({ drawing, stock }: { drawing: IsometricDrawing; stock?: boolean }) => customersApi.saveIsometricDrawing(id, drawing, { stock }),
     onSuccess: ({ stockEntry, ...saved }) => {
       queryClient.setQueryData<Customer>(customerKey(id), (current) => (current ? { ...current, isometricDrawing: saved } : current));
       queryClient.invalidateQueries({ queryKey: ["activity"] });

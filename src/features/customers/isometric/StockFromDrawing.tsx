@@ -2,7 +2,7 @@
 
 import { round2 } from "@/lib/format";
 import { FormField } from "@/components/shared/FormField";
-import { useState } from "react";
+import { useImperativeHandle, useState, type Ref } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { PackageIcon, WarningIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
@@ -37,9 +37,25 @@ const post = (customerId: string, items: { name: string; qty: number; unit: stri
  * older customers and for another plumber: a preview (item, qty, what the plumber holds, how much is
  * short), then one click. What was entered before is replaced, not added to.
  */
-export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; customer: Customer }) {
+/** Opens the dialog from outside: the drawing page does, right after the drawing is saved. */
+export type StockFromDrawingHandle = { start: (afterSave?: boolean) => void };
+
+export function StockFromDrawing({
+  steps,
+  customer,
+  hideButton = false,
+  handle,
+}: {
+  steps: IsometricStep[];
+  customer: Customer;
+  /** Only the dialog (opened through `handle`), no button. */
+  hideButton?: boolean;
+  handle?: Ref<StockFromDrawingHandle>;
+}) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  /** Opened by saving the drawing: asks whether to enter it ("Not now" leaves the stock as it was). */
+  const [afterSave, setAfterSave] = useState(false);
   const [result, setResult] = useState<StockResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [target, setTarget] = useState<Target>({ plumberId: customer.customerConnection.plumberId ?? "", supervisorId: "" });
@@ -94,23 +110,28 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
       if (!done.posted) setOpen(false);
     });
 
+  const start = (fromSave = false) => {
+    if (!items.length && !listed) return;
+    setAfterSave(fromSave);
+    setOpen(true);
+    preview(target);
+  };
+  useImperativeHandle(handle, () => ({ start }));
+
   if (!items.length && !listed) return null;
   return (
     <>
-      <Button
+      {hideButton ? null : <Button
         type="button"
         size="sm"
         variant="outline"
         className="mt-2 w-full"
         disabled={busy}
-        onClick={() => {
-          setOpen(true);
-          preview(target);
-        }}
+        onClick={() => start()}
       >
         <PackageIcon />
         Enter in the stock sheet
-      </Button>
+      </Button>}
 
       <Dialog
         open={open}
@@ -122,7 +143,7 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
       >
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{result?.posted ? "Entered in the stock sheet" : "Enter this customer's material in stock?"}</DialogTitle>
+            <DialogTitle>{result?.posted ? "Entered in the stock sheet" : afterSave ? "Drawing saved. Add the material to inventory?" : "Enter this customer's material in stock?"}</DialogTitle>
             <DialogDescription>
               {result?.posted
                 ? `${result.posted} items are now ${result.plumberName}'s consumption for this customer (Inventory › Consumption). Where the plumber held too little, the short quantity still has to be issued to them.`
@@ -210,7 +231,7 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
                 setResult(null);
               }}
             >
-              {result?.posted ? "Close" : "Cancel"}
+              {result?.posted ? "Close" : afterSave ? "Not now" : "Cancel"}
             </Button>
             {!result?.posted && missing.length ? (
               <Button type="button" variant="outline" disabled={busy} onClick={() => void addMissing()}>
