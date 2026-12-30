@@ -34,7 +34,7 @@ export function useResetCustomerColumns() {
     mutationFn: () => customersApi.resetColumns(),
     onSuccess: (resolved) => {
       queryClient.setQueryData(customerColumnsKey, resolved);
-      toast.success("Columns reset to default");
+      toast.success("Columns are in the client's sheet order");
     },
     onError: (error: Error) => toast.error(error.message || "Failed to reset columns"),
   });

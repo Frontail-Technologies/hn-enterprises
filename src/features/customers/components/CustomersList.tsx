@@ -11,6 +11,7 @@ import {
   PlusIcon,
   UploadSimpleIcon,
   FilePdfIcon,
+  PathIcon,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -37,7 +38,7 @@ import { useCustomerColumnsQuery } from "../queries/useCustomerColumns";
 import { useDownloadCustomerRegister } from "@/features/exports/hooks/useExports";
 import { useBulkCustomerSelection } from "../hooks/useBulkCustomerSelection";
 import { useBulkFieldOptions } from "../hooks/useBulkFieldOptions";
-import { useBulkDeleteCustomers, useBulkRemarkCustomers, useBulkUpdateCustomers } from "../hooks/useCustomerBulk";
+import { useBulkDeleteCustomers, useBulkGcDrawing, useBulkRemarkCustomers, useBulkUpdateCustomers } from "../hooks/useCustomerBulk";
 import { buildBulkQuickSuccessMessage, type BulkQuickAction } from "../utils/bulk-quick-actions";
 import { BulkActionToolbar } from "./bulk/BulkActionToolbar";
 import { BulkLockButtons } from "@/components/shared/RecordLock";
@@ -51,6 +52,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ReplaceTempIdsDialog } from "./ReplaceTempIdsDialog";
 import { BulkPdfDialog } from "./bulk/BulkPdfDialog";
 import { CustomizeColumnsDialog } from "./CustomizeColumnsDialog";
+import { BulkGcDrawingDialog } from "./bulk/BulkGcDrawingDialog";
 import type { CustomerBulkChanges } from "../types/customer-bulk.types";
 import { CustomerDeleteOptions, DEFAULT_CUSTOMER_DELETE_CHOICES, type CustomerDeleteChoices } from "./CustomerDeleteOptions";
 
@@ -291,12 +293,14 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [quickActionDialogOpen, setQuickActionDialogOpen] = useState(false);
   const [activeQuickAction, setActiveQuickAction] = useState<BulkQuickAction | null>(null);
+  const [gcDrawingOpen, setGcDrawingOpen] = useState(false);
   const [remarkDialogOpen, setRemarkDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   const bulkFieldOptions = useBulkFieldOptions();
   const bulkUpdate = useBulkUpdateCustomers();
   const bulkRemark = useBulkRemarkCustomers();
+  const bulkGcDrawing = useBulkGcDrawing();
   const bulkDelete = useBulkDeleteCustomers();
   const [deleteChoices, setDeleteChoices] = useState<CustomerDeleteChoices>(DEFAULT_CUSTOMER_DELETE_CHOICES);
 
@@ -585,6 +589,12 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
                 Make report
               </Button>
             ) : null}
+            {canBulkEdit ? (
+              <Button type="button" variant="outline" size="sm" className="h-8 gap-1 text-xs" onClick={() => setGcDrawingOpen(true)}>
+                <PathIcon size={14} />
+                GC drawing
+              </Button>
+            ) : null}
             <BulkLockButtons type="customer" ids={Array.from(selection.selectedIds)} onDone={selection.clear} size="sm" />
           </>
         }
@@ -663,6 +673,15 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         selectedCount={selection.selectedIds.size}
         isSubmitting={bulkUpdate.isPending}
         onSubmit={handleQuickActionSubmit}
+      />
+      <BulkGcDrawingDialog
+        open={gcDrawingOpen}
+        onOpenChange={setGcDrawingOpen}
+        selectedCount={selection.selectedIds.size}
+        isSubmitting={bulkGcDrawing.isPending}
+        onSubmit={(action) =>
+          bulkGcDrawing.mutate({ ids: Array.from(selection.selectedIds), action }, { onSuccess: () => setGcDrawingOpen(false) })
+        }
       />
       <BulkRemarkDialog
         open={remarkDialogOpen}

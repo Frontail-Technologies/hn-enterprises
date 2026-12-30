@@ -152,6 +152,9 @@ export function GcDrawingEditorPage({ customerId }: { customerId: string }) {
   );
 }
 
+/** What the editor opens on: the drawing made by hand (also when it was taken off the report), else the automatic one. */
+const start = (saved: LaneSketch, view: LaneSketchView) => ((saved.mode === "edited" || saved.mode === "none") && saved.objects?.length ? saved.objects : autoObjects(view));
+
 function Workspace({
   batch,
   customers,
@@ -171,7 +174,7 @@ function Workspace({
     const data = resolveBatchReportData({ name: batch.name, inputs: { ...batch.inputs, laneSketch: { ...saved, mode: "auto", objects: undefined } } }, customers, project);
     return data.laneSketch ?? { houses: [], flow: "both", laneName: batch.name, pipeSize: "" };
   }, [batch.inputs, batch.name, customers, project, saved]);
-  const { draft, setDraft, undo, redo, reset, canUndo, canRedo } = useDraftHistory<SketchObject[]>(() => (saved.mode === "edited" && saved.objects?.length ? saved.objects : autoObjects(view)));
+  const { draft, setDraft, undo, redo, reset, canUndo, canRedo } = useDraftHistory<SketchObject[]>(() => (start(saved, view)));
   const objects = draft;
   const save = useSaveReportBatch(batch.projectId);
   const queryClient = useQueryClient();
@@ -434,11 +437,11 @@ function Workspace({
               <MagnifyingGlassPlusIcon />
             </Button>
             {dirty ? (
-              <Button type="button" variant="outline" disabled={save.isPending} onClick={() => reset(saved.mode === "edited" && saved.objects?.length ? saved.objects : autoObjects(view))}>
+              <Button type="button" variant="outline" disabled={save.isPending} onClick={() => reset(start(saved, view))}>
                 Discard
               </Button>
             ) : null}
-            <Button type="button" disabled={!dirty || save.isPending} onClick={() => void submit().catch(() => undefined)}>
+            <Button type="button" disabled={(!dirty && saved.mode !== "none") || save.isPending} onClick={() => void submit().catch(() => undefined)}>
               {save.isPending ? "Saving..." : "Save"}
             </Button>
           </>

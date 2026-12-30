@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { customersBulkApi } from "../services/customers-bulk.service";
-import type { CustomerBulkChanges } from "../types/customer-bulk.types";
+import type { CustomerBulkChanges, GcDrawingAction } from "../types/customer-bulk.types";
 import { showUndoToast, undoDelete } from "@/lib/undo-toast";
 
 const customersKey = ["customers"] as const;
@@ -28,6 +28,21 @@ export function useBulkRemarkCustomers() {
       toast.success(`Remark added to ${result.count} customer${result.count === 1 ? "" : "s"}`);
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to add remark"),
+  });
+}
+
+export function useBulkGcDrawing() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ids, action }: { ids: string[]; action: GcDrawingAction }) => customersBulkApi.gcDrawing(ids, action),
+    onSuccess: ({ count }, { action }) => {
+      // GC drawings are kept with the project's reports.
+      queryClient.invalidateQueries({ queryKey: ["report-batches"] });
+      const drawings = `${count} GC drawing${count === 1 ? "" : "s"}`;
+      if (!count) toast.info("Nothing to change: the selected customers' GC drawings are already that way");
+      else toast.success(action === "remove" ? `${drawings} removed` : action === "restore" ? `${drawings} brought back` : `${drawings} back to automatic`);
+    },
+    onError: (error: Error) => toast.error(error?.message || "Couldn't change the GC drawings"),
   });
 }
 

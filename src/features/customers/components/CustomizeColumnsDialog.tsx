@@ -106,7 +106,7 @@ export function CustomizeColumnsDialog({
           <DialogTitle>Customize Columns</DialogTitle>
           <DialogDescription>
             Drag to reorder, check to show or hide. {visibleCount} of {draft.length} columns visible - the same order is
-            used for Excel export.
+            used for Excel export. &ldquo;Client&apos;s sheet order&rdquo; puts them as in the client&apos;s customer sheet.
           </DialogDescription>
         </DialogHeader>
 
@@ -157,7 +157,7 @@ export function CustomizeColumnsDialog({
         <DialogFooter className="shrink-0 flex-row items-center justify-between border-t border-border px-6 py-4">
           <Button type="button" variant="ghost" size="sm" onClick={handleReset} disabled={resetColumns.isPending}>
             <ArrowCounterClockwiseIcon size={14} />
-            {resetColumns.isPending ? "Resetting..." : "Reset to Default"}
+            {resetColumns.isPending ? "Resetting..." : "Client's sheet order"}
           </Button>
           <div className="flex gap-2">
             <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>

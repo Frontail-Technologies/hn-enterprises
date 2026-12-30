@@ -14,9 +14,9 @@ export type LaneSide = "above" | "below";
 export type LaneFlow = "right" | "left" | "both" | "none";
 
 export type LaneSketch = {
-  /** auto = drawn by the system; edited = the user's objects (the sketch editor); upload = the photo / scan in `inputs.sketch`. */
-  mode?: "auto" | "edited" | "upload";
-  /** The edited sketch's objects (mode "edited"), in SKETCH_BOX units. */
+  /** auto = drawn by the system; edited = the user's objects (the sketch editor); upload = the photo / scan in `inputs.sketch`; none = taken off: the box prints empty. */
+  mode?: "auto" | "edited" | "upload" | "none";
+  /** The edited sketch's objects (mode "edited"; kept while "none", to bring back), in SKETCH_BOX units. */
   objects?: SketchObject[];
   /** Left to right. */
   houses?: { customerId: string; side?: LaneSide; label?: string }[];
@@ -127,7 +127,7 @@ export function laneSketchView(saved: LaneSketch | undefined, customers: Custome
 /** Whether a report prints the drawn sketch (else its uploaded picture). Old reports with a picture keep it. */
 export const drawsLaneSketch = (inputs: Record<string, unknown> | undefined) => {
   const sketch = inputs?.laneSketch as LaneSketch | undefined;
-  return sketch?.mode ? sketch.mode !== "upload" : !inputs?.sketch;
+  return sketch?.mode ? sketch.mode !== "upload" && sketch.mode !== "none" : !inputs?.sketch;
 };
 
 // ---------------------------------------------------------------- objects

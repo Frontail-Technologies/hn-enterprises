@@ -35,3 +35,6 @@ export type CustomerBulkFieldKey =
   | "conversionBillDone";
 
 export type CustomerBulkQuickField = CustomerBulkFieldKey;
+
+/** The selected customers' GC drawings: taken off the report, brought back, or drawn from the data again. */
+export type GcDrawingAction = "remove" | "restore" | "auto";
