@@ -45,6 +45,8 @@ export type IsometricDrawing = {
   notes?: string;
   /** What the drawing counts, kept with it for the stock entries. */
   materials?: { name: string; qty: number; unit: string }[];
+  /** Taken off the reports (kept, to bring back); saving the drawing shows it again. */
+  hidden?: boolean;
   updatedAt?: string;
   updatedByName?: string | null;
 };

@@ -30,6 +30,9 @@ export function IsometricSection({ customer, canEdit }: { customer: Customer; ca
         ) : null
       }
     >
+      {hasDrawing && drawing?.hidden ? (
+        <p className="-mt-1 mb-3 text-xs text-muted-foreground">Removed from the reports: they print an empty drawing box. Open the drawing, edit and save it to use it again.</p>
+      ) : null}
       {hasDrawing && drawing ? (
         <div className="flex flex-wrap items-start gap-5">
           <Link href={href} className="block w-[220px] shrink-0 overflow-hidden rounded-lg border border-border bg-white transition-shadow hover:shadow-card">

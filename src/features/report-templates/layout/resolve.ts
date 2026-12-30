@@ -235,7 +235,7 @@ export function resolveCustomerReportData(customer: Customer, project?: Project,
     project,
   );
   const own = Object.fromEntries(Object.entries(single.values).filter(([key]) => /^(gc|totals|batch)\./.test(key)));
-  return { values: { ...own, ...values }, lists: { gi: single.lists.gi ?? [] }, images: base.images, drawing, signature, laneSketch: single.laneSketch };
+  return { values: { ...own, ...values }, lists: { gi: single.lists.gi ?? [] }, images: base.images, drawing: drawing?.hidden ? null : drawing, signature, laneSketch: single.laneSketch };
 }
 
 export type ReportBatchRecord = {

@@ -841,7 +841,7 @@ function getCustomerReportStatus(templateId: ReportTemplateId, customer?: Custom
   const billing = customer.billingCompletion;
   if (templateId === "jmr-customer-consent") return billing.jmrDone ? "Completed" : "Pending";
   if (templateId === "conversion-report") return billing.conversionBillDone || customer.commissioningConversion.conversionDate ? "Completed" : "Pending";
-  if (templateId === "png-connection-job-card") return customer.isometricDrawing?.steps.length ? "Completed" : "Pending";
+  if (templateId === "png-connection-job-card") return customer.isometricDrawing?.steps.length && !customer.isometricDrawing.hidden ? "Completed" : "Pending";
   return "Pending";
 }
 

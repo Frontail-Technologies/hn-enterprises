@@ -36,5 +36,6 @@ export type CustomerBulkFieldKey =
 
 export type CustomerBulkQuickField = CustomerBulkFieldKey;
 
-/** The selected customers' GC drawings: taken off the report, brought back, or drawn from the data again. */
-export type GcDrawingAction = "remove" | "restore" | "auto";
+export type DrawingKind = "gi" | "gc";
+/** The selected customers' drawings: taken off the reports, brought back, or (GC) drawn from the data again. */
+export type DrawingAction = "remove" | "restore" | "auto";
