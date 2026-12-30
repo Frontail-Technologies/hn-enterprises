@@ -33,6 +33,24 @@ export function useSaveMdpeLine(projectId: string) {
   });
 }
 
+/** Moves a line (with its shots and map marks) to another project. */
+export function useMoveMdpeLine(fromProjectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, projectId }: { id: string; projectId: string }) => mdpeApi.moveLine(id, projectId),
+    onSuccess: (line) => {
+      void queryClient.invalidateQueries({ queryKey: linesKey(fromProjectId) });
+      void queryClient.invalidateQueries({ queryKey: linesKey(line.projectId) });
+      void queryClient.invalidateQueries({ queryKey: lineKey(line.id) });
+      void queryClient.invalidateQueries({ queryKey: ["hdd-shot"] });
+      // Bills, laying sheets and markers of both projects are worked out from the lines.
+      void queryClient.invalidateQueries({ queryKey: ["client-billing"] });
+      toast.success("MDPE line moved");
+    },
+    onError: (error: Error) => toast.error(error.message || "Couldn't move the MDPE line"),
+  });
+}
+
 export function useDeleteMdpeLine(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({

@@ -6,6 +6,7 @@ export const mdpeApi = {
   line: (id: string) => apiRequest<MdpeLineWithShots>(`/mdpe-lines/${id}`),
   createLine: (projectId: string, body: MdpeLineInput) => apiRequest<MdpeLine>("/mdpe-lines", { method: "POST", body: JSON.stringify({ projectId, ...body }) }),
   updateLine: (id: string, body: Partial<MdpeLineInput>) => apiRequest<MdpeLine>(`/mdpe-lines/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  moveLine: (id: string, projectId: string) => apiRequest<MdpeLine>(`/mdpe-lines/${id}/move`, { method: "POST", body: JSON.stringify({ projectId }) }),
   removeLine: (id: string) => apiRequest<{ id: string }>(`/mdpe-lines/${id}`, { method: "DELETE" }),
 
   shot: (id: string) => apiRequest<HddShotWithLine>(`/hdd-shots/${id}`),

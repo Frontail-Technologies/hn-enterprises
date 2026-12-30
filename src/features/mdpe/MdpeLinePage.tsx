@@ -5,7 +5,7 @@ import type { Project } from "@/features/projects/types/project.types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { FileArrowUpIcon, NotePencilIcon, PathIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowsLeftRightIcon, FileArrowUpIcon, NotePencilIcon, PathIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { DeleteConfirmDialog, UNDOABLE_DELETE_NOTE } from "@/components/shared/DeleteConfirmDialog";
@@ -25,6 +25,7 @@ import { lineRoadOf } from "./line-road";
 import { LineRoadPreview } from "./LineRoadPreview";
 import { mdpeApi } from "./mdpe.api";
 import { MdpeLineDialog } from "./MdpeLineDialog";
+import { MoveMdpeLineDialog } from "./MoveMdpeLineDialog";
 import { useCreateHddShots, useDeleteHddShot, useDeleteMdpeLine, useMdpeLine, useSaveMdpeLine } from "./useMdpe";
 import type { HddShot, MdpeLineWithShots, ParsedHddShot } from "./types";
 
@@ -53,6 +54,7 @@ export function MdpeLinePage({ projectId, lineId }: { projectId: string; lineId:
 function LineView({ line, projectName, project }: { line: MdpeLineWithShots; projectName?: string; project?: Pick<Project, "reportSettings"> }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [deletingLine, setDeletingLine] = useState(false);
   const [deleting, setDeleting] = useState<HddShot | null>(null);
   const [adding, setAdding] = useState(false);
@@ -114,6 +116,9 @@ function LineView({ line, projectName, project }: { line: MdpeLineWithShots; pro
             </Button>
             <Button type="button" variant="outline" onClick={() => setEditing(true)}>
               <NotePencilIcon /> Edit line
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setMoving(true)}>
+              <ArrowsLeftRightIcon /> Move
             </Button>
             <Button type="button" variant="outline" className="text-destructive" onClick={() => setDeletingLine(true)}>
               <TrashIcon /> Delete
@@ -222,6 +227,13 @@ function LineView({ line, projectName, project }: { line: MdpeLineWithShots; pro
       </SectionCard>
 
       <MdpeLineDialog projectId={line.projectId} line={line} open={editing} onOpenChange={setEditing} />
+      <MoveMdpeLineDialog
+        line={line}
+        shotCount={line.shots.length}
+        open={moving}
+        onOpenChange={setMoving}
+        onMoved={(moved) => router.replace(`/projects/${moved.projectId}/mdpe/${moved.id}`)}
+      />
       <AddShotDialog
         open={adding}
         onOpenChange={setAdding}
