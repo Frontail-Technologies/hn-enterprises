@@ -225,6 +225,8 @@ export function DatePicker({ value, onChange, placeholder, className }: DatePick
             }}
             onKeyDown={(event) => keyDown(part, event)}
             onPaste={paste}
+            // The app's global :focus-visible ring would draw round each part; the whole box shows focus instead.
+            style={{ outline: "none" }}
             onChange={(event) => update({ ...parts, [part]: event.target.value.replace(/\D/g, "").slice(0, LENGTH[part]) })}
             className={cn(
               "rounded-sm bg-transparent p-0 text-center caret-transparent outline-none placeholder:text-muted-foreground focus:bg-primary/15 focus:text-foreground",
