@@ -336,7 +336,7 @@ export async function importBillWorkbook(buffer: ArrayBuffer): Promise<ImportedW
             // This bill's deductions = MOP cumulative less "upto previous bill".
             incomeTaxTds: mopFigures.incomeTaxTds - (mopPrevious?.incomeTaxTds ?? 0),
             gstTds: mopFigures.gstTds - (mopPrevious?.gstTds ?? 0),
-            retention: mopFigures.retention - (mopPrevious?.retention ?? 0) - (mopFigures.retentionRelease - (mopPrevious?.retentionRelease ?? 0)),
+            // Retention isn't taken off the MOP's net payable, so not off its Payments row either.
           },
         }
       : null,

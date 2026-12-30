@@ -5,7 +5,7 @@ import type { Project } from "@/features/projects/types/project.types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { ArrowsLeftRightIcon, FileArrowUpIcon, NotePencilIcon, PathIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowsLeftRightIcon, DownloadSimpleIcon, FileArrowUpIcon, NotePencilIcon, PathIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { DeleteConfirmDialog, UNDOABLE_DELETE_NOTE } from "@/components/shared/DeleteConfirmDialog";
@@ -18,7 +18,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
-import { metres, profileRows, shotFigures } from "./hdd";
+import { exportLineShots } from "./export-shots";
+import { metres, missingDepths, profileRows, shotFigures } from "./hdd";
 import { orderShots } from "./as-graph";
 import { gpsText } from "./gps";
 import { lineRoadOf } from "./line-road";
@@ -51,13 +52,15 @@ export function MdpeLinePage({ projectId, lineId }: { projectId: string; lineId:
   return <LineView line={line} projectName={project?.name} project={project} />;
 }
 
-function LineView({ line, projectName, project }: { line: MdpeLineWithShots; projectName?: string; project?: Pick<Project, "reportSettings"> }) {
+function LineView({ line, projectName, project }: { line: MdpeLineWithShots; projectName?: string; project?: Project }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
   const [deletingLine, setDeletingLine] = useState(false);
   const [deleting, setDeleting] = useState<HddShot | null>(null);
   const [adding, setAdding] = useState(false);
+  /** Shots put in the export so far; null: no export running. */
+  const [exported, setExported] = useState<number | null>(null);
   const [parsed, setParsed] = useState<ParsedHddShot[] | null>(null);
   const [reading, setReading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -92,6 +95,20 @@ function LineView({ line, projectName, project }: { line: MdpeLineWithShots; pro
     } finally {
       setReading(false);
       if (fileInput.current) fileInput.current.value = "";
+    }
+  };
+
+  const exportShots = async () => {
+    setExported(0);
+    try {
+      await exportLineShots(line, project, setExported);
+      toast.success(`${line.shots.length} shot ${line.shots.length === 1 ? "PDF" : "PDFs"} downloaded`);
+      const blank = line.shots.filter((shot) => missingDepths(shot.rods));
+      if (blank.length) toast.warning(`Depth is missing on some rods of shot ${blank.map((shot) => shot.shotNo).join(", ")}.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't export the shots");
+    } finally {
+      setExported(null);
     }
   };
 
@@ -162,6 +179,9 @@ function LineView({ line, projectName, project }: { line: MdpeLineWithShots; pro
         title="HDD shots"
         action={
           <div className="flex gap-2">
+            <Button type="button" size="sm" variant="outline" disabled={!line.shots.length || !project || exported != null} onClick={() => void exportShots()}>
+              <DownloadSimpleIcon /> {exported == null ? "Export all PDFs" : `Exporting ${exported} of ${line.shots.length}...`}
+            </Button>
             <Button type="button" size="sm" variant="outline" disabled={reading || create.isPending} onClick={() => fileInput.current?.click()}>
               <FileArrowUpIcon /> {reading ? "Reading..." : "Import HDD workbook"}
             </Button>

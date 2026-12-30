@@ -1,5 +1,5 @@
-import { shotFigures, profileRows } from "@/features/mdpe/hdd";
 import type { MdpePipeSize } from "@/features/mdpe/types";
+import { byReportNo, chosenShots, shotLengths, shotSizeOf } from "./bill-shots";
 import { hasMarkers, markerCounts } from "./shot-markers";
 import { rupeesInWords } from "./words";
 import {
@@ -51,7 +51,6 @@ const toNumber = (value: unknown) => {
   const parsed = typeof value === "number" ? value : Number(String(value ?? "").replace(/,/g, ""));
   return Number.isFinite(parsed) ? parsed : 0;
 };
-const inPeriod = (date: string | null | undefined, from: string, to: string) => Boolean(date) && date!.slice(0, 10) >= from && date!.slice(0, 10) <= to;
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
 /** dd.mm.yy, as the laying sheets print dates. */
@@ -66,15 +65,6 @@ export function longDate(value: string | null | undefined) {
   const [y, m, d] = value.slice(0, 10).split("-");
   return y && m && d ? `${d}.${m}.${y}` : value;
 }
-
-/** HDD metres of a shot (typed drilling length, else where the last rod ends). */
-export function shotHddMetres(shot: Pick<BillShot, "params" | "rods" | "rodLengthMetres">) {
-  const typed = toNumber(shot.params?.drillingLength);
-  if (typed > 0) return typed;
-  return shotFigures(profileRows(shot.rods ?? [], toNumber(shot.rodLengthMetres) || 3)).drillingLength;
-}
-
-export const shotSizeOf = (shot: BillShot) => (shot.pipeSize || shot.linePipeSize || "") as MdpePipeSize | "";
 
 export type LayingRow = {
   shotId: string;
@@ -93,15 +83,14 @@ export type LayingSheet = { size: MdpePipeSize; rows: LayingRow[]; total: Omit<L
 
 function layingRow(shot: BillShot, date: string | null | undefined): LayingRow {
   const laying = shot.laying ?? {};
-  // An open cut shot is a trench, not a bore: its length is open cut (unless typed), no HDD.
-  const openCutShot = shot.params?.method === "open_cut";
+  const { openCut, hdd } = shotLengths(shot);
   return {
     shotId: shot.id,
     date: date ?? "",
     location: (shot.lineName || shot.lineLocation || "").toUpperCase(),
     reportNo: laying.reportNo?.trim() || "",
-    openCut: openCutShot ? toNumber(laying.openCutMetres) || shotHddMetres(shot) : toNumber(laying.openCutMetres),
-    hdd: openCutShot ? 0 : shotHddMetres(shot),
+    openCut,
+    hdd,
     coupler: toNumber(laying.coupler),
     tee: toNumber(laying.tee),
     saddle: toNumber(laying.saddle),
@@ -212,7 +201,7 @@ export function buildRaBill(
   data: BillData,
   options: { fimThisBill?: Partial<Record<SivMaterial, number>>; sheetRows?: BillSnapshot["sheetRows"] } = {},
 ): RaBillView {
-  const { bill, project, company, sor, shots, sivs } = data;
+  const { bill, project, company, sor, sivs } = data;
   const from = bill.periodFrom.slice(0, 10);
   const to = bill.periodTo.slice(0, 10);
   const contract = project.contract ?? {};
@@ -220,34 +209,32 @@ export function buildRaBill(
   const overrides = bill.overrides ?? {};
   const previous: BillSnapshot | null = data.previous?.snapshot ?? null;
 
-  // ---- LAYING / COMMISSIONING sheets: one row per HDD shot ----
-  const sizes = (pick: (shot: BillShot) => string | null | undefined) =>
+  // ---- LAYING / COMMISSIONING sheets: one row per HDD shot ticked on the bill, in report no. order ----
+  const shots = chosenShots(data);
+  const sheetsOf = (rowOf: (shot: BillShot) => LayingRow) =>
     PIPE_SIZES.map((size) =>
       sheetOf(
         size,
         shots
-          .filter((shot) => shotSizeOf(shot) === size && inPeriod(pick(shot), from, to))
-          .sort((a, b) => (pick(a) ?? "").localeCompare(pick(b) ?? "") || a.shotNo.localeCompare(b.shotNo, undefined, { numeric: true }))
-          .map((shot) => layingRow(shot, pick(shot))),
+          .filter((shot) => shotSizeOf(shot) === size)
+          .map(rowOf)
+          .sort(byReportNo),
       ),
     );
   // An imported bill shows its own workbook's rows instead of the app's shots.
-  // In date order (then report no.), as the app's own shots are; the client's sheets are not always sorted.
-  const byDate = (a: { date: string; reportNo: string }, b: { date: string; reportNo: string }) =>
-    a.date.localeCompare(b.date) || a.reportNo.localeCompare(b.reportNo, undefined, { numeric: true });
   const fromWorkbook = (kind: "laying" | "commissioning") =>
     PIPE_SIZES.map((size) =>
       sheetOf(
         size,
-        (options.sheetRows?.[kind][size] ?? []).map((row, index) => ({ ...row, shotId: `xl-${kind}-${size}-${index}` })).sort(byDate),
+        (options.sheetRows?.[kind][size] ?? []).map((row, index) => ({ ...row, shotId: `xl-${kind}-${size}-${index}` })).sort(byReportNo),
       ),
     );
-  const laying = options.sheetRows ? fromWorkbook("laying") : sizes((shot) => shot.date);
-  const commissioning = options.sheetRows ? fromWorkbook("commissioning") : sizes((shot) => shot.laying?.commissioningDate);
+  const laying = options.sheetRows ? fromWorkbook("laying") : sheetsOf((shot) => layingRow(shot, shot.date));
+  // Laid and tested on the same bill, as the client bills them; the PCC is on the laying sheet only.
+  const commissioning = options.sheetRows ? fromWorkbook("commissioning") : sheetsOf((shot) => ({ ...layingRow(shot, shot.laying?.commissioningDate || shot.date), pcc: 0 }));
 
-  // ---- MARKER SUMMARY: the markers, chambers and valves marked on the period's shots ----
-  const markerRows: MarkerRow[] = shots
-    .filter((shot) => inPeriod(shot.date, from, to))
+  // ---- MARKER SUMMARY: the markers, chambers and valves marked on the bill's shots ----
+  const markerRows: MarkerRow[] = (options.sheetRows ? [] : shots)
     .map((shot) => ({ shot, counts: markerCounts(shot.marks ?? [], shotSizeOf(shot)) }))
     .filter(({ counts }) => hasMarkers(counts))
     .map(({ shot, counts }) => ({
@@ -279,12 +266,12 @@ export function buildRaBill(
     const com = commissioning.find((sheet) => sheet.size === size)!;
     const rows = [...lay.rows, ...com.rows];
     if (!rows.length) return [];
-    const locations = [...new Set(rows.map((row) => row.location).filter(Boolean))];
     const reports = rows.map((row) => row.reportNo).filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     return [
       {
         size,
-        location: locations.join(" / "),
+        // One road for the size, as the client writes it (the first report's).
+        location: rows.find((row) => row.location)?.location ?? "",
         reportRange: reports.length ? (reports.length > 1 ? `${reports[0]}-${reports.at(-1)}` : reports[0]) : "",
         laying: measures[`pe${size}.laying`],
         commissioning: measures[`pe${size}.commissioning`],

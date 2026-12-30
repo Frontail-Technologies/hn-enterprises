@@ -166,6 +166,8 @@ export type RaBillOverrides = {
   retentionRelease?: number;
   extraWork?: number;
   remarks?: string;
+  /** The HDD shots billed on this bill, as ticked. Not set: the period's shots not billed yet. */
+  shotIds?: string[];
 };
 
 export type RaBill = {
@@ -233,6 +235,8 @@ export type BillData = {
   previous: RaBill | null;
   sor: (SorItem & { id: string })[];
   shots: BillShot[];
+  /** Shots on another submitted bill: shot id -> that bill's no. */
+  billed?: Record<string, string>;
   markers: ProjectMarker[];
   sivs: ProjectSiv[];
   /** Locked through its Payments row. */

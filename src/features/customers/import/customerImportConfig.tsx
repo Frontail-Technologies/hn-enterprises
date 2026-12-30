@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/shared/FormField";
-import { useDynamicFieldsQuery } from "@/features/dynamic-fields/hooks/useDynamicFields";
 import { customersKey } from "../queries/customer.query-keys";
 import { downloadCustomerImportTemplate } from "./customerImportTemplate";
 import type {
@@ -15,7 +14,6 @@ import type {
   RowEditorProps,
   RowValidationResult,
 } from "@/components/shared/import-workspace";
-import { buildCustomerMasterSheetColumns } from "../config/customer-columns";
 import {
   getRowStatus,
   masterImportApi,
@@ -113,12 +111,9 @@ function CustomerImportRowEditor({ data, onChange, errors }: RowEditorProps<Cust
 export function useCustomerImportConfig(
   project?: { id: string; name: string },
 ): ImportWorkspaceConfig<CustomerImportRowData> {
-  const { data: activeCustomFields = [] } = useDynamicFieldsQuery("Active");
   const queryClient = useQueryClient();
 
   return useMemo<ImportWorkspaceConfig<CustomerImportRowData>>(() => {
-    const masterColumns = buildCustomerMasterSheetColumns(activeCustomFields);
-
     return {
       module: "customers",
       title: project ? `Import customers into ${project.name}` : "Import Customers",
@@ -126,7 +121,7 @@ export function useCustomerImportConfig(
         ? "Every customer in the sheet is added to this project. Rejected rows can be fixed right here."
         : "Upload a customer master sheet. Customers go to the project in each row's Project Code (or Project Name) column. Rejected rows can be fixed and revalidated right here - no need to re-upload the file.",
       entityLabelPlural: "Customers",
-      onDownloadTemplate: () => void downloadCustomerImportTemplate(masterColumns, { projectFixed: Boolean(project) }),
+      onDownloadTemplate: () => void downloadCustomerImportTemplate({ projectName: project?.name }),
       columns: PREVIEW_COLUMNS,
       renderEditor: (props) => <CustomerImportRowEditor {...props} />,
 
@@ -163,5 +158,5 @@ export function useCustomerImportConfig(
         return { imported: result.imported, failed: result.failed };
       },
     };
-  }, [activeCustomFields, queryClient, project]);
+  }, [queryClient, project]);
 }

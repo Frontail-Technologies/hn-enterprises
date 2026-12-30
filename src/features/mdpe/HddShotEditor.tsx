@@ -46,6 +46,7 @@ import { HddPbgSheet, PBG_WORK_VIEW, RoadMapPreview, pbgSheetPages } from "./Hdd
 import { GRAPH_SHEET } from "./as-graph";
 import { AsGraphSheet } from "./AsGraphSheet";
 import { mdpeApi } from "./mdpe.api";
+import { shotFileName, toDraft } from "./shot-draft";
 import { useHddShot, useMdpeLine, useSaveHddShot } from "./useMdpe";
 import { fetchRoadRoute, pitsOf, planOfRoute, samePits } from "./road/road-engine";
 import type { HddRoadRoute } from "./types";
@@ -89,24 +90,6 @@ const SECTIONS = [
   { id: "asgraph", label: "AS GRAPH" },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
-
-const toDraft = (shot: HddShotWithLine): HddSheetShot => ({
-  shotNo: shot.shotNo,
-  date: shot.date,
-  pipeSize: shot.pipeSize,
-  chainageFrom: shot.chainageFrom,
-  chainageTo: shot.chainageTo,
-  entryLat: shot.entryLat,
-  entryLng: shot.entryLng,
-  exitLat: shot.exitLat,
-  exitLng: shot.exitLng,
-  rodLengthMetres: shot.rodLengthMetres,
-  rods: shot.rods,
-  params: shot.params ?? {},
-  plan: { ...shot.plan, landmarks: shot.plan?.landmarks ?? [] },
-  sheet: shot.sheet ?? {},
-  laying: shot.laying ?? {},
-});
 
 const numberOrNull = (value: string | null) => {
   const parsed = Number(String(value ?? "").trim());
@@ -158,7 +141,7 @@ function ShotWorkspace({ shot, project }: { shot: HddShotWithLine; project?: Ret
   /** The sheet's SVGs: the PBG pages, or the one A3 sheet. */
   const sheets = () => (pbg ? pageRefs.current.slice(0, pageCount).filter((svg): svg is SVGSVGElement => Boolean(svg)) : sheetRef.current ? [sheetRef.current] : []);
   const dirty = JSON.stringify(toInput(draft)) !== JSON.stringify(toInput(toDraft(shot)));
-  const fileName = `HDD-${shot.line?.name ?? "line"}-shot-${draft.shotNo || shot.shotNo}`.replace(/[^\w.-]+/g, "_");
+  const fileName = shotFileName(shot.line?.name, draft.shotNo || shot.shotNo);
   const set = (patch: Partial<HddSheetShot>) => setDraft((current) => ({ ...current, ...patch }));
   // The line's road (its start / end GPS): the shot's exit pit from the line, while it is blank or still the
   // line's own guess. Only after the user changes something, so opening a shot never changes it.

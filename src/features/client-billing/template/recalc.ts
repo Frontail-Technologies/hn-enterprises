@@ -67,6 +67,7 @@ export function recalcWorkbook(workbook: Workbook, fixed: Set<string> = new Set(
   const sheetOf = (name: string) => byName.get(name) ?? byName.get(name.toLowerCase()) ?? byName.get(name.trim().toLowerCase());
   const memo = new Map<string, Plain>();
   const busy = new Set<string>();
+  let depth = 0;
 
   const valueAt = (sheet: Worksheet, row: number, col: number): Plain => {
     const id = key(sheet.name, row, col);
@@ -81,20 +82,22 @@ export function recalcWorkbook(workbook: Workbook, fixed: Set<string> = new Set(
     busy.add(id);
     let result: Plain = cellPlain(sheet.getCell(row, col));
     try {
-      const out = parser.parse(formula, { sheet: sheet.name, row, col });
+      const out = parserAt(depth++).parse(formula, { sheet: sheet.name, row, col });
       if (typeof out === "number" || typeof out === "string" || typeof out === "boolean") result = out;
       else if (out === null || out === undefined) result = 0;
       else if (Array.isArray(out)) result = plainValue((out[0]?.[0] ?? null) as CellValue);
       // An Excel error (#REF!, a link to another file...) keeps what the file had.
     } catch {
       // keep the file's saved result
+    } finally {
+      depth--;
     }
     busy.delete(id);
     memo.set(id, result);
     return result;
   };
 
-  const parser = new FormulaParser({
+  const makeParser = () => new FormulaParser({
     onCell: ({ sheet, row, col }) => {
       const target = sheetOf(sheet);
       return target ? valueAt(target, row, col) : null;
@@ -113,6 +116,10 @@ export function recalcWorkbook(workbook: Workbook, fixed: Set<string> = new Set(
       return rows;
     },
   });
+  // A formula reads cells whose formulas are worked out on the way, and a parser can't be used again
+  // while it is still reading one ("#ERROR!", which left the file's old result in the cell): one per level.
+  const parsers: ReturnType<typeof makeParser>[] = [];
+  const parserAt = (level: number) => (parsers[level] ??= makeParser());
 
   // Every formula cell gets its new result (the formula itself stays, for the Excel download).
   for (const sheet of workbook.worksheets) {
