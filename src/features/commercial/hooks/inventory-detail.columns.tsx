@@ -1,3 +1,4 @@
+import { round2 } from "@/lib/format";
 import type { ListColumn } from "@/components/shared/list";
 import type { ExportColumn } from "@/lib/export-excel";
 import type { PlumberLedgerRow } from "../mappers/inventory-detail.mapper";
@@ -27,7 +28,7 @@ export function useInventoryDetailColumns() {
     { id: "type", header: "Type", width: 130, pin: true, hideable: false, ...filterable, value: (row) => (row.type === "pbg_issue" ? "PBG Issue" : "Purchase") },
     { id: "vendor", header: "Vendor", width: 170, ...filterable, value: (row) => row.vendorName },
     dateColumn,
-    { id: "quantity", header: "Quantity", width: 120, align: "center", ...filterable, value: (row) => row.quantity },
+    { id: "quantity", header: "Quantity", width: 120, align: "center", ...filterable, value: (row) => round2(row.quantity) },
     { id: "rate", header: "Rate", width: 110, align: "center", ...filterable, value: (row) => row.rate ?? "-" },
     { id: "billAmount", header: "Bill Amount", width: 140, align: "center", ...filterable, value: (row) => row.billAmount ?? "-" },
     { id: "referenceNo", header: "Reference No.", width: 150, ...filterable, value: (row) => row.referenceNo },
@@ -36,7 +37,7 @@ export function useInventoryDetailColumns() {
   const storeIssueColumns: ListColumn<MaterialTransaction>[] = [
     { id: "slipNo", header: "Slip No.", width: 130, pin: true, hideable: false, ...filterable, value: (row) => row.referenceNo },
     dateColumn,
-    { id: "quantity", header: "Quantity", width: 120, align: "center", ...filterable, value: (row) => row.quantity },
+    { id: "quantity", header: "Quantity", width: 120, align: "center", ...filterable, value: (row) => round2(row.quantity) },
     { id: "source", header: "Source", width: 110, ...filterable, value: (row) => sourceLabel(row.source) },
     { id: "plumber", header: "Plumber / Team", width: 170, ...filterable, value: (row) => row.plumberName || "-" },
     { id: "supervisorName", header: "Supervisor", width: 150, ...filterable, value: (row) => row.supervisorName },
@@ -46,7 +47,7 @@ export function useInventoryDetailColumns() {
 
   const transactionColumns: ListColumn<MaterialTransaction>[] = [
     { id: "type", header: "Type", width: 150, pin: true, hideable: false, ...filterable, value: (row) => row.type },
-    { id: "quantity", header: "Quantity", width: 120, align: "center", ...filterable, value: (row) => row.quantity },
+    { id: "quantity", header: "Quantity", width: 120, align: "center", ...filterable, value: (row) => round2(row.quantity) },
     { id: "source", header: "Source", width: 110, ...filterable, value: (row) => sourceLabel(row.source) },
     { id: "plumber", header: "Plumber", width: 160, ...filterable, value: (row) => row.plumberName || "-" },
     { id: "address", header: "Address", width: 190, ...filterable, value: (row) => row.address ?? "-" },
@@ -58,7 +59,7 @@ export function useInventoryDetailColumns() {
 
   const consumptionColumns: ListColumn<MaterialTransaction>[] = [
     { id: "customer", header: "Customer", width: 190, pin: true, hideable: false, ...filterable, value: (row) => row.customerName || "-" },
-    { id: "usedQty", header: "Used Qty", width: 120, align: "center", ...filterable, value: (row) => row.quantity },
+    { id: "usedQty", header: "Used Qty", width: 120, align: "center", ...filterable, value: (row) => round2(row.quantity) },
     { id: "source", header: "Source", width: 110, ...filterable, value: (row) => sourceLabel(row.source) },
     { id: "project", header: "Project", width: 180, ...filterable, value: (row) => projectLabelFromName(row.projectId, row.projectName) },
     { id: "plumber", header: "Plumber", width: 150, ...filterable, value: (row) => row.plumberName || "-" },

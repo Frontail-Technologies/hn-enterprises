@@ -11,7 +11,7 @@ import { formatDate } from "./project-detail.utils";
 
 type UsageRow = ProjectMaterialUsageRow & { balance: number };
 
-const qty = (value: number) => Number(value.toFixed(3)).toLocaleString("en-IN");
+const qty = (value: number) => Number(value.toFixed(2)).toLocaleString("en-IN");
 
 const usageColumns: ListColumn<UsageRow>[] = [
   { id: "name", header: "Material", value: (row) => row.name, isTitle: true, hideable: false, sortable: true, width: 240, grow: true },

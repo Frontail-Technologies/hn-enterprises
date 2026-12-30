@@ -1,3 +1,4 @@
+import { round2 } from "@/lib/format";
 import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -36,5 +37,5 @@ export function showStockEntry(entry: StockEntry | null | undefined, queryClient
     toast.success(entry.posted ? `Stock: ${entry.posted} item${entry.posted === 1 ? "" : "s"} entered as ${entry.plumberName}'s consumption` : "Stock: the removed material was taken back");
   }
   if (entry.missing?.length) toast.warning(`Not in the stock master, so not entered: ${names(entry.missing)}`, LONG);
-  if (entry.short?.length) toast.warning(`${entry.plumberName} holds too little: ${names(entry.short.map((item) => `${item.name} (${item.qty} ${item.unit} short)`))}. Issue it from the Store Issue Book.`, LONG);
+  if (entry.short?.length) toast.warning(`${entry.plumberName} holds too little: ${names(entry.short.map((item) => `${item.name} (${round2(item.qty)} ${item.unit} short)`))}. Issue it from the Store Issue Book.`, LONG);
 }

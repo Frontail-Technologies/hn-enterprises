@@ -1,5 +1,6 @@
 "use client";
 
+import { round2 } from "@/lib/format";
 import { FormField } from "@/components/shared/FormField";
 import { TaskWorkersEditor } from "./TaskWorkersEditor";
 
@@ -118,7 +119,7 @@ export function PlanningPlanPage() {
           <InfoItem label="Project" value={plan?.projectName || "—"} />
           <InfoItem label="Supervisor" value={plan?.supervisorName || "—"} />
           <InfoItem label="Date" value={date || "—"} />
-          <InfoItem label="Total planned qty" value={String(totalQty)} accent />
+          <InfoItem label="Total planned qty" value={String(round2(totalQty))} accent />
           {plan ? (
             <div>
               <p className="mb-0.5 text-xs font-medium text-muted-foreground">Status</p>

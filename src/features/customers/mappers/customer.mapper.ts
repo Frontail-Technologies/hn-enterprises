@@ -1,4 +1,4 @@
-import { GC_METRE_KEYS, GI_METRE_KEYS, withTwoDecimals } from "../utils/metres";
+import { GC_METRE_KEYS, GI_METRE_KEYS, twoDecimals, withTwoDecimals } from "../utils/metres";
 import type { StockEntry } from "../fittings/stock-entry";
 import { fittingMaterials, legacyFittingFields, legacyMdpeFields, mdpeMaterials } from "../fittings/fittings";
 import { sectionReviewsOf } from "../review/section-review";
@@ -230,7 +230,7 @@ export function mapPipeRecord(raw: BackendLmcPipeRecord): LmcPipeSizeRecord {
   return {
     id: raw.id,
     pipeSize: LMC_SIZE_TO_FRONTEND[raw.pipeSize] ?? "Other",
-    lengthMetres: numOrEmpty(raw.lengthMetres),
+    lengthMetres: twoDecimals(numOrEmpty(raw.lengthMetres)),
     layingDate: toDateOnly(raw.layingDate),
     testingDate: toDateOnly(raw.testingDate),
     purgingDate: toDateOnly(raw.purgingDate),

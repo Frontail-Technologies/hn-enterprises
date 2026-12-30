@@ -1,3 +1,4 @@
+import { round2 } from "@/lib/format";
 import type { MaterialDrawing } from "@/features/customers/isometric/drawing-registry";
 import { apiRequest, apiRequestPaginated, type PaginationMeta } from "@/lib/api-client";
 import { appendEvidenceArray, type ImagePreviewItem } from "@/components/shared/ImageUploadPreview";
@@ -133,7 +134,7 @@ function mapMaterial(raw: BackendMaterial): Material {
     category: raw.category ?? "",
     unit: raw.unit,
     reorderLevel: Number(raw.reorderLevel),
-    currentBalance: Number(raw.currentBalance),
+    currentBalance: round2(Number(raw.currentBalance)),
     status: STATUS_TO_FRONTEND[raw.status] ?? "Active",
     drawing: raw.drawing ?? null,
     archivedAt: raw.archivedAt ?? null,
@@ -203,7 +204,7 @@ function mapTotalIssueSummaryRow(raw: BackendTotalIssueSummaryRow): TotalIssueSu
     materialId: raw.materialId,
     materialName: raw.materialName,
     unit: raw.unit,
-    totalIssued: Number(raw.totalIssued),
+    totalIssued: round2(Number(raw.totalIssued)),
     transactionCount: Number(raw.transactionCount),
     lastIssueDate: raw.lastIssueDate ? raw.lastIssueDate.slice(0, 10) : "",
   };
@@ -377,7 +378,16 @@ export const materialsApi = {
     if (params.projectId) query.set("projectId", params.projectId);
     const qs = query.toString();
     const rows = await apiRequest<BackendPlumberBalance[]>(`/materials/plumber-balances${qs ? `?${qs}` : ""}`);
-    return rows.map((row) => ({ ...row, source: row.source ?? "", projectId: row.projectId ?? "" }));
+    return rows.map((row) => ({
+      ...row,
+      source: row.source ?? "",
+      projectId: row.projectId ?? "",
+      issued: round2(row.issued),
+      consumed: round2(row.consumed),
+      returned: round2(row.returned),
+      adjusted: round2(row.adjusted),
+      balance: round2(row.balance),
+    }));
   },
 
   async stockBalances(
@@ -388,7 +398,8 @@ export const materialsApi = {
     if (params.source) query.set("source", params.source);
     if (params.projectId) query.set("projectId", params.projectId);
     const qs = query.toString();
-    return apiRequest<StockBalance[]>(`/materials/stock-balances${qs ? `?${qs}` : ""}`);
+    const rows = await apiRequest<StockBalance[]>(`/materials/stock-balances${qs ? `?${qs}` : ""}`);
+    return rows.map((row) => ({ ...row, balance: round2(row.balance) }));
   },
 
   async getInventoryOverview(

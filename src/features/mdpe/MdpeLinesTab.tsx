@@ -52,7 +52,7 @@ export function MdpeLinesList({ project }: { project: Project }) {
               </div>
               <div className="text-right text-xs text-muted-foreground">
                 <p className="font-semibold text-foreground tabular-nums">{line.shotCount ?? 0} {line.shotCount === 1 ? "shot" : "shots"}</p>
-                <p className="tabular-nums">{(line.drilledMetres ?? 0).toLocaleString("en-IN")} m drilled</p>
+                <p className="tabular-nums">{(line.drilledMetres ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })} m drilled</p>
               </div>
               <CaretRightIcon size={16} className="text-muted-foreground" />
             </Link>

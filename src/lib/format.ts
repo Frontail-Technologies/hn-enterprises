@@ -1,3 +1,6 @@
+/** A quantity at two decimals at most (12.5, 0.33), without the noise of added-up fractions. */
+export const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
 /**
  * Compacts large counts into short notation (999, 1.2K, 12.5K, 1.3M) so a
  * count never has to fit as a raw multi-digit number in a constrained
@@ -10,7 +13,7 @@ export function formatCompactCount(value: number): string {
   if (!Number.isFinite(value)) return String(value);
   const sign = value < 0 ? "-" : "";
   const abs = Math.abs(value);
-  if (abs < 1000) return `${sign}${abs}`;
+  if (abs < 1000) return `${sign}${round2(abs)}`;
 
   const units: { threshold: number; suffix: string }[] = [
     { threshold: 1_000_000_000, suffix: "B" },

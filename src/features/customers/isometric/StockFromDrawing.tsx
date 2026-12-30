@@ -1,5 +1,6 @@
 "use client";
 
+import { round2 } from "@/lib/format";
 import { FormField } from "@/components/shared/FormField";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -176,10 +177,10 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
                       {!row.materialId ? <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">not in stock master</span> : null}
                     </td>
                     <td className="px-3 py-1.5 text-right tabular-nums">
-                      {row.qty} {row.unit}
+                      {round2(row.qty)} {row.unit}
                     </td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{row.materialId ? row.held : "-"}</td>
-                    <td className={`px-3 py-1.5 text-right font-semibold tabular-nums ${row.short > 0 ? "text-destructive" : "text-muted-foreground"}`}>{row.materialId ? (row.short > 0 ? row.short : "-") : "-"}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{row.materialId ? round2(row.held) : "-"}</td>
+                    <td className={`px-3 py-1.5 text-right font-semibold tabular-nums ${row.short > 0 ? "text-destructive" : "text-muted-foreground"}`}>{row.materialId ? (row.short > 0 ? round2(row.short) : "-") : "-"}</td>
                   </tr>
                 ))}
               </tbody>

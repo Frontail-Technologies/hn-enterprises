@@ -1,3 +1,4 @@
+import { round2 } from "@/lib/format";
 import type { ListColumn } from "@/components/shared/list";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import type { PlumberBalanceRow } from "../mappers/inventory.mapper";
@@ -55,7 +56,7 @@ export function useInventoryColumns(params: {
     const base: ListColumn<MaterialTransaction>[] = [
       { id: "material", header: "Item Name", width: 220, isTitle: true, grow: true, hideable: false, ...filterable, value: (row) => row.materialName || "-" },
       { id: "referenceNo", header: "Reference No.", width: 150, ...filterable, value: (row) => row.referenceNo },
-      { id: "quantity", header: "Quantity", width: 120, align: "center", ...filterable, value: (row) => row.quantity },
+      { id: "quantity", header: "Quantity", width: 120, align: "center", ...filterable, value: (row) => round2(row.quantity) },
       { id: "transactionDate", header: "Date", width: 130, ...filterable, value: (row) => row.transactionDate, cell: (row) => formatDate(row.transactionDate) },
     ];
 

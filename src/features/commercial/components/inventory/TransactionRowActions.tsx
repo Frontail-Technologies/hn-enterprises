@@ -1,5 +1,6 @@
 "use client";
 
+import { round2 } from "@/lib/format";
 import { FormField } from "@/components/shared/FormField";
 import { useState } from "react";
 import { EyeIcon, TrashIcon } from "@phosphor-icons/react";
@@ -62,7 +63,7 @@ function ViewTransactionDialog({ transaction, lookups }: { transaction: Material
   const items = [
     { label: "Material", value: lookups.materialName },
     { label: "Type", value: transaction.type },
-    { label: "Quantity", value: transaction.quantity },
+    { label: "Quantity", value: round2(transaction.quantity) },
     { label: "Source", value: sourceLabel(transaction.source) },
     { label: "Project", value: lookups.projectName || "Central / Unassigned" },
     { label: "Date", value: formatDate(transaction.transactionDate) },
@@ -143,7 +144,7 @@ function ReverseTransactionDialog({ transaction, materialName }: { transaction: 
         <DialogHeader>
           <DialogTitle>Delete this entry?</DialogTitle>
           <DialogDescription>
-            {materialName} - {transaction.quantity} on {formatDate(transaction.transactionDate)}. It goes off the registers and the
+            {materialName} - {round2(transaction.quantity)} on {formatDate(transaction.transactionDate)}. It goes off the registers and the
             stock goes back as before. A copy stays in Transaction History.
           </DialogDescription>
         </DialogHeader>
