@@ -12,6 +12,7 @@ import {
   UploadSimpleIcon,
   FilePdfIcon,
   PathIcon,
+  CheckCircleIcon,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -52,6 +53,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { ReplaceTempIdsDialog } from "./ReplaceTempIdsDialog";
 import { BulkPdfDialog } from "./bulk/BulkPdfDialog";
 import { CustomizeColumnsDialog } from "./CustomizeColumnsDialog";
+import { ApproveCustomersDialog } from "./bulk/ApproveCustomersDialog";
 import { BulkDrawingDialog } from "./bulk/BulkDrawingDialog";
 import type { CustomerBulkChanges } from "../types/customer-bulk.types";
 import { CustomerDeleteOptions, DEFAULT_CUSTOMER_DELETE_CHOICES, type CustomerDeleteChoices } from "./CustomerDeleteOptions";
@@ -293,6 +295,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [quickActionDialogOpen, setQuickActionDialogOpen] = useState(false);
   const [activeQuickAction, setActiveQuickAction] = useState<BulkQuickAction | null>(null);
+  const [approveIds, setApproveIds] = useState<string[] | null>(null);
   const [drawingOpen, setDrawingOpen] = useState(false);
   const [remarkDialogOpen, setRemarkDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -584,6 +587,12 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         extraActions={
           <>
             {canBulkEdit ? (
+              <Button type="button" variant="outline" size="sm" className="h-8 gap-1 text-xs" onClick={() => setApproveIds(Array.from(selection.selectedIds))}>
+                <CheckCircleIcon size={14} />
+                Approve
+              </Button>
+            ) : null}
+            {canBulkEdit ? (
               <Button type="button" variant="outline" size="sm" className="h-8 gap-1 text-xs" onClick={() => setBatchOpen(true)}>
                 <FilePdfIcon size={14} />
                 Make report
@@ -674,6 +683,7 @@ export function CustomersList({ projectId, embedded = false, statKey }: Customer
         isSubmitting={bulkUpdate.isPending}
         onSubmit={handleQuickActionSubmit}
       />
+      <ApproveCustomersDialog ids={approveIds} onClose={() => setApproveIds(null)} onDone={selection.clear} />
       <BulkDrawingDialog
         open={drawingOpen}
         onOpenChange={setDrawingOpen}

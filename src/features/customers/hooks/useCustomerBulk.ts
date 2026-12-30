@@ -31,6 +31,26 @@ export function useBulkRemarkCustomers() {
   });
 }
 
+export function useBulkApprove() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => customersBulkApi.approve(ids),
+    onSuccess: ({ customers, sections, locked }) => {
+      if (sections) toast.success(`${sections} section${sections === 1 ? "" : "s"} of ${customers} customer${customers === 1 ? "" : "s"} approved`);
+      else if (!locked) toast.info("Nothing is waiting for approval on these customers");
+      if (locked) toast.warning(`${locked} locked customer${locked === 1 ? "" : "s"} left out: unlock first`);
+    },
+    onError: (error: Error) => toast.error(error?.message || "Couldn't approve"),
+    // Also after an error: the earlier ones are approved already.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: customersKey });
+      queryClient.invalidateQueries({ queryKey: ["activity"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard", "overview"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+    },
+  });
+}
+
 export function useBulkDrawing() {
   const queryClient = useQueryClient();
   return useMutation({

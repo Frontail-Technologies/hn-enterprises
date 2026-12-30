@@ -51,7 +51,8 @@ import { PageLoading } from "@/components/shared/PageLoading";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StickyFormFooter } from "@/components/shared/StickyFormFooter";
 import { DeleteImpactDialog } from "@/components/shared/DeleteImpactDialog";
-import type { CustomerFormValues, CustomerSectionCompletion } from "../types/customer.types";
+import { FormReviewCard, waitingInTab, withLatestApproval, type SectionReviews } from "../review/FormReviewCard";
+import type { Customer, CustomerFormValues, CustomerSectionCompletion } from "../types/customer.types";
 import { projectOption } from "@/features/projects/utils/project-option";
 import { useUrlTab } from "@/hooks/useUrlTab";
 import { CustomerDeleteOptions, DEFAULT_CUSTOMER_DELETE_CHOICES, type CustomerDeleteChoices } from "./CustomerDeleteOptions";
@@ -96,6 +97,7 @@ export function CustomerForm({ mode, customerId }: CustomerFormProps) {
       initialValues={customer ?? defaultCustomerFormValues}
       defaultProjectId={isEdit ? undefined : defaultProjectId}
       completion={isEdit ? customer?.sectionCompletion : undefined}
+      reviews={isEdit ? customer?.reviews : undefined}
       lock={isEdit && customer ? { isLocked: Boolean(customer.isLocked), lockedByName: customer.lockedByName ?? "" } : undefined}
     />
   );
@@ -115,6 +117,7 @@ function CustomerFormFields({
   initialValues,
   defaultProjectId,
   completion,
+  reviews,
   lock,
 }: {
   mode: "create" | "edit";
@@ -122,6 +125,8 @@ function CustomerFormFields({
   initialValues: CustomerFormValues;
   defaultProjectId?: string;
   completion?: CustomerSectionCompletion;
+  /** Approval of each section, as last loaded. */
+  reviews?: SectionReviews;
   /** Admin lock of the customer being edited. */
   lock?: LockState;
 }) {
@@ -135,6 +140,7 @@ function CustomerFormFields({
     defaultValues: initialValues,
   });
   const { control, handleSubmit, setValue } = form;
+  const { isDirty } = form.formState;
   const queryClient = useQueryClient();
   const [uploadError, setUploadError] = useState<string | null>(null);
   const { data: projects = [] } = useProjectsQuery();
@@ -191,7 +197,10 @@ function CustomerFormFields({
   const formTab = TAB_ALIASES[requestedTab] ?? requestedTab;
   const projectOptions = projects.map(projectOption);
 
-  const onSubmit = handleSubmit(async (values) => {
+  /** Saves the form; false when it could not be saved. */
+  const save = async () => {
+    let done = false;
+    await handleSubmit(async (values) => {
     setUploadError("");
 
     try {
@@ -208,7 +217,7 @@ function CustomerFormFields({
           record.layingStatus !== "Not Started" || record.testingStatus !== "Not Started" || record.purgingStatus !== "Not Started",
       );
 
-      const saved = await saveCustomer.mutateAsync({ values, pipeRecords: editedPipeRecords });
+      const saved = await saveCustomer.mutateAsync({ values: customerId ? withLatestApproval(values, queryClient.getQueryData<Customer>(customerKey(customerId))) : values, pipeRecords: editedPipeRecords });
 
       const recordsWithNewEvidence = editedPipeRecords.filter((record) =>
         record.evidence.some((item) => item.file),
@@ -231,6 +240,7 @@ function CustomerFormFields({
       } else {
         router.replace(`/customers/${saved.id}/edit${window.location.search}`);
       }
+      done = true;
     } catch (error) {
       console.error("[CustomerForm] save failed", { customerId, error });
       setUploadError(error instanceof Error ? error.message : "Unable to save customer");
@@ -249,7 +259,9 @@ function CustomerFormFields({
       return undefined;
     })(invalid);
     setUploadError(first ? `Can't save yet: ${first}` : "Can't save yet: please check the highlighted fields");
-  });
+    })();
+    return done;
+  };
 
   // useWatch (not the form's `watch()` function) so the value is derived via
   // subscription rather than a non-memoizable function reference - defaultValues
@@ -275,7 +287,7 @@ function CustomerFormFields({
     },
   ];
   // Tab names in capitals (as GI / GC), like the client's sheets.
-  const formTabGroups: SideTabGroup[] = tabGroups.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, label: item.label.toUpperCase() })) }));
+  const formTabGroups: SideTabGroup[] = tabGroups.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, label: item.label.toUpperCase(), count: isAdmin ? waitingInTab(item.id, reviews) : 0 })) }));
 
   useBreadcrumbLabel(customerId, values.customerConnection?.customerName);
 
@@ -319,11 +331,12 @@ function CustomerFormFields({
           className="flex flex-col"
           onSubmit={(event) => {
             event.preventDefault();
-            void onSubmit();
+            void save();
           }}
         >
           <Tabs value={formTab} onValueChange={(value) => value && setFormTab(String(value))} className="flex flex-col gap-3">
             <SideTabs groups={formTabGroups} active={formTab} onChange={setFormTab}>
+              <FormReviewCard customerId={customerId} tab={formTab} reviews={reviews} completion={completion} unsaved={isDirty} save={save} />
 
               <TabsContent value="customer">
                 <div className="space-y-5">
@@ -434,7 +447,7 @@ function CustomerFormFields({
               </TabsContent>
 
               <TabsContent value="reports">
-                <CustomerReportsPanel customerId={customerId} customer={customerId ? { ...values, id: customerId, createdDate: "", updatedDate: "" } : undefined} />
+                <CustomerReportsPanel reviews={reviews} customerId={customerId} customer={customerId ? { ...values, id: customerId, createdDate: "", updatedDate: "" } : undefined} />
               </TabsContent>
 
               {Object.entries(customFieldGroups).map(([group, fields]) => (

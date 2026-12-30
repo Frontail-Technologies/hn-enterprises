@@ -23,6 +23,18 @@ export const customersBulkApi = {
     });
   },
 
+  /** Approves every section of these customers that waits for approval, 50 customers a request. */
+  async approve(ids: string[]) {
+    const total = { customers: 0, sections: 0, locked: 0 };
+    for (let start = 0; start < ids.length; start += 50) {
+      const done = await apiRequest<typeof total>("/customers/bulk/approve", { method: "POST", body: JSON.stringify({ ids: ids.slice(start, start + 50) }) });
+      total.customers += done.customers;
+      total.sections += done.sections;
+      total.locked += done.locked;
+    }
+    return total;
+  },
+
   async remove(ids: string[], choices: { deletePayments?: boolean; deleteMaterial?: boolean } = {}): Promise<CustomerBulkResult> {
     return apiRequest<CustomerBulkResult>("/customers/bulk/delete", {
       method: "POST",

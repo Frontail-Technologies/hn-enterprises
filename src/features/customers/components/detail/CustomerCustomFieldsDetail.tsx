@@ -1,8 +1,8 @@
 "use client";
 
-import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { formatDynamicFieldValue } from "../../mappers/customer.mapper";
+import { FilledValues } from "./FilledValues";
 import type { CustomField } from "@/features/dynamic-fields/types";
 
 /**
@@ -21,12 +21,11 @@ export function CustomerCustomFieldsDetail({
 }) {
   return (
     <SectionCard title={group}>
-      <KeyValueGrid
+      <FilledValues
         items={fields.map((field) => ({
           label: field.label,
           value: formatDynamicFieldValue(values?.[field.key], field.valueType),
         }))}
-        columns={3}
       />
     </SectionCard>
   );

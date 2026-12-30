@@ -10,6 +10,7 @@ import type { LaneSketch } from "@/features/report-templates/lane-sketch/lane-sk
 import { downloadGiSheet } from "@/features/report-templates/layout/gi-excel";
 import { toast } from "sonner";
 import { useProjectQuery } from "@/features/projects/hooks/useProjects";
+import Link from "next/link";
 import { useState } from "react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import {
@@ -47,6 +48,8 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { resolveFileUrl } from "@/lib/upload";
+import { CustomerReportRow } from "./CustomerReportRow";
+import { customerReportStatus } from "../utils/report-status";
 import { useDeleteCustomerDocument } from "../queries/useCustomerDocuments";
 import {
   ImageUploadPreview,
@@ -391,71 +394,57 @@ function CustomerEvidenceUpload({
 export function CustomerReportsPanel({
   customerId,
   customer,
+  reviews,
 }: {
   customerId?: string;
   customer?: Customer;
+  /** The approvals as they are now, where `customer` is a form being edited. */
+  reviews?: Partial<NonNullable<Customer["reviews"]>>;
 }) {
   const [activeTemplate, setActiveTemplate] =
     useState<ReportTemplateDefinition | null>(null);
-  const reports = customerReportTemplates.map((template) => ({
-    ...template,
-    reportNo: getCustomerReportNo(template.id, customer),
-    status: getCustomerReportStatus(template.id, customer),
-  }));
+  const reports = customer
+    ? customerReportTemplates.map((template) => ({ template, reportNo: getCustomerReportNo(template.id, customer), status: customerReportStatus(template.id, customer, reviews) }))
+    : [];
+  const done = reports.filter((report) => report.status.done).length;
 
   return (
     <>
-      <SectionCard title="Generated Reports">
-      <p className="mb-3 text-xs text-muted-foreground">
-        Testing Report and Pre-Commissioning cover a group of customers: make one for this customer below, or tick many in the Customers list and
-        use &quot;Make report&quot;. Those made are listed under the group reports.
-      </p>
+      <SectionCard title="Reports" action={reports.length ? <span className="text-sm text-muted-foreground">{done} of {reports.length} completed</span> : undefined}>
       {!customerId ? (
         <p className="text-sm text-muted-foreground">
           Save the customer first to generate reports from templates.
         </p>
       ) : (
-        <div className="divide-y divide-border overflow-hidden rounded-sm border border-border/70 bg-background">
-          {reports.map((template) => (
-            <div
+        <ul className="-my-3 divide-y divide-border">
+          {reports.map(({ template, reportNo, status }) => (
+            <CustomerReportRow
               key={template.id}
-              className="grid gap-3 px-3 py-3 md:grid-cols-[1fr_150px_130px_auto] md:items-center"
+              title={template.title}
+              badge={<StatusBadge status={status.done ? "Completed" : "Pending"} />}
+              note={
+                <>
+                  {status.done ? null : (
+                    <p>
+                      {status.missing}.{" "}
+                      <Link href={`/customers/${customerId}/edit${status.tab === "customer" ? "" : `?tab=${status.tab}`}`} className="font-medium !text-primary underline underline-offset-2">
+                        Fill it
+                      </Link>
+                    </p>
+                  )}
+                  {status.waiting.length ? <p className="text-status-info">Waiting for approval: {status.waiting.join(", ")}</p> : null}
+                  {reportNo !== "-" ? <p>Report no. {reportNo}</p> : null}
+                </>
+              }
             >
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
-                  <FilePdfIcon size={20} />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {template.title}
-                  </p>
-                  <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
-                    {template.description}
-                  </p>
-                </div>
-              </div>
-              <div className="text-xs">
-                <span className="text-muted-foreground">Report No.: </span>
-                <span className="font-medium text-foreground">
-                  {template.reportNo}
-                </span>
-              </div>
-              <StatusBadge status={template.status} />
-              <div className="flex flex-wrap gap-2 md:justify-end">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setActiveTemplate(template)}
-                >
-                  Generate
-                </Button>
-              </div>
-            </div>
+              <Button type="button" size="sm" variant="outline" onClick={() => setActiveTemplate(template)}>
+                Generate
+              </Button>
+            </CustomerReportRow>
           ))}
-        </div>
+          {customer?.projectId ? <CustomerGroupReportRows customer={customer} /> : null}
+        </ul>
       )}
-
-      {customerId && customer?.projectId ? <CustomerGroupReportRows customer={customer} /> : null}
 
       {customer ? (
         <CustomerReportPreviewSheet
@@ -480,26 +469,13 @@ function CustomerGroupReportRows({ customer }: { customer: Customer }) {
   const groupTemplates = batchReportTemplates.filter((template) => template.kind === "testing" || template.kind === "pre_commissioning");
   return (
     <>
-      <div className="mt-2 divide-y divide-border overflow-hidden rounded-sm border border-border/70 bg-background">
-        {groupTemplates.map((template) => (
-          <div key={template.id} className="grid gap-3 px-3 py-3 md:grid-cols-[1fr_auto] md:items-center">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
-                <FilePdfIcon size={20} />
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">{template.title}</p>
-                <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">Group report: make it for this customer here, or for many from the Customers list.</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2 md:justify-end">
-              <Button type="button" size="sm" onClick={() => setMaking(template.id)}>
-                Make for this customer
-              </Button>
-            </div>
-          </div>
-        ))}
-      </div>
+      {groupTemplates.map((template) => (
+        <CustomerReportRow key={template.id} title={template.title} note="Covers a group of customers: make it for this one here, or tick many in the Customers list.">
+          <Button type="button" size="sm" variant="outline" onClick={() => setMaking(template.id)}>
+            Make for this customer
+          </Button>
+        </CustomerReportRow>
+      ))}
       {making ? (
         <BatchReportDialog open onOpenChange={(open) => !open && setMaking(null)} projectId={customer.projectId} customerIds={[customer.id]} templateId={making} onSaved={setMade} />
       ) : null}
@@ -834,15 +810,6 @@ function getCustomerReportNo(templateId: ReportTemplateId, customer?: Customer) 
     return connection.reportNoConversion || connection.reportNoGi || "-";
   }
   return connection.reportNoGi || "-";
-}
-
-function getCustomerReportStatus(templateId: ReportTemplateId, customer?: Customer) {
-  if (!customer) return "Pending";
-  const billing = customer.billingCompletion;
-  if (templateId === "jmr-customer-consent") return billing.jmrDone ? "Completed" : "Pending";
-  if (templateId === "conversion-report") return billing.conversionBillDone || customer.commissioningConversion.conversionDate ? "Completed" : "Pending";
-  if (templateId === "png-connection-job-card") return customer.isometricDrawing?.steps.length && !customer.isometricDrawing.hidden ? "Completed" : "Pending";
-  return "Pending";
 }
 
 function isImageFile(fileName: string) {
