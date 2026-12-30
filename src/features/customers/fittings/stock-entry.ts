@@ -11,6 +11,8 @@ export type StockEntry = {
   missing?: string[];
   short?: { name: string; qty: number; unit: string }[];
   byHand?: string[];
+  /** The 20 mm MDPE pipe was entered by hand for this customer: left out, the rest went in. */
+  pipeByHand?: string;
 };
 
 const names = (list: string[]) => `${list.slice(0, 3).join(", ")}${list.length > 3 ? ` and ${list.length - 3} more` : ""}`;
@@ -26,6 +28,9 @@ export function showStockEntry(entry: StockEntry | null | undefined, queryClient
   if (entry.state === "failed") {
     toast.warning("Saved, but the material couldn't be entered in stock. Use \"Enter in the stock sheet\" on the customer.", LONG);
     return;
+  }
+  if (entry.pipeByHand) {
+    toast.warning(`${entry.pipeByHand} not entered: it is already entered by hand for this customer, so it isn't counted twice.`, LONG);
   }
   if (entry.state === "byHand") {
     toast.warning(`Stock not changed: ${names(entry.byHand ?? [])} already entered by hand for this customer. Delete that entry in Inventory first if the customer's list should count.`, LONG);

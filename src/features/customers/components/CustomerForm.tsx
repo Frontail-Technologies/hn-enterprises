@@ -397,7 +397,11 @@ function CustomerFormFields({
                     footer={
                       // As on the GI page: the customer's saved material (GC fittings with the GI) into the plumber's
                       // stock. From what is saved, as the server enters it (saving enters it by itself too).
-                      customerId && isAdmin && Object.keys(initialValues.mdpeFittings?.materials ?? {}).length ? (
+                      customerId &&
+                      isAdmin &&
+                      (Object.keys(initialValues.mdpeFittings?.materials ?? {}).length ||
+                        Number(initialValues.lmcPipelineWork?.fourMetresUnderGc) > 0 ||
+                        Number(initialValues.lmcPipelineWork?.fourMetresAboveGc) > 0) ? (
                         <StockFromDrawing steps={initialValues.isometricDrawing?.steps ?? []} customer={{ ...initialValues, id: customerId, createdDate: "", updatedDate: "" }} />
                       ) : null
                     }

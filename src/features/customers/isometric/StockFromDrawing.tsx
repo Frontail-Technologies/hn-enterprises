@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { PackageIcon, WarningIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { materialsApi } from "@/features/commercial/services/materials.service";
 import { apiRequest } from "@/lib/api-client";
@@ -20,14 +21,17 @@ import { valvesAsMaterials } from "../fittings/valves";
 import { stockMaterials, type IsometricStep } from "./isometric";
 
 type StockRow = { name: string; unit: string; qty: number; materialId: string | null; held: number; short: number };
-type StockResult = { plumberName: string; supervisorName: string | null; earlierEntries: number; posted: number; rows: StockRow[]; byHand?: string[] };
+/** The 20 mm MDPE pipe of the GC (Under + Above GC), apart: `included` is the server's default tick. */
+type PipeRow = { name: string; unit: string; qty: number; materialId: string | null; held: number; short: number; entered: boolean; included: boolean; byHand: boolean };
+type StockResult = { plumberName: string; supervisorName: string | null; earlierEntries: number; posted: number; rows: StockRow[]; pipe?: PipeRow | null; byHand?: string[] };
 /** The plumber who took the material (their balance), and the supervisor's name on the entry (optional). */
 type Target = { plumberId: string; supervisorId: string };
 
-const post = (customerId: string, items: { name: string; qty: number; unit: string }[], confirm: boolean, target: Target) =>
+/** `includePipe`: the admin's tick for the 20 mm pipe; left out, the server goes by whether it was entered before. */
+const post = (customerId: string, items: { name: string; qty: number; unit: string }[], confirm: boolean, target: Target, includePipe?: boolean) =>
   apiRequest<StockResult>(`/customers/${customerId}/stock-from-drawing`, {
     method: "POST",
-    body: JSON.stringify({ items, confirm, plumberId: target.plumberId, ...(target.supervisorId ? { supervisorId: target.supervisorId } : {}) }),
+    body: JSON.stringify({ items, confirm, plumberId: target.plumberId, ...(target.supervisorId ? { supervisorId: target.supervisorId } : {}), ...(includePipe === undefined ? {} : { includePipe }) }),
   });
 
 
@@ -56,6 +60,8 @@ export function StockFromDrawing({
   const [open, setOpen] = useState(false);
   /** Opened by saving the drawing: asks whether to enter it ("Not now" leaves the stock as it was). */
   const [afterSave, setAfterSave] = useState(false);
+  /** The admin's tick for the 20 mm pipe (null: as the server suggests, i.e. yes once it was entered). */
+  const [pipeTick, setPipeTick] = useState<boolean | null>(null);
   const [result, setResult] = useState<StockResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [target, setTarget] = useState<Target>({ plumberId: customer.customerConnection.plumberId ?? "", supervisorId: "" });
@@ -67,7 +73,11 @@ export function StockFromDrawing({
     secondary: plumber.id === customer.customerConnection.plumberId ? "This customer's plumber" : undefined,
   }));
   const items = stockMaterials(steps);
-  const listed = [customer.fittingsAccessories.materials, customer.mdpeFittings.materials].some((materials) => Object.keys(materials ?? {}).length) || Object.keys(valvesAsMaterials(customer.valvesRegulators, [])).length > 0;
+  const gcPipe = (Number(customer.lmcPipelineWork?.fourMetresUnderGc) || 0) + (Number(customer.lmcPipelineWork?.fourMetresAboveGc) || 0);
+  const listed =
+    [customer.fittingsAccessories.materials, customer.mdpeFittings.materials].some((materials) => Object.keys(materials ?? {}).length) ||
+    Object.keys(valvesAsMaterials(customer.valvesRegulators, [])).length > 0 ||
+    gcPipe > 0;
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -85,8 +95,11 @@ export function StockFromDrawing({
     setTarget(next);
     setResult(null);
     if (!next.plumberId) return;
-    void run(async () => setResult(await post(customer.id, items, false, next)));
+    void run(async () => setResult(await post(customer.id, items, false, next, pipeTick ?? undefined)));
   };
+  const pipe = result?.pipe ?? null;
+  /** Whether the pipe goes in: the admin's tick, else the server's default. */
+  const pipeOn = pipe ? (pipeTick ?? pipe.included) && !pipe.byHand && pipe.qty > 0 : false;
   const missing = result?.rows.filter((row) => !row.materialId) ?? [];
   const short = result?.rows.filter((row) => row.materialId && row.short > 0) ?? [];
 
@@ -97,12 +110,12 @@ export function StockFromDrawing({
       }
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
       toast.success(`${missing.length} item${missing.length === 1 ? "" : "s"} added to the stock master`);
-      setResult(await post(customer.id, items, false, target));
+      setResult(await post(customer.id, items, false, target, pipeTick ?? undefined));
     });
 
   const confirm = () =>
     run(async () => {
-      const done = await post(customer.id, items, true, target);
+      const done = await post(customer.id, items, true, target, pipe ? pipeOn : undefined);
       setResult(done);
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
       void queryClient.invalidateQueries({ queryKey: ["inventory", "overview"] });
@@ -113,6 +126,7 @@ export function StockFromDrawing({
   const start = (fromSave = false) => {
     if (!items.length && !listed) return;
     setAfterSave(fromSave);
+    setPipeTick(null);
     setOpen(true);
     preview(target);
   };
@@ -146,7 +160,7 @@ export function StockFromDrawing({
             <DialogTitle>{result?.posted ? "Entered in the stock sheet" : afterSave ? "Drawing saved. Add the material to inventory?" : "Enter this customer's material in stock?"}</DialogTitle>
             <DialogDescription>
               {result?.posted
-                ? `${result.posted} items are now ${result.plumberName}'s consumption for this customer (Inventory › Consumption). Where the plumber held too little, the short quantity still has to be issued to them.`
+                ? `${result.posted} item${result.posted === 1 ? " is" : "s are"} now ${result.plumberName}'s consumption for this customer (Inventory › Consumption). Where the plumber held too little, the short quantity still has to be issued to them.`
                 : `Entered as the plumber's consumption for this customer (their plumber balance).${result?.earlierEntries ? ` The ${result.earlierEntries} entries made for this customer before are replaced.` : ""}`}
             </DialogDescription>
           </DialogHeader>
@@ -179,7 +193,7 @@ export function StockFromDrawing({
           {!result ? (
             <p className="py-6 text-center text-sm text-muted-foreground">{busy ? "Working out the stock..." : "Pick the plumber to see what they hold."}</p>
           ) : null}
-          {result ? (
+          {result?.rows.length ? (
           <div className="max-h-[55vh] overflow-y-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
@@ -207,6 +221,29 @@ export function StockFromDrawing({
               </tbody>
             </table>
           </div>
+          ) : null}
+          {pipe && !result?.posted ? (
+            <div className="rounded-lg border border-border p-3 text-sm">
+              <label className="flex items-start gap-2">
+                <Checkbox
+                  checked={pipeOn}
+                  disabled={busy || pipe.byHand || pipe.qty <= 0}
+                  onCheckedChange={(checked) => setPipeTick(Boolean(checked))}
+                  className="mt-0.5"
+                />
+                <span className="flex-1">
+                  <span className="font-medium">{pipe.name}</span>
+                  <span className="text-muted-foreground"> · GC Under + Above: {round2(pipe.qty)} {pipe.unit}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {pipe.byHand
+                      ? "Already entered by hand for this customer: left out, so it isn't counted twice."
+                      : pipe.qty <= 0
+                        ? "Under / Above GC is 0: the pipe entry made before is taken back."
+                        : `${pipe.entered ? "Entered before for this customer." : "Not entered yet: tick to add it (older customers are left to you)."} With plumber ${round2(pipe.held)}${pipe.short > 0 ? `, short ${round2(pipe.short)}` : ""}.`}
+                  </span>
+                </span>
+              </label>
+            </div>
           ) : null}
           {short.length ? (
             <p className="flex items-center gap-1.5 text-xs text-destructive">
@@ -239,7 +276,7 @@ export function StockFromDrawing({
               </Button>
             ) : null}
             {!result?.posted ? (
-              <Button type="button" disabled={busy || !result?.rows.some((row) => row.materialId)} onClick={() => void confirm()}>
+              <Button type="button" disabled={busy || !(result?.rows.some((row) => row.materialId) || pipeOn || pipe?.entered)} onClick={() => void confirm()}>
                 {busy ? "Entering..." : "Enter in stock"}
               </Button>
             ) : null}
