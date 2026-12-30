@@ -4,7 +4,7 @@ import { resolveFileUrl } from "@/lib/upload";
 import type { RaBillView } from "../ra-bill";
 import { rasterizeEmf } from "./emf";
 import { fillFim, fillFinal, fillLaying, fillMarkers, fillSiv, fixExternalLinks } from "./fill-sheets";
-import { fixedKey, formulaText, plainValue, recalcWorkbook } from "./recalc";
+import { cellPlain, fixedKey, formulaText, plainValue, recalcWorkbook } from "./recalc";
 
 /**
  * The client's own Excel bill (saved when it was imported) used as the template every RA bill is
@@ -184,6 +184,21 @@ const aomRow = (sheet: Worksheet, row: number, col: number) => {
   return match ? Number(match[1]) : null;
 };
 
+/** The amounts of an AOP line (L-N) are its rate x quantities: put back where a figure was typed over the formula. */
+function amountFormulas(sheet: Worksheet, row: number) {
+  const formulas: [number, string][] = [
+    [12, `+H${row}*I${row}`],
+    [13, `+H${row}*J${row}`],
+    [14, `+L${row}+M${row}`],
+  ];
+  const cells = formulas.map(([col]) => sheet.getCell(row, col));
+  // Only on a line that has them: a stage the client leaves blank stays blank.
+  if (!cells.some((cell) => formulaText(cell))) return;
+  formulas.forEach(([, formula], index) => {
+    if (!formulaText(cells[index])) cells[index].value = { formula, result: 0 } as never;
+  });
+}
+
 /**
  * AOP (and the AOM rows it reads): each break-up line's previous and current quantity, at the row the
  * line was imported from (its id "R<row>"). Amounts, totals, GST, the MOP, the GST invoice and the
@@ -194,6 +209,8 @@ function fillAop(workbook: Workbook, view: RaBillView, fixed: Set<string>) {
   const aom = findSheet(workbook, "AOM");
   if (!aop) return 0;
   let placed = 0;
+  /** AOP row -> the AOM row its quantities are on. */
+  const aomRows = new Map<number, number>();
   const done = new Set<number>();
   for (const item of view.aom)
     for (const line of item.lines) {
@@ -202,12 +219,19 @@ function fillAop(workbook: Workbook, view: RaBillView, fixed: Set<string>) {
       // The row must still be this break-up (same %), else the template is from another schedule.
       const percent = plainValue(aop.getCell(row, 7).value);
       if (typeof percent !== "number" || Math.abs(percent - line.breakup.percent) > 1e-6) continue;
-      const previousAt = aomRow(aop, row, 9);
+      let previousAt = aomRow(aop, row, 9);
+      // Pre-commissioning reads the AOP line above it, not AOM; its own AOM row is the next one there.
+      if (aom && !previousAt && aomRows.has(row - 1)) {
+        const next = aomRows.get(row - 1)! + 1;
+        if (text(aom, next, 2) && text(aom, next, 2) === text(aop, row, 2)) previousAt = next;
+      }
+      if (previousAt) aomRows.set(row, previousAt);
       const currentAt = aomRow(aop, row, 10);
       setFixed(aop, row, 9, line.previous, fixed);
       setFixed(aop, row, 10, line.current, fixed);
       if (aom && previousAt) setFixed(aom, previousAt, 9, line.previous, fixed);
       if (aom && currentAt) setFixed(aom, currentAt, 10, line.current, fixed);
+      amountFormulas(aop, row);
       done.add(row);
       placed++;
     }
@@ -259,6 +283,7 @@ export async function filledWorkbook(projectId: string, templateUrl: string, vie
  */
 export function fillWorkbook(workbook: Workbook, view: RaBillView) {
   const fixed = new Set<string>();
+  plainFormulas(workbook);
   fillInvoice(workbook, view);
   fillAop(workbook, view, fixed);
   fillMop(workbook, view);
@@ -278,6 +303,51 @@ export function fillWorkbook(workbook: Workbook, view: RaBillView) {
   }
   return { workbook, fixed };
 }
+
+/** Shared formulas as each cell's own (one is lost when the app writes over the cell that holds it). */
+function plainFormulas(workbook: Workbook) {
+  for (const sheet of workbook.worksheets) {
+    const formulas: { cell: ReturnType<Worksheet["getCell"]>; formula: string; result: unknown }[] = [];
+    sheet.eachRow({ includeEmpty: false }, (row) =>
+      row.eachCell({ includeEmpty: false }, (cell) => {
+        const formula = formulaText(cell);
+        if (formula) formulas.push({ cell, formula, result: cellPlain(cell) });
+      }),
+    );
+    for (const { cell, formula, result } of formulas) cell.value = { formula, result } as never;
+  }
+}
+
+/**
+ * The bill as the client's own Excel file. Its formulas stay live wherever they give this bill's
+ * figures; a cell whose formula wouldn't is saved as the figure, so Excel shows what the app billed.
+ */
+export async function clientWorkbookFile(projectId: string, templateUrl: string, view: RaBillView) {
+  const { workbook, fixed } = fillWorkbook(await loadTemplate(projectId, templateUrl), view);
+  return workbookFile(workbook, fixed);
+}
+
+export async function workbookFile(workbook: Workbook, fixed: Set<string>) {
+  const cells = [...fixed].map((id) => {
+    const [name, row, col] = id.split("!");
+    const cell = workbook.getWorksheet(name)!.getCell(Number(row), Number(col));
+    return { cell, value: cellPlain(cell) };
+  });
+  for (const sheet of workbook.worksheets)
+    sheet.eachRow({ includeEmpty: false }, (row) =>
+      row.eachCell({ includeEmpty: false }, (cell) => {
+        // A link to a file that isn't here can't be saved as a formula.
+        if (/\[\d+\]/.test(formulaText(cell))) cell.value = cellPlain(cell) as never;
+      }),
+    );
+  recalcWorkbook(workbook);
+  for (const { cell, value } of cells) if (!same(cellPlain(cell), value)) cell.value = value as never;
+  recalcWorkbook(workbook);
+  workbook.calcProperties = { ...workbook.calcProperties, fullCalcOnLoad: true };
+  return workbook.xlsx.writeBuffer();
+}
+
+const same = (a: unknown, b: unknown) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) < 1e-6 : (a ?? "") === (b ?? ""));
 
 /** The amount on GST INVOICE row "A". */
 function labelledAmount(sheet: Worksheet) {

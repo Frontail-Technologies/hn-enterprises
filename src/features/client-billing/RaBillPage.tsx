@@ -12,11 +12,14 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
+import { chosenShots, shotProblems } from "./bill-shots";
 import { buildRaBill, longDate, snapshotOf, type RaBillView } from "./ra-bill";
 import { downloadRaBillWorkbook } from "./ra-excel";
 import { EditRaBillDialog } from "./EditRaBillDialog";
+import { ShotPicker } from "./ShotPicker";
 import { RaBillTables } from "./RaBillTables";
 import { RaDocumentButtons } from "./RaDocuments";
 import { BILL_TEMPLATE_URL } from "./template/sheet-names";
@@ -42,16 +45,24 @@ export function RaBillPage({ id }: { id: string }) {
   const lock = data?.lock ?? { isLocked: false, lockedByName: "" };
   const locked = lock.isLocked;
   const [editingDetails, setEditingDetails] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const shown = useMemo<Draft | null>(
     () => (bill ? (draft ?? { raNo: bill.raNo, periodFrom: bill.periodFrom, periodTo: bill.periodTo, invoiceNo: bill.invoiceNo ?? "", invoiceDate: bill.invoiceDate ?? "", overrides: bill.overrides ?? {} }) : null),
     [bill, draft],
+  );
+
+  /** The bill with its unsaved changes, as its sheets are worked out from. */
+  const live = useMemo<BillData | null>(
+    () => (data && shown ? { ...data, bill: { ...data.bill, ...shown, invoiceNo: shown.invoiceNo || null, invoiceDate: shown.invoiceDate || null } } : null),
+    [data, shown],
   );
 
   // A submitted bill shows what was frozen; a draft is worked out live (with the unsaved changes).
   // The bill imported from Excel is shown from its own figures: its AOP's previous / current
   // quantities and its MOP's "up to previous bill" column stand in for the bill before it.
   const view = useMemo<RaBillView | null>(() => {
-    if (!data || !shown) return null;
+    if (!data || !live) return null;
     const frozen = data.bill.status === "submitted" ? (data.bill.snapshot?.view as RaBillView | undefined) : undefined;
     if (frozen) return frozen;
     const snapshot = data.bill.snapshot;
@@ -72,13 +83,11 @@ export function RaBillPage({ id }: { id: string }) {
       };
       return buildRaBill(asImported, { fimThisBill: snapshot.fim.find((entry) => entry.raNo === data.bill.raNo)?.qty ?? {}, sheetRows: snapshot.sheetRows });
     }
-    const live: BillData = { ...data, bill: { ...data.bill, ...shown, invoiceNo: shown.invoiceNo || null, invoiceDate: shown.invoiceDate || null } };
     return buildRaBill(live);
-  }, [data, shown]);
-
+  }, [data, live]);
 
   if (isLoading) return <PageLoading />;
-  if (isError || !data || !bill || !shown) return <p className="p-6 text-sm text-destructive">Couldn&apos;t load this RA bill.</p>;
+  if (isError || !data || !bill || !shown || !live) return <p className="p-6 text-sm text-destructive">Couldn&apos;t load this RA bill.</p>;
 
   const edit = (patch: Partial<Draft>) => setDraft({ ...shown, ...patch });
   const setOverride = (patch: Partial<RaBillOverrides>) => edit({ overrides: { ...shown.overrides, ...patch } });
@@ -96,16 +105,48 @@ export function RaBillPage({ id }: { id: string }) {
     );
   const submit = async () => {
     if (!view) return;
-    if (draft) await actions.update.mutateAsync({ raNo: draft.raNo, periodFrom: draft.periodFrom, periodTo: draft.periodTo, invoiceNo: draft.invoiceNo, invoiceDate: draft.invoiceDate, overrides: draft.overrides });
+    setChecking(false);
+    // The shots are saved as they are billed (also when the period's were taken without ticking).
+    const shotIds = chosenShots(live).map((shot) => shot.id);
+    await actions.update.mutateAsync({ raNo: shown.raNo, periodFrom: shown.periodFrom, periodTo: shown.periodTo, invoiceNo: shown.invoiceNo, invoiceDate: shown.invoiceDate, overrides: { ...shown.overrides, shotIds } });
     setDraft(null);
     await actions.submit.mutateAsync({
       snapshot: snapshotOf(view, data),
-      totals: { totalExclGst: view.gst.taxable, gst: view.gst.cgst + view.gst.sgst, totalInclGst: view.gst.total, netPayable: view.mop.netPayable.current,
+      // The MOP's figures (extra work included), so Payments expects what the MOP asks for. Retention
+      // isn't taken off the client's net payable, so it isn't here either.
+      totals: { totalExclGst: view.mop.totalWork.current, gst: view.mop.sgst.current + view.mop.cgst.current, totalInclGst: view.mop.totalInclGst.current, netPayable: view.mop.netPayable.current,
         incomeTaxTds: view.mop.incomeTaxTds.current,
         gstTds: view.mop.gstTds.current,
-        retention: view.mop.retention.current - view.mop.retentionRelease.current,
       },
     });
+  };
+  const problems = editable ? chosenShots(live).flatMap((shot) => { const found = shotProblems(shot, live.bill); return found.length ? [{ shot, found }] : []; }) : [];
+  const exportExcel = async () => {
+    if (!view) return;
+    setExporting(true);
+    const fileName = `${bill.raNo.replace(/[^\w.-]+/g, "_")}.xlsx`;
+    try {
+      const { clientWorkbookFile } = await import("./template/bill-template");
+      const file = await clientWorkbookFile(bill.projectId, BILL_TEMPLATE_URL, view).catch((error: unknown) => {
+        console.warn("Client's Excel format not used", error);
+        return null;
+      });
+      if (file) {
+        const url = URL.createObjectURL(new Blob([file], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      } else {
+        await downloadRaBillWorkbook(view, fileName);
+        toast.warning("Couldn't use the client's Excel format: the app's own layout was downloaded");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't make the workbook");
+    } finally {
+      setExporting(false);
+    }
   };
   const back = `/billing?tab=client&projectId=${bill.projectId}`;
 
@@ -124,11 +165,10 @@ export function RaBillPage({ id }: { id: string }) {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() =>
-                    void downloadRaBillWorkbook(view, `${bill.raNo.replace(/[^\w.-]+/g, "_")}.xlsx`).catch((error: Error) => toast.error(error.message || "Couldn't make the workbook"))
-                  }
+                  disabled={exporting}
+                  onClick={() => void exportExcel()}
                 >
-                  <FileXlsIcon /> Excel
+                  <FileXlsIcon /> {exporting ? "Making Excel..." : "Excel"}
                 </Button>
               </>
             ) : null}
@@ -149,7 +189,7 @@ export function RaBillPage({ id }: { id: string }) {
                 <Button type="button" variant="outline" disabled={!draft || actions.update.isPending} onClick={save}>
                   <FloppyDiskIcon /> Save
                 </Button>
-                <Button type="button" disabled={actions.submit.isPending || !data.sor.length} onClick={() => void submit()}>
+                <Button type="button" disabled={actions.submit.isPending || actions.update.isPending || !data.sor.length} onClick={() => (problems.length ? setChecking(true) : void submit().catch(() => undefined))}>
                   <CheckCircleIcon /> Submit bill
                 </Button>
               </>
@@ -211,9 +251,9 @@ export function RaBillPage({ id }: { id: string }) {
         {view ? (
           <div className="mt-4 grid gap-3 sm:grid-cols-4">
             {[
-              ["This bill excl. GST", view.totals.current + view.mop.extraWork.current],
-              ["GST (CGST + SGST)", view.gst.cgst + view.gst.sgst],
-              ["This bill incl. GST", view.gst.total],
+              ["This bill excl. GST", view.mop.totalWork.current],
+              ["GST (CGST + SGST)", view.mop.sgst.current + view.mop.cgst.current],
+              ["This bill incl. GST", view.mop.totalInclGst.current],
               ["Net payable", view.mop.netPayable.current],
             ].map(([label, value]) => (
               <div key={String(label)} className="rounded-lg border border-border bg-muted/30 px-3 py-2">
@@ -226,6 +266,33 @@ export function RaBillPage({ id }: { id: string }) {
         {!data.sor.length ? <p className="mt-3 text-sm text-warning-foreground">This project has no schedule of rates yet: import it (Client Billing → Schedule of Rates) before submitting.</p> : null}
       </SectionCard>
       ) : null}
+
+      {editable ? <ShotPicker data={live} onChange={(shotIds) => setOverride({ shotIds })} /> : null}
+
+      <Dialog open={checking} onOpenChange={setChecking}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Check these shots before submitting</DialogTitle>
+            <DialogDescription>{`${problems.length} of the bill's shots ${problems.length === 1 ? "has" : "have"} something missing or odd. A shot without a size or a length adds nothing to the bill.`}</DialogDescription>
+          </DialogHeader>
+          <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border text-sm">
+            {problems.map(({ shot, found }) => (
+              <li key={shot.id} className="px-3 py-2">
+                <span className="font-medium">{shot.laying?.reportNo?.trim() || `${shot.lineName} · shot ${shot.shotNo}`}</span>
+                <span className="block text-xs text-warning-foreground">{found.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setChecking(false)}>
+              Go back
+            </Button>
+            <Button type="button" onClick={() => void submit().catch(() => undefined)}>
+              Submit anyway
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {editingDetails && bill ? <EditRaBillDialog bill={bill} onClose={() => setEditingDetails(false)} /> : null}
       {view ? <RaBillTables view={view} projectId={bill.projectId} templateUrl={BILL_TEMPLATE_URL} editable={editable} typed={shown.overrides.currentQty ?? {}} onType={editable ? typeQty : undefined} onDeleteSiv={(sivId) => deleteSiv.mutate(sivId)} /> : null}

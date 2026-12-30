@@ -284,7 +284,7 @@ function LayingTable({ sheet, kind, print }: { sheet: LayingSheet; kind: "laying
         columns={columns}
         sections={sections}
         searchPlaceholder="Search road or report no..."
-        empty="No shots in this bill's period."
+        empty="No shots of this size on the bill."
         total={{ date: "TOTAL", ...Object.fromEntries(LAY_FIGURES.map((figure) => [figure.id, three(t[figure.id])])) }}
       />
     </div>
@@ -339,7 +339,7 @@ function MarkerTable({ view, print }: { view: RaBillView; print?: TablePrint }) 
       columns={columns}
       sections={sections}
       searchPlaceholder="Search road..."
-      empty="No markers, chambers or valves in this bill's period."
+      empty="No markers, chambers or valves on this bill's shots."
       total={{ date: "TOTAL", ...Object.fromEntries(MARKER_KEYS.map((key) => [key, three(view.markers.total[key])])) }}
     />
   );
@@ -361,7 +361,7 @@ function FinalTable({ view, print }: { view: RaBillView; print?: TablePrint }) {
   const marks = MARKER_KEYS.filter((key) => view.markers.total[key]);
   return (
     <div className="space-y-3">
-      <SectionTable print={print} storageKey="ra-bill-final" columns={columns} sections={[{ id: "pipes", rows }]} empty="No laying or commissioning in this bill's period." />
+      <SectionTable print={print} storageKey="ra-bill-final" columns={columns} sections={[{ id: "pipes", rows }]} empty="No laying or commissioning on this bill." />
       <Facts items={[["Restoration PCC", three(view.measures["restoration.pcc"] ?? 0)], ...marks.map((key): [string, ReactNode] => [MARKER_LABELS[key], three(view.markers.total[key])])]} />
     </div>
   );

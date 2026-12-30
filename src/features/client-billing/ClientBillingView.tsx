@@ -241,7 +241,7 @@ function NewBillDialog({ projectId, last, onClose }: { projectId: string; last?:
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>New RA bill</DialogTitle>
-          <DialogDescription>The work done in the measurement period is filled in from the app; any quantity can be changed on the bill.</DialogDescription>
+          <DialogDescription>Tick the shots to bill on the next page; the ones dated in the period are ticked to start with. Any quantity can be changed on the bill.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label="RA bill no." required className="sm:col-span-2">
