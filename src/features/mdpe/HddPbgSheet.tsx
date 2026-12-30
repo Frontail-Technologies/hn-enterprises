@@ -87,23 +87,40 @@ const paperDate = (value: string | null | undefined) => {
 };
 const coordinate = (lat: string | null, lng: string | null) => (lat && lng ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}` : "");
 
+const logoUrls = (project: HddPbgSheetProps["project"]) => ({
+  consultant: resolveFileUrl(project?.reportSettings?.logos?.consultant) ?? DEFAULT_LOGOS.consultant,
+  client: resolveFileUrl(project?.reportSettings?.logos?.client) ?? DEFAULT_LOGOS.client,
+});
+
+const readDataUrl = (url: string) =>
+  fetch(url)
+    .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(response.statusText))))
+    .then(
+      (blob) =>
+        new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error("read"));
+          reader.readAsDataURL(blob);
+        }),
+    );
+
+export type SheetLogos = { consultant?: string; client?: string };
+
+/** The project's logos as data URLs, to pass to sheets drawn straight into a file. */
+export async function loadSheetLogos(project: HddPbgSheetProps["project"]): Promise<SheetLogos> {
+  const urls = logoUrls(project);
+  const [consultant, client] = await Promise.all([urls.consultant, urls.client].map((url) => readDataUrl(url).catch(() => undefined)));
+  return { consultant, client };
+}
+
 /** A picture as a data URL, so the sheet still has it when drawn to PNG / PDF (an <img> of an SVG loads no outside files). */
 function useDataUrl(url: string | undefined) {
   const [loaded, setLoaded] = useState<{ url: string; data: string }>();
   useEffect(() => {
     if (!url) return;
     let live = true;
-    fetch(url)
-      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(response.statusText))))
-      .then(
-        (blob) =>
-          new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result));
-            reader.onerror = () => reject(new Error("read"));
-            reader.readAsDataURL(blob);
-          }),
-      )
+    readDataUrl(url)
       .then((data) => live && setLoaded({ url, data }))
       .catch(() => undefined);
     return () => {
@@ -117,6 +134,8 @@ export type HddPbgSheetProps = {
   shot: HddSheetShot;
   line?: Pick<MdpeLine, "name" | "location" | "area" | "pipeSize" | "poNumber">;
   project?: Pick<Project, "name" | "client" | "consultant" | "contractor" | "reportSettings">;
+  /** Logos already loaded (`loadSheetLogos`); without them the sheet loads its own. */
+  logos?: SheetLogos;
   /** Which page (0-based); the pages come from `pbgSheetPages`. */
   page?: number;
   /** Only the graph and the plan, cropped to them (the editor's working view). */
@@ -131,15 +150,17 @@ export function pbgSheetPages(shot: Pick<HddSheetShot, "rods" | "rodLengthMetres
   return pbgPages(profileRows(shot.rods, rodLength), rodLength);
 }
 
-export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, svgRef, className }: HddPbgSheetProps) {
+export function HddPbgSheet({ shot, line, project, page = 0, workOnly = false, logos, svgRef, className }: HddPbgSheetProps) {
   const rodLength = Number(shot.rodLengthMetres) || 3;
   const rows = profileRows(shot.rods, rodLength);
   const figures = shotFigures(rows);
   const pages = pbgPages(rows, rodLength);
   const current = pages[Math.min(page, pages.length - 1)];
-  const logos = project?.reportSettings?.logos;
-  const consultantLogo = useDataUrl(resolveFileUrl(logos?.consultant) ?? DEFAULT_LOGOS.consultant);
-  const clientLogo = useDataUrl(resolveFileUrl(logos?.client) ?? DEFAULT_LOGOS.client);
+  const urls = logoUrls(project);
+  const ownConsultantLogo = useDataUrl(logos ? undefined : urls.consultant);
+  const ownClientLogo = useDataUrl(logos ? undefined : urls.client);
+  const consultantLogo = logos ? logos.consultant : ownConsultantLogo;
+  const clientLogo = logos ? logos.client : ownClientLogo;
   const size = shot.pipeSize || line?.pipeSize || "";
   // The parties as the project has them, else as PBG's forms print them (the job card does the same).
   const client = project?.client || PBG_DEFAULTS["project.client"];

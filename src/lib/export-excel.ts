@@ -37,6 +37,16 @@ function styleHeaderRow(row: ExcelJS.Row) {
   });
 }
 
+function styleClientHeaderRow(row: ExcelJS.Row) {
+  row.height = 42;
+  row.eachCell((cell) => {
+    cell.font = { bold: true, size: 11, name: "Calibri", color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFF7900" } };
+    cell.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  });
+}
+
 function styleDataRow(row: ExcelJS.Row) {
   row.eachCell((cell) => {
     cell.border = BORDER_STYLE;
@@ -114,6 +124,7 @@ export type TemplateColumn = {
   type?: "text" | "date" | "number" | "yesno";
   /** Extra hint shown in the header's note. */
   note?: string;
+  width?: number;
 };
 
 /** Rows of the template that get the dropdowns / checks. */
@@ -132,13 +143,19 @@ function columnLetter(index: number) {
  * (values on a hidden "Lists" sheet), number / date checks, required headers
  * in amber, and a note on each header saying what it takes.
  */
-export async function exportColumnTemplate(filename: string, columns: Array<string | TemplateColumn>) {
+export async function exportColumnTemplate(
+  filename: string,
+  columns: Array<string | TemplateColumn>,
+  /** `clientHeader`: the client's own look (orange, centred, wrapped) and the columns' given widths. */
+  options: { sheetName?: string; clientHeader?: boolean } = {},
+) {
   const ExcelJSMod = await loadExcelJS();
   const workbook = new ExcelJSMod.Workbook();
-  const sheet = workbook.addWorksheet("Sheet1");
+  const sheet = workbook.addWorksheet(options.sheetName ?? "Sheet1");
   const specs = columns.map((column) => (typeof column === "string" ? { label: column } : column));
-  sheet.columns = specs.map((spec) => ({ header: spec.label, width: columnWidth(spec.label) }));
-  styleHeaderRow(sheet.getRow(1));
+  sheet.columns = specs.map((spec) => ({ header: spec.label, width: spec.width ?? columnWidth(spec.label) }));
+  if (options.clientHeader) styleClientHeaderRow(sheet.getRow(1));
+  else styleHeaderRow(sheet.getRow(1));
   sheet.views = [{ state: "frozen", ySplit: 1 }];
 
   let lists: ExcelJS.Worksheet | undefined;
@@ -147,7 +164,7 @@ export async function exportColumnTemplate(filename: string, columns: Array<stri
   specs.forEach((spec, index) => {
     const col = index + 1;
     const header = sheet.getRow(1).getCell(col);
-    const options = spec.type === "yesno" ? YES_NO : spec.options?.filter((option) => option.trim());
+    const choices = spec.type === "yesno" ? YES_NO : spec.options?.filter((option) => option.trim());
     const notes: string[] = [];
     if (spec.required) {
       header.fill = REQUIRED_FILL;
@@ -155,25 +172,25 @@ export async function exportColumnTemplate(filename: string, columns: Array<stri
     }
 
     let validation: ExcelJS.DataValidation | undefined;
-    if (options?.length) {
+    if (choices?.length) {
       lists ??= workbook.addWorksheet("Lists", { state: "veryHidden" });
       listColumn += 1;
       const letter = columnLetter(listColumn);
-      options.forEach((option, row) => {
+      choices.forEach((option, row) => {
         lists!.getCell(row + 1, listColumn).value = option;
       });
       validation = {
         type: "list",
         allowBlank: true,
-        formulae: [`Lists!$${letter}$1:$${letter}$${options.length}`],
+        formulae: [`Lists!$${letter}$1:$${letter}$${choices.length}`],
         showErrorMessage: true,
         errorStyle: spec.strict === false ? "warning" : "stop",
         errorTitle: spec.label,
         error: spec.strict === false ? "This value is not in the list. Keep it anyway?" : "Pick a value from the list.",
       };
-      const shown = options.slice(0, 12).join(", ");
-      notes.push(`Pick from the list: ${shown}${options.length > 12 ? ", ..." : ""}`);
-      sheet.getColumn(col).width = Math.max(columnWidth(spec.label), Math.min(Math.max(...options.map((o) => o.length)) + 4, 40));
+      const shown = choices.slice(0, 12).join(", ");
+      notes.push(`Pick from the list: ${shown}${choices.length > 12 ? ", ..." : ""}`);
+      if (!spec.width) sheet.getColumn(col).width = Math.max(columnWidth(spec.label), Math.min(Math.max(...choices.map((o) => o.length)) + 4, 40));
     } else if (spec.type === "number") {
       validation = {
         type: "decimal",

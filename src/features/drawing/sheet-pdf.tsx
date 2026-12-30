@@ -3,17 +3,17 @@
 import { sheetToPngDataUrl, type SheetPaper } from "./sheet-export";
 
 /**
- * Downloads the sheet (or several sheets, one page each) as a PDF on its paper (each sheet drawn
- * sharp at 3x as a picture, so it looks exactly like the screen).
+ * The sheet (or several sheets, one page each) as a PDF on its paper (each sheet drawn sharp at 3x
+ * as a picture, so it looks exactly like the screen).
  */
-export async function downloadSheetPdf(svg: SVGSVGElement | SVGSVGElement[], fileName: string, paper: SheetPaper) {
+export async function sheetPdfBlob(svg: SVGSVGElement | SVGSVGElement[], fileName: string, paper: SheetPaper) {
   const svgs = Array.isArray(svg) ? svg : [svg];
   const images: string[] = [];
   for (const sheet of svgs) images.push(await sheetToPngDataUrl(sheet, paper, 3));
   const { Document, Image, Page, pdf } = await import("@react-pdf/renderer");
   const landscape = paper.width > paper.height;
   const size = paper.page.split(" ")[0] as "A0" | "A1" | "A3" | "A4";
-  const blob = await pdf(
+  return pdf(
     <Document title={fileName}>
       {images.map((image, index) => (
         <Page key={index} size={size} orientation={landscape ? "landscape" : "portrait"} style={{ padding: 0 }}>
@@ -23,6 +23,11 @@ export async function downloadSheetPdf(svg: SVGSVGElement | SVGSVGElement[], fil
       ))}
     </Document>,
   ).toBlob();
+}
+
+/** Downloads the sheet (or several) as a PDF. */
+export async function downloadSheetPdf(svg: SVGSVGElement | SVGSVGElement[], fileName: string, paper: SheetPaper) {
+  const blob = await sheetPdfBlob(svg, fileName, paper);
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
