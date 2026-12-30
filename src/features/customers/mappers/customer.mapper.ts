@@ -1,3 +1,4 @@
+import type { StockEntry } from "../fittings/stock-entry";
 import { fittingMaterials, legacyFittingFields, legacyMdpeFields, mdpeMaterials } from "../fittings/fittings";
 import { sectionReviewsOf } from "../review/section-review";
 import type { IsometricDrawing } from "../isometric/isometric";
@@ -130,6 +131,7 @@ export type BackendCustomer = {
   status: string;
   survey: Record<string, unknown> | null;
   isometricDrawing?: IsometricDrawing | null;
+  stockEntry?: StockEntry | null;
   lockedAt?: string | null;
   lockedByName?: string | null;
   giMeasurements: Record<string, unknown> | null;
@@ -338,6 +340,7 @@ export function mapCustomer(raw: BackendCustomer): Customer {
     },
     customFields: (raw.customFields as Record<string, string | boolean> | null) ?? {},
     isometricDrawing: raw.isometricDrawing ?? null,
+    ...(raw.stockEntry ? { stockEntry: raw.stockEntry } : {}),
     isLocked: Boolean(raw.lockedAt),
     lockedByName: raw.lockedByName ?? "",
     reviews: sectionReviewsOf(raw as unknown as Record<string, unknown>),

@@ -43,6 +43,8 @@ export type IsometricDrawing = {
   clamp?: string;
   nipple?: string;
   notes?: string;
+  /** What the drawing counts, kept with it for the stock entries. */
+  materials?: { name: string; qty: number; unit: string }[];
   updatedAt?: string;
   updatedByName?: string | null;
 };
@@ -478,6 +480,12 @@ export function drawingMaterials(steps: IsometricStep[]): DrawingMaterial[] {
   }
   return [...counts.values()];
 }
+
+/** The drawing's materials that go in the stock (not the break-down rows). */
+export const stockMaterials = (steps: IsometricStep[]) =>
+  drawingMaterials(steps)
+    .filter((material) => material.stock !== false && material.qty > 0)
+    .map((material) => ({ name: material.label, qty: material.qty, unit: material.unit }));
 
 export function totalsBySize(steps: IsometricStep[]) {
   const totals = new Map<IsometricPipeSize, number>();

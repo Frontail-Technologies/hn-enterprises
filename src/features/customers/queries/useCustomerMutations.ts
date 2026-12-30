@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { customersApi } from "../api/customers.api";
 import type { IsometricDrawing } from "../isometric/isometric";
+import { showStockEntry } from "../fittings/stock-entry";
 import { customerKey, customersKey } from "./customer.query-keys";
 import type { CompletionSectionKey, Customer, CustomerFormValues, LmcPipeSizeRecord } from "../types/customer.types";
 import { showUndoToast, undoDelete } from "@/lib/undo-toast";
@@ -11,10 +12,11 @@ export function useCreateCustomer() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (values: CustomerFormValues) => customersApi.create(values),
-    onSuccess: () => {
+    onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: customersKey });
       queryClient.invalidateQueries({ queryKey: ["activity"] });
       toast.success("Customer created successfully");
+      showStockEntry(created.stockEntry, queryClient);
     },
     onError: (error: Error) => toast.error(error.message || "Failed to create customer"),
   });
@@ -29,6 +31,7 @@ export function useUpdateCustomer(id: string) {
       queryClient.invalidateQueries({ queryKey: ["activity"] });
       queryClient.setQueryData(customerKey(id), updated);
       toast.success("Customer updated successfully");
+      showStockEntry(updated.stockEntry, queryClient);
     },
     onError: (error: Error) => toast.error(error.message || "Failed to update customer"),
   });
@@ -49,6 +52,7 @@ export function useSaveCustomerWithPipeRecords(mode: "create" | "edit", id: stri
       queryClient.invalidateQueries({ queryKey: ["activity"] });
       queryClient.setQueryData(customerKey(saved.id), saved);
       toast.success(mode === "edit" ? "Customer updated successfully" : "Customer created successfully");
+      showStockEntry(saved.stockEntry, queryClient);
     },
     onError: (error: Error) => toast.error(error.message || "Unable to save customer"),
   });
@@ -58,10 +62,11 @@ export function useSaveIsometricDrawing(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (drawing: IsometricDrawing) => customersApi.saveIsometricDrawing(id, drawing),
-    onSuccess: (saved) => {
+    onSuccess: ({ stockEntry, ...saved }) => {
       queryClient.setQueryData<Customer>(customerKey(id), (current) => (current ? { ...current, isometricDrawing: saved } : current));
       queryClient.invalidateQueries({ queryKey: ["activity"] });
       toast.success("Isometric drawing saved");
+      showStockEntry(stockEntry, queryClient);
     },
     onError: (error: Error) => toast.error(error.message || "Unable to save the drawing"),
   });
@@ -71,11 +76,13 @@ export function useFillMaterialFromDrawing(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: Parameters<typeof customersApi.fillMaterialFromDrawing>[1]) => customersApi.fillMaterialFromDrawing(id, body),
-    onSuccess: ({ filled }) => {
+    onSuccess: ({ filled, stockEntry }) => {
       queryClient.invalidateQueries({ queryKey: customerKey(id) });
       queryClient.invalidateQueries({ queryKey: customersKey });
       queryClient.invalidateQueries({ queryKey: ["activity"] });
       toast.success(filled.length ? `Put ${filled.length} field${filled.length === 1 ? "" : "s"} from the drawing into the customer` : "Nothing changed: those fields already match");
+      // Straight after a drawing's save this is the same material: its message was shown then.
+      if (stockEntry?.state !== "unchanged") showStockEntry(stockEntry, queryClient);
     },
     onError: (error: Error) => toast.error(error.message || "Unable to fill the material"),
   });

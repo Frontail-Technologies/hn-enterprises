@@ -1,3 +1,5 @@
+import type { StockEntry } from "../fittings/stock-entry";
+import { stockMaterials } from "../isometric/isometric";
 import type { StockMaterialRow } from "../isometric/drawing-registry";
 import type { ReviewSectionKey } from "../review/section-review";
 import type { IsometricDrawing } from "../isometric/isometric";
@@ -266,15 +268,15 @@ export const customersApi = {
 
   /** Fills the customer's blank GI / valves / fittings fields from the drawing's material (typed values are kept). */
   fillMaterialFromDrawing(id: string, body: Partial<Record<"giMeasurements" | "valvesRegulators" | "fittingsAccessories", Record<string, string>>> & { replace?: string[] }) {
-    return apiRequest<{ filled: { section: string; field: string; value: string; was?: string }[] }>(`/customers/${id}/material-from-drawing`, {
+    return apiRequest<{ filled: { section: string; field: string; value: string; was?: string }[]; stockEntry?: StockEntry | null }>(`/customers/${id}/material-from-drawing`, {
       method: "PATCH",
       body: JSON.stringify(body),
     });
   },
 
-  async saveIsometricDrawing(id: string, drawing: IsometricDrawing): Promise<IsometricDrawing> {
+  async saveIsometricDrawing(id: string, drawing: IsometricDrawing): Promise<IsometricDrawing & { stockEntry?: StockEntry | null }> {
     const { steps, plumber, supervisor, elbow, clamp, nipple, notes } = drawing;
-    return apiRequest<IsometricDrawing>(`/customers/${id}/isometric`, {
+    return apiRequest<IsometricDrawing & { stockEntry?: StockEntry | null }>(`/customers/${id}/isometric`, {
       method: "PUT",
       body: JSON.stringify({
         steps: steps.map((step) =>
@@ -291,6 +293,8 @@ export const customersApi = {
         clamp: clamp?.trim() || undefined,
         nipple: nipple?.trim() || undefined,
         notes: notes?.trim() || undefined,
+        // What the drawing counts, for the stock entries the server makes.
+        materials: stockMaterials(steps),
       }),
     });
   },
