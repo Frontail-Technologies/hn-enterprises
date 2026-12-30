@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { UnderlineTabs } from "./UnderlineTabs";
 
-export type SideTabGroup = { label?: string; items: Array<{ id: string; label: string }> };
+export type SideTabGroup = { label?: string; items: Array<{ id: string; label: string; /** Waiting for approval, shown beside the name. */ count?: number }> };
 
 /**
  * Tabs listed down the left side, for pages with too many tabs for one row
@@ -49,6 +49,11 @@ export function SideTabs({
                     )}
                   >
                     <span className="truncate">{item.label}</span>
+                    {item.count ? (
+                      <span title={`${item.count} waiting for approval`} className="ml-auto rounded-full bg-status-info/10 px-1.5 py-0.5 text-xs font-medium text-status-info">
+                        {item.count}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}

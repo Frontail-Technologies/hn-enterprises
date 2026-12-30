@@ -34,6 +34,8 @@ export function SectionReviewBar({
   title,
   showState = false,
   action,
+  beforeApprove,
+  approveLabel = "Approve",
 }: {
   customerId: string;
   sectionKey: ReviewSectionKey;
@@ -44,11 +46,15 @@ export function SectionReviewBar({
   title?: string;
   showState?: boolean;
   action?: ReactNode;
+  /** Runs before Approve (the edit page saves its changes first); false: don't approve. */
+  beforeApprove?: () => Promise<boolean>;
+  approveLabel?: string;
 }) {
   const { user } = useAuth();
   const canReview = user?.role === "admin" || user?.role === "super_admin";
   const mutation = useReviewSection(customerId);
   const [sendBackOpen, setSendBackOpen] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   if (!review || review.state === "draft") return null;
 
   const label = REVIEW_SECTIONS[sectionKey];
@@ -105,10 +111,17 @@ export function SectionReviewBar({
               type="button"
               size="sm"
               variant={plain ? "outline" : "default"}
-              disabled={mutation.isPending}
-              onClick={() => mutation.mutate({ sectionKey, decision: "approve" })}
+              disabled={mutation.isPending || preparing}
+              onClick={async () => {
+                if (beforeApprove) {
+                  setPreparing(true);
+                  const ready = await beforeApprove().finally(() => setPreparing(false));
+                  if (!ready) return;
+                }
+                mutation.mutate({ sectionKey, decision: "approve" });
+              }}
             >
-              <CheckCircleIcon /> Approve
+              <CheckCircleIcon /> {preparing ? "Saving..." : approveLabel}
             </Button>
           ) : null}
         </div>
