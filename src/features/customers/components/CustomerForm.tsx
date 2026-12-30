@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { TrashIcon, CubeIcon, HouseLineIcon, LockSimpleIcon } from "@phosphor-icons/react";
 import { LockToggle, type LockState } from "@/components/shared/RecordLock";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 import { SideTabs, type SideTabGroup } from "@/components/shared/SideTabs";
 import { useProjectsQuery } from "@/features/projects/hooks/useProjects";
@@ -35,7 +35,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
 import { CustomerBasicSection } from "./form/CustomerBasicSection";
 import { CustomerFieldGroupSection } from "./form/CustomerFieldGroupSection";
-import { ScrollableTabsList } from "@/components/shared/ScrollableTabsList";
 import { GcReportValues } from "./form/GcReportValues";
 import { GcPipelineForm } from "./lmc/GcPipelineForm";
 import { GiMaterialSection } from "../fittings/GiMaterialSection";
@@ -65,6 +64,7 @@ const GI_TEST_FIELDS = giMeasurementFields.filter((field) => String(field.key).s
 const TAB_ALIASES: Record<string, string> = {
   isolation: "gi",
   fittings: "gi",
+  commissioning: "gi",
   lmc: "gc",
   civil: "gc",
   mdpe: "gc",
@@ -182,19 +182,12 @@ function CustomerFormFields({
   // The open tab is kept in the address (?tab=...), so refresh and links keep it.
   // Old tab names (links, bookmarks) open the tab their section is in now.
   const formTabValues = [
-    "customer", "survey", "gi", "gc", "commissioning", "reports", "images", "notes", "history",
+    "customer", "survey", "gi", "gc", "reports", "images", "notes", "history",
     ...Object.keys(TAB_ALIASES),
     ...Object.keys(customFieldGroups).map((group) => `custom-${group}`),
   ];
   const [requestedTab, setFormTab] = useUrlTab<string>(formTabValues, "customer");
   const formTab = TAB_ALIASES[requestedTab] ?? requestedTab;
-  // GI's own tabs (?gi=...); an old ?tab=fittings / isolation opens the material.
-  const [giTabRequested, setGiTab] = useUrlTab<string>(["pipe", "drawing", "material"], "pipe", "gi");
-  // GC's own tabs (?gc=...); old ?tab=lmc / civil / mdpe open the matching one.
-  const [gcTabRequested, setGcTab] = useUrlTab<string>(["pipeline", "work", "fittings", "drawing"], "pipeline", "gc");
-  const gcTab = requestedTab === "lmc" ? "pipeline" : requestedTab === "civil" ? "work" : requestedTab === "mdpe" ? "fittings" : !customerId && gcTabRequested === "drawing" ? "pipeline" : gcTabRequested;
-  const giTab = requestedTab === "fittings" || requestedTab === "isolation" ? "material" : !customerId && giTabRequested === "drawing" ? "pipe" : giTabRequested;
-
   const projectOptions = projects.map(projectOption);
 
   const onSubmit = handleSubmit(async (values) => {
@@ -264,13 +257,12 @@ function CustomerFormFields({
   const values = useWatch({ control }) as CustomerFormValues;
   const hasRecord = Boolean(isEdit && customerId);
   const customGroups = Object.keys(customFieldGroups).sort();
-  // One tab per job: Meter, then GI (inside the house, the job card) and GC (in the ground, the GC report).
+  // One tab per job: GI (inside the house, the job card, with the meter) and GC (in the ground, the GC report).
   const tabGroups: SideTabGroup[] = [
     {
       items: [
         { id: "customer", label: "Customer" },
         { id: "survey", label: "Survey" },
-        { id: "commissioning", label: "Meter" },
         { id: "gi", label: "GI" },
         { id: "gc", label: "GC" },
         { id: "reports", label: "Reports" },
@@ -350,84 +342,24 @@ function CustomerFormFields({
               </TabsContent>
 
               <TabsContent value="gi">
-                {/* GI's own tabs: the pipe (first), the drawing, the material. */}
-                <Tabs value={giTab} onValueChange={(value) => value && setGiTab(String(value))} className="gap-4">
-                  <ScrollableTabsList>
-                    <TabsTrigger value="pipe">GI PIPE</TabsTrigger>
-                    {customerId ? <TabsTrigger value="drawing">ISOMETRIC DRAWING</TabsTrigger> : null}
-                    <TabsTrigger value="material">GI MATERIAL</TabsTrigger>
-                  </ScrollableTabsList>
-                  {customerId ? (
-                    <TabsContent value="drawing">
-                      <IsometricSection customer={{ ...values, id: customerId, createdDate: "", updatedDate: "" }} canEdit />
-                    </TabsContent>
-                  ) : null}
-                  <TabsContent value="pipe">
-                    <div className="space-y-5">
-                      <CustomerFieldGroupSection
-                        title="GI Pipe (metres)"
-                        description='As on the job card. TOTAL GI PIPE 1/2" left blank prints TF to regulator + inlet + outlet.'
-                        name="giMeasurements"
-                        fields={GI_PIPE_FIELDS}
-                        gridClassName="grid gap-4 md:grid-cols-3 xl:grid-cols-4"
-                      />
-                      <CustomerFieldGroupSection title="Common Riser" description="One riser feeding several houses." name="giMeasurements" fields={GI_RISER_FIELDS} />
-                      <CustomerFieldGroupSection
-                        title="GI Testing"
-                        description="Testing date, then each reading's time and pressure."
-                        name="giMeasurements"
-                        fields={GI_TEST_FIELDS}
-                        gridClassName="grid gap-4 md:grid-cols-2 md:[&>*:first-child]:col-span-2 md:[&>*:first-child]:max-w-[calc(50%-0.5rem)]"
-                      />
-                    </div>
-                  </TabsContent>
-                  <TabsContent value="material">
-                    <GiMaterialSection fields={fittingAccessoryFields} />
-                  </TabsContent>
-                </Tabs>
-              </TabsContent>
-
-              <TabsContent value="gc">
-                {/* GC's own tabs: the pipeline (first), the work, the fittings, the drawing. */}
-                <Tabs value={gcTab} onValueChange={(value) => value && setGcTab(String(value))} className="gap-4">
-                  <ScrollableTabsList>
-                    <TabsTrigger value="pipeline">GC PIPELINE</TabsTrigger>
-                    <TabsTrigger value="work">GC WORK</TabsTrigger>
-                    <TabsTrigger value="fittings">GC FITTINGS</TabsTrigger>
-                    {customerId ? <TabsTrigger value="drawing">GC DRAWING</TabsTrigger> : null}
-                  </ScrollableTabsList>
-                  <TabsContent value="pipeline">
-                    <Controller
-                      control={control}
-                      name="lmcPipelineWork"
-                      render={({ field }) => <GcPipelineForm values={field.value} onChange={field.onChange} customerId={customerId} />}
-                    />
-                  </TabsContent>
-                  <TabsContent value="work">
-                    <div className="space-y-5">
-                      <CustomerFieldGroupSection
-                        title="GC Work"
-                        name="lmcPipelineWork"
-                        fields={lmcPipelineFields}
-                        pick={pickCivilFields}
-                        merge={(value, next) => ({ ...value, ...next })}
-                      />
-                      <GcReportValues />
-                    </div>
-                  </TabsContent>
-                  <TabsContent value="fittings">
-                    <CustomerMdpeFittingsSection />
-                  </TabsContent>
-                  {customerId ? (
-                    <TabsContent value="drawing">
-                      <GcDrawingCard customer={{ ...values, id: customerId, createdDate: "", updatedDate: "" }} />
-                    </TabsContent>
-                  ) : null}
-                </Tabs>
-              </TabsContent>
-
-              <TabsContent value="commissioning">
+                {/* All of GI on one page: the pipe, the material, the meter, the drawing. */}
                 <div className="space-y-5">
+                  <CustomerFieldGroupSection
+                    title="GI Pipe (metres)"
+                    description='As on the job card. TOTAL GI PIPE 1/2" left blank prints TF to regulator + inlet + outlet.'
+                    name="giMeasurements"
+                    fields={GI_PIPE_FIELDS}
+                    gridClassName="grid gap-4 md:grid-cols-3 xl:grid-cols-4"
+                  />
+                  <CustomerFieldGroupSection title="Common Riser" description="One riser feeding several houses." name="giMeasurements" fields={GI_RISER_FIELDS} />
+                  <CustomerFieldGroupSection
+                    title="GI Testing"
+                    description="Testing date, then each reading's time and pressure."
+                    name="giMeasurements"
+                    fields={GI_TEST_FIELDS}
+                    gridClassName="grid gap-4 md:grid-cols-2 md:[&>*:first-child]:col-span-2 md:[&>*:first-child]:max-w-[calc(50%-0.5rem)]"
+                  />
+                  <GiMaterialSection fields={fittingAccessoryFields} />
                   <CustomerFieldGroupSection
                     title="Meter"
                     name="commissioningConversion"
@@ -440,10 +372,30 @@ function CustomerFormFields({
                     name="commissioningConversion"
                     fields={commissioningConversionFields.filter((field) => isConversionCheckField(String(field.key)))}
                   />
+                  {customerId ? <IsometricSection customer={{ ...values, id: customerId, createdDate: "", updatedDate: "" }} canEdit /> : null}
                 </div>
               </TabsContent>
 
-
+              <TabsContent value="gc">
+                {/* All of GC on one page: the pipeline, the work, the fittings, the drawing. */}
+                <div className="space-y-5">
+                  <Controller
+                    control={control}
+                    name="lmcPipelineWork"
+                    render={({ field }) => <GcPipelineForm values={field.value} onChange={field.onChange} customerId={customerId} />}
+                  />
+                  <CustomerFieldGroupSection
+                    title="GC Work"
+                    name="lmcPipelineWork"
+                    fields={lmcPipelineFields}
+                    pick={pickCivilFields}
+                    merge={(value, next) => ({ ...value, ...next })}
+                  />
+                  <GcReportValues />
+                  <CustomerMdpeFittingsSection />
+                  {customerId ? <GcDrawingCard customer={{ ...values, id: customerId, createdDate: "", updatedDate: "" }} /> : null}
+                </div>
+              </TabsContent>
 
               {isEdit && customerId && (
                 <TabsContent value="notes">

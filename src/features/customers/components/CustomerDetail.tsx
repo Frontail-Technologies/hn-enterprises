@@ -1,7 +1,7 @@
 "use client";
 
 import { FittingsMaterialsList } from "../fittings/FittingsMaterialsList";
-import { useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
 import { SideTabs } from "@/components/shared/SideTabs";
@@ -18,7 +18,7 @@ import {
 import { useCustomerFieldOptions } from "../hooks/useCustomerFieldOptions";
 import { groupVisibleDynamicFields } from "../mappers/customer.mapper";
 import { useCustomerQuery } from "../queries/useCustomersQuery";
-import { buildCustomerSectionLinks, groupAnchorId } from "../utils/section-links";
+import { buildCustomerSectionLinks, groupAnchorId, SECTION_PARTS } from "../utils/section-links";
 import { GcDrawingCard } from "@/features/report-templates/lane-sketch/GcDrawingCard";
 import { itemsFromFields } from "../utils/field-display";
 import { CustomerApprovalsHistory } from "./detail/CustomerApprovalsHistory";
@@ -68,7 +68,8 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
     if (!loaded || arrived.current) return;
     arrived.current = true;
     const hash = window.location.hash.slice(1);
-    const target = hash && sectionIds.includes(hash) ? hash : initialPipeId ? "lmc" : null;
+    const section = Object.keys(SECTION_PARTS).find((id) => SECTION_PARTS[id].includes(hash)) ?? hash;
+    const target = section && sectionIds.includes(section) ? section : initialPipeId ? "lmc" : null;
     if (target) requestAnimationFrame(() => scrollToSection(target));
   }, [loaded, sectionIds, initialPipeId, scrollToSection]);
 
@@ -198,12 +199,17 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       >
         {sectionLinks.map((link) => {
           const id = link.href.slice(1);
+          const parts = SECTION_PARTS[id] ?? [id];
           return (
             <section key={id} id={id} className="scroll-mt-6 space-y-3">
-              {(REVIEW_KEYS_BY_SECTION[id] ?? []).map((key) => (
-                <SectionReviewBar key={key} customerId={customer.id} sectionKey={key} review={customer.reviews?.[key]} />
+              {parts.map((part) => (
+                <Fragment key={part}>
+                  {(REVIEW_KEYS_BY_SECTION[part] ?? []).map((key) => (
+                    <SectionReviewBar key={key} customerId={customer.id} sectionKey={key} review={customer.reviews?.[key]} />
+                  ))}
+                  {sections[part]}
+                </Fragment>
               ))}
-              {sections[id]}
             </section>
           );
         })}

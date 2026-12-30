@@ -1,19 +1,21 @@
 const customerSectionLinksBeforeGroups = [
   { href: "#customer-details", label: "Customer Details" },
   { href: "#survey", label: "Survey" },
-  { href: "#commissioning", label: "Meter" },
   { href: "#status", label: "Status" },
-  { href: "#isometric", label: "GI · Isometric Drawing" },
-  { href: "#gi", label: "GI · Pipe" },
-  { href: "#isolation", label: "GI · Material" },
-  { href: "#lmc", label: "GC · Pipeline & Work" },
-  { href: "#mdpe", label: "GC · Fittings" },
-  { href: "#gc-drawing", label: "GC · Drawing" },
+  // GI and GC are one entry each; SECTION_PARTS lists what is under them.
+  { href: "#gi", label: "GI" },
+  { href: "#lmc", label: "GC" },
   { href: "#reports", label: "Reports" },
   { href: "#documents", label: "Photos" },
   { href: "#notes", label: "Notes" },
   { href: "#complaints", label: "Complaints" },
 ];
+
+/** The sections shown one below the other under a single entry of the side list. */
+export const SECTION_PARTS: Record<string, string[]> = {
+  gi: ["gi", "isolation", "commissioning", "isometric"],
+  lmc: ["lmc", "mdpe", "gc-drawing"],
+};
 
 const customerSectionLinksAfterGroups = [
   { href: "#approvals", label: "Approvals / History" },
