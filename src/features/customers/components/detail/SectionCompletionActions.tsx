@@ -24,15 +24,19 @@ export function SectionCompletionActions({
   sectionKey,
   sectionLabel,
   result,
+  waiting = false,
 }: {
   customerId: string;
   sectionKey: CompletionSectionKey;
   sectionLabel: string;
   result?: SectionCompletionResult;
+  /** Waiting for approval: Approve marks it complete, so there is no second button for that. */
+  waiting?: boolean;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const mutation = useSetSectionCompletion(customerId, sectionLabel);
   const isDone = result?.status === "DONE";
+  if (waiting) return <SectionStatusBadge result={result} />;
 
   return (
     <div className="flex items-center gap-2">

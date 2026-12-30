@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
-import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { formatDate, formatDateTime } from "../../utils/format";
+import { FilledValues } from "./FilledValues";
+import { ReviewCard } from "../../review/ReviewCard";
 import { SectionStatusBadge } from "./SectionCompletionActions";
 import type { SectionReview } from "../../review/section-review";
 import type { CustomerSurvey, CustomerSurveyRevision, SectionCompletionResult } from "../../types/customer.types";
 
-/** Survey sections; with no survey yet every field shows "-" so the layout stays the same. */
+/** The survey in one card: what was filled in, then the earlier revisions if there are any. */
 export function CustomerSurveyDetail({
   customerId,
   survey,
@@ -25,76 +25,65 @@ export function CustomerSurveyDetail({
 }) {
   const hasLocation = Boolean(survey && (survey.latitude || survey.longitude));
 
+  const submitted = Boolean(review && review.state !== "draft");
+  const revisions = survey?.revisions ?? [];
+
   return (
-    <div className="space-y-4">
-      <SectionCard
-        title="Survey Details"
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <SectionStatusBadge result={completion} />
-            <Button type="button" variant="outline" size="sm" render={<Link href={`/customers/${customerId}/edit?tab=survey`} />} nativeButton={false}>
-              {survey ? "Edit" : "Add Survey"}
-            </Button>
-          </div>
-        }
-      >
-        <KeyValueGrid
-          columns={3}
-          items={[
-            { label: "Survey ID", value: survey?.surveyId || "-" },
-            { label: "Survey Date", value: formatDate(survey?.surveyDate ?? "") },
-            { label: "Assigned Surveyor", value: survey?.assignedSurveyor || "-" },
-            { label: "GPS / Location", value: hasLocation ? `${survey?.latitude}, ${survey?.longitude}` : "-" },
-            { label: "Capture Accuracy", value: survey?.captureAccuracy || "-" },
-            { label: "Workable Status", value: survey?.workableStatus ? <StatusBadge status={survey.workableStatus} /> : "-" },
-            { label: "Approval Status", value: survey?.approvalStatus ? <StatusBadge status={survey.approvalStatus} /> : "-" },
-            { label: "Submitted By", value: review?.submittedByName || survey?.submittedBy || "-" },
-            { label: "Submitted On", value: formatDateTime(review?.submittedAt || survey?.submissionDate || "") },
-          ]}
-        />
-      </SectionCard>
-
-      <SectionCard title="Initial Measurements">
-        <p className="text-sm font-medium text-foreground">{survey?.initialMeasurements || "-"}</p>
-        <div className="mt-3">
-          <KeyValueGrid
-            columns={3}
-            items={[
-              { label: "Site Accessibility", value: survey?.siteAccessibility || "-" },
-              { label: "Meter Placement", value: survey?.meterPlacement || "-" },
-              { label: "Pipeline Route", value: survey?.pipelineRoute || "-" },
-              { label: "Civil Work Required", value: survey?.civilWorkRequired || "-" },
-              { label: "Reason", value: survey?.reason || "-" },
-              { label: "Expected Resolution", value: formatDate(survey?.expectedResolutionDate ?? "") },
-            ]}
-          />
+    <ReviewCard
+      title="Survey"
+      customerId={customerId}
+      sectionKey="survey"
+      review={review}
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          <SectionStatusBadge result={completion} />
+          <Button type="button" variant="outline" size="sm" render={<Link href={`/customers/${customerId}/edit?tab=survey`} />} nativeButton={false}>
+            {survey ? "Edit" : "Add Survey"}
+          </Button>
         </div>
-      </SectionCard>
-
-      <SectionCard title="Obstacles / Remarks">
-        <KeyValueGrid
-          columns={2}
-          items={[
-            { label: "Obstacles", value: survey?.obstaclesRemarks || "-" },
-            { label: "Recommended Action", value: survey?.recommendedAction || "-" },
-            { label: "Survey Notes", value: survey?.notes || "-" },
-            { label: "Approval Comments", value: survey?.approvalComments || "-" },
-          ]}
-        />
-      </SectionCard>
-
-      <SectionCard title="Revision History">
-        <SurveyRevisionHistory revisions={survey?.revisions ?? []} />
-      </SectionCard>
-    </div>
+      }
+    >
+      <FilledValues
+        empty="No survey yet."
+        items={[
+          { label: "Survey ID", value: survey?.surveyId },
+          { label: "Survey Date", value: formatDate(survey?.surveyDate ?? "") },
+          { label: "Assigned Surveyor", value: survey?.assignedSurveyor },
+          { label: "Workable Status", value: survey?.workableStatus ? <StatusBadge status={survey.workableStatus} /> : "" },
+          { label: "GPS / Location", value: hasLocation ? `${survey?.latitude}, ${survey?.longitude}` : "" },
+          { label: "Capture Accuracy", value: survey?.captureAccuracy },
+          // With an approval record the heading says all this.
+          ...(submitted
+            ? []
+            : [
+                { label: "Approval Status", value: survey?.approvalStatus ? <StatusBadge status={survey.approvalStatus} /> : "" },
+                { label: "Submitted By", value: survey?.submittedBy },
+                { label: "Submitted On", value: formatDateTime(survey?.submissionDate || "") },
+              ]),
+          { label: "Initial Measurements", value: survey?.initialMeasurements },
+          { label: "Site Accessibility", value: survey?.siteAccessibility },
+          { label: "Meter Placement", value: survey?.meterPlacement },
+          { label: "Pipeline Route", value: survey?.pipelineRoute },
+          { label: "Civil Work Required", value: survey?.civilWorkRequired },
+          { label: "Obstacles", value: survey?.obstaclesRemarks },
+          { label: "Reason", value: survey?.reason },
+          { label: "Recommended Action", value: survey?.recommendedAction },
+          { label: "Expected Resolution", value: formatDate(survey?.expectedResolutionDate ?? "") },
+          { label: "Survey Notes", value: survey?.notes },
+          { label: "Approval Comments", value: survey?.approvalComments },
+        ]}
+      />
+      {revisions.length ? (
+        <div className="mt-4 border-t border-border pt-4">
+          <h3 className="mb-2 text-card-title">Revision history</h3>
+          <SurveyRevisionHistory revisions={revisions} />
+        </div>
+      ) : null}
+    </ReviewCard>
   );
 }
 
 function SurveyRevisionHistory({ revisions }: { revisions: CustomerSurveyRevision[] }) {
-  if (!revisions.length) {
-    return <p className="text-sm text-muted-foreground">No revisions yet.</p>;
-  }
-
   return (
     <div className="space-y-2">
       {revisions.map((revision) => (

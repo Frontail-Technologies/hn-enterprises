@@ -4,12 +4,14 @@ import { useState } from "react";
 import { ImageSquareIcon } from "@phosphor-icons/react";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
 import { isPdfName, resolveFileUrl } from "@/lib/upload";
 import { lmcPipelineFields } from "../../config/lmc-fields";
 import { deriveLmcOverallStatus, pickCivilFields } from "../../model/lmc-pipeline.rules";
 import { evidenceFilesToPersistedImages, persistedImagesToEvidenceFiles } from "../../mappers/evidence.mapper";
 import { useUpsertLmcPipeRecord } from "../../queries/useCustomerMutations";
+import { FilledValues } from "../detail/FilledValues";
+import { ReviewCard } from "../../review/ReviewCard";
+import type { SectionReview } from "../../review/section-review";
 import { itemsFromFields } from "../../utils/field-display";
 import { formatDate } from "../../utils/format";
 import { LmcPipeEditorDialog } from "./LmcPipeEditorDialog";
@@ -25,10 +27,12 @@ export function LmcPipelineDetail({
   customerId,
   values: initialValues,
   initialPipeId,
+  review,
 }: {
   customerId: string;
   values: LmcPipelineWork;
   initialPipeId?: string | null;
+  review?: SectionReview;
 }) {
   const [values, setValues] = useState(initialValues);
   const [editingPipeId, setEditingPipeId] = useState<string | null>(initialPipeId ?? null);
@@ -53,7 +57,11 @@ export function LmcPipelineDetail({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      <ReviewCard title="GC Work" customerId={customerId} sectionKey="lmcPipelineWork" review={review}>
+        <FilledValues items={itemsFromFields(lmcPipelineFields, pickCivilFields(values))} />
+      </ReviewCard>
+
       <SectionCard
         title="GC Pipeline"
         action={<StatusBadge status={overallStatus} />}
@@ -78,10 +86,6 @@ export function LmcPipelineDetail({
         description="Update this pipe sub-record inside the same customer LMC record."
         isSaving={upsertPipeRecord.isPending}
       />
-
-      <SectionCard title="GC Work">
-        <KeyValueGrid items={itemsFromFields(lmcPipelineFields, pickCivilFields(values))} columns={3} />
-      </SectionCard>
     </div>
   );
 }

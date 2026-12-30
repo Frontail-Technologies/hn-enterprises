@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useRef, type ReactNode } from "react";
-import { ArrowSquareOutIcon, CaretRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
+import { ArrowSquareOutIcon, CheckCircleIcon } from "@phosphor-icons/react";
 import { FileTypeIcon } from "@/components/shared/FileTypeIcon";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { isPdfName, resolveFileUrl } from "@/lib/upload";
 import { fittingAccessoryFields, giMeasurementFields, isolationValveFields } from "../config/customer-fields";
 import { lmcPipelineFields } from "../config/lmc-fields";
-import { sortMaterials, sortMdpeMaterials } from "../fittings/fittings";
+import { FilledValues, materialItems, type ValueItem } from "../components/detail/FilledValues";
 import { useBulkApprove } from "../hooks/useCustomerBulk";
 import { useCustomerFieldOptions } from "../hooks/useCustomerFieldOptions";
 import { useCustomerQuery } from "../queries/useCustomersQuery";
@@ -19,7 +19,6 @@ import { formatDate } from "../utils/format";
 import { REVIEW_SECTIONS, type ReviewSectionKey } from "./section-review";
 import { SectionReviewBar } from "./SectionReviewBar";
 
-type Item = { label: string; value: ReactNode };
 type Field = { key: PropertyKey; label: string; input?: string };
 
 const SURVEY_FIELDS: Field[] = [
@@ -41,61 +40,19 @@ const SURVEY_FIELDS: Field[] = [
 const read = (section: unknown, key: PropertyKey) => (section as Record<PropertyKey, unknown> | null | undefined)?.[key];
 const isFilled = (value: unknown) => value === true || (typeof value === "number" && value !== 0) || (typeof value === "string" && value.trim() !== "" && value !== "false");
 
-const KEEP_CAPITAL = new Set(["GI", "GC", "TF", "PCC", "RCC"]);
-/** The client's sheet names are in capitals ("GI TESTING DATE"); here they read "GI testing date". */
-const readable = (label: string) => {
-  if (label !== label.toUpperCase() && !/^[A-Z]{3,} [A-Z]{3,}/.test(label)) return label;
-  const text = label.replace(/[A-Za-z]+/g, (word) => (KEEP_CAPITAL.has(word) ? word : word === "MTR" ? "m" : word.toLowerCase()));
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
-
-/** Small label above its value, so short answers sit close together. */
-function Items({ items }: { items: Item[] }) {
+function Values({ section, fields, extra = [] }: { section: unknown; fields: Field[]; extra?: ValueItem[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-      {items.map((item) => (
-        <div key={item.label} className="min-w-0">
-          <dt className="text-meta break-words">{item.label}</dt>
-          <dd className="text-sm font-medium break-words text-foreground">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <FilledValues
+      empty="Nothing filled in."
+      items={[
+        ...extra,
+        ...fields.map((field) => {
+          const value = read(section, field.key);
+          return { label: field.label, value: isFilled(value) ? formatFieldValue(value === true ? true : String(value), field.input) : "" };
+        }),
+      ]}
+    />
   );
-}
-
-const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
-
-/** What is filled in; the fields left blank are counted, and named on a click. */
-function Values({ section, fields, extra = [] }: { section: unknown; fields: Field[]; extra?: Item[] }) {
-  const items = [
-    ...fields
-      .filter((field) => isFilled(read(section, field.key)))
-      .map((field) => {
-        const value = read(section, field.key);
-        return { label: readable(field.label), value: value === "true" ? "Yes" : formatFieldValue(value === true ? true : String(value), field.input) };
-      }),
-    ...extra,
-  ];
-  const blank = fields.filter((field) => !isFilled(read(section, field.key)));
-  return (
-    <>
-      {items.length ? <Items items={items} /> : <Empty>Nothing filled in.</Empty>}
-      {items.length && blank.length ? (
-        <details className="group text-meta">
-          <summary className="inline-flex cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
-            <CaretRightIcon className="transition-transform group-open:rotate-90" />
-            {blank.length} {blank.length === 1 ? "field" : "fields"} left blank
-          </summary>
-          <p className="mt-1.5 pl-4">{blank.map((field) => readable(field.label)).join(", ")}</p>
-        </details>
-      ) : null}
-    </>
-  );
-}
-
-function Materials({ materials, kind }: { materials: Record<string, string>; kind: "gi" | "mdpe" }) {
-  const rows = (kind === "mdpe" ? sortMdpeMaterials : sortMaterials)(Object.entries(materials).map(([name, qty]) => ({ name, qty })));
-  return rows.length ? <Items items={rows.map(({ name, qty }) => ({ label: name, value: qty }))} /> : <Empty>No fittings entered.</Empty>;
 }
 
 type Photo = { url: string; name: string };
@@ -138,7 +95,7 @@ function SectionDetails({ sectionKey, customer, meterFields }: { sectionKey: Rev
     valvesRegulators: () => <Values section={customer.valvesRegulators} fields={isolationValveFields} />,
     fittingsAccessories: () => (
       <>
-        <Materials kind="gi" materials={customer.fittingsAccessories.materials} />
+        <FilledValues empty="No fittings entered." items={materialItems(customer.fittingsAccessories.materials, "gi")} />
         {fittingAccessoryFields.some((field) => isFilled(read(customer.fittingsAccessories, field.key))) ? <Values section={customer.fittingsAccessories} fields={fittingAccessoryFields} /> : null}
       </>
     ),
@@ -151,7 +108,7 @@ function SectionDetails({ sectionKey, customer, meterFields }: { sectionKey: Rev
           .map((record) => ({ label: `${record.pipeSize} pipe`, value: [record.lengthMetres ? `${record.lengthMetres} m` : "", record.layingDate ? `laid ${formatDate(record.layingDate)}` : ""].filter(Boolean).join(", ") }))}
       />
     ),
-    mdpeFittings: () => <Materials kind="mdpe" materials={customer.mdpeFittings.materials} />,
+    mdpeFittings: () => <FilledValues empty="No fittings entered." items={materialItems(customer.mdpeFittings.materials, "mdpe")} />,
     commissioningConversion: () => {
       const signature = read(customer.commissioningConversion, "customerSignature") as CustomerSignature | null | undefined;
       return <Values section={customer.commissioningConversion} fields={meterFields} extra={[{ label: "Customer Signature", value: signature?.paths?.length ? `Signed${signature.signerName ? ` by ${signature.signerName}` : ""}` : "Not signed" }]} />;

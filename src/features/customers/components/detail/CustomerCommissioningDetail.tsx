@@ -1,8 +1,9 @@
 "use client";
 
-import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
-import { SectionCard } from "@/components/shared/SectionCard";
 import type { FieldDefinition } from "../../config/customer-fields";
+import { ReviewCard } from "../../review/ReviewCard";
+import type { SectionReview } from "../../review/section-review";
+import { FilledValues } from "./FilledValues";
 import { itemsFromFields } from "../../utils/field-display";
 import { SectionStatusBadge } from "./SectionCompletionActions";
 import type {
@@ -13,27 +14,29 @@ import type {
 import { isConversionCheckField } from "../../hooks/useCustomerFieldOptions";
 
 export function CustomerCommissioningDetail({
+  customerId,
+  review,
   commissioningConversion,
   commissioningConversionFields,
   completion,
 }: {
+  customerId: string;
+  review?: SectionReview;
   commissioningConversion: CommissioningConversionDetails;
   commissioningConversionFields: FieldDefinition<CommissioningConversionDetails>[];
   completion?: CustomerSectionCompletion;
 }) {
   return (
-    <SectionCard title="Meter" action={<SectionStatusBadge result={completion?.commissioning} />}>
-      <KeyValueGrid
+    <ReviewCard title="Meter" customerId={customerId} sectionKey="commissioningConversion" review={review} action={<SectionStatusBadge result={completion?.commissioning} />}>
+      <FilledValues
         items={itemsFromFields(commissioningConversionFields.filter((field) => !isConversionCheckField(String(field.key))), commissioningConversion)}
-        columns={2}
       />
-      <p className="mt-5 mb-2 border-t border-border pt-4 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Conversion Checklist (JMR Sheet)</p>
-      <KeyValueGrid
+      <h3 className="mt-4 mb-3 border-t border-border pt-4 text-card-title">Conversion checklist (JMR sheet)</h3>
+      <FilledValues
         items={itemsFromFields(commissioningConversionFields.filter((field) => isConversionCheckField(String(field.key))), commissioningConversion)}
-        columns={2}
       />
       <CustomerSignatureBlock signature={(commissioningConversion as unknown as { customerSignature?: CustomerSignature | null }).customerSignature} />
-    </SectionCard>
+    </ReviewCard>
   );
 }
 
@@ -42,7 +45,7 @@ function CustomerSignatureBlock({ signature }: { signature?: CustomerSignature |
   const paths = Array.isArray(signature?.paths) ? signature.paths.filter((path) => typeof path === "string") : [];
   return (
     <div className="mt-4 border-t border-border pt-4">
-      <p className="mb-2 text-xs font-medium text-muted-foreground">Customer Signature</p>
+      <h3 className="mb-2 text-card-title">Customer signature</h3>
       {signature && paths.length ? (
         <div className="flex flex-wrap items-end gap-4">
           <div className="h-28 w-72 max-w-full rounded-lg border border-border bg-white p-1">

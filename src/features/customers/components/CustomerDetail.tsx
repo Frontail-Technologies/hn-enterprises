@@ -1,12 +1,9 @@
 "use client";
 
-import { FittingsMaterialsList } from "../fittings/FittingsMaterialsList";
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { KeyValueGrid } from "@/components/shared/KeyValueGrid";
 import { SideTabs } from "@/components/shared/SideTabs";
 import { useScrollSpy } from "@/hooks/useScrollSpy";
-import { SectionCard } from "@/components/shared/SectionCard";
 import { PageLoading } from "@/components/shared/PageLoading";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useDynamicFieldsQuery } from "@/features/dynamic-fields/hooks/useDynamicFields";
@@ -28,6 +25,7 @@ import { CustomerCustomFieldsDetail } from "./detail/CustomerCustomFieldsDetail"
 import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
 import { CustomerDetailHeader } from "./detail/CustomerDetailHeader";
 import { CustomerSurveyDetail } from "./detail/CustomerSurveyDetail";
+import { FilledValues, materialItems } from "./detail/FilledValues";
 import { SectionCompletionActions } from "./detail/SectionCompletionActions";
 import { LmcPipelineDetail } from "./lmc/LmcPipelineDetail";
 import { CustomerEvidencePanel, CustomerReportsPanel } from "./CustomerEvidenceReports";
@@ -36,7 +34,7 @@ import { CustomerNotesPanel } from "./CustomerNotesPanel";
 import { IsometricSection } from "../isometric/IsometricSection";
 import { StockFromDrawing } from "../isometric/StockFromDrawing";
 import type { ReviewSectionKey } from "../review/section-review";
-import { SectionReviewBar } from "../review/SectionReviewBar";
+import { ReviewCard } from "../review/ReviewCard";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
 
 /**
@@ -85,6 +83,10 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   const completion = customer.sectionCompletion;
   const sectionLinks = buildCustomerSectionLinks(Object.keys(visibleFieldGroups));
 
+  // The heading of each work card: its approval (when submitted) and whether it is complete.
+  const reviewOf = (sectionKey: ReviewSectionKey) => ({ customerId: customer.id, sectionKey, review: customer.reviews?.[sectionKey] });
+  const waiting = (sectionKey: ReviewSectionKey) => customer.reviews?.[sectionKey]?.state === "submitted";
+
   const sections: Record<string, ReactNode> = {
     "customer-details": (
       <CustomerConnectionDetails customer={customer} customerConnectionFields={customerConnectionFields} />
@@ -93,34 +95,40 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       <CustomerSurveyDetail customerId={customer.id} review={customer.reviews?.survey} survey={customer.survey} completion={completion?.survey} />
     ),
     "gi": (
-      <SectionCard
+      <ReviewCard
+        {...reviewOf("giMeasurements")}
         title="GI Pipe"
-        action={<SectionCompletionActions customerId={customer.id} sectionKey="giMeasurements" sectionLabel="GI Measurements" result={completion?.giMeasurements} />}
+        action={<SectionCompletionActions customerId={customer.id} sectionKey="giMeasurements" sectionLabel="GI Measurements" result={completion?.giMeasurements} waiting={waiting("giMeasurements")} />}
       >
-        <KeyValueGridFor fields={giMeasurementFields} values={customer.giMeasurements} />
-      </SectionCard>
+        <FilledValues items={itemsFromFields(giMeasurementFields, customer.giMeasurements)} />
+      </ReviewCard>
     ),
     "isometric": (
       <IsometricSection customer={customer} canEdit={isAdmin} />
     ),
     "isolation": (
-      <div className="space-y-4">
-        <SectionCard
+      <div className="space-y-3">
+        <ReviewCard
+          {...reviewOf("valvesRegulators")}
           title="GI Material · Valves & Regulators"
-          action={<SectionCompletionActions customerId={customer.id} sectionKey="valvesRegulators" sectionLabel="Isolation & Regulators" result={completion?.valvesRegulators} />}
+          action={<SectionCompletionActions customerId={customer.id} sectionKey="valvesRegulators" sectionLabel="Isolation & Regulators" result={completion?.valvesRegulators} waiting={waiting("valvesRegulators")} />}
         >
-          <KeyValueGridFor fields={isolationValveFields} values={customer.valvesRegulators} />
-        </SectionCard>
-        <SectionCard
+          <FilledValues items={itemsFromFields(isolationValveFields, customer.valvesRegulators)} />
+        </ReviewCard>
+        <ReviewCard
+          {...reviewOf("fittingsAccessories")}
           title="GI Material · Fittings"
-          action={<SectionCompletionActions customerId={customer.id} sectionKey="fittingsAccessories" sectionLabel="Fittings & Accessories" result={completion?.fittingsAccessories} />}
+          action={<SectionCompletionActions customerId={customer.id} sectionKey="fittingsAccessories" sectionLabel="Fittings & Accessories" result={completion?.fittingsAccessories} waiting={waiting("fittingsAccessories")} />}
         >
-          <FittingsMaterialsList materials={customer.fittingsAccessories.materials} />
+          <FilledValues
+            empty="No fittings entered."
+            items={[
+              ...materialItems(customer.fittingsAccessories.materials),
+              ...itemsFromFields(fittingAccessoryFields, customer.fittingsAccessories as unknown as Omit<typeof customer.fittingsAccessories, "materials">),
+            ]}
+          />
           {isAdmin && !customer.isometricDrawing?.steps.length ? <StockFromDrawing steps={[]} customer={customer} /> : null}
-          <div className="mt-4">
-            <KeyValueGridFor fields={fittingAccessoryFields} values={customer.fittingsAccessories as unknown as Omit<typeof customer.fittingsAccessories, "materials">} />
-          </div>
-        </SectionCard>
+        </ReviewCard>
       </div>
     ),
     "lmc": (
@@ -129,37 +137,36 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         customerId={customer.id}
         values={customer.lmcPipelineWork}
         initialPipeId={initialPipeId}
+        review={customer.reviews?.lmcPipelineWork}
       />
     ),
     "mdpe": (
-      <SectionCard
+      <ReviewCard
+        {...reviewOf("mdpeFittings")}
         title="GC Fittings"
-        action={<SectionCompletionActions customerId={customer.id} sectionKey="mdpeFittings" sectionLabel="GC Fittings" result={completion?.mdpeFittings} />}
+        action={<SectionCompletionActions customerId={customer.id} sectionKey="mdpeFittings" sectionLabel="GC Fittings" result={completion?.mdpeFittings} waiting={waiting("mdpeFittings")} />}
       >
-        <FittingsMaterialsList kind="mdpe" materials={customer.mdpeFittings.materials} />
+        <FilledValues empty="No GC fittings entered." items={materialItems(customer.mdpeFittings.materials, "mdpe")} />
         {isAdmin && Object.keys(customer.mdpeFittings.materials).length ? <StockFromDrawing steps={customer.isometricDrawing?.steps ?? []} customer={customer} /> : null}
-      </SectionCard>
+      </ReviewCard>
     ),
     "gc-drawing": <GcDrawingCard customer={customer} />,
     // Job card / JMR paper work: set from the app's Status tab (sent for approval above) or here by Edit / Bulk Edit.
     "status": (
-      <SectionCard title="Status">
-        <KeyValueGridFor
-          fields={[
-            { key: "jobCardDone", label: "Job Card Done" },
-            { key: "jmrDone", label: "JMR Done" },
-            { key: "jmrSubmittedInPbg", label: "JMR Submitted in PBG" },
+      <ReviewCard {...reviewOf("billingCompletion")} title="Status">
+        <FilledValues
+          items={[
+            { label: "Job Card Done", value: customer.customerConnection.jobCardDone || "No" },
+            { label: "JMR Done", value: customer.billingCompletion.jmrDone ? "Yes" : "No" },
+            { label: "JMR Submitted in PBG", value: customer.billingCompletion.jmrSubmittedInPbg ? "Yes" : "No" },
           ]}
-          values={{
-            jobCardDone: customer.customerConnection.jobCardDone || "-",
-            jmrDone: customer.billingCompletion.jmrDone ? "Yes" : "No",
-            jmrSubmittedInPbg: customer.billingCompletion.jmrSubmittedInPbg ? "Yes" : "No",
-          }}
         />
-      </SectionCard>
+      </ReviewCard>
     ),
     "commissioning": (
       <CustomerCommissioningDetail
+        customerId={customer.id}
+        review={customer.reviews?.commissioningConversion}
         commissioningConversion={customer.commissioningConversion}
         commissioningConversionFields={commissioningConversionFields}
         completion={completion}
@@ -196,7 +203,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       <CustomerDetailHeader customer={customer} />
 
       <SideTabs
-        groups={[{ items: sectionLinks.map((link) => ({ id: link.href.slice(1), label: link.label.toUpperCase() })) }]}
+        groups={[{ items: sectionLinks.map((link) => ({ id: link.href.slice(1), label: link.label })) }]}
         active={activeSection}
         onChange={scrollToSection}
       >
@@ -206,12 +213,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
           return (
             <section key={id} id={id} className="scroll-mt-6 space-y-3">
               {parts.map((part) => (
-                <Fragment key={part}>
-                  {(REVIEW_KEYS_BY_SECTION[part] ?? []).map((key) => (
-                    <SectionReviewBar key={key} customerId={customer.id} sectionKey={key} review={customer.reviews?.[key]} />
-                  ))}
-                  {sections[part]}
-                </Fragment>
+                <Fragment key={part}>{sections[part]}</Fragment>
               ))}
             </section>
           );
@@ -219,27 +221,4 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       </SideTabs>
     </div>
   );
-}
-
-/** The approval bars shown above each section (Isolation & Fittings holds two sections). */
-const REVIEW_KEYS_BY_SECTION: Partial<Record<string, ReviewSectionKey[]>> = {
-  survey: ["survey"],
-  gi: ["giMeasurements"],
-  isolation: ["valvesRegulators", "fittingsAccessories"],
-  lmc: ["lmcPipelineWork"],
-  mdpe: ["mdpeFittings"],
-  commissioning: ["commissioningConversion"],
-  status: ["billingCompletion"],
-};
-
-function KeyValueGridFor<T extends Record<string, string | boolean>>({
-  fields,
-  values,
-  columns = 3,
-}: {
-  fields: { key: keyof T; label: string; input?: string }[];
-  values: T;
-  columns?: 1 | 2 | 3;
-}) {
-  return <KeyValueGrid items={itemsFromFields(fields, values)} columns={columns} />;
 }
