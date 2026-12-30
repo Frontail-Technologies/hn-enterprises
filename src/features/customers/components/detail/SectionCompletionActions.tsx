@@ -25,6 +25,8 @@ export function SectionCompletionActions({
   sectionLabel,
   result,
   waiting = false,
+  beforeComplete,
+  completeLabel = "Mark Complete",
 }: {
   customerId: string;
   sectionKey: CompletionSectionKey;
@@ -32,8 +34,12 @@ export function SectionCompletionActions({
   result?: SectionCompletionResult;
   /** Waiting for approval: Approve marks it complete, so there is no second button for that. */
   waiting?: boolean;
+  /** Runs before marking complete (the edit page saves its changes first); false: don't mark. */
+  beforeComplete?: () => Promise<boolean>;
+  completeLabel?: string;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const mutation = useSetSectionCompletion(customerId, sectionLabel);
   const isDone = result?.status === "DONE";
   if (waiting) return <SectionStatusBadge result={result} />;
@@ -85,10 +91,17 @@ export function SectionCompletionActions({
           type="button"
           variant="outline"
           size="sm"
-          disabled={mutation.isPending}
-          onClick={() => mutation.mutate({ sectionKey, completed: true })}
+          disabled={mutation.isPending || preparing}
+          onClick={async () => {
+            if (beforeComplete) {
+              setPreparing(true);
+              const ready = await beforeComplete().finally(() => setPreparing(false));
+              if (!ready) return;
+            }
+            mutation.mutate({ sectionKey, completed: true });
+          }}
         >
-          Mark Complete
+          {preparing ? "Saving..." : completeLabel}
         </Button>
       )}
     </div>

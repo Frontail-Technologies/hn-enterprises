@@ -336,7 +336,7 @@ function CustomerFormFields({
         >
           <Tabs value={formTab} onValueChange={(value) => value && setFormTab(String(value))} className="flex flex-col gap-3">
             <SideTabs groups={formTabGroups} active={formTab} onChange={setFormTab}>
-              <FormReviewCard customerId={customerId} tab={formTab} reviews={reviews} unsaved={isDirty} save={save} />
+              <FormReviewCard customerId={customerId} tab={formTab} reviews={reviews} completion={completion} unsaved={isDirty} save={save} />
 
               <TabsContent value="customer">
                 <div className="space-y-5">
