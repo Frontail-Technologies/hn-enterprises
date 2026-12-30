@@ -30,10 +30,13 @@ export function SectionReviewBar({
   customerId,
   sectionKey,
   review,
+  plain = false,
 }: {
   customerId: string;
   sectionKey: ReviewSectionKey;
   review?: SectionReview;
+  /** The heading of a card where everything waits for approval: no coloured strip, quieter buttons. */
+  plain?: boolean;
 }) {
   const { user } = useAuth();
   const canReview = user?.role === "admin" || user?.role === "super_admin";
@@ -48,7 +51,7 @@ export function SectionReviewBar({
       box: "bg-status-info/10 text-foreground",
       icon: "text-status-info",
       title: `${label}: waiting for approval`,
-      detail: byLine(review.submittedByName, review.submittedAt) ? `Submitted by ${byLine(review.submittedByName, review.submittedAt)}` : "Submitted from the mobile app",
+      detail: byLine(review.submittedByName, review.submittedAt) ? `Submitted ${review.submittedByName ? "by " : ""}${byLine(review.submittedByName, review.submittedAt)}` : "Submitted from the mobile app",
     },
     approved: {
       Icon: CheckCircleIcon,
@@ -68,16 +71,16 @@ export function SectionReviewBar({
   const { Icon } = look;
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-3 rounded-card px-4 py-3 text-sm", look.box)}>
-      <Icon size={20} weight="fill" className={cn("shrink-0", look.icon)} />
+    <div className={cn("flex flex-wrap items-center gap-3 text-sm", !plain && ["rounded-card px-4 py-3", look.box])}>
+      {plain ? null : <Icon size={20} weight="fill" className={cn("shrink-0", look.icon)} />}
       <div className="min-w-0 flex-1">
-        <p className="font-semibold">{look.title}</p>
+        {plain ? <h3 className="text-card-title">{label}</h3> : <p className="font-semibold">{look.title}</p>}
         {look.detail ? <p className="text-xs text-muted-foreground">{look.detail}</p> : null}
       </div>
       {canReview ? (
         <div className="flex shrink-0 items-center gap-2">
           {review.state !== "sent_back" ? (
-            <Button type="button" size="sm" variant="outline" disabled={mutation.isPending} onClick={() => setSendBackOpen(true)}>
+            <Button type="button" size="sm" variant={plain ? "ghost" : "outline"} disabled={mutation.isPending} onClick={() => setSendBackOpen(true)}>
               <ArrowUUpLeftIcon /> Send back
             </Button>
           ) : null}
@@ -85,6 +88,7 @@ export function SectionReviewBar({
             <Button
               type="button"
               size="sm"
+              variant={plain ? "outline" : "default"}
               disabled={mutation.isPending}
               onClick={() => mutation.mutate({ sectionKey, decision: "approve" })}
             >
