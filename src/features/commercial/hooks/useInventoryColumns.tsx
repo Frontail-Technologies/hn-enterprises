@@ -36,17 +36,17 @@ export function useInventoryColumns(params: {
   const stockColumns: ListColumn<Material>[] = [
     { id: "name", header: "Item Name", width: 230, isTitle: true, grow: true, hideable: false, sortable: true, ...filterable, value: (row) => row.name },
     { id: "category", header: "Category", width: 150, grow: true, sortable: true, ...filterable, value: (row) => row.category },
-    { id: "unit", header: "Unit", width: 90, sortable: true, ...filterable, value: (row) => row.unit },
+    { id: "unit", header: "Unit", width: 100, sortable: true, ...filterable, value: (row) => row.unit },
     {
       id: "currentBalance",
       header: stockFiltered ? "Balance (Filtered)" : "Current Balance",
-      width: 160,
-      align: "end",
+      width: 205,
+      align: "center",
       sortable: true,
       ...filterable,
       value: stockBalance,
     },
-    { id: "reorderLevel", header: "Reorder Level", width: 140, align: "end", sortable: true, ...filterable, value: (row) => row.reorderLevel },
+    { id: "reorderLevel", header: "Reorder Level", width: 180, align: "center", sortable: true, ...filterable, value: (row) => row.reorderLevel },
     { id: "status", header: "Status", width: 140, sortable: true, ...filterable, value: (row) => (row.archivedAt ? "Archived" : stockStatus(row)), cell: (row) => <StatusBadge status={row.archivedAt ? "Archived" : stockStatus(row)} /> },
   ];
 
@@ -55,22 +55,22 @@ export function useInventoryColumns(params: {
     const base: ListColumn<MaterialTransaction>[] = [
       { id: "material", header: "Item Name", width: 220, isTitle: true, grow: true, hideable: false, ...filterable, value: (row) => row.materialName || "-" },
       { id: "referenceNo", header: "Reference No.", width: 150, ...filterable, value: (row) => row.referenceNo },
-      { id: "quantity", header: "Quantity", width: 120, align: "end", ...filterable, value: (row) => row.quantity },
+      { id: "quantity", header: "Quantity", width: 120, align: "center", ...filterable, value: (row) => row.quantity },
       { id: "transactionDate", header: "Date", width: 130, ...filterable, value: (row) => row.transactionDate, cell: (row) => formatDate(row.transactionDate) },
     ];
 
     let specific: ListColumn<MaterialTransaction>[] = [];
     if (kind === "purchase") {
       specific = [
-        { id: "rate", header: "Rate", width: 110, align: "end", ...filterable, value: (row) => row.rate ?? "-" },
-        { id: "billAmount", header: "Bill Amount", width: 140, align: "end", ...filterable, value: (row) => row.billAmount ?? "-" },
+        { id: "rate", header: "Rate", width: 110, align: "center", ...filterable, value: (row) => row.rate ?? "-" },
+        { id: "billAmount", header: "Bill Amount", width: 140, align: "center", ...filterable, value: (row) => row.billAmount ?? "-" },
         { id: "vendorName", header: "Vendor", width: 170, ...filterable, value: (row) => row.vendorName },
       ];
     } else if (kind === "pbg_issue") {
       specific = [
         { id: "vendorName", header: "Vendor", width: 170, ...filterable, value: (row) => row.vendorName },
         { id: "vehicleNo", header: "Vehicle No.", width: 140, ...filterable, value: (row) => row.vehicleNo },
-        { id: "vehicleQty", header: "Vehicle Qty", width: 120, align: "end", ...filterable, value: (row) => row.vehicleQty ?? "-" },
+        { id: "vehicleQty", header: "Vehicle Qty", width: 150, align: "center", ...filterable, value: (row) => row.vehicleQty ?? "-" },
         { id: "supervisorName", header: "Person", width: 150, ...filterable, value: (row) => row.supervisorName },
       ];
     } else if (kind === "pbg_consumption") {
@@ -105,13 +105,13 @@ export function useInventoryColumns(params: {
 
   const totalIssueColumns: ListColumn<TotalIssueSummaryRow>[] = [
     { id: "materialName", header: "Item Name", width: 240, isTitle: true, grow: true, hideable: false, sortable: true, ...filterable, value: (row) => row.materialName },
-    { id: "unit", header: "Unit", width: 90, sortable: true, ...filterable, value: (row) => row.unit },
-    { id: "totalIssued", header: "Total Issued", width: 150, align: "end", sortable: true, ...filterable, value: (row) => row.totalIssued },
-    { id: "transactionCount", header: "Issue Slips", width: 130, align: "end", sortable: true, ...filterable, value: (row) => row.transactionCount },
+    { id: "unit", header: "Unit", width: 100, sortable: true, ...filterable, value: (row) => row.unit },
+    { id: "totalIssued", header: "Total Issued", width: 170, align: "center", sortable: true, ...filterable, value: (row) => row.totalIssued },
+    { id: "transactionCount", header: "Issue Slips", width: 155, align: "center", sortable: true, ...filterable, value: (row) => row.transactionCount },
     {
       id: "lastIssueDate",
       header: "Last Issue Date",
-      width: 160,
+      width: 185,
       sortable: true,
       ...filterable,
       value: (row) => row.lastIssueDate,
@@ -122,17 +122,17 @@ export function useInventoryColumns(params: {
   const plumberBalanceColumns: ListColumn<PlumberBalanceRow>[] = [
     { id: "plumberName", header: "Plumber / Team", width: 180, isTitle: true, grow: true, hideable: false, sortable: true, ...filterable, value: (row) => row.plumberName },
     { id: "materialName", header: "Material", width: 210, grow: true, sortable: true, ...filterable, value: (row) => row.materialName },
-    { id: "source", header: "Source", width: 110, sortable: true, ...filterable, value: (row) => sourceLabel(row.source) },
+    { id: "source", header: "Source", width: 120, sortable: true, ...filterable, value: (row) => sourceLabel(row.source) },
     { id: "project", header: "Project", width: 180, sortable: true, ...filterable, value: (row) => projectLabelFromName(row.projectId, row.projectName) },
-    { id: "issued", header: "Total Issued", width: 140, align: "end", sortable: true, ...filterable, value: (row) => row.issued },
-    { id: "consumed", header: "Consumed", width: 130, align: "end", sortable: true, ...filterable, value: (row) => row.consumed },
-    { id: "returned", header: "Returned", width: 130, align: "end", sortable: true, ...filterable, value: (row) => row.returned },
-    { id: "adjusted", header: "Adjusted", width: 120, align: "end", sortable: true, ...filterable, value: (row) => row.adjusted },
+    { id: "issued", header: "Total Issued", width: 170, align: "center", sortable: true, ...filterable, value: (row) => row.issued },
+    { id: "consumed", header: "Consumed", width: 145, align: "center", sortable: true, ...filterable, value: (row) => row.consumed },
+    { id: "returned", header: "Returned", width: 145, align: "center", sortable: true, ...filterable, value: (row) => row.returned },
+    { id: "adjusted", header: "Adjusted", width: 145, align: "center", sortable: true, ...filterable, value: (row) => row.adjusted },
     {
       id: "balance",
       header: "Balance With Plumber",
-      width: 190,
-      align: "end",
+      width: 235,
+      align: "center",
       sortable: true,
       ...filterable,
       value: (row) => row.balance,
