@@ -19,6 +19,7 @@ import type { Customer } from "../types/customer.types";
 import { stockCategoryOf, stockUnitOf } from "./catalogue";
 import { valvesAsMaterials } from "../fittings/valves";
 import { stockMaterials, type IsometricStep } from "./isometric";
+import { includePipeFlag, pipeTicked } from "./stock-choice";
 
 type StockRow = { name: string; unit: string; qty: number; materialId: string | null; held: number; short: number };
 /** The 20 mm MDPE pipe of the GC (Under + Above GC), apart: `included` is the server's default tick. */
@@ -42,7 +43,10 @@ const post = (customerId: string, items: { name: string; qty: number; unit: stri
  * short), then one click. What was entered before is replaced, not added to.
  */
 /** Opens the dialog from outside: the drawing page does, right after the drawing is saved. */
-export type StockFromDrawingHandle = { start: (afterSave?: boolean) => void };
+export type StockFromDrawingHandle = {
+  /** `steps`: the drawing as just saved (the page's props may not have it yet); preview and confirm both use it. */
+  start: (afterSave?: boolean, steps?: IsometricStep[]) => void;
+};
 
 export function StockFromDrawing({
   steps,
@@ -72,7 +76,9 @@ export function StockFromDrawing({
     label: plumber.name,
     secondary: plumber.id === customer.customerConnection.plumberId ? "This customer's plumber" : undefined,
   }));
-  const items = stockMaterials(steps);
+  /** The items this dialog was opened with: preview and confirm send the same ones (null: from the props). */
+  const [openedItems, setOpenedItems] = useState<ReturnType<typeof stockMaterials> | null>(null);
+  const items = openedItems ?? stockMaterials(steps);
   const gcPipe = (Number(customer.lmcPipelineWork?.fourMetresUnderGc) || 0) + (Number(customer.lmcPipelineWork?.fourMetresAboveGc) || 0);
   const listed =
     [customer.fittingsAccessories.materials, customer.mdpeFittings.materials].some((materials) => Object.keys(materials ?? {}).length) ||
@@ -91,15 +97,15 @@ export function StockFromDrawing({
   };
 
   /** The preview for a plumber (none until one is picked). */
-  const preview = (next: Target) => {
+  const preview = (next: Target, list = items, tick = pipeTick) => {
     setTarget(next);
     setResult(null);
     if (!next.plumberId) return;
-    void run(async () => setResult(await post(customer.id, items, false, next, pipeTick ?? undefined)));
+    void run(async () => setResult(await post(customer.id, list, false, next, tick ?? undefined)));
   };
   const pipe = result?.pipe ?? null;
   /** Whether the pipe goes in: the admin's tick, else the server's default. */
-  const pipeOn = pipe ? (pipeTick ?? pipe.included) && !pipe.byHand && pipe.qty > 0 : false;
+  const pipeOn = pipeTicked(pipe, pipeTick);
   const missing = result?.rows.filter((row) => !row.materialId) ?? [];
   const short = result?.rows.filter((row) => row.materialId && row.short > 0) ?? [];
 
@@ -115,20 +121,25 @@ export function StockFromDrawing({
 
   const confirm = () =>
     run(async () => {
-      const done = await post(customer.id, items, true, target, pipe ? pipeOn : undefined);
+      const done = await post(customer.id, items, true, target, includePipeFlag(pipe, pipeTick));
       setResult(done);
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
       void queryClient.invalidateQueries({ queryKey: ["inventory", "overview"] });
       toast.success(done.posted ? `${done.posted} item${done.posted === 1 ? "" : "s"} entered as ${done.plumberName}'s consumption` : "Already in stock: nothing changed");
-      if (!done.posted) setOpen(false);
+      if (!done.posted) {
+        setOpen(false);
+        setOpenedItems(null);
+      }
     });
 
-  const start = (fromSave = false) => {
-    if (!items.length && !listed) return;
+  const start = (fromSave = false, freshSteps?: IsometricStep[]) => {
+    const list = stockMaterials(freshSteps ?? steps);
+    if (!list.length && !listed) return;
     setAfterSave(fromSave);
     setPipeTick(null);
+    setOpenedItems(list);
     setOpen(true);
-    preview(target);
+    preview(target, list, null);
   };
   useImperativeHandle(handle, () => ({ start }));
 
@@ -153,6 +164,7 @@ export function StockFromDrawing({
           if (busy || next) return;
           setOpen(false);
           setResult(null);
+          setOpenedItems(null);
         }}
       >
         <DialogContent className="sm:max-w-2xl">
@@ -161,7 +173,7 @@ export function StockFromDrawing({
             <DialogDescription>
               {result?.posted
                 ? `${result.posted} item${result.posted === 1 ? " is" : "s are"} now ${result.plumberName}'s consumption for this customer (Inventory › Consumption). Where the plumber held too little, the short quantity still has to be issued to them.`
-                : `Entered as the plumber's consumption for this customer (their plumber balance).${result?.earlierEntries ? ` The ${result.earlierEntries} entries made for this customer before are replaced.` : ""}`}
+                : `Entered as the plumber's consumption for this customer (their plumber balance).${result?.earlierEntries ? ` The ${result.earlierEntries === 1 ? "entry" : `${result.earlierEntries} entries`} made for this customer before ${result.earlierEntries === 1 ? "is" : "are"} replaced.` : ""}`}
             </DialogDescription>
           </DialogHeader>
           {!result?.posted ? (
@@ -266,6 +278,7 @@ export function StockFromDrawing({
               onClick={() => {
                 setOpen(false);
                 setResult(null);
+                setOpenedItems(null);
               }}
             >
               {result?.posted ? "Close" : afterSave ? "Not now" : "Cancel"}

@@ -99,7 +99,7 @@ export function IsometricPage({ customerId }: { customerId: string }) {
   // Keyed by the saved drawing, so a fresh save resets the editor state.
   return (
     <>
-      <IsometricWorkspace key={customer.isometricDrawing?.updatedAt ?? "new"} customer={customer} canEdit={canEdit} onSaved={() => stock.current?.start(true)} />
+      <IsometricWorkspace key={customer.isometricDrawing?.updatedAt ?? "new"} customer={customer} canEdit={canEdit} onSaved={(steps) => stock.current?.start(true, steps)} />
       {canEdit ? <StockFromDrawing hideButton handle={stock} steps={customer.isometricDrawing?.steps ?? []} customer={customer} /> : null}
     </>
   );
@@ -107,8 +107,8 @@ export function IsometricPage({ customerId }: { customerId: string }) {
 
 const KEY_DIRECTIONS: Record<string, IsometricDirection> = { u: "up", d: "down", r: "right", l: "left", f: "front", b: "back" };
 
-/** `onSaved`: after a save (and the material put in the customer), the page asks about the stock. */
-function IsometricWorkspace({ customer, canEdit, onSaved }: { customer: Customer; canEdit: boolean; onSaved: () => void }) {
+/** `onSaved`: after a save (and the material put in the customer), the page asks about the stock, for the drawing as saved. */
+function IsometricWorkspace({ customer, canEdit, onSaved }: { customer: Customer; canEdit: boolean; onSaved: (steps: IsometricStep[]) => void }) {
   const saved = customer.isometricDrawing;
   const hasDrawing = Boolean(saved?.steps.length);
   const [editing, setEditing] = useState(canEdit && !hasDrawing);
@@ -267,7 +267,7 @@ function IsometricWorkspace({ customer, canEdit, onSaved }: { customer: Customer
       // valves, fittings); what is already typed stays, the card below shows any difference.
       const blank = blankFieldsFromDrawing(draft.steps, customer);
       if (blank) await fill.mutateAsync({ ...blank, replace: [], stock: false }).catch(() => undefined);
-      onSaved();
+      onSaved(draft.steps);
     } catch {
       // The mutation shows the error; the changes stay in the editor.
     }

@@ -13,6 +13,8 @@ export type StockEntry = {
   byHand?: string[];
   /** The 20 mm MDPE pipe was entered by hand for this customer: left out, the rest went in. */
   pipeByHand?: string;
+  /** The 20 mm pipe has metres but this save didn't enter it: enter it with the button, ticked. */
+  pipeNotEntered?: string;
 };
 
 const names = (list: string[]) => `${list.slice(0, 3).join(", ")}${list.length > 3 ? ` and ${list.length - 3} more` : ""}`;
@@ -28,6 +30,9 @@ export function showStockEntry(entry: StockEntry | null | undefined, queryClient
   if (entry.state === "failed") {
     toast.warning("Saved, but the material couldn't be entered in stock. Use \"Enter in the stock sheet\" on the customer.", LONG);
     return;
+  }
+  if (entry.pipeNotEntered) {
+    toast.warning(`20 mm pipe stock mein nahi gayi (${entry.pipeNotEntered}). 'Enter in the stock sheet' se tick karke daalo.`, LONG);
   }
   if (entry.pipeByHand) {
     toast.warning(`${entry.pipeByHand} not entered: it is already entered by hand for this customer, so it isn't counted twice.`, LONG);
