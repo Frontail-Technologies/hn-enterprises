@@ -39,6 +39,7 @@ import { GcReportValues } from "./form/GcReportValues";
 import { GcPipelineForm } from "./lmc/GcPipelineForm";
 import { GiMaterialSection } from "../fittings/GiMaterialSection";
 import { IsometricSection } from "../isometric/IsometricSection";
+import { StockFromDrawing } from "../isometric/StockFromDrawing";
 import { GcDrawingCard } from "@/features/report-templates/lane-sketch/GcDrawingCard";
 
 import { CustomerMdpeFittingsSection } from "../fittings/CustomerFittingsSection";
@@ -392,7 +393,15 @@ function CustomerFormFields({
                     merge={(value, next) => ({ ...value, ...next })}
                   />
                   <GcReportValues />
-                  <CustomerMdpeFittingsSection />
+                  <CustomerMdpeFittingsSection
+                    footer={
+                      // As on the GI page: the customer's saved material (GC fittings with the GI) into the plumber's
+                      // stock. From what is saved, as the server enters it (saving enters it by itself too).
+                      customerId && isAdmin && Object.keys(initialValues.mdpeFittings?.materials ?? {}).length ? (
+                        <StockFromDrawing steps={initialValues.isometricDrawing?.steps ?? []} customer={{ ...initialValues, id: customerId, createdDate: "", updatedDate: "" }} />
+                      ) : null
+                    }
+                  />
                   {customerId ? <GcDrawingCard customer={{ ...values, id: customerId, createdDate: "", updatedDate: "" }} /> : null}
                 </div>
               </TabsContent>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { SectionFields } from "../components/shared-fields/SectionFields";
@@ -53,7 +54,7 @@ export function CustomerFittingsSection({ fields }: { fields: FieldDefinition<Ex
 }
 
 /** MDPE Fittings in the customer form: the stock-material list (saddles, tees, couplers... in mm). */
-export function CustomerMdpeFittingsSection() {
+export function CustomerMdpeFittingsSection({ footer }: { footer?: ReactNode }) {
   const { control } = useFormContext<CustomerFormValues>();
   return (
     <SectionCard title="GC Fittings">
@@ -62,6 +63,7 @@ export function CustomerMdpeFittingsSection() {
         name="mdpeFittings"
         render={({ field }) => <FittingsMaterialsEditor kind="mdpe" value={field.value.materials ?? {}} onChange={(materials) => field.onChange({ ...field.value, materials })} />}
       />
+      {footer ? <div className="mt-3 max-w-xl">{footer}</div> : null}
     </SectionCard>
   );
 }
