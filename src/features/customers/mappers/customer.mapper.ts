@@ -1,3 +1,4 @@
+import { GC_METRE_KEYS, GI_METRE_KEYS, withTwoDecimals } from "../utils/metres";
 import type { StockEntry } from "../fittings/stock-entry";
 import { fittingMaterials, legacyFittingFields, legacyMdpeFields, mdpeMaterials } from "../fittings/fittings";
 import { sectionReviewsOf } from "../review/section-review";
@@ -307,10 +308,13 @@ export function mapCustomer(raw: BackendCustomer): Customer {
         (raw.billingCompletion as Record<string, unknown> | null)?.jobCardDone ?? "",
       ),
     },
-    giMeasurements: {
-      ...emptyGiMeasurements,
-      ...(raw.giMeasurements as Partial<GiMeasurements> | null),
-    },
+    giMeasurements: withTwoDecimals(
+      {
+        ...emptyGiMeasurements,
+        ...(raw.giMeasurements as Partial<GiMeasurements> | null),
+      },
+      GI_METRE_KEYS,
+    ),
     valvesRegulators: {
       ...emptyValvesRegulators,
       ...(raw.valvesRegulators as Partial<ValvesRegulators> | null),
@@ -322,7 +326,7 @@ export function mapCustomer(raw: BackendCustomer): Customer {
     })(),
     lmcPipelineWork: {
       ...emptyLmcPipelineWork,
-      ...(raw.lmcPipelineWork as Partial<LmcPipelineWork> | null),
+      ...withTwoDecimals((raw.lmcPipelineWork ?? {}) as Partial<LmcPipelineWork>, GC_METRE_KEYS),
       pipeRecords: mapPipeRecords(raw.lmcPipeRecords),
     },
     mdpeFittings: (() => {
