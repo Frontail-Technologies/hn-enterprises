@@ -18,6 +18,7 @@ export function SummaryStatShell<T extends { id: string }>({
   emptyTitle,
   emptyIllustration,
   getRowHref,
+  onRowOpen,
   rowActions,
   bulkActions,
 }: {
@@ -33,6 +34,8 @@ export function SummaryStatShell<T extends { id: string }>({
   emptyIllustration?: EmptyIllustrationName;
   /** Where a row click goes (undefined = that row isn't clickable). */
   getRowHref?: (row: T) => string | undefined;
+  /** Handles a row click itself; true = done, else the row's link is followed. */
+  onRowOpen?: (row: T) => boolean;
   rowActions?: (row: T) => RowAction<T>[];
   bulkActions?: (selectedIds: string[], clear: () => void) => ReactNode;
 }) {
@@ -50,6 +53,7 @@ export function SummaryStatShell<T extends { id: string }>({
         onRowClick={
           getRowHref
             ? (row) => {
+                if (onRowOpen?.(row)) return;
                 const href = getRowHref(row);
                 if (href) router.push(href);
               }

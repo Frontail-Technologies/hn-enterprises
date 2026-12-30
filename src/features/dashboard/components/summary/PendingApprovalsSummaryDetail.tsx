@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CheckCircleIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, EyeIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import type { ListColumn } from "@/components/shared/list";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -12,6 +12,7 @@ import { getBillHref } from "@/features/commercial/utils/billing.utils";
 import { formatDate, money } from "@/features/commercial/utils/format";
 import { ApproveCustomersDialog } from "@/features/customers/components/bulk/ApproveCustomersDialog";
 import { useCustomersQuery } from "@/features/customers/queries/useCustomersQuery";
+import { SectionReviewPanel } from "@/features/customers/review/SectionReviewPanel";
 import { REVIEW_SECTIONS, type ReviewSectionKey } from "@/features/customers/review/section-review";
 import { getAdminSummaryStatDefinition } from "@/features/dashboard/services/dashboard-summary-stats.service";
 import { SummaryStatShell } from "../SummaryStatShell";
@@ -131,6 +132,7 @@ export function PendingApprovalsSummaryDetail({ projectId, city }: { projectId: 
   }, [pendingSurveyCustomers, payments, bills]);
 
   const [approving, setApproving] = useState<{ ids: string[]; clear?: () => void } | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const customerIdOf = new Map(rows.flatMap((row) => (row.customerId ? [[row.id, row.customerId] as const] : [])));
 
   return (
@@ -150,7 +152,13 @@ export function PendingApprovalsSummaryDetail({ projectId, city }: { projectId: 
       }}
       emptyIllustration="allClear"
       emptyTitle="No approvals pending"
+      onRowOpen={(row) => {
+        if (!row.customerId) return false;
+        setViewing(row.customerId);
+        return true;
+      }}
       rowActions={(row) => [
+        { id: "view", label: "See what was filled", icon: EyeIcon, hidden: !row.customerId, onSelect: () => setViewing(row.customerId!) },
         { id: "approve", label: "Approve", icon: CheckCircleIcon, hidden: !row.customerId, onSelect: () => setApproving({ ids: [row.customerId!] }) },
       ]}
       bulkActions={(selectedIds, clear) => {
@@ -164,6 +172,7 @@ export function PendingApprovalsSummaryDetail({ projectId, city }: { projectId: 
       }}
     />
     <ApproveCustomersDialog ids={approving?.ids ?? null} onClose={() => setApproving(null)} onDone={approving?.clear} />
+    <SectionReviewPanel customerId={viewing} onClose={() => setViewing(null)} />
     </>
   );
 }
