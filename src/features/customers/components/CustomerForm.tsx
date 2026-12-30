@@ -447,7 +447,7 @@ function CustomerFormFields({
               </TabsContent>
 
               <TabsContent value="reports">
-                <CustomerReportsPanel customerId={customerId} customer={customerId ? { ...values, id: customerId, createdDate: "", updatedDate: "" } : undefined} />
+                <CustomerReportsPanel reviews={reviews} customerId={customerId} customer={customerId ? { ...values, id: customerId, createdDate: "", updatedDate: "" } : undefined} />
               </TabsContent>
 
               {Object.entries(customFieldGroups).map(([group, fields]) => (

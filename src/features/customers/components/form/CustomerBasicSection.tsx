@@ -13,6 +13,11 @@ import type { CustomerConnectionDetails, CustomerFormValues } from "../../types/
 type SelectOption = { value: string; label: string };
 type NamedRecord = { id: string; name: string };
 
+const PAPER_WORK = [
+  { name: "billingCompletion.jmrDone", label: "JMR Done" },
+  { name: "billingCompletion.jmrSubmittedInPbg", label: "JMR Submitted in PBG" },
+] as const;
+
 /**
  * Customer & Connection Details tab (§2 of the Checkpoint B brief). Keeps
  * its bespoke logic (project selection default-fill, dependent plumber
@@ -120,6 +125,28 @@ export function CustomerBasicSection({
           />
         )}
       />
+      {/* With Job Card Done above: the paper work the reports and the dashboard count. */}
+      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {PAPER_WORK.map(({ name, label }) => (
+          <FormField key={name} label={label}>
+            <Controller
+              control={control}
+              name={name}
+              render={({ field }) => (
+                <Select value={field.value ? "Yes" : "No"} onValueChange={(value) => field.onChange(value === "Yes")}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Yes">Yes</SelectItem>
+                    <SelectItem value="No">No</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </FormField>
+        ))}
+      </div>
       {formState.errors.customerConnection?.customerName ? (
         <p className="mt-2 text-sm text-destructive">
           {formState.errors.customerConnection.customerName.message as string}
