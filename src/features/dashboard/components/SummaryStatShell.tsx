@@ -1,8 +1,9 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { EmptyIllustrationName } from "@/components/shared/EmptyState";
-import { ListTable, useClientRows, useListState, type ListColumn } from "@/components/shared/list";
+import { ListTable, useClientRows, useListState, type ListColumn, type RowAction } from "@/components/shared/list";
 import { PageShell } from "@/components/shared/PageShell";
 
 export function SummaryStatShell<T extends { id: string }>({
@@ -17,6 +18,8 @@ export function SummaryStatShell<T extends { id: string }>({
   emptyTitle,
   emptyIllustration,
   getRowHref,
+  rowActions,
+  bulkActions,
 }: {
   title: string;
   description?: string;
@@ -30,6 +33,8 @@ export function SummaryStatShell<T extends { id: string }>({
   emptyIllustration?: EmptyIllustrationName;
   /** Where a row click goes (undefined = that row isn't clickable). */
   getRowHref?: (row: T) => string | undefined;
+  rowActions?: (row: T) => RowAction<T>[];
+  bulkActions?: (selectedIds: string[], clear: () => void) => ReactNode;
 }) {
   const router = useRouter();
   const list = useListState({ pageSize: 50, storageKey: `dashboard-summary:${title}` });
@@ -50,6 +55,9 @@ export function SummaryStatShell<T extends { id: string }>({
               }
             : undefined
         }
+        rowActions={rowActions}
+        selectable={Boolean(bulkActions)}
+        bulkActions={bulkActions}
         rows={pageRows}
         total={total}
         columns={columns}

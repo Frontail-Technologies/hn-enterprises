@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { resolveFileUrl } from "@/lib/upload";
+import { customerReportStatus } from "../utils/report-status";
 import { useDeleteCustomerDocument } from "../queries/useCustomerDocuments";
 import {
   ImageUploadPreview,
@@ -400,7 +401,7 @@ export function CustomerReportsPanel({
   const reports = customerReportTemplates.map((template) => ({
     ...template,
     reportNo: getCustomerReportNo(template.id, customer),
-    status: getCustomerReportStatus(template.id, customer),
+    status: customerReportStatus(template.id, customer),
   }));
 
   return (
@@ -834,15 +835,6 @@ function getCustomerReportNo(templateId: ReportTemplateId, customer?: Customer) 
     return connection.reportNoConversion || connection.reportNoGi || "-";
   }
   return connection.reportNoGi || "-";
-}
-
-function getCustomerReportStatus(templateId: ReportTemplateId, customer?: Customer) {
-  if (!customer) return "Pending";
-  const billing = customer.billingCompletion;
-  if (templateId === "jmr-customer-consent") return billing.jmrDone ? "Completed" : "Pending";
-  if (templateId === "conversion-report") return billing.conversionBillDone || customer.commissioningConversion.conversionDate ? "Completed" : "Pending";
-  if (templateId === "png-connection-job-card") return customer.isometricDrawing?.steps.length && !customer.isometricDrawing.hidden ? "Completed" : "Pending";
-  return "Pending";
 }
 
 function isImageFile(fileName: string) {

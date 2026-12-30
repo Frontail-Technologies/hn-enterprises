@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { CheckCircleIcon } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
 import type { ListColumn } from "@/components/shared/list";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { useBillsQuery } from "@/features/commercial/hooks/useBills";
 import { usePaymentsQuery } from "@/features/commercial/hooks/usePayments";
 import { getBillHref } from "@/features/commercial/utils/billing.utils";
 import { formatDate, money } from "@/features/commercial/utils/format";
+import { ApproveCustomersDialog } from "@/features/customers/components/bulk/ApproveCustomersDialog";
 import { useCustomersQuery } from "@/features/customers/queries/useCustomersQuery";
 import { REVIEW_SECTIONS, type ReviewSectionKey } from "@/features/customers/review/section-review";
 import { getAdminSummaryStatDefinition } from "@/features/dashboard/services/dashboard-summary-stats.service";
@@ -15,6 +18,8 @@ import { SummaryStatShell } from "../SummaryStatShell";
 
 type PendingApprovalRow = {
   id: string;
+  /** Set on a customer row: it can be approved from here. */
+  customerId?: string;
   type: "Customer" | "Payment" | "Bill";
   reference: string;
   detail: string;
@@ -43,10 +48,10 @@ const columns: ListColumn<PendingApprovalRow>[] = [
       </Link>
     ),
   },
-  { id: "detail", header: "Detail", width: 220, grow: true, columnFilter: true, value: (row) => row.detail },
+  { id: "detail", header: "Detail", width: 160, grow: true, columnFilter: true, value: (row) => row.detail },
   { id: "amount", header: "Amount", width: 130, align: "end", sortable: true, columnFilter: true, value: (row) => row.amountValue, cell: (row) => row.amount },
   { id: "date", header: "Date", width: 130, sortable: true, columnFilter: true, value: (row) => row.date, cell: (row) => formatDate(row.date) },
-  { id: "status", header: "Status", width: 140, sortable: true, columnFilter: true, value: (row) => row.status, cell: (row) => <StatusBadge status={row.status} /> },
+  { id: "status", header: "Status", width: 340, sortable: true, columnFilter: true, value: (row) => row.status, cell: (row) => <StatusBadge status={row.status} /> },
 ];
 
 export function PendingApprovalsSummaryDetail({ projectId, city }: { projectId: string; city: string }) {
@@ -82,6 +87,7 @@ export function PendingApprovalsSummaryDetail({ projectId, city }: { projectId: 
       const latest = waiting.map(([, review]) => review.submittedAt ?? "").sort().pop() ?? "";
       return {
         id: `survey-${customer.id}`,
+        customerId: customer.id,
         type: "Customer",
         reference: trBp ? `${name} (${trBp})` : name,
         detail: customer.projectName,
@@ -124,7 +130,11 @@ export function PendingApprovalsSummaryDetail({ projectId, city }: { projectId: 
     );
   }, [pendingSurveyCustomers, payments, bills]);
 
+  const [approving, setApproving] = useState<{ ids: string[]; clear?: () => void } | null>(null);
+  const customerIdOf = new Map(rows.flatMap((row) => (row.customerId ? [[row.id, row.customerId] as const] : [])));
+
   return (
+    <>
     <SummaryStatShell
       title={getAdminSummaryStatDefinition("pending-approvals").title}
       searchPlaceholder="Search pending approvals..."
@@ -140,6 +150,20 @@ export function PendingApprovalsSummaryDetail({ projectId, city }: { projectId: 
       }}
       emptyIllustration="allClear"
       emptyTitle="No approvals pending"
+      rowActions={(row) => [
+        { id: "approve", label: "Approve", icon: CheckCircleIcon, hidden: !row.customerId, onSelect: () => setApproving({ ids: [row.customerId!] }) },
+      ]}
+      bulkActions={(selectedIds, clear) => {
+        // Payments and bills are approved on their own pages.
+        const ids = selectedIds.flatMap((id) => customerIdOf.get(id) ?? []);
+        return (
+          <Button type="button" size="sm" disabled={!ids.length} onClick={() => setApproving({ ids, clear })}>
+            <CheckCircleIcon size={14} /> Approve {ids.length || ""} customer{ids.length === 1 ? "" : "s"}
+          </Button>
+        );
+      }}
     />
+    <ApproveCustomersDialog ids={approving?.ids ?? null} onClose={() => setApproving(null)} onDone={approving?.clear} />
+    </>
   );
 }
