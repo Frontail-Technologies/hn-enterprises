@@ -34,6 +34,7 @@ import { CustomerEvidencePanel, CustomerReportsPanel } from "./CustomerEvidenceR
 import { CustomerComplaintsPanel } from "./CustomerComplaintsPanel";
 import { CustomerNotesPanel } from "./CustomerNotesPanel";
 import { IsometricSection } from "../isometric/IsometricSection";
+import { StockFromDrawing } from "../isometric/StockFromDrawing";
 import type { ReviewSectionKey } from "../review/section-review";
 import { SectionReviewBar } from "../review/SectionReviewBar";
 import { useBreadcrumbLabel } from "@/components/layout/BreadcrumbLabelContext";
@@ -115,6 +116,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
           action={<SectionCompletionActions customerId={customer.id} sectionKey="fittingsAccessories" sectionLabel="Fittings & Accessories" result={completion?.fittingsAccessories} />}
         >
           <FittingsMaterialsList materials={customer.fittingsAccessories.materials} />
+          {isAdmin && !customer.isometricDrawing?.steps.length ? <StockFromDrawing steps={[]} customer={customer} /> : null}
           <div className="mt-4">
             <KeyValueGridFor fields={fittingAccessoryFields} values={customer.fittingsAccessories as unknown as Omit<typeof customer.fittingsAccessories, "materials">} />
           </div>
@@ -135,6 +137,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         action={<SectionCompletionActions customerId={customer.id} sectionKey="mdpeFittings" sectionLabel="GC Fittings" result={completion?.mdpeFittings} />}
       >
         <FittingsMaterialsList kind="mdpe" materials={customer.mdpeFittings.materials} />
+        {isAdmin && Object.keys(customer.mdpeFittings.materials).length ? <StockFromDrawing steps={customer.isometricDrawing?.steps ?? []} customer={customer} /> : null}
       </SectionCard>
     ),
     "gc-drawing": <GcDrawingCard customer={customer} />,

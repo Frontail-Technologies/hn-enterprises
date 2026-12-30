@@ -267,6 +267,28 @@ export function MaterialDrawer({
     </FormField>
   );
 
+  /** Optional for consumption: left on automatic, the server takes the source the plumber holds most of. */
+  const usedSourceField = (
+    <FormField label="Material Source">
+      <Controller
+        control={control}
+        name="source"
+        render={({ field }) => (
+          <Select value={field.value || "auto"} onValueChange={(source) => field.onChange(source === "auto" ? "" : ((source as MaterialSource) ?? ""))}>
+            <SelectTrigger className="w-full">
+              <SelectValue>{(value: string) => (value === "purchase" ? "Purchase" : value === "pbg" ? "PBG" : "What the plumber holds")}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">What the plumber holds</SelectItem>
+              <SelectItem value="purchase">Purchase</SelectItem>
+              <SelectItem value="pbg">PBG</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+      />
+    </FormField>
+  );
+
   const directionField = (
     <FormField label="Direction" required>
       <Controller
@@ -517,6 +539,7 @@ export function MaterialDrawer({
               {addressField}
               {plumberField}
               {supervisorField}
+              {usedSourceField}
               <FormField label="Report No.">
                 <Input {...register("reportNo")} />
               </FormField>

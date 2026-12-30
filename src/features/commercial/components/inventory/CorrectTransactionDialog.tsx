@@ -368,6 +368,7 @@ export function CorrectTransactionDialog({ transaction, materialName }: { transa
               {addressField}
               {plumberField}
               {supervisorField}
+              {sourceField}
               <FormField label="Report No.">
                 <Input value={values.reportNo ?? ""} onChange={(event) => set("reportNo", event.target.value)} />
               </FormField>

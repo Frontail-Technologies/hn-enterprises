@@ -1,3 +1,4 @@
+import type { StockEntry } from "../fittings/stock-entry";
 import type { ReviewSectionKey, SectionReview } from "../review/section-review";
 import type { IsometricDrawing } from "../isometric/isometric";
 import type { StatusValue } from "@/components/shared/StatusBadge";
@@ -416,6 +417,8 @@ export type Customer = {
   survey?: CustomerSurvey;
   /** GI isometric drawing (admins draw it on the customer page). */
   isometricDrawing?: IsometricDrawing | null;
+  /** Only on the answer to a save: what it entered in the stock. */
+  stockEntry?: StockEntry | null;
   /** Admin lock (with a PIN for the mobile app): nobody edits it until unlocked. */
   isLocked?: boolean;
   /** Approval of each section a supervisor submits (review/section-review.ts). */

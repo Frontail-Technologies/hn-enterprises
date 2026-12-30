@@ -15,10 +15,11 @@ import { usePlumbersQuery } from "@/features/plumbers/hooks/usePlumbers";
 import { onlyPlumbers } from "@/features/plumbers/utils/plumber-label";
 import type { Customer } from "../types/customer.types";
 import { stockCategoryOf, stockUnitOf } from "./catalogue";
-import { drawingMaterials, type IsometricStep } from "./isometric";
+import { valvesAsMaterials } from "../fittings/valves";
+import { stockMaterials, type IsometricStep } from "./isometric";
 
 type StockRow = { name: string; unit: string; qty: number; materialId: string | null; held: number; short: number };
-type StockResult = { plumberName: string; supervisorName: string | null; earlierEntries: number; posted: number; rows: StockRow[] };
+type StockResult = { plumberName: string; supervisorName: string | null; earlierEntries: number; posted: number; rows: StockRow[]; byHand?: string[] };
 /** The plumber who took the material (their balance), and the supervisor's name on the entry (optional). */
 type Target = { plumberId: string; supervisorId: string };
 
@@ -30,9 +31,10 @@ const post = (customerId: string, items: { name: string; qty: number; unit: stri
 
 
 /**
- * The drawing's material into the stock sheet as the customer's plumber's consumption: a preview
- * (item, qty, what the plumber holds, how much is short), then one click enters it. Posting again
- * after the drawing changes replaces the earlier entries.
+ * The customer's material (drawing, GI and GC lists, each once) in the stock sheet as their
+ * plumber's consumption. Saving the customer or drawing does this by itself; the button is for
+ * older customers and for another plumber: a preview (item, qty, what the plumber holds, how much is
+ * short), then one click. What was entered before is replaced, not added to.
  */
 export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; customer: Customer }) {
   const queryClient = useQueryClient();
@@ -47,9 +49,8 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
     label: plumber.name,
     secondary: plumber.id === customer.customerConnection.plumberId ? "This customer's plumber" : undefined,
   }));
-  const items = drawingMaterials(steps)
-    .filter((material) => material.stock !== false && material.qty > 0)
-    .map((material) => ({ name: material.label, qty: material.qty, unit: material.unit }));
+  const items = stockMaterials(steps);
+  const listed = [customer.fittingsAccessories.materials, customer.mdpeFittings.materials].some((materials) => Object.keys(materials ?? {}).length) || Object.keys(valvesAsMaterials(customer.valvesRegulators, [])).length > 0;
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -87,10 +88,12 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
       const done = await post(customer.id, items, true, target);
       setResult(done);
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
-      toast.success(`${done.posted} item${done.posted === 1 ? "" : "s"} entered as ${done.plumberName}'s consumption`);
+      void queryClient.invalidateQueries({ queryKey: ["inventory", "overview"] });
+      toast.success(done.posted ? `${done.posted} item${done.posted === 1 ? "" : "s"} entered as ${done.plumberName}'s consumption` : "Already in stock: nothing changed");
+      if (!done.posted) setOpen(false);
     });
 
-  if (!items.length) return null;
+  if (!items.length && !listed) return null;
   return (
     <>
       <Button
@@ -118,11 +121,11 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
       >
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{result?.posted ? "Entered in the stock sheet" : "Enter the drawing's material in stock?"}</DialogTitle>
+            <DialogTitle>{result?.posted ? "Entered in the stock sheet" : "Enter this customer's material in stock?"}</DialogTitle>
             <DialogDescription>
               {result?.posted
                 ? `${result.posted} items are now ${result.plumberName}'s consumption for this customer (Inventory › Consumption). Where the plumber held too little, the short quantity still has to be issued to them.`
-                : `Entered as the plumber's consumption for this customer (their plumber balance).${result?.earlierEntries ? ` The ${result.earlierEntries} entries made from this drawing before are taken back first.` : ""}`}
+                : `Entered as the plumber's consumption for this customer (their plumber balance).${result?.earlierEntries ? ` The ${result.earlierEntries} entries made for this customer before are replaced.` : ""}`}
             </DialogDescription>
           </DialogHeader>
           {!result?.posted ? (
@@ -186,6 +189,11 @@ export function StockFromDrawing({ steps, customer }: { steps: IsometricStep[]; 
           {short.length ? (
             <p className="flex items-center gap-1.5 text-xs text-destructive">
               <WarningIcon /> {short.length} item{short.length === 1 ? "" : "s"} short with the plumber: the entry is still made; issue the short quantity to them from the Store Issue Book.
+            </p>
+          ) : null}
+          {result?.byHand?.length && !result.posted ? (
+            <p className="flex items-center gap-1.5 text-xs text-destructive">
+              <WarningIcon /> Already entered by hand for this customer: {result.byHand.join(", ")}. Entering here counts {result.byHand.length === 1 ? "it" : "them"} twice; delete the hand entry in Inventory first.
             </p>
           ) : null}
           {missing.length && !result?.posted ? (
