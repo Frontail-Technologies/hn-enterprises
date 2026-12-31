@@ -1,3 +1,4 @@
+import { giHalfFromParts } from "@/features/customers/utils/gi-total";
 import type { Customer, CustomerSignature, FittingsAccessories } from "@/features/customers/types/customer.types";
 import { LEGACY_FITTING_NAMES, legacyFittingFields, materialKey as materialKeyOf, materialQty, mdpeQty, sortMaterials } from "@/features/customers/fittings/fittings";
 import type { Project } from "@/features/projects/types/project.types";
@@ -126,11 +127,11 @@ export function resolveCustomerReportData(customer: Customer, project?: Project,
   const drawing = customer.isometricDrawing ?? null;
   const giTyped = customer.giMeasurements;
   // As the client's MASTER SHEET: total 1/2" GI = TF to regulator + inlet + outlet.
-  const gi = withDrawing(
-    "giMeasurements",
-    { ...giTyped, totalGiPipeHalfInch: giTyped.totalGiPipeHalfInch || sum([giTyped.tfToRegulator, giTyped.inlet, giTyped.outlet]) },
-    drawing,
-  );
+  // (less the other sizes, which inlet / outlet count too); with none of them typed, the drawing's.
+  const giDrawn = withDrawing("giMeasurements", giTyped, drawing);
+  const partTyped = [giTyped.tfToRegulator, giTyped.inlet, giTyped.outlet].some((value) => String(value ?? "").trim());
+  const giParts = partTyped ? giHalfFromParts(giDrawn as unknown as Record<string, unknown>) : null;
+  const gi = { ...giDrawn, totalGiPipeHalfInch: giTyped.totalGiPipeHalfInch || (giParts === null ? giDrawn.totalGiPipeHalfInch : String(giParts)) };
   const valves = withDrawing("valvesRegulators", customer.valvesRegulators, drawing);
   const fittings = fittingsWithDrawing(customer.fittingsAccessories, drawing);
   const billing = customer.billingCompletion;

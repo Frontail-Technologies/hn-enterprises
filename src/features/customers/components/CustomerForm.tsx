@@ -51,6 +51,8 @@ import { PageLoading } from "@/components/shared/PageLoading";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StickyFormFooter } from "@/components/shared/StickyFormFooter";
 import { DeleteImpactDialog } from "@/components/shared/DeleteImpactDialog";
+import { withGiTotal } from "../utils/gi-total";
+import { GiTotalWarning } from "./GiTotalWarning";
 import { FormReviewCard, waitingInTab, withLatestApproval, type SectionReviews } from "../review/FormReviewCard";
 import type { Customer, CustomerFormValues, CustomerSectionCompletion } from "../types/customer.types";
 import { projectOption } from "@/features/projects/utils/project-option";
@@ -360,10 +362,12 @@ function CustomerFormFields({
                 <div className="space-y-5">
                   <CustomerFieldGroupSection
                     title="GI Pipe (metres)"
-                    description='As on the job card. TOTAL GI PIPE 1/2" left blank prints TF to regulator + inlet + outlet.'
+                    description='As on the job card. TOTAL GI PIPE 1/2" follows TF to regulator + inlet + outlet; type over it if it is different.'
                     name="giMeasurements"
                     fields={GI_PIPE_FIELDS}
                     gridClassName="grid gap-4 md:grid-cols-3 xl:grid-cols-4"
+                    merge={(before, next) => withGiTotal(before, { ...before, ...next })}
+                    footer={(gi, onChange) => <GiTotalWarning gi={gi} onFix={(totalGiPipeHalfInch) => onChange({ ...gi, totalGiPipeHalfInch })} />}
                   />
                   <CustomerFieldGroupSection title="Common Riser" description="One riser feeding several houses." name="giMeasurements" fields={GI_RISER_FIELDS} />
                   <CustomerFieldGroupSection

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DownloadSimpleIcon, UploadSimpleIcon } from "@phosphor-icons/react";
@@ -35,9 +36,11 @@ export type GiSummaryRow = {
   reg6to21: number;
   reg100to21: number;
   warningPlate: number;
+  /** What TF + inlet + outlet give, when the typed 1/2" total isn't that. */
+  giExpected?: number | null;
 };
 
-type NumberKey = Exclude<keyof GiSummaryRow, "id" | "reportNo" | "trNo" | "name" | "locality" | "meterNo" | "installationDate" | "commissioningDate">;
+type NumberKey = Exclude<keyof GiSummaryRow, "id" | "reportNo" | "trNo" | "name" | "locality" | "meterNo" | "installationDate" | "commissioningDate" | "giExpected">;
 
 /** The sheet's quantity columns, in the client's order. */
 const QUANTITIES: { key: NumberKey; label: string }[] = [
@@ -76,6 +79,31 @@ const COLUMNS: ListColumn<GiSummaryRow>[] = [
 
 const FILTERS: ListFilter[] = [{ type: "dateRange", id: "installationDate", toId: "installationTo", label: "Installation date" }];
 
+/** Before billing: the customers whose 1/2" total isn't their TF + inlet + outlet, each with a link to fix it. */
+function GiTotalsToCheck({ rows }: { rows: GiSummaryRow[] }) {
+  const difference = rows.reduce((sum, row) => sum + (row.giExpected ?? 0) - row.giHalf, 0);
+  return (
+    <details className="mb-3 rounded-card border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
+      <summary className="cursor-pointer font-medium text-destructive">
+        {rows.length} {rows.length === 1 ? "customer's" : "customers'"} 1/2&quot; total doesn&apos;t match TF + inlet + outlet ({difference > 0 ? "+" : ""}
+        {two.format(difference)} m in all). Check before billing.
+      </summary>
+      <ul className="mt-2 max-h-64 divide-y divide-border overflow-y-auto">
+        {rows.map((row) => (
+          <li key={row.id} className="flex flex-wrap items-center gap-x-4 py-1.5">
+            <Link href={`/customers/${row.id}/edit?tab=gi`} className="min-w-0 flex-1 font-medium underline underline-offset-2">
+              {row.name} <span className="font-normal text-muted-foreground">{row.trNo}</span>
+            </Link>
+            <span className="tabular-nums">
+              Total {two.format(row.giHalf)}, should be <b>{two.format(row.giExpected ?? 0)}</b>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 /**
  * Client Billing → GI & Laying: the client's INDIVIDUAL SUMMARY SHEET for the project, one row per
  * customer whose GI is measured, in the standard list (search, date filter, columns, export) with the
@@ -86,6 +114,8 @@ export function GiLayingPanel({ projectId }: { projectId: string }) {
     queryKey: ["client-billing", "gi-summary", projectId],
     queryFn: () => apiRequest<GiSummaryRow[]>(`/client-billing/projects/${projectId}/gi-summary`),
     enabled: Boolean(projectId),
+    // Back from fixing a customer: read it again.
+    refetchOnMount: "always",
   });
   // Report no. order as in the sheet (PKG/HN/9 before PKG/HN/10); customers without one after.
   const all = useMemo(() => [...(fetched ?? [])].sort((a, b) => Number(!a.reportNo) - Number(!b.reportNo) || a.reportNo.localeCompare(b.reportNo, undefined, { numeric: true }) || a.name.localeCompare(b.name)), [fetched]);
@@ -137,8 +167,11 @@ export function GiLayingPanel({ projectId }: { projectId: string }) {
     }
   };
 
+  const wrongTotals = all.filter((row) => row.giExpected != null);
+
   return (
     <>
+    {wrongTotals.length ? <GiTotalsToCheck rows={wrongTotals} /> : null}
     <ListTable
       wrapHeaders
       itemLabel="customer"
