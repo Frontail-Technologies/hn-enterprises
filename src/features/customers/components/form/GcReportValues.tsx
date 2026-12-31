@@ -7,10 +7,12 @@ import { mdpeQty } from "../../fittings/fittings";
 import type { CustomerFormValues } from "../../types/customer.types";
 
 const num = (value: unknown) => {
+  // Older sheet imports kept a quantity of 1 as true (and 0 as false).
+  if (String(value) === "true") return 1;
   const parsed = Number(String(value ?? "").replace(/,/g, "").trim());
   return Number.isFinite(parsed) ? parsed : 0;
 };
-const typed = (value: unknown) => String(value ?? "").trim() !== "" && Number.isFinite(Number(String(value).replace(/,/g, "").trim()));
+const typed = (value: unknown) => String(value ?? "").trim() !== "" && (/^(true|false)$/.test(String(value)) || Number.isFinite(Number(String(value).replace(/,/g, "").trim())));
 const two = (value: number) => value.toFixed(2);
 
 /**

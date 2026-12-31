@@ -20,6 +20,8 @@ export function paperDate(value: string | null | undefined) {
 }
 
 const num = (value: unknown) => {
+  // Older sheet imports kept a quantity of 1 as true (and 0 as false).
+  if (String(value) === "true") return 1;
   const parsed = Number(String(value ?? "").replace(/,/g, "").trim());
   return Number.isFinite(parsed) ? parsed : 0;
 };
