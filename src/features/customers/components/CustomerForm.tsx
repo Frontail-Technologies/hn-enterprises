@@ -53,7 +53,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { StickyFormFooter } from "@/components/shared/StickyFormFooter";
 import { DeleteImpactDialog } from "@/components/shared/DeleteImpactDialog";
 import { withGiTotal } from "../utils/gi-total";
-import { GiTotalWarning } from "./GiTotalWarning";
+import { GiTotalWarning, InletOutletSwapped } from "./GiTotalWarning";
 import { FormReviewCard, waitingInTab, withLatestApproval, type SectionReviews } from "../review/FormReviewCard";
 import type { Customer, CustomerFormValues, CustomerSectionCompletion } from "../types/customer.types";
 import { projectOption } from "@/features/projects/utils/project-option";
@@ -368,7 +368,12 @@ function CustomerFormFields({
                     fields={GI_PIPE_FIELDS}
                     gridClassName="grid gap-4 md:grid-cols-3 xl:grid-cols-4"
                     merge={(before, next) => withGiTotal(before, { ...before, ...next })}
-                    footer={(gi, onChange) => <GiTotalWarning gi={gi} onFix={(totalGiPipeHalfInch) => onChange({ ...gi, totalGiPipeHalfInch })} />}
+                    footer={(gi, onChange) => (
+                      <>
+                        <InletOutletSwapped gi={gi} steps={initialValues.isometricDrawing?.steps ?? []} onSwap={(right) => onChange({ ...gi, ...right })} />
+                        <GiTotalWarning gi={gi} onFix={(totalGiPipeHalfInch) => onChange({ ...gi, totalGiPipeHalfInch })} />
+                      </>
+                    )}
                   />
                   <CustomerFieldGroupSection title="Common Riser" description="One riser feeding several houses." name="giMeasurements" fields={GI_RISER_FIELDS} />
                   <CustomerFieldGroupSection

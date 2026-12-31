@@ -17,7 +17,7 @@ import { groupVisibleDynamicFields } from "../mappers/customer.mapper";
 import { useCustomerQuery } from "../queries/useCustomersQuery";
 import { buildCustomerSectionLinks, groupAnchorId, SECTION_PARTS } from "../utils/section-links";
 import { GcDrawingCard } from "@/features/report-templates/lane-sketch/GcDrawingCard";
-import { GiTotalWarning } from "./GiTotalWarning";
+import { GiTotalWarning, InletOutletSwapped } from "./GiTotalWarning";
 import { itemsFromFields } from "../utils/field-display";
 import { CustomerApprovalsHistory } from "./detail/CustomerApprovalsHistory";
 import { CustomerCommissioningDetail } from "./detail/CustomerCommissioningDetail";
@@ -102,6 +102,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         action={<SectionCompletionActions customerId={customer.id} sectionKey="giMeasurements" sectionLabel="GI Measurements" result={completion?.giMeasurements} waiting={waiting("giMeasurements")} />}
       >
         <FilledValues items={itemsFromFields(giMeasurementFields, customer.giMeasurements)} />
+        <InletOutletSwapped gi={customer.giMeasurements} steps={customer.isometricDrawing?.steps ?? []} />
         <GiTotalWarning gi={customer.giMeasurements} />
       </ReviewCard>
     ),
