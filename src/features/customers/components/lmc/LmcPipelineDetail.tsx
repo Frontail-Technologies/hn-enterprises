@@ -59,7 +59,13 @@ export function LmcPipelineDetail({
   return (
     <div className="space-y-3">
       <ReviewCard title="GC Work" customerId={customerId} sectionKey="lmcPipelineWork" review={review}>
-        <FilledValues items={itemsFromFields(lmcPipelineFields, pickCivilFields(values))} />
+        <FilledValues
+          items={[
+            { label: "GC Done By (Plumber)", value: values.gcPlumberName },
+            { label: "GC Supervisor", value: values.gcSupervisorName },
+            ...itemsFromFields(lmcPipelineFields, pickCivilFields(values)),
+          ]}
+        />
       </ReviewCard>
 
       <SectionCard

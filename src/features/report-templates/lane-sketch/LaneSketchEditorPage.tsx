@@ -1,5 +1,7 @@
 "use client";
 
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasGcMaterial, StockFromDrawing, type StockFromDrawingHandle } from "@/features/customers/isometric/StockFromDrawing";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -126,6 +128,11 @@ export function GcDrawingEditorPage({ customerId }: { customerId: string }) {
   useBreadcrumbLabel(customerId, customer?.customerConnection.customerName);
   useDrawingRegistry();
 
+  // Out here, as on the isometric page: a save re-keys the workspace, and the question comes right after it.
+  const stock = useRef<StockFromDrawingHandle>(null);
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin" || user?.role === "super_admin";
+
   if (customerQuery.isLoading || batches.isLoading) return <PageLoading />;
   if (!customer) return <p className="p-4 text-sm text-destructive">Unable to load this customer.</p>;
   const stored = gcDrawingOf(batches.data, customer.id);
@@ -141,14 +148,18 @@ export function GcDrawingEditorPage({ customerId }: { customerId: string }) {
     updatedAt: "new",
   };
   return (
-    <Workspace
-      key={batch.updatedAt}
-      batch={{ ...batch, name: customerLane(customer) }}
-      customers={[customer]}
-      project={project}
-      title="GC Drawing"
-      backHref={`/customers/${customer.id}/edit?tab=gc`}
-    />
+    <>
+      <Workspace
+        key={batch.updatedAt}
+        batch={{ ...batch, name: customerLane(customer) }}
+        customers={[customer]}
+        project={project}
+        title="GC Drawing"
+        backHref={`/customers/${customer.id}/edit?tab=gc`}
+        onSaved={() => hasGcMaterial(customer) && stock.current?.start(true)}
+      />
+      {isAdmin ? <StockFromDrawing hideButton handle={stock} steps={customer.isometricDrawing?.steps ?? []} customer={customer} /> : null}
+    </>
   );
 }
 
@@ -161,12 +172,15 @@ function Workspace({
   project,
   title,
   backHref,
+  onSaved,
 }: {
   batch: ReportBatchRecord;
   customers: Customer[];
   project?: ReturnType<typeof useProjectQuery>["data"];
   title: string;
   backHref: string;
+  /** After a save (a customer's GC drawing: asks about the stock, as the isometric drawing does). */
+  onSaved?: () => void;
 }) {
   const saved = useMemo(() => (batch.inputs?.laneSketch as LaneSketch | undefined) ?? {}, [batch.inputs]);
   // The report's data as it prints, with the automatic layout (the customers, names, lengths, TF).
@@ -413,6 +427,7 @@ function Workspace({
     // The page re-keys on the saved report, so what was saved is now the baseline.
     queryClient.setQueryData(["report-batch", batch.id], stored);
     toast.success("Sketch saved");
+    onSaved?.();
   };
 
   const box = selected ? objectBounds(selected, view) : null;

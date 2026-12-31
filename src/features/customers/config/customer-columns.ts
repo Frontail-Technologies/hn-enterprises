@@ -349,6 +349,8 @@ export const baseCustomerMasterSheetColumns: CustomerMasterSheetColumn[] = [
   },
   { key: "tfHalfInch", label: 'TF 1/2"', group: "LMC", width: 130 },
   { key: "tfOneInch", label: 'TF 1"', group: "LMC", width: 120 },
+  { key: "gcPlumberName", label: "GC Done By (Plumber)", group: "LMC", width: 180 },
+  { key: "gcSupervisorName", label: "GC Supervisor", group: "LMC", width: 160 },
   { key: "pcc", label: "PCC", group: "Civil", width: 100 },
   {
     key: "rccNalaCrossing",

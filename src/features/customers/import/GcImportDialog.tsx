@@ -8,7 +8,7 @@ import { FileDropzone } from "@/components/shared/FileDropzone";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { customersKey } from "../queries/customer.query-keys";
+import { refreshCustomerData } from "../queries/refresh-customer-data";
 import { downloadGcTemplate, gcImportApi, readGcWorkbook, type GcImportResult } from "./gc-import";
 import { downloadGiTemplate, giImportApi, readGiWorkbook } from "./gi-import";
 
@@ -116,7 +116,7 @@ export function GcImportDialog({
     setBusy("import");
     try {
       const done = await config.run(projectId, rows, false);
-      await queryClient.invalidateQueries({ queryKey: customersKey });
+      refreshCustomerData(queryClient);
       await queryClient.invalidateQueries({ queryKey: ["client-billing"] });
       toast.success(`${config.label} data imported for ${done.applied} customer${done.applied === 1 ? "" : "s"}`);
       close(false);

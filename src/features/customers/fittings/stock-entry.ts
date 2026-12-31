@@ -9,7 +9,11 @@ export type StockEntry = {
   posted?: number;
   removed?: number;
   missing?: string[];
-  short?: { name: string; qty: number; unit: string }[];
+  short?: { name: string; qty: number; unit: string; plumberName?: string }[];
+  /** The GC plumber, when the GC material went to them. */
+  gcPlumberName?: string;
+  /** GI material left out: the customer has no plumber, only the GC one is named. */
+  noPlumberFor?: string[];
   byHand?: string[];
   /** The 20 mm MDPE pipe was entered by hand for this customer: left out, the rest went in. */
   pipeByHand?: string;
@@ -44,8 +48,13 @@ export function showStockEntry(entry: StockEntry | null | undefined, queryClient
   void queryClient.invalidateQueries({ queryKey: ["materials"] });
   void queryClient.invalidateQueries({ queryKey: ["inventory", "overview"] });
   if (entry.state === "entered") {
-    toast.success(entry.posted ? `Stock: ${entry.posted} item${entry.posted === 1 ? "" : "s"} entered as ${entry.plumberName}'s consumption` : "Stock: the removed material was taken back");
+    toast.success(entry.posted ? `Stock: ${entry.posted} item${entry.posted === 1 ? "" : "s"} entered as ${entry.plumberName}'s consumption${entry.gcPlumberName ? `, the GC as ${entry.gcPlumberName}'s` : ""}` : "Stock: the removed material was taken back");
   }
+  if (entry.noPlumberFor?.length) toast.warning(`Not entered in stock, the customer has no plumber: ${names(entry.noPlumberFor)}. Pick the plumber on the Customer tab and save.`, LONG);
   if (entry.missing?.length) toast.warning(`Not in the stock master, so not entered: ${names(entry.missing)}`, LONG);
-  if (entry.short?.length) toast.warning(`${entry.plumberName} holds too little: ${names(entry.short.map((item) => `${item.name} (${round2(item.qty)} ${item.unit} short)`))}. Issue it from the Store Issue Book.`, LONG);
+  // One message for each plumber who holds too little.
+  for (const plumber of new Set((entry.short ?? []).map((item) => item.plumberName ?? entry.plumberName))) {
+    const short = (entry.short ?? []).filter((item) => (item.plumberName ?? entry.plumberName) === plumber);
+    toast.warning(`${plumber} holds too little: ${names(short.map((item) => `${item.name} (${round2(item.qty)} ${item.unit} short)`))}. Issue it from the Store Issue Book.`, LONG);
+  }
 }

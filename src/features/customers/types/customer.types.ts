@@ -208,6 +208,11 @@ export type LmcPipelineWork = {
   gcRoadName?: string;
   gcMainPipeSize?: string;
   gcHouseSide?: string;
+  /** Who did the GC (blank: the customer's plumber); its pipe and fittings come from their stock. */
+  gcPlumberId?: string;
+  gcPlumberName?: string;
+  gcSupervisorId?: string;
+  gcSupervisorName?: string;
   civilRemarks?: string;
   approvalStatus?: string;
   approvalComments?: string;
@@ -338,6 +343,8 @@ export type SectionCompletionResult = {
   status: CompletionStatus;
   requiredFields: string[];
   missingRequiredFields: string[];
+  /** Done from what is filled in (or billed): reopening it changes nothing, so there is no button. */
+  byData?: boolean;
 };
 
 export type CustomerSectionCompletion = {

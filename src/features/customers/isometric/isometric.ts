@@ -232,9 +232,15 @@ function joints(steps: IsometricStep[]) {
   const itemsAt: { kind: IsometricItem; node: string; variant?: string }[] = [];
   /** Pipe metres by stretch: service point to regulator, regulator to meter, after the meter. */
   const stretch = { tf: 0, inlet: 0, outlet: 0 };
-  let part: keyof typeof stretch = "tf";
-  let hasRegulator = false;
-  const partAfter = new Map<string, keyof typeof stretch>();
+  /** As drawn: up to the regulator, up to the meter, after it, and past a regulator drawn after the meter. */
+  const drawn = { tf: 0, inlet: 0, outlet: 0, beyond: 0 };
+  type Part = keyof typeof drawn;
+  let part: Part = "tf";
+  let meters = 0;
+  /** Which side of the meter the regulator and the appliance valve (gas tap) are drawn on. */
+  const regulator = { before: false, after: false };
+  const appliance = { before: false, after: false };
+  const partAfter = new Map<string, Part>();
   const add = (node: string, end: JointEnd) => ends.set(node, [...(ends.get(node) ?? []), end]);
   let node = "start";
   /** The point the line is at after each step. */
@@ -245,32 +251,52 @@ function joints(steps: IsometricStep[]) {
       part = (step.from && partAfter.get(step.from)) || "tf";
     } else if (step.kind === "pipe") {
       // Every size counts: the inlet is often 3/4" (the size totals are rows of their own).
-      stretch[part] += Number(step.length) || 0;
+      drawn[part] += Number(step.length) || 0;
       add(node, { size: step.size, dir: step.dir, pipeId: step.id });
       node = `p:${step.id}`;
       add(node, { size: step.size, dir: OPPOSITE[step.dir], pipeId: step.id });
     } else {
       itemsAt.push({ kind: step.kind, node, variant: step.variant });
-      if (step.kind === "regulator" && part === "tf") {
-        part = "inlet";
-        hasRegulator = true;
+      const side = part === "tf" || part === "inlet" ? "before" : "after";
+      if (step.kind === "appliance") appliance[side] = true;
+      if (step.kind === "regulator") {
+        regulator[side] = true;
+        if (part === "tf") part = "inlet";
+        else if (part === "outlet") part = "beyond";
       }
-      if (step.kind === "meter") part = "outlet";
+      if (step.kind === "meter") {
+        meters += 1;
+        part = "outlet";
+      }
       // The meter's outlet is a new point: the pipes in and out of it don't join each other.
       if (step.kind === "meter") node = `m:${step.id}`;
     }
     nodeAfter.set(step.id, node);
     partAfter.set(step.id, part);
   }
-  // No regulator drawn: the pipe up to the meter is its inlet, not "TF to regulator".
-  if (!hasRegulator) {
-    stretch.inlet += stretch.tf;
-    stretch.tf = 0;
+  // Drawn from the kitchen back to the service point: the gas tap is before the meter, or the
+  // regulator after it. What was drawn first is then the outlet.
+  const backwards = meters === 1 && !regulator.before && !appliance.after && (appliance.before || regulator.after);
+  if (backwards) {
+    stretch.outlet = drawn.tf;
+    stretch.inlet = drawn.outlet;
+    stretch.tf = drawn.beyond;
+  } else {
+    stretch.outlet = drawn.outlet + drawn.beyond;
+    // No regulator drawn: the pipe up to the meter is its inlet, not "TF to regulator".
+    stretch.inlet = regulator.before ? drawn.inlet : drawn.inlet + drawn.tf;
+    stretch.tf = regulator.before ? drawn.tf : 0;
   }
   return { ends, itemsAt, nodeAfter, stretch };
 }
 
 const straight = (a: JointEnd, b: JointEnd) => a.dir === OPPOSITE[b.dir];
+
+/** The drawing's inlet and outlet metres (to compare with what is typed). */
+export function drawnStretches(steps: IsometricStep[]) {
+  const { inlet, outlet } = joints(steps).stretch;
+  return { inlet: Math.round(inlet * 100) / 100, outlet: Math.round(outlet * 100) / 100 };
+}
 
 /** A bend wherever two pipes meet at an angle (where three meet it is a tee, not a bend). */
 export function countElbows(steps: IsometricStep[]) {

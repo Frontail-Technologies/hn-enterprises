@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { materialsApi } from "@/features/commercial/services/materials.service";
 import { apiRequest } from "@/lib/api-client";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
+import { customerKey } from "../queries/customer.query-keys";
 import { useRosterQuery } from "@/features/management/hooks/useAttendance";
 import { usePlumbersQuery } from "@/features/plumbers/hooks/usePlumbers";
 import { onlyPlumbers } from "@/features/plumbers/utils/plumber-label";
@@ -21,18 +22,23 @@ import { valvesAsMaterials } from "../fittings/valves";
 import { stockMaterials, type IsometricStep } from "./isometric";
 import { includePipeFlag, pipeTicked } from "./stock-choice";
 
-type StockRow = { name: string; unit: string; qty: number; materialId: string | null; held: number; short: number };
+type StockRow = { name: string; unit: string; qty: number; materialId: string | null; held: number; short: number; gc?: boolean; plumberName?: string };
 /** The 20 mm MDPE pipe of the GC (Under + Above GC), apart: `included` is the server's default tick. */
 type PipeRow = { name: string; unit: string; qty: number; materialId: string | null; held: number; short: number; entered: boolean; included: boolean; byHand: boolean };
-type StockResult = { plumberName: string; supervisorName: string | null; earlierEntries: number; posted: number; rows: StockRow[]; pipe?: PipeRow | null; byHand?: string[] };
+type StockResult = { gcPlumberName?: string | null; noPlumberFor?: string[]; plumberName: string; supervisorName: string | null; earlierEntries: number; posted: number; rows: StockRow[]; pipe?: PipeRow | null; byHand?: string[] };
 /** The plumber who took the material (their balance), and the supervisor's name on the entry (optional). */
-type Target = { plumberId: string; supervisorId: string };
+type Target = {
+  plumberId: string;
+  supervisorId: string;
+  /** Who did the GC (its pipe and fittings are theirs; "" = the plumber above), and the supervisor of it. Null: no GC material, not asked. */
+  gc: { plumberId: string; supervisorId: string } | null;
+};
 
 /** `includePipe`: the admin's tick for the 20 mm pipe; left out, the server goes by whether it was entered before. */
 const post = (customerId: string, items: { name: string; qty: number; unit: string }[], confirm: boolean, target: Target, includePipe?: boolean) =>
   apiRequest<StockResult>(`/customers/${customerId}/stock-from-drawing`, {
     method: "POST",
-    body: JSON.stringify({ items, confirm, plumberId: target.plumberId, ...(target.supervisorId ? { supervisorId: target.supervisorId } : {}), ...(includePipe === undefined ? {} : { includePipe }) }),
+    body: JSON.stringify({ items, confirm, plumberId: target.plumberId, ...(target.supervisorId ? { supervisorId: target.supervisorId } : {}), ...(target.gc ? { gcPlumberId: target.gc.plumberId, gcSupervisorId: target.gc.supervisorId } : {}), ...(includePipe === undefined ? {} : { includePipe }) }),
   });
 
 
@@ -47,6 +53,10 @@ export type StockFromDrawingHandle = {
   /** `steps`: the drawing as just saved (the page's props may not have it yet); preview and confirm both use it. */
   start: (afterSave?: boolean, steps?: IsometricStep[]) => void;
 };
+
+/** The customer has GC material: the 20 mm pipe (Under + Above GC) or GC fittings. */
+export const hasGcMaterial = (customer: Customer) =>
+  (Number(customer.lmcPipelineWork?.fourMetresUnderGc) || 0) + (Number(customer.lmcPipelineWork?.fourMetresAboveGc) || 0) > 0 || Object.keys(customer.mdpeFittings.materials ?? {}).length > 0;
 
 export function StockFromDrawing({
   steps,
@@ -68,7 +78,15 @@ export function StockFromDrawing({
   const [pipeTick, setPipeTick] = useState<boolean | null>(null);
   const [result, setResult] = useState<StockResult | null>(null);
   const [busy, setBusy] = useState(false);
-  const [target, setTarget] = useState<Target>({ plumberId: customer.customerConnection.plumberId ?? "", supervisorId: "" });
+  const gcWork = customer.lmcPipelineWork;
+  const hasGc = hasGcMaterial(customer);
+  /** As saved on the customer; read again each time the dialog opens. */
+  const savedTarget = (): Target => ({
+    plumberId: customer.customerConnection.plumberId ?? "",
+    supervisorId: "",
+    gc: hasGc ? { plumberId: gcWork?.gcPlumberId ?? "", supervisorId: gcWork?.gcSupervisorId ?? "" } : null,
+  });
+  const [target, setTarget] = useState<Target>(savedTarget);
   const { data: plumberRows = [] } = usePlumbersQuery();
   const { data: supervisors = [] } = useRosterQuery("supervisor");
   const plumberOptions = onlyPlumbers(plumberRows).map((plumber) => ({
@@ -79,11 +97,10 @@ export function StockFromDrawing({
   /** The items this dialog was opened with: preview and confirm send the same ones (null: from the props). */
   const [openedItems, setOpenedItems] = useState<ReturnType<typeof stockMaterials> | null>(null);
   const items = openedItems ?? stockMaterials(steps);
-  const gcPipe = (Number(customer.lmcPipelineWork?.fourMetresUnderGc) || 0) + (Number(customer.lmcPipelineWork?.fourMetresAboveGc) || 0);
   const listed =
     [customer.fittingsAccessories.materials, customer.mdpeFittings.materials].some((materials) => Object.keys(materials ?? {}).length) ||
     Object.keys(valvesAsMaterials(customer.valvesRegulators, [])).length > 0 ||
-    gcPipe > 0;
+    hasGc;
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -100,7 +117,7 @@ export function StockFromDrawing({
   const preview = (next: Target, list = items, tick = pipeTick) => {
     setTarget(next);
     setResult(null);
-    if (!next.plumberId) return;
+    if (!next.plumberId && !next.gc?.plumberId) return;
     void run(async () => setResult(await post(customer.id, list, false, next, tick ?? undefined)));
   };
   const pipe = result?.pipe ?? null;
@@ -123,9 +140,11 @@ export function StockFromDrawing({
     run(async () => {
       const done = await post(customer.id, items, true, target, includePipeFlag(pipe, pipeTick));
       setResult(done);
+      // The GC plumber picked here is kept on the customer.
+      if (target.gc) void queryClient.invalidateQueries({ queryKey: customerKey(customer.id) });
       void queryClient.invalidateQueries({ queryKey: ["materials"] });
       void queryClient.invalidateQueries({ queryKey: ["inventory", "overview"] });
-      toast.success(done.posted ? `${done.posted} item${done.posted === 1 ? "" : "s"} entered as ${done.plumberName}'s consumption` : "Already in stock: nothing changed");
+      toast.success(done.posted ? `${done.posted} item${done.posted === 1 ? "" : "s"} entered as ${done.plumberName}'s consumption${done.gcPlumberName && done.gcPlumberName !== done.plumberName ? `, the GC as ${done.gcPlumberName}'s` : ""}` : "Already in stock: nothing changed");
       if (!done.posted) {
         setOpen(false);
         setOpenedItems(null);
@@ -139,7 +158,7 @@ export function StockFromDrawing({
     setPipeTick(null);
     setOpenedItems(list);
     setOpen(true);
-    preview(target, list, null);
+    preview(savedTarget(), list, null);
   };
   useImperativeHandle(handle, () => ({ start }));
 
@@ -178,7 +197,7 @@ export function StockFromDrawing({
           </DialogHeader>
           {!result?.posted ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <FormField label="Plumber who took the material">
+              <FormField label={target.gc ? "GI: plumber who took the material" : "Plumber who took the material"}>
                 <SearchableSelect
                   options={plumberOptions}
                   value={target.plumberId}
@@ -189,7 +208,7 @@ export function StockFromDrawing({
                   emptyMessage="No plumbers."
                 />
               </FormField>
-              <FormField label="Supervisor (optional, name on the entry)">
+              <FormField label={target.gc ? "GI: supervisor (optional)" : "Supervisor (optional, name on the entry)"}>
                 <SearchableSelect
                   options={[{ value: "", label: "None" }, ...supervisors.map((user) => ({ value: user.id, label: user.name }))]}
                   value={target.supervisorId}
@@ -200,6 +219,32 @@ export function StockFromDrawing({
                   emptyMessage="No active supervisors."
                 />
               </FormField>
+              {target.gc ? (
+                <>
+                  <FormField label="GC: plumber who did it">
+                    <SearchableSelect
+                      options={[{ value: "", label: "Same as GI" }, ...plumberOptions]}
+                      value={target.gc.plumberId}
+                      disabled={busy}
+                      onValueChange={(plumberId) => target.gc && preview({ ...target, gc: { ...target.gc, plumberId: plumberId ?? "" } })}
+                      placeholder="Same as GI"
+                      searchPlaceholder="Search plumber..."
+                      emptyMessage="No plumbers."
+                    />
+                  </FormField>
+                  <FormField label="GC: supervisor (optional)">
+                    <SearchableSelect
+                      options={[{ value: "", label: "None" }, ...supervisors.map((user) => ({ value: user.id, label: user.name }))]}
+                      value={target.gc.supervisorId}
+                      disabled={busy}
+                      onValueChange={(supervisorId) => target.gc && preview({ ...target, gc: { ...target.gc, supervisorId: supervisorId ?? "" } })}
+                      placeholder="None"
+                      searchPlaceholder="Search supervisor..."
+                      emptyMessage="No active supervisors."
+                    />
+                  </FormField>
+                </>
+              ) : null}
             </div>
           ) : null}
           {!result ? (
@@ -221,6 +266,7 @@ export function StockFromDrawing({
                   <tr key={row.name} className="border-t border-border">
                     <td className="px-3 py-1.5">
                       {row.name}
+                      {row.gc && row.plumberName ? <span className="ml-2 text-xs text-muted-foreground">GC · {row.plumberName}</span> : null}
                       {!row.materialId ? <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">not in stock master</span> : null}
                     </td>
                     <td className="px-3 py-1.5 text-right tabular-nums">

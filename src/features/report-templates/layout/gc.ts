@@ -42,11 +42,13 @@ export type GcRow = {
 export const GC_DEFAULT_PCC = 10;
 
 const num = (value: unknown) => {
+  // Older sheet imports kept a quantity of 1 as true (and 0 as false).
+  if (String(value) === "true") return 1;
   const parsed = Number(String(value ?? "").replace(/,/g, "").trim());
   return Number.isFinite(parsed) ? parsed : 0;
 };
 /** A number was typed (blank, or text that isn't a number, counts as not typed). */
-const typed = (value: unknown) => String(value ?? "").trim() !== "" && Number.isFinite(Number(String(value).replace(/,/g, "").trim()));
+const typed = (value: unknown) => String(value ?? "").trim() !== "" && (/^(true|false)$/.test(String(value)) || Number.isFinite(Number(String(value).replace(/,/g, "").trim())));
 const round = (value: number) => Math.round(value * 100) / 100;
 
 export function gcRow(customer: Customer, options: { locality?: string; defaultPcc?: number; paperDate: (value: string) => string }): GcRow {

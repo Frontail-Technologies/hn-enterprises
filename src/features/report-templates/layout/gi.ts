@@ -1,3 +1,4 @@
+import { giHalfMetres } from "@/features/customers/utils/gi-total";
 import type { Customer } from "@/features/customers/types/customer.types";
 
 /**
@@ -60,7 +61,7 @@ export function giRow(customer: Customer, options: { paperDate: (value: string) 
     meterNo: meter.meterNo ?? "",
     installationDate: options.paperDate(meter.installationDate ?? ""),
     commissioningDate: options.paperDate(meter.commissioningDate ?? ""),
-    gi12: round(num(gi.totalGiPipeHalfInch)),
+    gi12: round(giHalfMetres(gi as unknown as Record<string, unknown>)),
     gi34: round(num(gi.giPipeThreeQuarterInch)),
     gi1: round(num(gi.giPipeOneInch)),
     iv12: count(valves.isolationValveHalfInch),

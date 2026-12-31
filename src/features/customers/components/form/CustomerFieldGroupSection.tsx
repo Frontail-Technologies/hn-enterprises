@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Controller, useFormContext, type FieldPath, type FieldPathValue } from "react-hook-form";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { SectionFields } from "../shared-fields/SectionFields";
@@ -31,6 +32,7 @@ export function CustomerFieldGroupSection<
   merge,
   description,
   gridClassName,
+  footer,
 }: {
   title: string;
   name: TName;
@@ -42,6 +44,8 @@ export function CustomerFieldGroupSection<
   description?: string;
   /** The fields' grid (default 3 across). */
   gridClassName?: string;
+  /** Under the fields, from their values (a check, a warning). */
+  footer?: (value: FieldPathValue<CustomerFormValues, TName>, onChange: (next: FieldPathValue<CustomerFormValues, TName>) => void) => ReactNode;
 }) {
   const { control } = useFormContext<CustomerFormValues>();
 
@@ -52,13 +56,16 @@ export function CustomerFieldGroupSection<
         control={control}
         name={name}
         render={({ field }) => (
-          <SectionFields
-            fields={fields}
-            values={pick ? pick(field.value) : (field.value as unknown as TValue)}
-            requiredFields={requiredFields}
-            {...(gridClassName ? { gridClassName } : {})}
-            onChange={(next) => field.onChange(merge ? merge(field.value, next) : next)}
-          />
+          <>
+            <SectionFields
+              fields={fields}
+              values={pick ? pick(field.value) : (field.value as unknown as TValue)}
+              requiredFields={requiredFields}
+              {...(gridClassName ? { gridClassName } : {})}
+              onChange={(next) => field.onChange(merge ? merge(field.value, next) : next)}
+            />
+            {footer?.(field.value, field.onChange)}
+          </>
         )}
       />
     </SectionCard>

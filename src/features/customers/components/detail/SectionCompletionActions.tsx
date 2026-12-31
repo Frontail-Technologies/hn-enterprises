@@ -42,7 +42,7 @@ export function SectionCompletionActions({
   const [preparing, setPreparing] = useState(false);
   const mutation = useSetSectionCompletion(customerId, sectionLabel);
   const isDone = result?.status === "DONE";
-  if (waiting) return <SectionStatusBadge result={result} />;
+  if (waiting || (isDone && result?.byData)) return <SectionStatusBadge result={result} />;
 
   return (
     <div className="flex items-center gap-2">

@@ -33,6 +33,7 @@ import { customersApi } from "../api/customers.api";
 import { customerKey } from "../queries/customer.query-keys";
 import { useQueryClient } from "@tanstack/react-query";
 import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
+import { GcDoneBySection } from "./form/GcDoneBySection";
 import { CustomerBasicSection } from "./form/CustomerBasicSection";
 import { CustomerFieldGroupSection } from "./form/CustomerFieldGroupSection";
 import { GcReportValues } from "./form/GcReportValues";
@@ -51,6 +52,8 @@ import { PageLoading } from "@/components/shared/PageLoading";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StickyFormFooter } from "@/components/shared/StickyFormFooter";
 import { DeleteImpactDialog } from "@/components/shared/DeleteImpactDialog";
+import { withGiTotal } from "../utils/gi-total";
+import { GiTotalWarning, InletOutletSwapped } from "./GiTotalWarning";
 import { FormReviewCard, waitingInTab, withLatestApproval, type SectionReviews } from "../review/FormReviewCard";
 import type { Customer, CustomerFormValues, CustomerSectionCompletion } from "../types/customer.types";
 import { projectOption } from "@/features/projects/utils/project-option";
@@ -360,10 +363,17 @@ function CustomerFormFields({
                 <div className="space-y-5">
                   <CustomerFieldGroupSection
                     title="GI Pipe (metres)"
-                    description='As on the job card. TOTAL GI PIPE 1/2" left blank prints TF to regulator + inlet + outlet.'
+                    description='As on the job card. TOTAL GI PIPE 1/2" follows TF to regulator + inlet + outlet; type over it if it is different.'
                     name="giMeasurements"
                     fields={GI_PIPE_FIELDS}
                     gridClassName="grid gap-4 md:grid-cols-3 xl:grid-cols-4"
+                    merge={(before, next) => withGiTotal(before, { ...before, ...next })}
+                    footer={(gi, onChange) => (
+                      <>
+                        <InletOutletSwapped gi={gi} steps={initialValues.isometricDrawing?.steps ?? []} onSwap={(right) => onChange({ ...gi, ...right })} />
+                        <GiTotalWarning gi={gi} onFix={(totalGiPipeHalfInch) => onChange({ ...gi, totalGiPipeHalfInch })} />
+                      </>
+                    )}
                   />
                   <CustomerFieldGroupSection title="Common Riser" description="One riser feeding several houses." name="giMeasurements" fields={GI_RISER_FIELDS} />
                   <CustomerFieldGroupSection
@@ -393,6 +403,7 @@ function CustomerFormFields({
               <TabsContent value="gc">
                 {/* All of GC on one page: the pipeline, the work, the fittings, the drawing. */}
                 <div className="space-y-5">
+                  <GcDoneBySection plumbers={plumbers} saved={initialValues.lmcPipelineWork} />
                   <Controller
                     control={control}
                     name="lmcPipelineWork"

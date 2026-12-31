@@ -182,6 +182,8 @@ export function getCustomerMasterSheetRows(sourceCustomers: Customer[]): Custome
         malua: lmc.malua,
         hardRock: lmc.hardRock,
         civilRemarks: lmc.civilRemarks ?? "",
+        gcPlumberName: lmc.gcPlumberName ?? "",
+        gcSupervisorName: lmc.gcSupervisorName ?? "",
         lmcApprovalStatus: lmc.approvalStatus ?? "",
         lmcApprovalComments: lmc.approvalComments ?? "",
         saddle90To32Mm: mdpe.saddle90To32Mm,
