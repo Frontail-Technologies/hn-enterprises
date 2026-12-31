@@ -1,3 +1,4 @@
+import { refreshCustomerData } from "../queries/refresh-customer-data";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { customersBulkApi } from "../services/customers-bulk.service";
@@ -12,7 +13,7 @@ export function useBulkUpdateCustomers() {
     mutationFn: ({ ids, changes }: { ids: string[]; changes: CustomerBulkChanges; successMessage?: string }) =>
       customersBulkApi.update(ids, changes),
     onSuccess: (result, variables) => {
-      queryClient.invalidateQueries({ queryKey: customersKey });
+      refreshCustomerData(queryClient);
       toast.success(variables.successMessage ?? `${result.count} customer record${result.count === 1 ? "" : "s"} updated.`);
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to update customers"),
@@ -24,7 +25,7 @@ export function useBulkRemarkCustomers() {
   return useMutation({
     mutationFn: ({ ids, note }: { ids: string[]; note: string }) => customersBulkApi.remark(ids, note),
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: customersKey });
+      refreshCustomerData(queryClient);
       toast.success(`Remark added to ${result.count} customer${result.count === 1 ? "" : "s"}`);
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to add remark"),
@@ -43,10 +44,7 @@ export function useBulkApprove() {
     onError: (error: Error) => toast.error(error?.message || "Couldn't approve"),
     // Also after an error: the earlier ones are approved already.
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: customersKey });
-      queryClient.invalidateQueries({ queryKey: ["activity"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "overview"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      refreshCustomerData(queryClient);
     },
   });
 }
@@ -72,11 +70,11 @@ export function useBulkDeleteCustomers() {
     mutationFn: ({ ids, choices }: { ids: string[]; choices?: { deletePayments?: boolean; deleteMaterial?: boolean } }) =>
       customersBulkApi.remove(ids, choices),
     onSuccess: (result, { ids }) => {
-      queryClient.invalidateQueries({ queryKey: customersKey });
+      refreshCustomerData(queryClient);
       showUndoToast({
         message: `${result.count} customer${result.count === 1 ? "" : "s"} deleted`,
         undo: () => undoDelete(ids),
-        onUndone: () => queryClient.invalidateQueries({ queryKey: customersKey }),
+        onUndone: () => refreshCustomerData(queryClient),
       });
     },
     onError: (error: Error) => toast.error(error?.message || "Failed to delete customers"),

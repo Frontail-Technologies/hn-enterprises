@@ -1,3 +1,4 @@
+import { customerReportStatus } from "@/features/customers/utils/report-status";
 import type { Customer } from "@/features/customers/types/customer.types";
 import { deriveLmcPipeCurrentStage } from "@/features/customers/model/lmc-pipeline.rules";
 
@@ -214,7 +215,7 @@ function buildRow(customer: Customer, key: DashboardStatKey): DashboardStatRow {
     totalGi: giTotal,
     giReportNo: connection.reportNoGi || "-",
     gcReportNo: connection.reportNoGc || gcDocument?.referenceNumber || "-",
-    gcStatus: gcDocument?.status ?? (connection.reportNoGc ? "Completed" : "-"),
+    gcStatus: audit?.gcCompletedOn || customerReportStatus("gc-report", customer).done ? "Completed" : (gcDocument?.status ?? "Pending"),
     conversionDate: commissioning.conversionDate || "-",
     meterNo: commissioning.meterNo || "-",
     regulatorNo: commissioning.regulatorNo || "-",

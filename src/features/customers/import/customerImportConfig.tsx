@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/shared/FormField";
-import { customersKey } from "../queries/customer.query-keys";
+import { refreshCustomerData } from "../queries/refresh-customer-data";
 import { downloadCustomerImportTemplate } from "./customerImportTemplate";
 import type {
   ImportFieldError,
@@ -152,7 +152,7 @@ export function useCustomerImportConfig(
         // Scoped to the customers namespace only - not a whole-QueryClient
         // reset. Runs even on a partial failure, since any successfully
         // imported rows already changed the underlying dataset.
-        void queryClient.invalidateQueries({ queryKey: customersKey });
+        refreshCustomerData(queryClient);
         // Project pages (summary counts, sites) change too.
         void queryClient.invalidateQueries({ queryKey: ["projects"] });
         return { imported: result.imported, failed: result.failed };

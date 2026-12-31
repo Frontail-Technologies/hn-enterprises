@@ -343,6 +343,8 @@ export type SectionCompletionResult = {
   status: CompletionStatus;
   requiredFields: string[];
   missingRequiredFields: string[];
+  /** Done from what is filled in (or billed): reopening it changes nothing, so there is no button. */
+  byData?: boolean;
 };
 
 export type CustomerSectionCompletion = {

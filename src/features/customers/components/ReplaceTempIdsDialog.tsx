@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Badge } from "@/components/ui/badge";
 import { exportRowsToExcel, readExcelRows } from "@/lib/export-excel";
 import { customersApi, type TempIdReplacementResult } from "../api/customers.api";
-import { customersKey } from "../queries/customer.query-keys";
+import { refreshCustomerData } from "../queries/refresh-customer-data";
 
 const TEMP_COLUMN = "Temp ID";
 const NUMBER_COLUMN = "BR/TR No.";
@@ -108,7 +108,7 @@ export function ReplaceTempIdsDialog({ triggerClassName }: { triggerClassName?: 
     try {
       const result = await customersApi.replaceTempIds(rows, true);
       setResults(result.results);
-      void queryClient.invalidateQueries({ queryKey: customersKey });
+      refreshCustomerData(queryClient);
       toast.success(`${result.summary.updated} customers now have their real BR/TR number`);
       if (!result.summary.problems) {
         setOpen(false);
