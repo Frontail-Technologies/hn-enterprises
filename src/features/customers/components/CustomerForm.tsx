@@ -33,6 +33,7 @@ import { customersApi } from "../api/customers.api";
 import { customerKey } from "../queries/customer.query-keys";
 import { useQueryClient } from "@tanstack/react-query";
 import { CustomerActivityPanel } from "./detail/CustomerActivityPanel";
+import { GcDoneBySection } from "./form/GcDoneBySection";
 import { CustomerBasicSection } from "./form/CustomerBasicSection";
 import { CustomerFieldGroupSection } from "./form/CustomerFieldGroupSection";
 import { GcReportValues } from "./form/GcReportValues";
@@ -397,6 +398,7 @@ function CustomerFormFields({
               <TabsContent value="gc">
                 {/* All of GC on one page: the pipeline, the work, the fittings, the drawing. */}
                 <div className="space-y-5">
+                  <GcDoneBySection plumbers={plumbers} saved={initialValues.lmcPipelineWork} />
                   <Controller
                     control={control}
                     name="lmcPipelineWork"

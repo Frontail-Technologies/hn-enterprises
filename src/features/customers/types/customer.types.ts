@@ -208,6 +208,11 @@ export type LmcPipelineWork = {
   gcRoadName?: string;
   gcMainPipeSize?: string;
   gcHouseSide?: string;
+  /** Who did the GC (blank: the customer's plumber); its pipe and fittings come from their stock. */
+  gcPlumberId?: string;
+  gcPlumberName?: string;
+  gcSupervisorId?: string;
+  gcSupervisorName?: string;
   civilRemarks?: string;
   approvalStatus?: string;
   approvalComments?: string;
